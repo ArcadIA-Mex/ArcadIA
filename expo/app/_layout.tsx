@@ -30,7 +30,7 @@ function AuthGate() {
     if (user) {
       const roleGroup = user.role === 'docente' ? '(teacher)' : user.role === 'director' ? '(admin)' : '(student)';
       if (first !== roleGroup && (inAuth || !first)) {
-        router.replace(`/${roleGroup}` as never);
+        router.replace(`/${roleGroup}/home` as never);
       }
     }
   }, [user, isLoading, segments, router]);
@@ -51,6 +51,8 @@ function RootLayoutNav() {
       >
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(student)" />
+        <Stack.Screen name="(teacher)" />
+        <Stack.Screen name="(admin)" />
       </Stack>
     </>
   );

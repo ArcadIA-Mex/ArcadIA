@@ -34,13 +34,13 @@ export default function SignupSchool() {
         email: params.email ?? 'user@example.com',
         role,
         level,
-        grade,
+        grade: grade as 1 | 2 | 3,
         schoolCode: code || undefined,
         schoolName: schoolName || 'Colegio San Patricio',
       });
-      if (u.role === 'docente') router.replace('/(teacher)');
-      else if (u.role === 'director') router.replace('/(admin)');
-      else router.replace('/(student)');
+      if (u.role === 'docente') router.replace('/(teacher)/home');
+      else if (u.role === 'director') router.replace('/(admin)/home');
+      else router.replace('/(student)/home');
     } catch (e) {
       setError('No pudimos crear tu cuenta. Intenta de nuevo.');
     }
