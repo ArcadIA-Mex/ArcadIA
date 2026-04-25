@@ -1,0 +1,10 @@
+{
+  "$schema": "https://rork.com/schema/rork.json",
+  "apps": [
+    {
+      "name": "ArcadIA",
+      "path": "expo",
+      "framework": "react-native"
+    }
+  ]
+}
