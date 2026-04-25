@@ -23,10 +23,13 @@ export default function TeacherLayout() {
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
       }}
     >
-      <Tabs.Screen name="home" options={{ title: 'Inicio', tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'home' : 'home-outline'} size={22} color={color} /> }} />
-      <Tabs.Screen name="clases" options={{ title: 'Clases', tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'people' : 'people-outline'} size={22} color={color} /> }} />
-      <Tabs.Screen name="tareas" options={{ title: 'Tareas', tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'checkmark-circle' : 'checkmark-circle-outline'} size={22} color={color} /> }} />
+      <Tabs.Screen name="home" options={{ title: 'Panel', tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'grid' : 'grid-outline'} size={22} color={color} /> }} />
+      <Tabs.Screen name="monitor" options={{ title: 'Monitor', tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'eye' : 'eye-outline'} size={22} color={color} /> }} />
+      <Tabs.Screen name="tendencias" options={{ title: 'Tendencias', tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'trending-up' : 'trending-up-outline'} size={22} color={color} /> }} />
+      <Tabs.Screen name="limites" options={{ title: 'Límites', tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'options' : 'options-outline'} size={22} color={color} /> }} />
       <Tabs.Screen name="perfil" options={{ title: 'Perfil', tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'person' : 'person-outline'} size={22} color={color} /> }} />
+      <Tabs.Screen name="clases" options={{ href: null }} />
+      <Tabs.Screen name="tareas" options={{ href: null }} />
     </Tabs>
   );
 }
