@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, typography } from '@/constants/theme';
@@ -8,20 +8,31 @@ import { SEP_CURRICULUM } from '@/constants/catalog';
 import { PrimaryButton, SepCitationBadge } from '@/components/ui';
 import { useAuth } from '@/providers/AuthProvider';
 import { useLevelTheme } from '@/providers/LevelThemeProvider';
+import { student } from '@/lib/api';
 
 const MAX_CHARS = 280;
-
-const RECENTS = [
-  '¿Qué son las placas tectónicas?',
-  'Explica la fotosíntesis',
-  'Ecuaciones lineales paso a paso',
-];
 
 export default function StudentSearch() {
   const router = useRouter();
   const { user } = useAuth();
   const { grade, theme, isGrade1, isGrade3 } = useLevelTheme();
   const [query, setQuery] = useState<string>('');
+  const [recents, setRecents] = useState<string[]>([]);
+
+  useEffect(() => {
+    student.history()
+      .then((logs) => {
+        const seen = new Set<string>();
+        const prompts: string[] = [];
+        for (const log of logs) {
+          const q = log.prompt.trim();
+          if (!seen.has(q)) { seen.add(q); prompts.push(q); }
+          if (prompts.length >= 3) break;
+        }
+        setRecents(prompts);
+      })
+      .catch(() => {});
+  }, []);
   const [submitted, setSubmitted] = useState<string | null>(null);
   const grado = SEP_CURRICULUM.grados[grade - 1];
   const accent = theme.palette.accent;
@@ -94,19 +105,23 @@ export default function StudentSearch() {
             ))}
           </ScrollView>
 
-          <Text style={[typography.captionBold, { marginTop: 18, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }]}>Recientes</Text>
-          <View style={{ gap: 6 }}>
-            {RECENTS.map((r) => (
-              <TouchableOpacity
-                key={r}
-                onPress={() => setQuery(r)}
-                style={{ padding: 10, borderRadius: 8, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', gap: 8 }}
-              >
-                <Ionicons name="time-outline" size={14} color={colors.textMuted} />
-                <Text style={{ fontSize: 13, color: colors.textSecondary, flex: 1 }} numberOfLines={1}>{r}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+          {recents.length > 0 ? (
+            <>
+              <Text style={[typography.captionBold, { marginTop: 18, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }]}>Recientes</Text>
+              <View style={{ gap: 6 }}>
+                {recents.map((r) => (
+                  <TouchableOpacity
+                    key={r}
+                    onPress={() => setQuery(r)}
+                    style={{ padding: 10, borderRadius: 8, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', gap: 8 }}
+                  >
+                    <Ionicons name="time-outline" size={14} color={colors.textMuted} />
+                    <Text style={{ fontSize: 13, color: colors.textSecondary, flex: 1 }} numberOfLines={1}>{r}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </>
+          ) : null}
 
           <View style={{ marginTop: 20 }}>
             <PrimaryButton

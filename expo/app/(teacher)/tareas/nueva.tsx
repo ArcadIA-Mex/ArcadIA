@@ -1,20 +1,36 @@
-import React, { useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, ScrollView, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { TopBar } from '@/components/TopBar';
 import { Chip, PrimaryButton } from '@/components/ui';
 import { colors, input, typography } from '@/constants/theme';
+import { teacher, type ClassRow } from '@/lib/api';
+
+const AGENT_NAMES = ['Explica', 'Resume', 'Destaca', 'Planifica'];
 
 export default function NuevaTarea() {
   const router = useRouter();
-  const [title, setTitle] = useState<string>('');
-  const [desc, setDesc] = useState<string>('');
-  const [subject, setSubject] = useState<string>('Historia');
-  const [groups, setGroups] = useState<string[]>(['2° B']);
-  const [agents, setAgents] = useState<string[]>(['Resume']);
+  const [title, setTitle] = useState('');
+  const [desc, setDesc] = useState('');
+  const [classes, setClasses] = useState<ClassRow[]>([]);
+  const [selectedGroups, setSelectedGroups] = useState<string[]>([]);
+  const [selectedAgents, setSelectedAgents] = useState<string[]>(['Resume']);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    teacher.classes()
+      .then((cls) => {
+        setClasses(cls);
+        if (cls.length > 0) setSelectedGroups([`${cls[0].grade}° ${cls[0].group_name}`]);
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
 
   const toggle = (list: string[], set: (l: string[]) => void, v: string) =>
     set(list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+
+  const groupLabels = classes.map((c) => `${c.grade}° ${c.group_name}`);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -34,20 +50,23 @@ export default function NuevaTarea() {
           style={[input, { height: 120, textAlignVertical: 'top', paddingTop: 12 }]}
         />
 
-        <Text style={[typography.captionBold, { marginTop: 18, marginBottom: 8 }]}>Materia</Text>
-        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          {['Historia', 'Biología', 'Matemáticas', 'Español'].map((s) => <Chip key={s} label={s} active={subject === s} onPress={() => setSubject(s)} />)}
-        </View>
-
         <Text style={[typography.captionBold, { marginTop: 18, marginBottom: 8 }]}>Grupo(s)</Text>
-        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          {['1° A', '2° A', '2° B', '3° A'].map((g) => <Chip key={g} label={g} active={groups.includes(g)} onPress={() => toggle(groups, setGroups, g)} />)}
-        </View>
+        {loading ? (
+          <ActivityIndicator color={colors.accent} size="small" />
+        ) : groupLabels.length === 0 ? (
+          <Text style={typography.caption}>No tienes clases creadas aún.</Text>
+        ) : (
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            {groupLabels.map((g) => (
+              <Chip key={g} label={g} active={selectedGroups.includes(g)} onPress={() => toggle(selectedGroups, setSelectedGroups, g)} />
+            ))}
+          </View>
+        )}
 
         <Text style={[typography.captionBold, { marginTop: 18, marginBottom: 8 }]}>Prompts IA permitidos</Text>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          {['Explica', 'Resume', 'Analiza', 'Destaca', 'Planifica'].map((a) => (
-            <Chip key={a} label={a} active={agents.includes(a)} onPress={() => toggle(agents, setAgents, a)} />
+          {AGENT_NAMES.map((a) => (
+            <Chip key={a} label={a} active={selectedAgents.includes(a)} onPress={() => toggle(selectedAgents, setSelectedAgents, a)} />
           ))}
         </View>
 

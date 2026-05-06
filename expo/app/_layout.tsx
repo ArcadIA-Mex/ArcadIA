@@ -6,6 +6,8 @@ import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
+import { LevelThemeProvider } from '@/providers/LevelThemeProvider';
+import { LanguageProvider } from '@/providers/LanguageProvider';
 import { colors } from '@/constants/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -28,7 +30,7 @@ function AuthGate() {
       return;
     }
     if (user) {
-      const roleGroup = user.role === 'docente' ? '(teacher)' : user.role === 'director' ? '(admin)' : '(student)';
+      const roleGroup = user.role === 'docente' ? '(teacher)' : user.role === 'admin' ? '(admin)' : '(student)';
       if (first !== roleGroup && (inAuth || !first)) {
         router.replace(`/${roleGroup}/home` as never);
       }
@@ -66,10 +68,14 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <SafeAreaProvider>
         <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
-          <AuthProvider>
-            <StatusBar style="light" />
-            <RootLayoutNav />
-          </AuthProvider>
+          <LanguageProvider>
+            <AuthProvider>
+              <LevelThemeProvider>
+                <StatusBar style="light" />
+                <RootLayoutNav />
+              </LevelThemeProvider>
+            </AuthProvider>
+          </LanguageProvider>
         </GestureHandlerRootView>
       </SafeAreaProvider>
     </QueryClientProvider>

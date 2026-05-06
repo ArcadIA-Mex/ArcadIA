@@ -98,7 +98,7 @@ export default function Evalua() {
   if (stage === 'setup') {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
-        <TopBar title="Evalúa" showBack subtitle="Autoevaluación segura" />
+        <TopBar title="Evalúa" showBack subtitle="Autoevaluación segura" onBack={() => router.replace('/(student)/agentes')} />
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
           <Text style={typography.screenTitle}>Configura tu examen</Text>
           <Text style={[typography.body, { marginTop: 6, marginBottom: 16 }]}>Todo se revisa en el servidor, sin filtrar respuestas.</Text>
@@ -153,7 +153,7 @@ export default function Evalua() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar title="Evalúa" showBack subtitle={`Pregunta ${idx + 1}/${total}`} />
+      <TopBar title="Evalúa" showBack subtitle={`Pregunta ${idx + 1}/${total}`} onBack={() => router.replace('/(student)/agentes')} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
         <ProgressBar pct={((idx + 1) / total) * 100} />
         <View style={{ height: 16 }} />

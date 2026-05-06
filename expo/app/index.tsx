@@ -15,6 +15,6 @@ export default function IndexRedirect() {
   }
   if (!user) return <Redirect href="/(auth)/welcome" />;
   if (user.role === 'docente') return <Redirect href="/(teacher)/home" />;
-  if (user.role === 'director') return <Redirect href="/(admin)/home" />;
+  if (user.role === 'admin') return <Redirect href="/(admin)/home" />;
   return <Redirect href="/(student)/home" />;
 }

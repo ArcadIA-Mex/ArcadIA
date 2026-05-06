@@ -1,33 +1,43 @@
-import React from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { TopBar } from '@/components/TopBar';
-import { ProgressBar, SecondaryButton } from '@/components/ui';
+import { LangToggle } from '@/components/LangToggle';
+import { ProgressBar } from '@/components/ui';
 import { colors, typography } from '@/constants/theme';
+import { student, type StudentStats } from '@/lib/api';
 import { useAuth } from '@/providers/AuthProvider';
-
-const STATS = [
-  { label: 'Días seguidos', value: '🔥 14' },
-  { label: 'Sesiones', value: '247' },
-  { label: 'Promedio', value: '8.7' },
-  { label: 'Recursos', value: '34' },
-];
-
-const SUBJECTS = [
-  { name: 'Matemáticas', pct: 87 },
-  { name: 'Historia', pct: 72 },
-  { name: 'Biología', pct: 91 },
-  { name: 'Español', pct: 68 },
-  { name: 'Geografía', pct: 55 },
-];
 
 const BADGES = ['🔥', '📚', '🧠', '🎯', '⭐'];
 
 export default function Perfil() {
   const router = useRouter();
   const { user, logout } = useAuth();
-  const initials = (user?.name ?? 'U')
+  const [stats, setStats] = useState<StudentStats | null>(null);
+
+  useEffect(() => {
+    student.stats().then(setStats).catch(() => {});
+  }, []);
+
+  const streak = stats?.streak ?? 0;
+  const sessions = stats?.sessions ?? 0;
+  const totalPrompts = stats?.totalPrompts ?? 0;
+
+  const STATS = [
+    { label: 'Días seguidos', value: `🔥 ${streak}` },
+    { label: 'Sesiones', value: String(sessions) },
+    { label: 'Consultas', value: String(totalPrompts) },
+  ];
+
+  const maxSubjectCount = Math.max(...(stats?.subjects.map((s) => s.count) ?? [1]), 1);
+  const SUBJECTS = stats?.subjects.map((s) => ({
+    name: s.subject,
+    pct: Math.round((s.count / maxSubjectCount) * 100),
+  })) ?? [];
+
+  const fullName = user ? `${user.nombre} ${user.apellido}` : 'U';
+  const initials = fullName
     .split(' ')
     .map((n) => n[0])
     .join('')
@@ -53,7 +63,7 @@ export default function Perfil() {
           >
             <Text style={{ color: colors.accent, fontSize: 32, fontWeight: '900' }}>{initials}</Text>
           </View>
-          <Text style={[typography.agentName, { marginTop: 14 }]}>{user?.name ?? 'Estudiante'}</Text>
+          <Text style={[typography.agentName, { marginTop: 14 }]}>{fullName}</Text>
           <Text style={[typography.caption, { marginTop: 4 }]}>
             {user?.level ?? 'Secundaria'} · {user?.grade ?? 2}° grado · {user?.schoolName ?? 'Colegio'}
           </Text>
@@ -95,9 +105,21 @@ export default function Perfil() {
         </View>
 
         <View style={{ padding: 16, marginTop: 8 }}>
-          <SecondaryButton label="Descargar reporte de progreso" icon="download-outline" />
-          <View style={{ height: 10 }} />
-          <SecondaryButton label="Cerrar sesión" icon="log-out-outline" onPress={async () => { await logout(); router.replace('/(auth)/welcome'); }} />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: colors.bgCard, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: colors.border, marginBottom: 10 }}>
+            <Text style={typography.bodyBold}>Idioma / Language</Text>
+            <LangToggle size="md" />
+          </View>
+          <TouchableOpacity
+            onPress={async () => { await logout(); router.replace('/(auth)/welcome'); }}
+            style={{
+              flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+              height: 52, borderRadius: 12, borderWidth: 1,
+              backgroundColor: '#1A0808', borderColor: colors.danger,
+            }}
+          >
+            <Ionicons name="log-out-outline" size={20} color={colors.danger} />
+            <Text style={{ color: colors.danger, fontWeight: '700', fontSize: 15 }}>Cerrar sesión</Text>
+          </TouchableOpacity>
         </View>
       </ScrollView>
     </View>

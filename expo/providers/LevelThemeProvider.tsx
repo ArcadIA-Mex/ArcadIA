@@ -1,141 +1,70 @@
 import createContextHook from '@nkzw/create-context-hook';
 import { useMemo } from 'react';
-import { useAuth, type Level, type GradeNumber } from '@/providers/AuthProvider';
+import { useAuth } from '@/providers/AuthProvider';
 import { AGENTS, type AgentKey } from '@/constants/catalog';
 import { GRADE_META } from '@/constants/theme';
 
-export interface LevelPalette {
-  bg: string;
-  bgCard: string;
-  accent: string;
-  accentSecondary?: string;
-  accentTertiary?: string;
-  accentQuaternary?: string;
-  textPrimary: string;
-}
-
-export interface LevelRadius {
-  sm: number;
-  md: number;
-  lg: number;
-  xl: number;
-}
-
 export interface LevelThemeConfig {
-  palette: LevelPalette;
+  accent: string;
+  radius: { sm: number; md: number; lg: number; xl: number };
   fontScale: number;
-  radius: LevelRadius;
   touchTarget: number;
-  useMascot: boolean;
-  showCalendar: boolean;
-  agentsVisible: AgentKey[];
   gamification: 'high' | 'medium' | 'low';
-  tone: 'playful' | 'standard' | 'professional';
-  advancedFeatures?: boolean;
-  coleccion?: string;
-  gradeLabel?: string;
+  coleccion: string;
+  gradeLabel: string;
 }
 
 const ALL_AGENTS = AGENTS.map((a) => a.key) as AgentKey[];
 
-const GRADE_1: LevelThemeConfig = {
-  palette: {
-    bg: '#0A0E27',
-    bgCard: '#141B2E',
+// Grade 6 → playful, Grade 7 → standard, Grade 8 → professional
+const GRADE_CONFIGS: Record<number, LevelThemeConfig> = {
+  6: {
     accent: '#FF6B9D',
-    accentSecondary: '#FFD700',
-    accentTertiary: '#00D1B2',
-    accentQuaternary: '#A5D8FF',
-    textPrimary: '#FFFFFF',
+    radius: { sm: 16, md: 20, lg: 24, xl: 32 },
+    fontScale: 1.1,
+    touchTarget: 56,
+    gamification: 'high',
+    coleccion: GRADE_META[1].coleccion,
+    gradeLabel: '6° Grado',
   },
-  fontScale: 1.15,
-  radius: { sm: 16, md: 20, lg: 24, xl: 32 },
-  touchTarget: 60,
-  useMascot: true,
-  showCalendar: false,
-  agentsVisible: ALL_AGENTS,
-  gamification: 'high',
-  tone: 'playful',
-  coleccion: GRADE_META[1].coleccion,
-  gradeLabel: GRADE_META[1].label,
-};
-
-const GRADE_2: LevelThemeConfig = {
-  palette: {
-    bg: '#0A0E27',
-    bgCard: '#0F1419',
+  7: {
     accent: '#7B5EA7',
-    accentSecondary: '#00D1B2',
-    textPrimary: '#E0E0E0',
+    radius: { sm: 10, md: 14, lg: 16, xl: 20 },
+    fontScale: 1.0,
+    touchTarget: 52,
+    gamification: 'medium',
+    coleccion: GRADE_META[2].coleccion,
+    gradeLabel: '7° Grado',
   },
-  fontScale: 1.0,
-  radius: { sm: 10, md: 14, lg: 16, xl: 20 },
-  touchTarget: 52,
-  useMascot: false,
-  showCalendar: true,
-  agentsVisible: ALL_AGENTS,
-  gamification: 'medium',
-  tone: 'standard',
-  coleccion: GRADE_META[2].coleccion,
-  gradeLabel: GRADE_META[2].label,
-};
-
-const GRADE_3: LevelThemeConfig = {
-  palette: {
-    bg: '#0A0E27',
-    bgCard: '#0F1419',
+  8: {
     accent: '#00D1B2',
-    accentSecondary: '#FFD700',
-    textPrimary: '#E0E0E0',
+    radius: { sm: 6, md: 8, lg: 10, xl: 14 },
+    fontScale: 0.95,
+    touchTarget: 44,
+    gamification: 'low',
+    coleccion: GRADE_META[3].coleccion,
+    gradeLabel: '8° Grado',
   },
-  fontScale: 0.95,
-  radius: { sm: 6, md: 8, lg: 10, xl: 14 },
-  touchTarget: 44,
-  useMascot: false,
-  showCalendar: true,
-  agentsVisible: ALL_AGENTS,
-  gamification: 'low',
-  tone: 'professional',
-  advancedFeatures: true,
-  coleccion: GRADE_META[3].coleccion,
-  gradeLabel: GRADE_META[3].label,
 };
 
-export const GRADE_THEME: Record<GradeNumber, LevelThemeConfig> = {
-  1: GRADE_1,
-  2: GRADE_2,
-  3: GRADE_3,
-};
-
-export const LEVEL_THEME: Record<Level, LevelThemeConfig> = {
-  Primaria: GRADE_1,
-  Secundaria: GRADE_2,
-  Prepa: GRADE_3,
-};
+const DEFAULT_CONFIG = GRADE_CONFIGS[7];
 
 export const [LevelThemeProvider, useLevelTheme] = createContextHook(() => {
   const { user } = useAuth();
-  const grade: GradeNumber = (user?.grade as GradeNumber) ?? 2;
-  const theme = GRADE_THEME[grade];
-  const level: Level = user?.level ?? 'Secundaria';
-
-  const isAgentVisible = (key: AgentKey) => theme.agentsVisible.includes(key);
-  const visibleAgents = AGENTS.filter((a) => theme.agentsVisible.includes(a.key as AgentKey));
+  const grade = user?.grade ?? 7;
+  const theme = GRADE_CONFIGS[grade] ?? DEFAULT_CONFIG;
 
   return useMemo(
     () => ({
-      level,
       grade,
       theme,
-      isAgentVisible,
-      visibleAgents,
-      isPrimaria: grade === 1,
-      isSecundaria: grade === 2,
-      isPrepa: grade === 3,
-      isGrade1: grade === 1,
-      isGrade2: grade === 2,
-      isGrade3: grade === 3,
+      visibleAgents: AGENTS.filter((a) => ALL_AGENTS.includes(a.key as AgentKey)),
+      isGrade6: grade === 6,
+      isGrade7: grade === 7,
+      isGrade8: grade === 8,
+      // Legacy alias used in some screens
+      isPrimaria: false,
     }),
-    [grade, level, theme, visibleAgents],
+    [grade, theme],
   );
 });

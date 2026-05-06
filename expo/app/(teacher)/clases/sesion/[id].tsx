@@ -1,97 +1,149 @@
 import React, { useEffect, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { TopBar } from '@/components/TopBar';
 import { SectionHeader, StatusDot } from '@/components/ui';
 import { colors, typography } from '@/constants/theme';
+import { teacher, type StudentStat, type MonitorRow } from '@/lib/api';
 
-interface Student {
-  id: string;
-  name: string;
-  status: 'active' | 'inactive' | 'disconnected';
-  statusLabel: string;
+function timeStr(): string {
+  return new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 }
 
-const STUDENTS: Student[] = [
-  { id: '1', name: 'Aguirre, Sofía', status: 'active', statusLabel: 'Activa' },
-  { id: '2', name: 'Bermúdez, Luis', status: 'active', statusLabel: 'Activo' },
-  { id: '3', name: 'Castro, Mariana', status: 'inactive', statusLabel: 'Inactiva (5 min)' },
-  { id: '4', name: 'Domínguez, Pablo', status: 'active', statusLabel: 'Activo' },
-  { id: '5', name: 'Estrada, Paula', status: 'disconnected', statusLabel: 'Desconectada' },
-  { id: '6', name: 'Figueroa, Diego', status: 'active', statusLabel: 'Activo' },
-  { id: '7', name: 'García, Isabella', status: 'active', statusLabel: 'Activa' },
-  { id: '8', name: 'Hernández, Carlos', status: 'inactive', statusLabel: 'Inactivo (3 min)' },
-];
+function timeAgo(ts: number): string {
+  const diff = Math.floor(Date.now() / 1000) - ts;
+  if (diff < 60) return 'ahora';
+  if (diff < 3600) return `${Math.floor(diff / 60)} min`;
+  return `${Math.floor(diff / 3600)} h`;
+}
+
+const AGENT_LABELS: Record<string, string> = {
+  explica: 'Explica', resumia: 'Resume', destaca: 'Destaca', planifica: 'Planifica', busca: 'Busca',
+};
 
 export default function Sesion() {
-  const params = useLocalSearchParams<{ id: string }>();
-  const [now, setNow] = useState<string>(new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }));
+  const params = useLocalSearchParams<{ id: string; grade: string; group: string; subject: string }>();
+  const [now, setNow] = useState(timeStr());
+  const [students, setStudents] = useState<StudentStat[]>([]);
+  const [activity, setActivity] = useState<MonitorRow[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })), 30000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => setNow(timeStr()), 30000);
+    return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (!params.grade || !params.group) { setLoading(false); return; }
+    const grade = Number(params.grade);
+    const group = decodeURIComponent(params.group);
+    Promise.all([
+      teacher.students(grade, group),
+      teacher.monitor({ grade, group, limit: 20 }),
+    ])
+      .then(([s, m]) => { setStudents(s); setActivity(m); })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [params.grade, params.group]);
+
+  const activeStudents = students.filter((s) => s.prompts_today > 0);
+  const subject = params.subject ? decodeURIComponent(params.subject) : '';
+  const grade = params.grade ?? '';
+  const group = params.group ? decodeURIComponent(params.group) : '';
+  const title = grade && group ? `${grade}° ${group}${subject ? ` · ${subject}` : ''}` : 'Sesión en vivo';
+
+  const todayStart = Math.floor(new Date().setHours(0, 0, 0, 0) / 1000);
+  const todayActivity = activity.filter((p) => p.created_at >= todayStart);
+  const totalPromptsToday = todayActivity.length;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar title="Sesión en vivo · 2° B" showBack subtitle={`${STUDENTS.length} estudiantes · ${now}`} rightLabel="Exportar" />
+      <TopBar
+        title={title}
+        showBack
+        subtitle={`${students.length} estudiantes · ${now}`}
+        rightLabel="Exportar"
+      />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-        <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap', marginBottom: 18 }}>
-          {[
-            { l: 'Interacciones 7d', v: '75', d: '+12%' },
-            { l: 'Engagement', v: '76%', d: '' },
-            { l: 'Necesitan ayuda', v: '4', d: '' },
-            { l: 'Tiempo sesión', v: '35 min', d: '' },
-          ].map((k) => (
-            <View key={k.l} style={{ width: '47.5%', backgroundColor: colors.bgCard, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}>
-              <Text style={typography.caption}>{k.l}</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6, marginTop: 4 }}>
-                <Text style={[typography.bodyBold, { fontSize: 22 }]}>{k.v}</Text>
-                {k.d ? <Text style={{ color: colors.accent, fontSize: 12, fontWeight: '700', marginBottom: 4 }}>{k.d}</Text> : null}
-              </View>
+        {loading ? (
+          <ActivityIndicator color={colors.accent} style={{ marginTop: 24 }} />
+        ) : (
+          <>
+            {/* Summary stats */}
+            <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap', marginBottom: 18 }}>
+              {[
+                { l: 'Total alumnos', v: String(students.length) },
+                { l: 'Activos hoy', v: String(activeStudents.length) },
+                { l: 'Prompts hoy', v: String(totalPromptsToday) },
+                { l: 'Hora', v: now },
+              ].map((k) => (
+                <View key={k.l} style={{ width: '47.5%', backgroundColor: colors.bgCard, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}>
+                  <Text style={typography.caption}>{k.l}</Text>
+                  <Text style={[typography.bodyBold, { fontSize: 22, marginTop: 4 }]}>{k.v}</Text>
+                </View>
+              ))}
             </View>
-          ))}
-        </View>
 
-        <SectionHeader title="Estudiantes en línea" />
-        <View style={{ backgroundColor: colors.bgCard, borderRadius: 14, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' }}>
-          {STUDENTS.map((s, i) => (
-            <View
-              key={s.id}
-              style={{
-                flexDirection: 'row',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                paddingVertical: 14,
-                paddingHorizontal: 14,
-                borderBottomWidth: i < STUDENTS.length - 1 ? 1 : 0,
-                borderBottomColor: colors.border,
-              }}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <StatusDot status={s.status} />
-                <Text style={typography.bodyWhite}>{s.name}</Text>
+            {/* Students list */}
+            <SectionHeader title="Estudiantes" />
+            {students.length === 0 ? (
+              <Text style={[typography.caption, { marginBottom: 18 }]}>Sin alumnos registrados en este grupo.</Text>
+            ) : (
+              <View style={{ backgroundColor: colors.bgCard, borderRadius: 14, borderWidth: 1, borderColor: colors.border, overflow: 'hidden', marginBottom: 22 }}>
+                {students.map((s, i) => {
+                  const isActive = s.prompts_today > 0;
+                  const status = isActive ? 'active' : 'inactive';
+                  return (
+                    <View
+                      key={s.id}
+                      style={{
+                        flexDirection: 'row',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        paddingVertical: 14,
+                        paddingHorizontal: 14,
+                        borderBottomWidth: i < students.length - 1 ? 1 : 0,
+                        borderBottomColor: colors.border,
+                      }}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                        <StatusDot status={status} />
+                        <Text style={typography.bodyWhite}>{s.apellido}, {s.nombre}</Text>
+                      </View>
+                      <Text style={{
+                        color: isActive ? colors.accent : colors.textMuted,
+                        fontSize: 12, fontWeight: '700',
+                      }}>
+                        {isActive
+                          ? `${s.prompts_today} prompt${s.prompts_today !== 1 ? 's' : ''} · ${s.last_activity ? timeAgo(s.last_activity) : ''}`
+                          : 'Sin actividad'}
+                      </Text>
+                    </View>
+                  );
+                })}
               </View>
-              <Text style={{ color: s.status === 'active' ? colors.accent : s.status === 'inactive' ? colors.warning : colors.textMuted, fontSize: 12, fontWeight: '700' }}>
-                {s.statusLabel}
-              </Text>
-            </View>
-          ))}
-        </View>
+            )}
 
-        <View style={{ height: 18 }} />
-        <SectionHeader title="Actividad en tiempo real" />
-        <View style={{ backgroundColor: colors.bgCard, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: colors.border, gap: 6 }}>
-          {[
-            '[12:05] Isabella → prompt a Resume',
-            '[12:04] Carlos → completó quiz U2',
-            '[12:02] Ana → descargó ficha',
-            '[11:58] Pablo → plan de estudio creado',
-            '[11:55] Sofía → abrió recurso U1 p.42',
-          ].map((a) => (
-            <Text key={a} style={{ color: colors.textSecondary, fontSize: 12, fontFamily: 'monospace' }}>{a}</Text>
-          ))}
-        </View>
+            {/* Live activity */}
+            {activity.length > 0 ? (
+              <>
+                <SectionHeader title="Actividad reciente" />
+                <View style={{ backgroundColor: colors.bgCard, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: colors.border, gap: 6 }}>
+                  {activity.slice(0, 8).map((p, i) => {
+                    const d = new Date(p.created_at * 1000);
+                    const t = `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
+                    const agent = AGENT_LABELS[p.agent] ?? p.agent;
+                    return (
+                      <Text key={p.id ?? i} style={{ color: colors.textSecondary, fontSize: 12, fontFamily: 'monospace' }}>
+                        [{t}] {p.nombre} → {agent}{p.subject ? ` · ${p.subject}` : ''}
+                      </Text>
+                    );
+                  })}
+                </View>
+              </>
+            ) : null}
+          </>
+        )}
       </ScrollView>
     </View>
   );

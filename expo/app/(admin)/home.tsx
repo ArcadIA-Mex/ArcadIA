@@ -1,139 +1,116 @@
-import React, { useState } from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Chip, SectionHeader } from '@/components/ui';
+import { useRouter } from 'expo-router';
 import { colors, typography } from '@/constants/theme';
+import { useAuth } from '@/providers/AuthProvider';
+import { useLang } from '@/providers/LanguageProvider';
+import { LangToggle } from '@/components/LangToggle';
+import { admin, type AdminAnalytics } from '@/lib/api';
 
-interface KPI {
-  label: string;
-  value: string;
-  unit?: string;
-  sub?: string;
-  delta: string;
-  positive: boolean;
+function KPI({ label, value, sub, color }: { label: string; value: string | number; sub?: string; color?: string }) {
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bgCard, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: colors.border }}>
+      <Text style={[typography.caption, { marginBottom: 6 }]}>{label}</Text>
+      <Text style={[typography.statMD, { color: color ?? colors.textPrimary }]}>{value}</Text>
+      {sub ? <Text style={[typography.caption, { marginTop: 2, fontSize: 10 }]}>{sub}</Text> : null}
+    </View>
+  );
 }
 
-const KPIS: KPI[] = [
-  { label: 'Inscripción total', value: '1,247', unit: 'estudiantes', delta: '+3.2%', positive: true },
-  { label: 'Promedio general', value: '8.7/10', delta: '+0.4', positive: true },
-  { label: 'Tasa de retención', value: '94.3%', sub: 'meta: 95%', delta: '-0.7%', positive: false },
-  { label: 'Uso ArcadIA', value: '847', unit: 'hrs/sem', delta: '89% meta', positive: true },
-];
+export default function AdminHome() {
+  const router = useRouter();
+  const { user, logout } = useAuth();
+  const { t } = useLang();
+  const [data, setData] = useState<AdminAnalytics | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-const STAFF = [
-  { name: 'Prof. Martínez', groups: 5, students: 156, engagement: 92, rating: 9.1 },
-  { name: 'Prof. Rodríguez', groups: 4, students: 128, engagement: 78, rating: 8.3 },
-  { name: 'Prof. López', groups: 6, students: 189, engagement: 85, rating: 8.8 },
-  { name: 'Prof. García', groups: 3, students: 95, engagement: 95, rating: 9.5 },
-];
+  const load = async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true); else setLoading(true);
+    try { setData(await admin.analytics(30)); } catch {}
+    setLoading(false); setRefreshing(false);
+  };
 
-const TREND = [5, 6, 7, 6.5, 7.5, 8, 8.2, 8.4, 8.3, 8.6, 8.7, 8.9];
+  useEffect(() => { load(); }, []);
 
-export default function DirectorHome() {
-  const [period, setPeriod] = useState<'Mensual' | 'Trimestral' | 'Anual'>('Trimestral');
+  const ACTIONS = [
+    { label: t('admin.users'), icon: 'people-outline', route: '/(admin)/escuelas' },
+    { label: t('admin.accessCodes'), icon: 'key-outline', route: '/(admin)/escuelas' },
+    { label: t('admin.analytics'), icon: 'bar-chart-outline', route: '/(admin)/analitica' },
+    { label: t('admin.docentesLabel'), icon: 'school-outline', route: '/(admin)/analitica/docentes' },
+  ];
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
-        <View style={{ paddingHorizontal: 16, paddingTop: 8, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <TouchableOpacity>
-            <Ionicons name="menu" size={24} color={colors.textPrimary} />
-          </TouchableOpacity>
-          <Text style={typography.appTitle}>Colegio San Patricio</Text>
-          <TouchableOpacity>
-            <Ionicons name="notifications-outline" size={22} color={colors.textSecondary} />
-          </TouchableOpacity>
-        </View>
-
-        <View style={{ paddingHorizontal: 16, marginTop: 16 }}>
-          <Text style={typography.screenTitle}>Panel Directivo</Text>
-          <Text style={[typography.caption, { marginTop: 4 }]}>Ciclo 2025–2026</Text>
-        </View>
-
-        <View style={{ paddingHorizontal: 16, marginTop: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            {(['Mensual', 'Trimestral', 'Anual'] as const).map((p) => (
-              <Chip key={p} label={p} active={period === p} onPress={() => setPeriod(p)} />
-            ))}
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+      <ScrollView
+        contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={colors.accent} />}
+      >
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+          <Text style={typography.screenTitle}>{t('admin.title')}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <LangToggle />
+            <TouchableOpacity onPress={logout}>
+              <Ionicons name="log-out-outline" size={22} color={colors.textMuted} />
+            </TouchableOpacity>
           </View>
-          <TouchableOpacity>
-            <Text style={typography.link}>PDF →</Text>
-          </TouchableOpacity>
         </View>
+        <Text style={[typography.caption, { marginBottom: 20 }]}>{user?.schoolName}</Text>
 
-        <View style={{ paddingHorizontal: 16, marginTop: 20 }}>
-          <SectionHeader title="Indicadores clave" />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            {KPIS.map((k) => (
-              <View
-                key={k.label}
-                style={{
-                  width: '47.5%',
-                  backgroundColor: colors.bgCard,
-                  padding: 14,
-                  borderRadius: 14,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                }}
-              >
-                <Text style={typography.caption}>{k.label}</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, marginTop: 6 }}>
-                  <Text style={[typography.statMD, { fontSize: 26 }]}>{k.value}</Text>
+        {loading
+          ? <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} />
+          : data
+            ? (
+              <>
+                <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}>
+                  <KPI label={t('admin.students')} value={data.totals.total_students} color={colors.accent} />
+                  <KPI label={t('admin.teachers')} value={data.totals.total_teachers} />
                 </View>
-                {k.unit ? <Text style={typography.caption}>{k.unit}</Text> : null}
-                {k.sub ? <Text style={typography.caption}>{k.sub}</Text> : null}
-                <Text style={{ color: k.positive ? colors.accent : colors.danger, fontWeight: '800', fontSize: 12, marginTop: 6 }}>
-                  {k.delta}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </View>
-
-        <View style={{ paddingHorizontal: 16, marginTop: 22 }}>
-          <SectionHeader title="Tendencia mensual" />
-          <View style={{ backgroundColor: colors.bgCard, padding: 16, borderRadius: 14, borderWidth: 1, borderColor: colors.border }}>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 110, gap: 6 }}>
-              {TREND.map((v, i) => (
-                <View key={i} style={{ flex: 1, alignItems: 'center' }}>
-                  <View
-                    style={{
-                      height: `${(v / 10) * 100}%`,
-                      width: '100%',
-                      backgroundColor: colors.accent,
-                      borderRadius: 4,
-                      opacity: 0.35 + (i / TREND.length) * 0.65,
-                    }}
-                  />
+                <View style={{ flexDirection: 'row', gap: 10, marginBottom: 20 }}>
+                  <KPI label={t('admin.prompts30d')} value={data.totals.total_prompts} />
+                  <KPI label={t('admin.activeUsers')} value={data.totals.active_users} sub={t('admin.last30Days')} />
                 </View>
-              ))}
-            </View>
-            <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
-              {['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'].map((m, i) => (
-                <Text key={i} style={[typography.caption, { flex: 1, textAlign: 'center', fontSize: 10 }]}>{m}</Text>
-              ))}
-            </View>
-          </View>
-        </View>
 
-        <View style={{ paddingHorizontal: 16, marginTop: 22 }}>
-          <SectionHeader title="Docentes" right={<Text style={typography.link}>Ver todos →</Text>} />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            {STAFF.map((s) => (
-              <View
-                key={s.name}
-                style={{ width: '47.5%', backgroundColor: colors.bgCard, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}
-              >
-                <Text style={{ color: colors.accent, fontWeight: '800', fontSize: 13 }}>{s.name}</Text>
-                <Text style={[typography.bodyWhite, { fontSize: 12, marginTop: 4 }]}>{s.groups} grupos · {s.students} alumnos</Text>
-                <Text style={[typography.caption, { marginTop: 4 }]}>{s.engagement}% eng · {s.rating}/10</Text>
-                <View style={{ height: 4, marginTop: 8, backgroundColor: colors.border, borderRadius: 2, overflow: 'hidden' }}>
-                  <View style={{ height: '100%', width: `${s.engagement}%`, backgroundColor: colors.accent }} />
-                </View>
-              </View>
-            ))}
-          </View>
+                {data.ragStatus.length > 0 && (
+                  <View style={{ backgroundColor: colors.bgCard, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: colors.border, marginBottom: 16 }}>
+                    <Text style={[typography.bodyBold, { marginBottom: 10 }]}>{t('admin.indexedBooks')}</Text>
+                    {data.ragStatus.map(r => (
+                      <View key={r.grade} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+                        <Text style={[typography.caption, { flex: 1 }]}>{t('admin.grade')} {r.grade} · {r.subjects} {t('admin.subjects')}</Text>
+                        <Text style={[typography.captionBold, { color: colors.accent }]}>{r.chunks} {t('admin.fragments')}</Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
+
+                {data.byAgent.length > 0 && (
+                  <View style={{ backgroundColor: colors.bgCard, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: colors.border, marginBottom: 20 }}>
+                    <Text style={[typography.bodyBold, { marginBottom: 10 }]}>{t('admin.usageByAgent')}</Text>
+                    {data.byAgent.map(r => (
+                      <View key={r.agent} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5 }}>
+                        <Text style={typography.caption}>{r.agent}</Text>
+                        <Text style={[typography.captionBold, { color: colors.accent }]}>{r.count}</Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
+              </>
+            )
+            : null}
+
+        <Text style={[typography.bodyBold, { marginBottom: 12 }]}>{t('admin.actions')}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          {ACTIONS.map(a => (
+            <TouchableOpacity key={a.label} onPress={() => router.push(a.route as never)} style={{
+              width: '47.5%', backgroundColor: colors.bgCard, borderRadius: 12, padding: 16,
+              borderWidth: 1, borderColor: colors.border, gap: 8,
+            }}>
+              <Ionicons name={a.icon as never} size={24} color={colors.accent} />
+              <Text style={typography.bodyBold}>{a.label}</Text>
+            </TouchableOpacity>
+          ))}
         </View>
       </ScrollView>
     </SafeAreaView>

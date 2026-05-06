@@ -21,7 +21,7 @@ export default function EvaluaResults() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar title="Resultados" showBack />
+      <TopBar title="Resultados" showBack onBack={() => router.replace('/(student)/agentes')} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
         <View style={{ alignItems: 'center', paddingVertical: 24 }}>
           <Text style={typography.statXL}>{score}<Text style={{ color: colors.textMuted, fontSize: 24 }}>/100</Text></Text>

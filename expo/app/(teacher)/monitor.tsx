@@ -1,190 +1,302 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, typography } from '@/constants/theme';
-import { Chip, SectionHeader } from '@/components/ui';
-import { AGENTS } from '@/constants/catalog';
+import { teacher, type ClassRow, type MonitorRow } from '@/lib/api';
 
-interface LiveItem {
-  id: string;
-  student: string;
-  agent: string;
-  agentColor: string;
-  subject: string;
-  unit: string;
-  prompt: string;
-  minutesAgo: number;
-  status: 'completed' | 'abandoned' | 'limit';
-  flagged?: boolean;
+const ALL_GRADES = [6, 7, 8];
+
+const AGENTS = ['explica', 'resumia', 'destaca', 'planifica', 'busca'] as const;
+const AGENT_COLORS: Record<string, string> = {
+  explica: '#F59E0B', resumia: '#4ECDC4', destaca: '#FFD700',
+  planifica: '#10B981', busca: '#60A5FA',
+};
+
+function timeAgo(ts: number): string {
+  const diff = Math.floor(Date.now() / 1000) - ts;
+  if (diff < 60) return 'ahora';
+  if (diff < 3600) return `${Math.floor(diff / 60)}m`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h`;
+  return `${Math.floor(diff / 86400)}d`;
 }
 
-const MOCK_FEED: LiveItem[] = [
-  { id: '1', student: 'Juan M.', agent: 'Explica', agentColor: '#F59E0B', subject: 'Biología', unit: 'La célula', prompt: 'Explica la célula en palabras simples', minutesAgo: 2, status: 'completed' },
-  { id: '2', student: 'Ana L.', agent: 'Búsqueda Rápida', agentColor: '#00D1B2', subject: 'Historia', unit: 'Revolución Mexicana', prompt: '¿Qué fue la Revolución Mexicana?', minutesAgo: 5, status: 'completed' },
-  { id: '3', student: 'Carlos R.', agent: 'ResumIA', agentColor: '#4ECDC4', subject: 'Ciencias', unit: 'Ecosistemas', prompt: 'Resume los ecosistemas de México', minutesAgo: 8, status: 'completed' },
-  { id: '4', student: 'María G.', agent: 'Evalúa', agentColor: '#EF4444', subject: 'Matemáticas', unit: 'Ecuaciones lineales', prompt: 'Hazme 5 preguntas de práctica', minutesAgo: 12, status: 'completed' },
-  { id: '5', student: 'Pedro V.', agent: 'Destaca', agentColor: '#FFD700', subject: 'Historia', unit: 'Independencia', prompt: '¿Qué es lo más importante para el examen?', minutesAgo: 18, status: 'abandoned' },
-  { id: '6', student: 'Sofía D.', agent: 'Explica', agentColor: '#F59E0B', subject: 'Química', unit: 'Tabla periódica', prompt: 'Explica los elementos en términos simples', minutesAgo: 24, status: 'completed', flagged: true },
-  { id: '7', student: 'Luis P.', agent: 'Planifica', agentColor: '#10B981', subject: 'Lenguajes', unit: 'Argumentación', prompt: 'Plan para mi examen del viernes', minutesAgo: 35, status: 'limit' },
-];
+interface StudentActivity {
+  key: string;
+  nombre: string;
+  apellido: string;
+  prompts: MonitorRow[];
+}
 
-type TabKey = 'live' | 'searches' | 'evalua';
+interface SectionGroup {
+  group_name: string;
+  sectionKey: string;
+  students: StudentActivity[];
+}
 
-export default function MonitorScreen() {
-  const router = useRouter();
-  const [tab, setTab] = useState<TabKey>('live');
-  const [search, setSearch] = useState<string>('');
-  const [agentFilter, setAgentFilter] = useState<string>('todos');
+interface GradeGroup {
+  grade: number;
+  sections: SectionGroup[];
+}
 
-  const filtered = useMemo(() => {
-    return MOCK_FEED.filter((it) => {
-      if (agentFilter !== 'todos' && it.agent.toLowerCase() !== agentFilter.toLowerCase()) return false;
-      if (search.trim() && !it.prompt.toLowerCase().includes(search.toLowerCase()) && !it.student.toLowerCase().includes(search.toLowerCase())) return false;
-      if (tab === 'searches' && it.agent !== 'Búsqueda Rápida') return false;
-      return true;
+function buildGradeHierarchy(classes: ClassRow[], rows: MonitorRow[]): GradeGroup[] {
+  const sectionMap: Record<string, SectionGroup> = {};
+
+  for (const cls of classes) {
+    const key = `${cls.grade}-${cls.group_name}`;
+    if (!sectionMap[key]) {
+      sectionMap[key] = { group_name: cls.group_name, sectionKey: key, students: [] };
+    }
+  }
+
+  for (const row of rows) {
+    const key = `${row.grade}-${row.group_name ?? ''}`;
+    if (!sectionMap[key]) {
+      sectionMap[key] = { group_name: row.group_name ?? '', sectionKey: key, students: [] };
+    }
+    const section = sectionMap[key];
+    const studentKey = `${row.nombre}-${row.apellido}`;
+    let s = section.students.find((x) => x.key === studentKey);
+    if (!s) {
+      s = { key: studentKey, nombre: row.nombre, apellido: row.apellido, prompts: [] };
+      section.students.push(s);
+    }
+    s.prompts.push(row);
+  }
+
+  return ALL_GRADES.map((grade) => ({
+    grade,
+    sections: Object.values(sectionMap)
+      .filter((s) => s.sectionKey.startsWith(`${grade}-`))
+      .sort((a, b) => a.group_name.localeCompare(b.group_name)),
+  }));
+}
+
+export default function Monitor() {
+  const [rows, setRows] = useState<MonitorRow[]>([]);
+  const [classes, setClasses] = useState<ClassRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [agentFilter, setAgentFilter] = useState<string | null>(null);
+  const [expandedGrades, setExpandedGrades] = useState<Set<number>>(new Set([7]));
+  const [expandedStudents, setExpandedStudents] = useState<Set<string>>(new Set());
+
+  const toggleGrade = (grade: number) => {
+    setExpandedGrades((prev) => {
+      const next = new Set(prev);
+      if (next.has(grade)) next.delete(grade); else next.add(grade);
+      return next;
     });
-  }, [search, agentFilter, tab]);
+  };
+
+  const load = async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true); else setLoading(true);
+    try {
+      const [monitorRows, cls] = await Promise.all([
+        teacher.monitor({ agent: agentFilter ?? undefined, limit: 100 }),
+        teacher.classes(),
+      ]);
+      setRows(monitorRows);
+      setClasses(cls);
+    } catch {}
+    setLoading(false);
+    setRefreshing(false);
+  };
+
+  useEffect(() => { load(); }, [agentFilter]);
+
+  const toggleStudent = (key: string) => {
+    setExpandedStudents((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      return next;
+    });
+  };
+
+  const gradeGroups = buildGradeHierarchy(classes, rows);
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.bg }}>
-      <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
-        <Text style={typography.screenTitle}>Monitor</Text>
-        <Text style={typography.caption}>Lo que tus alumnos preguntan en tiempo real</Text>
-      </View>
-
-      <View style={{ flexDirection: 'row', paddingHorizontal: 16, marginTop: 14, gap: 8 }}>
-        <TabBtn label="En vivo" active={tab === 'live'} onPress={() => setTab('live')} count={MOCK_FEED.length} />
-        <TabBtn label="Búsquedas" active={tab === 'searches'} onPress={() => setTab('searches')} count={MOCK_FEED.filter((m) => m.agent === 'Búsqueda Rápida').length} />
-        <TabBtn label="Evalúa" active={tab === 'evalua'} onPress={() => setTab('evalua')} count={3} />
-      </View>
-
-      {tab !== 'evalua' ? (
-        <>
-          <View style={{ paddingHorizontal: 16, marginTop: 14 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, borderRadius: 10, backgroundColor: colors.bgCardElevated, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12 }}>
-              <Ionicons name="search" size={16} color={colors.textMuted} />
-              <TextInput
-                value={search}
-                onChangeText={setSearch}
-                placeholder="Buscar prompt o alumno..."
-                placeholderTextColor={colors.textMuted}
-                style={{ flex: 1, color: colors.textPrimary, fontSize: 14 }}
-                testID="monitor-search"
-              />
-            </View>
-          </View>
-
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 12, gap: 8 }}>
-            <Chip label="Todos" active={agentFilter === 'todos'} onPress={() => setAgentFilter('todos')} />
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: 40 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={colors.accent} />}
+      >
+        <View style={{ padding: 16, paddingBottom: 8 }}>
+          <Text style={[typography.screenTitle, { marginBottom: 12 }]}>Monitor en vivo</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+            <TouchableOpacity
+              onPress={() => setAgentFilter(null)}
+              style={{
+                paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999,
+                backgroundColor: !agentFilter ? colors.accent : colors.bgCard,
+                borderWidth: 1, borderColor: !agentFilter ? colors.accent : colors.border,
+              }}
+            >
+              <Text style={{ color: !agentFilter ? '#000' : colors.textMuted, fontSize: 12, fontWeight: '700' }}>Todos</Text>
+            </TouchableOpacity>
             {AGENTS.map((a) => (
-              <Chip key={a.key} label={a.name} active={agentFilter.toLowerCase() === a.name.toLowerCase()} onPress={() => setAgentFilter(a.name)} />
+              <TouchableOpacity
+                key={a}
+                onPress={() => setAgentFilter(agentFilter === a ? null : a)}
+                style={{
+                  paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999,
+                  backgroundColor: agentFilter === a ? (AGENT_COLORS[a] + '22') : colors.bgCard,
+                  borderWidth: 1, borderColor: agentFilter === a ? AGENT_COLORS[a] : colors.border,
+                }}
+              >
+                <Text style={{ color: agentFilter === a ? AGENT_COLORS[a] : colors.textMuted, fontSize: 12, fontWeight: '700' }}>{a}</Text>
+              </TouchableOpacity>
             ))}
-            <Chip label="Búsqueda Rápida" active={agentFilter === 'Búsqueda Rápida'} onPress={() => setAgentFilter('Búsqueda Rápida')} />
           </ScrollView>
+        </View>
 
-          <View style={{ paddingHorizontal: 16, paddingBottom: 6, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.success }} />
-            <Text style={[typography.captionBold, { color: colors.success }]}>EN VIVO</Text>
-            <Text style={typography.caption}>· {filtered.length} eventos · 23 alumnos activos</Text>
+        {loading ? (
+          <ActivityIndicator style={{ marginTop: 40 }} color={colors.accent} />
+        ) : (
+          <View style={{ paddingHorizontal: 16, gap: 16 }}>
+            {gradeGroups.map((gradeGroup) => {
+              const totalActive = gradeGroup.sections.reduce((sum, s) => sum + s.students.length, 0);
+              const hasClasses = gradeGroup.sections.length > 0;
+              const isExpanded = expandedGrades.has(gradeGroup.grade);
+
+              return (
+                <View key={gradeGroup.grade} style={{ backgroundColor: colors.bgCard, borderRadius: 16, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' }}>
+                  {/* Grade header — tappable */}
+                  <TouchableOpacity
+                    onPress={() => toggleGrade(gradeGroup.grade)}
+                    style={{
+                      flexDirection: 'row', alignItems: 'center', gap: 10,
+                      padding: 14,
+                      borderBottomWidth: isExpanded && hasClasses ? 1 : 0,
+                      borderBottomColor: colors.border,
+                      backgroundColor: isExpanded ? colors.accentBg : colors.bgCardElevated,
+                    }}
+                  >
+                    <View style={{
+                      width: 36, height: 36, borderRadius: 18,
+                      backgroundColor: isExpanded ? colors.accent + '33' : colors.bgCard,
+                      alignItems: 'center', justifyContent: 'center',
+                      borderWidth: 1.5, borderColor: isExpanded ? colors.accent : colors.border,
+                    }}>
+                      <Text style={{ color: isExpanded ? colors.accent : colors.textMuted, fontWeight: '900', fontSize: 13 }}>{gradeGroup.grade}°</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[typography.bodyBold, { fontSize: 16 }]}>Grado {gradeGroup.grade}°</Text>
+                      <Text style={[typography.caption, { fontSize: 11, marginTop: 1 }]}>
+                        {!hasClasses
+                          ? 'Sin clases asignadas'
+                          : totalActive === 0
+                            ? `${gradeGroup.sections.length} ${gradeGroup.sections.length === 1 ? 'sección' : 'secciones'} · Sin actividad`
+                            : `${totalActive} ${totalActive === 1 ? 'alumno activo' : 'alumnos activos'}`}
+                      </Text>
+                    </View>
+                    {!hasClasses ? (
+                      <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: colors.border }}>
+                        <Text style={{ color: colors.textMuted, fontSize: 10, fontWeight: '700' }}>PRÓXIMAMENTE</Text>
+                      </View>
+                    ) : (
+                      <Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
+                    )}
+                  </TouchableOpacity>
+
+                  {/* Sections — only visible when grade is expanded */}
+                  {isExpanded && hasClasses && gradeGroup.sections.map((section, si) => (
+                    <View key={section.sectionKey} style={{ borderBottomWidth: si < gradeGroup.sections.length - 1 ? 1 : 0, borderBottomColor: colors.border }}>
+                      {/* Section sub-header */}
+                      <View style={{
+                        flexDirection: 'row', alignItems: 'center', gap: 8,
+                        paddingHorizontal: 14, paddingVertical: 8,
+                        backgroundColor: colors.bg + 'AA',
+                      }}>
+                        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent }} />
+                        <Text style={[typography.captionBold, { fontSize: 12, color: colors.accent }]}>
+                          {section.group_name ? `Grupo ${section.group_name}` : 'Sección'}
+                        </Text>
+                        <Text style={[typography.caption, { fontSize: 11 }]}>
+                          · {section.students.length} {section.students.length === 1 ? 'alumno activo' : 'alumnos activos'}
+                        </Text>
+                      </View>
+
+                      {/* Students */}
+                      {section.students.length === 0 ? (
+                        <View style={{ padding: 14, paddingTop: 8, alignItems: 'center' }}>
+                          <Text style={[typography.caption, { fontSize: 12 }]}>
+                            Sin actividad{agentFilter ? ` con "${agentFilter}"` : ' reciente'}
+                          </Text>
+                        </View>
+                      ) : (
+                        <View style={{ padding: 10, gap: 6 }}>
+                          {section.students.map((student) => {
+                            const isExpanded = expandedStudents.has(student.key);
+                            const lastPrompt = student.prompts[0];
+                            const initials = `${student.nombre[0] ?? ''}${student.apellido[0] ?? ''}`.toUpperCase();
+                            return (
+                              <View key={student.key} style={{ backgroundColor: colors.bgCardElevated, borderRadius: 10, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' }}>
+                                <TouchableOpacity
+                                  onPress={() => toggleStudent(student.key)}
+                                  style={{ flexDirection: 'row', alignItems: 'center', padding: 10, gap: 10 }}
+                                >
+                                  <View style={{
+                                    width: 32, height: 32, borderRadius: 16,
+                                    backgroundColor: colors.accentBg,
+                                    alignItems: 'center', justifyContent: 'center',
+                                    borderWidth: 1, borderColor: colors.accent,
+                                  }}>
+                                    <Text style={{ color: colors.accent, fontWeight: '800', fontSize: 10 }}>{initials}</Text>
+                                  </View>
+                                  <View style={{ flex: 1 }}>
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                      <Text style={[typography.bodyBold, { fontSize: 13 }]}>{student.nombre} {student.apellido}</Text>
+                                      <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.accent + '22' }}>
+                                        <Text style={{ fontSize: 10, color: colors.accent, fontWeight: '700' }}>{student.prompts.length}</Text>
+                                      </View>
+                                    </View>
+                                    {lastPrompt ? (
+                                      <Text style={[typography.caption, { fontSize: 11, marginTop: 1 }]} numberOfLines={1}>
+                                        {lastPrompt.prompt}
+                                      </Text>
+                                    ) : null}
+                                  </View>
+                                  <View style={{ alignItems: 'flex-end', gap: 3 }}>
+                                    {lastPrompt ? <Text style={[typography.caption, { fontSize: 10 }]}>{timeAgo(lastPrompt.created_at)}</Text> : null}
+                                    <Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={13} color={colors.textMuted} />
+                                  </View>
+                                </TouchableOpacity>
+                                {isExpanded && (
+                                  <View style={{ borderTopWidth: 1, borderTopColor: colors.border }}>
+                                    {student.prompts.map((p, i) => (
+                                      <View key={p.id ?? i} style={{ padding: 10, borderBottomWidth: i < student.prompts.length - 1 ? 1 : 0, borderBottomColor: colors.border }}>
+                                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 }}>
+                                          <View style={{ flexDirection: 'row', gap: 5 }}>
+                                            <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: (AGENT_COLORS[p.agent] ?? colors.accent) + '22' }}>
+                                              <Text style={{ fontSize: 10, fontWeight: '700', color: AGENT_COLORS[p.agent] ?? colors.accent }}>{p.agent}</Text>
+                                            </View>
+                                            {p.subject ? (
+                                              <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.border }}>
+                                                <Text style={{ fontSize: 10, color: colors.textMuted }} numberOfLines={1}>{p.subject}</Text>
+                                              </View>
+                                            ) : null}
+                                          </View>
+                                          <Text style={[typography.caption, { fontSize: 10 }]}>{timeAgo(p.created_at)}</Text>
+                                        </View>
+                                        <Text style={[typography.caption, { fontSize: 12, lineHeight: 17 }]} numberOfLines={3}>{p.prompt}</Text>
+                                      </View>
+                                    ))}
+                                  </View>
+                                )}
+                              </View>
+                            );
+                          })}
+                        </View>
+                      )}
+                    </View>
+                  ))}
+                </View>
+              );
+            })}
           </View>
-
-          <FlatList
-            data={filtered}
-            keyExtractor={(it) => it.id}
-            contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32, gap: 10 }}
-            renderItem={({ item }) => (
-              <FeedRow
-                item={item}
-                onView={() => router.push(`/(teacher)/clases/sesion/${item.id}` as never)}
-              />
-            )}
-            ListEmptyComponent={
-              <View style={{ paddingVertical: 40, alignItems: 'center' }}>
-                <Ionicons name="search-outline" size={32} color={colors.textMuted} />
-                <Text style={[typography.body, { marginTop: 8 }]}>Sin resultados</Text>
-              </View>
-            }
-          />
-        </>
-      ) : (
-        <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
-          <SectionHeader title="Resultados de Evalúa por unidad" />
-          {[
-            { unit: 'Ecuaciones lineales', subject: 'Matemáticas · 2°B', avg: 72, students: 28, low: 6, high: 14 },
-            { unit: 'La célula', subject: 'Biología · 1°A', avg: 84, students: 30, low: 2, high: 22 },
-            { unit: 'Revolución Mexicana', subject: 'Historia · 1°B', avg: 65, students: 26, low: 9, high: 8 },
-          ].map((q) => (
-            <View key={q.unit} style={{ padding: 14, borderRadius: 12, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={typography.bodyBold}>{q.unit}</Text>
-                  <Text style={typography.caption}>{q.subject}</Text>
-                </View>
-                <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={{ fontSize: 22, fontWeight: '800', color: q.avg >= 75 ? colors.success : q.avg >= 60 ? colors.warning : colors.danger }}>{q.avg}%</Text>
-                  <Text style={typography.caption}>promedio</Text>
-                </View>
-              </View>
-              <View style={{ flexDirection: 'row', marginTop: 12, height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: colors.border }}>
-                <View style={{ flex: q.high, backgroundColor: colors.success }} />
-                <View style={{ flex: q.students - q.high - q.low, backgroundColor: colors.warning }} />
-                <View style={{ flex: q.low, backgroundColor: colors.danger }} />
-              </View>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
-                <Text style={[typography.caption, { color: colors.success }]}>✓ {q.high} entendió</Text>
-                <Text style={[typography.caption, { color: colors.warning }]}>~ {q.students - q.high - q.low} regular</Text>
-                <Text style={[typography.caption, { color: colors.danger }]}>✗ {q.low} necesita ayuda</Text>
-              </View>
-            </View>
-          ))}
-        </ScrollView>
-      )}
+        )}
+      </ScrollView>
     </SafeAreaView>
-  );
-}
-
-function TabBtn({ label, active, onPress, count }: { label: string; active: boolean; onPress: () => void; count?: number }) {
-  return (
-    <TouchableOpacity
-      onPress={onPress}
-      style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: active ? colors.accent : colors.bgCardElevated, borderWidth: 1, borderColor: active ? colors.accent : colors.border, flexDirection: 'row', alignItems: 'center', gap: 6 }}
-    >
-      <Text style={{ fontSize: 13, fontWeight: '700', color: active ? colors.textInverse : colors.textPrimary }}>{label}</Text>
-      {typeof count === 'number' ? (
-        <View style={{ paddingHorizontal: 6, height: 18, borderRadius: 9, backgroundColor: active ? colors.textInverse + '33' : colors.border, justifyContent: 'center' }}>
-          <Text style={{ fontSize: 11, fontWeight: '700', color: active ? colors.textInverse : colors.textSecondary }}>{count}</Text>
-        </View>
-      ) : null}
-    </TouchableOpacity>
-  );
-}
-
-function FeedRow({ item, onView }: { item: LiveItem; onView: () => void }) {
-  const statusColor = item.status === 'completed' ? colors.success : item.status === 'abandoned' ? colors.warning : colors.danger;
-  return (
-    <Pressable onPress={onView} style={{ padding: 14, borderRadius: 12, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border, borderLeftWidth: 3, borderLeftColor: statusColor }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Text style={typography.bodyBold}>{item.student}</Text>
-        <Text style={typography.caption}>hace {item.minutesAgo} min</Text>
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
-        <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: item.agentColor + '22', borderWidth: 1, borderColor: item.agentColor + '55' }}>
-          <Text style={{ fontSize: 11, fontWeight: '700', color: item.agentColor }}>{item.agent}</Text>
-        </View>
-        <Text style={typography.caption}>{item.subject} · {item.unit}</Text>
-        {item.flagged ? <Ionicons name="flag" size={12} color={colors.danger} /> : null}
-      </View>
-      <Text style={[typography.body, { marginTop: 8 }]} numberOfLines={2}>"{item.prompt}"</Text>
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-        <TouchableOpacity onPress={onView} style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, backgroundColor: colors.accentBg, borderWidth: 1, borderColor: colors.accent + '55' }}>
-          <Text style={{ fontSize: 12, fontWeight: '700', color: colors.accent }}>Ver respuesta</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, backgroundColor: colors.bgCardElevated, borderWidth: 1, borderColor: colors.border }}>
-          <Text style={{ fontSize: 12, fontWeight: '700', color: colors.textSecondary }}>Marcar</Text>
-        </TouchableOpacity>
-      </View>
-    </Pressable>
   );
 }

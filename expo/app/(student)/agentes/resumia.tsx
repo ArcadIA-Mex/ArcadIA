@@ -1,136 +1,89 @@
 import React, { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { ActivityIndicator, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { TopBar } from '@/components/TopBar';
-import { Chip, CitationBadge, DisclaimerBar, ErrorCard, LoadingCard, PrimaryButton, SecondaryButton, SectionHeader } from '@/components/ui';
-import { colors, typography } from '@/constants/theme';
+import { DisclaimerBar, ErrorCard, PrimaryButton } from '@/components/ui';
+import { MarkdownText } from '@/components/MarkdownText';
+import { colors, input, typography } from '@/constants/theme';
+import { student } from '@/lib/api';
 
-const PRESETS = ['Resumir bloque', 'Ideas clave', 'Antes del examen'];
-const SUBJECTS = ['Biología', 'Historia', 'Matemáticas', 'Español', 'Química'];
-const UNITS = ['Unidad 1', 'Unidad 2', 'Unidad 3'];
+const TIPOS = [
+  { key: 'resumen',      label: 'Resumen general' },
+  { key: 'ideas_clave',  label: 'Ideas clave' },
+  { key: 'antes_examen', label: 'Antes del examen' },
+] as const;
 
-const RESULT_BULLETS: Record<string, string[]> = {
-  'Resumir bloque': [
-    'Los seres vivos comparten estructura celular y funciones básicas.',
-    'La célula es la unidad fundamental de la vida y la herencia.',
-    'La fotosíntesis convierte energía luminosa en química.',
-    'La respiración celular libera energía útil para el organismo.',
-    'La biodiversidad sostiene los ecosistemas del planeta.',
-  ],
-  'Ideas clave': [
-    'Célula procariota vs. eucariota: núcleo definido.',
-    'ADN almacena información hereditaria en forma de genes.',
-    'Mitosis mantiene el número cromosómico.',
-    'Meiosis produce variabilidad genética.',
-    'Ecosistema: comunidad más su medio físico.',
-  ],
-  'Antes del examen': [
-    'Repasa definición y partes de la célula.',
-    'Compara respiración y fotosíntesis en tabla.',
-    'Memoriza las 3 leyes de Mendel con ejemplos.',
-    'Distingue adaptación y evolución.',
-    'Practica 10 preguntas tipo opción múltiple.',
-  ],
-};
+type TipoKey = typeof TIPOS[number]['key'];
 
-export default function ResumIA() {
-  const [preset, setPreset] = useState<string | null>(null);
-  const [subject, setSubject] = useState<string>('Biología');
-  const [unit, setUnit] = useState<string>('Unidad 2');
-  const [loading, setLoading] = useState<boolean>(false);
-  const [result, setResult] = useState<string[] | null>(null);
-  const [error, setError] = useState<string>('');
+export default function Resumia() {
+  const [tipo, setTipo] = useState<TipoKey>('resumen');
+  const [prompt, setPrompt] = useState('');
+  const [result, setResult] = useState('');
+  const [fuentes, setFuentes] = useState<Array<{ libro: string; materia: string; pagina: number | null }>>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  const run = () => {
-    if (!preset) return;
-    setError('');
-    setLoading(true);
-    setResult(null);
-    setTimeout(() => {
+  const run = async () => {
+    if (!prompt.trim() || loading) return;
+    setError(''); setResult(''); setLoading(true);
+    try {
+      const res = await student.agent('resumia', prompt.trim(), { tipo });
+      setResult(res.respuesta);
+      setFuentes(res.fuentes ?? []);
+    } catch (e: any) {
+      setError(e.message ?? 'Error al generar el resumen.');
+    } finally {
       setLoading(false);
-      setResult(RESULT_BULLETS[preset] ?? RESULT_BULLETS['Resumir bloque']);
-    }, 900);
+    }
   };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar title="ArcadIA" showBack />
+      <TopBar title="ResumIA" subtitle="Resúmenes del libro" showBack />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-        <View
-          style={{
-            backgroundColor: colors.bgCard,
-            borderRadius: 12,
-            padding: 12,
-            borderWidth: 1,
-            borderColor: colors.border,
-            marginBottom: 16,
-            gap: 6,
-          }}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Ionicons name="shield-checkmark" size={14} color={colors.accent} />
-            <Text style={typography.citation}>Alineado a SEP · Sin subir archivos</Text>
-          </View>
-          <Text style={typography.caption}>La IA no entrega tareas; te guía paso a paso.</Text>
-        </View>
+        {error ? <View style={{ marginBottom: 12 }}><ErrorCard message={error} /></View> : null}
 
-        <Text style={typography.agentName}>Resume — Resúmenes claros con citas</Text>
-        <Text style={[typography.body, { marginTop: 6, marginBottom: 16 }]}>
-          Obtén 3–5 viñetas (≤12 palabras) alineadas a SEP/UNAM.
-        </Text>
-
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
-          {PRESETS.map((p) => (
-            <Chip key={p} label={p} active={preset === p} onPress={() => setPreset(p)} />
+        <Text style={[typography.captionBold, { marginBottom: 8 }]}>Tipo de resumen</Text>
+        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 16 }}>
+          {TIPOS.map(t => (
+            <TouchableOpacity key={t.key} onPress={() => setTipo(t.key)} style={{
+              flex: 1, padding: 10, borderRadius: 10, alignItems: 'center',
+              backgroundColor: tipo === t.key ? colors.accent + '22' : colors.bgCard,
+              borderWidth: 1, borderColor: tipo === t.key ? colors.accent : colors.border,
+            }}>
+              <Text style={{ color: tipo === t.key ? colors.accent : colors.textMuted, fontWeight: '700', fontSize: 12, textAlign: 'center' }}>
+                {t.label}
+              </Text>
+            </TouchableOpacity>
           ))}
-        </ScrollView>
-
-        <Text style={[typography.caption, { marginTop: 14, fontStyle: 'italic' }]}>
-          Siempre con citas {'{fuente, bloque, unidad, página}'}.
-        </Text>
-
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 16, flexWrap: 'wrap' }}>
-          {SUBJECTS.map((s) => <Chip key={s} label={s} active={subject === s} onPress={() => setSubject(s)} />)}
-        </View>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-          {UNITS.map((u) => <Chip key={u} label={u} active={unit === u} onPress={() => setUnit(u)} />)}
         </View>
 
-        <View style={{ height: 20 }} />
-        <PrimaryButton label="Generar resumen" disabled={!preset} onPress={run} icon="sparkles" />
+        <Text style={[typography.captionBold, { marginBottom: 6 }]}>¿Qué quieres resumir?</Text>
+        <TextInput
+          value={prompt} onChangeText={setPrompt}
+          placeholder="Ej. La unidad de fracciones, El renacimiento, Lenguaje..."
+          placeholderTextColor={colors.textMuted}
+          style={[input, { minHeight: 80, textAlignVertical: 'top' }]}
+          multiline maxLength={400}
+        />
 
-        <View style={{ height: 20 }} />
-        {loading ? <LoadingCard /> : null}
-        {error ? <ErrorCard message={error} onRetry={run} /> : null}
+        <View style={{ marginTop: 16 }}>
+          <PrimaryButton label={loading ? 'Generando...' : 'Generar resumen'} onPress={run} disabled={loading || !prompt.trim()} />
+        </View>
 
-        {result ? (
-          <View
-            style={{
-              backgroundColor: colors.bgCardElevated,
-              borderRadius: 14,
-              padding: 18,
-              borderWidth: 1,
-              borderColor: colors.border,
-            }}
-          >
-            <SectionHeader title="Resumen" />
-            {result.map((b, i) => (
-              <View key={i} style={{ flexDirection: 'row', gap: 12, marginBottom: 10 }}>
-                <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent, marginTop: 9 }} />
-                <Text style={[typography.bodyWhite, { flex: 1 }]}>{b}</Text>
+        {loading
+          ? <View style={{ alignItems: 'center', marginTop: 32 }}><ActivityIndicator size="large" color={colors.accent} /></View>
+          : result
+            ? (
+              <View style={{ marginTop: 20, backgroundColor: colors.bgCard, borderRadius: 12, padding: 16, borderWidth: 1, borderColor: colors.border }}>
+                <MarkdownText content={result} fontSize={14} />
+                {fuentes.length > 0 && (
+                  <View style={{ marginTop: 12, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10 }}>
+                    <Text style={[typography.caption, { fontSize: 11 }]}>Fuente: {fuentes[0].libro}</Text>
+                  </View>
+                )}
               </View>
-            ))}
-            <View style={{ height: 8 }} />
-            <CitationBadge bloque={1} unidad={2} pagina={42} />
-            <Text style={[typography.caption, { marginTop: 6 }]}>Solo recursos aprobados SEP/UNAM.</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
-              <SecondaryButton label="Guardar" icon="bookmark-outline" style={{ flex: 1, height: 44 }} />
-              <SecondaryButton label="Compartir" icon="share-outline" style={{ flex: 1, height: 44 }} />
-            </View>
-            <View style={{ height: 8 }} />
-            <PrimaryButton label="Añadir al plan" icon="calendar-outline" style={{ height: 44 }} />
-          </View>
-        ) : null}
+            )
+            : null}
       </ScrollView>
       <DisclaimerBar />
     </View>

@@ -1,37 +1,28 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React from 'react';
 import { FlatList, Text, TouchableOpacity, View } from 'react-native';
 import { TopBar } from '@/components/TopBar';
 import { SUBJECTS_BY_LEVEL } from '@/constants/catalog';
 import { colors, typography } from '@/constants/theme';
+import { useAuth } from '@/providers/AuthProvider';
 import type { Level } from '@/providers/AuthProvider';
+
+const GRADE_TO_LEVEL: Record<number, Level> = {
+  6: 'Primaria',
+  7: 'Secundaria',
+  8: 'Prepa',
+};
 
 export default function Explorar() {
   const router = useRouter();
-  const [level, setLevel] = useState<Level>('Secundaria');
+  const { user } = useAuth();
+  const level: Level = GRADE_TO_LEVEL[user?.grade ?? 7] ?? 'Secundaria';
   const subjects = SUBJECTS_BY_LEVEL[level];
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <TopBar title="Catálogo SEP" />
-      <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border }}>
-        {(['Primaria', 'Secundaria', 'Prepa'] as Level[]).map((l) => (
-          <TouchableOpacity
-            key={l}
-            onPress={() => setLevel(l)}
-            style={{ flex: 1, paddingVertical: 16, alignItems: 'center', position: 'relative' }}
-          >
-            <Text style={{ color: level === l ? colors.textPrimary : colors.textMuted, fontWeight: level === l ? '800' : '500', fontSize: 14 }}>
-              {l}
-            </Text>
-            {level === l ? (
-              <View style={{ position: 'absolute', bottom: 0, height: 2.5, width: 48, backgroundColor: colors.accent, borderRadius: 2 }} />
-            ) : null}
-          </TouchableOpacity>
-        ))}
-      </View>
-
       <FlatList
         data={subjects}
         numColumns={2}

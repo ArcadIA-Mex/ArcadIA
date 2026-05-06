@@ -1,129 +1,135 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { TopBar } from '@/components/TopBar';
-import { CitationBadge, DisclaimerBar } from '@/components/ui';
-import { colors, typography } from '@/constants/theme';
+import { DisclaimerBar, ErrorCard } from '@/components/ui';
+import { MarkdownText } from '@/components/MarkdownText';
+import { colors, input, typography } from '@/constants/theme';
+import { useAuth } from '@/providers/AuthProvider';
+import { student } from '@/lib/api';
 
-const PRESETS = [
-  '¿Qué es la fotosíntesis?',
-  '¿Cómo funciona la célula?',
-  'Explica la evolución',
-  '¿Qué son los ecosistemas?',
-  'Resume el tema anterior',
-  'Dame un ejemplo',
-];
+const PRESETS_BY_GRADE: Record<number, string[]> = {
+  6: [
+    '¿Cómo funciona la célula y para qué sirven sus partes?',
+    '¿Por qué ocurren los sismos en México?',
+    '¿Para qué sirven los porcentajes en la vida diaria?',
+    '¿Quiénes fueron los pueblos originarios de México?',
+  ],
+  7: [
+    '¿Por qué estalló la Revolución Mexicana?',
+    '¿Qué es la velocidad y cómo se calcula?',
+    '¿Cómo resuelvo un sistema de dos ecuaciones?',
+    '¿Qué son los derechos humanos y quién los protege?',
+  ],
+  8: [
+    '¿Cómo funciona la tabla periódica de los elementos?',
+    '¿Cómo se usa el teorema de Pitágoras para resolver problemas?',
+    '¿Por qué ocurrió la Primera Guerra Mundial?',
+    '¿Qué sucede durante una reacción química?',
+  ],
+};
 
 interface Msg {
   role: 'user' | 'agent';
   text: string;
-  citation?: { b: number; u: number; p: number };
+  fuentes?: Array<{ libro: string; materia: string; pagina: number | null }>;
 }
 
-const ANSWERS: Record<string, string> = {
-  '¿Qué es la fotosíntesis?': 'La fotosíntesis es el proceso mediante el cual las plantas convierten luz solar, agua y CO₂ en glucosa y oxígeno. Ocurre en los cloroplastos, gracias a la clorofila.',
-  '¿Cómo funciona la célula?': 'La célula mantiene su vida mediante membrana, citoplasma y núcleo. Coordina intercambios de materia y energía, y contiene información genética en el ADN.',
-  'Explica la evolución': 'La evolución describe el cambio de las especies a lo largo del tiempo. Darwin propuso la selección natural como mecanismo principal.',
-  '¿Qué son los ecosistemas?': 'Un ecosistema es la comunidad de organismos que interactúan entre sí y con su entorno físico, intercambiando materia y energía.',
-  'Resume el tema anterior': 'La célula es la unidad de la vida; se clasifica en procariota y eucariota; cumple funciones de nutrición, relación y reproducción.',
-  'Dame un ejemplo': 'Ejemplo: en un bosque templado, los árboles (productores), los venados (consumidores) y los hongos (descomponedores) forman un ecosistema.',
-};
-
 export default function Explica() {
+  const { user } = useAuth();
+  const gradeNum = user?.grade ?? 7;
+  const presets = PRESETS_BY_GRADE[gradeNum] ?? PRESETS_BY_GRADE[7];
   const [messages, setMessages] = useState<Msg[]>([
-    { role: 'agent', text: '¡Hola! Elige una pregunta predefinida para comenzar. Todas mis respuestas se basan en recursos SEP verificados.', citation: { b: 1, u: 2, p: 1 } },
+    { role: 'agent', text: `¡Hola! Soy Explica. Escribe el tema o concepto que quieres entender (por ejemplo: "fotosíntesis", "Revolución Mexicana", "ecuaciones"). Mis respuestas se basan en tus libros de texto de ${gradeNum}° grado.` },
   ]);
+  const [prompt, setPrompt] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const scrollRef = useRef<ScrollView>(null);
 
-  const send = (p: string) => {
-    const answer = ANSWERS[p] ?? 'Consulta disponible solo en el currículo SEP.';
-    setMessages((prev) => [
-      ...prev,
-      { role: 'user', text: p },
-      { role: 'agent', text: answer, citation: { b: 1, u: 2, p: 34 } },
-    ]);
+  const send = async (text: string) => {
+    if (!text.trim() || loading) return;
+    const userMsg: Msg = { role: 'user', text: text.trim() };
+    setMessages(prev => [...prev, userMsg]);
+    setPrompt('');
+    setError('');
+    setLoading(true);
+    try {
+      const res = await student.agent('explica', text.trim());
+      setMessages(prev => [...prev, { role: 'agent', text: res.respuesta, fuentes: res.fuentes }]);
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+    } catch (e: any) {
+      setError(e.message ?? 'Error al procesar tu pregunta.');
+      setMessages(prev => prev.slice(0, -1));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar title="Explica" showBack rightIcon="information-circle-outline" />
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
-        <View
-          style={{
-            backgroundColor: colors.bgCard,
-            borderRadius: 12,
-            padding: 14,
-            borderWidth: 1,
-            borderColor: colors.border,
-            marginBottom: 14,
-          }}
-        >
-          <Text style={[typography.captionBold, { marginBottom: 4 }]}>Materia activa</Text>
-          <Text style={typography.bodyBold}>Biología · Unidad 2 — La célula</Text>
-          <TouchableOpacity style={{ marginTop: 8 }}>
-            <Text style={typography.link}>Cambiar recurso</Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={{ gap: 10 }}>
-          {messages.map((m, i) => (
-            <View
-              key={i}
-              style={{
+      <TopBar title="Explica" subtitle={`Grado ${user?.grade ?? 7}°`} showBack />
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView ref={scrollRef} contentContainerStyle={{ padding: 16, paddingBottom: 12 }}>
+          {error ? <ErrorCard message={error} /> : null}
+          <View style={{ gap: 10 }}>
+            {messages.map((m, i) => (
+              <View key={i} style={{
                 alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start',
                 backgroundColor: m.role === 'user' ? colors.bgCardElevated : colors.bgCard,
-                maxWidth: '85%',
-                padding: 12,
-                borderRadius: 14,
+                maxWidth: '88%', padding: 12, borderRadius: 14,
                 borderTopRightRadius: m.role === 'user' ? 4 : 14,
                 borderTopLeftRadius: m.role === 'agent' ? 4 : 14,
-                borderWidth: 1,
-                borderColor: colors.border,
-              }}
-            >
-              <Text style={[typography.bodyWhite, { fontSize: 14 }]}>{m.text}</Text>
-              {m.role === 'agent' && m.citation ? (
-                <View style={{ marginTop: 6 }}>
-                  <CitationBadge bloque={m.citation.b} unidad={m.citation.u} pagina={m.citation.p} />
-                </View>
-              ) : null}
-            </View>
-          ))}
-        </View>
-      </ScrollView>
+                borderWidth: 1, borderColor: colors.border,
+              }}>
+                {m.role === 'agent'
+                  ? <MarkdownText content={m.text} fontSize={14} />
+                  : <Text style={[typography.bodyWhite, { fontSize: 14, lineHeight: 20 }]}>{m.text}</Text>
+                }
+                {m.fuentes?.length ? (
+                  <Text style={[typography.caption, { marginTop: 6, fontSize: 10 }]}>
+                    Fuente: {m.fuentes[0].libro}
+                  </Text>
+                ) : null}
+              </View>
+            ))}
+            {loading ? (
+              <View style={{ alignSelf: 'flex-start', padding: 12, backgroundColor: colors.bgCard, borderRadius: 14, borderWidth: 1, borderColor: colors.border }}>
+                <ActivityIndicator size="small" color={colors.accent} />
+              </View>
+            ) : null}
+          </View>
+        </ScrollView>
 
-      <View
-        style={{
-          padding: 12,
-          borderTopWidth: 1,
-          borderTopColor: colors.border,
-          backgroundColor: colors.bg,
-          gap: 8,
-        }}
-      >
-        <Text style={[typography.captionBold, { marginBottom: 4 }]}>Preguntas sugeridas</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {PRESETS.map((p) => (
-            <TouchableOpacity
-              key={p}
-              onPress={() => send(p)}
-              style={{
-                backgroundColor: colors.bgCardElevated,
-                borderWidth: 1,
-                borderColor: colors.border,
-                borderRadius: 999,
-                paddingHorizontal: 12,
-                paddingVertical: 8,
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 6,
-              }}
-            >
-              <Ionicons name="sparkles" size={12} color={colors.accent} />
-              <Text style={{ color: colors.textPrimary, fontSize: 12, fontWeight: '600' }}>{p}</Text>
+        <View style={{ padding: 12, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.bg, gap: 8 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 4 }}>
+            {presets.map(p => (
+              <TouchableOpacity key={p} onPress={() => send(p)} style={{
+                backgroundColor: colors.bgCardElevated, borderWidth: 1, borderColor: colors.border,
+                borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6,
+                flexDirection: 'row', alignItems: 'center', gap: 4,
+              }}>
+                <Ionicons name="sparkles" size={10} color={colors.accent} />
+                <Text style={{ color: colors.textPrimary, fontSize: 11, fontWeight: '600' }}>{p}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+            <TextInput
+              value={prompt} onChangeText={setPrompt}
+              placeholder="Escribe tu pregunta..."
+              placeholderTextColor={colors.textMuted}
+              style={[input, { flex: 1, minHeight: 44 }]}
+              multiline maxLength={500}
+              onSubmitEditing={() => send(prompt)}
+            />
+            <TouchableOpacity onPress={() => send(prompt)} disabled={!prompt.trim() || loading}
+              style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', opacity: (!prompt.trim() || loading) ? 0.4 : 1 }}>
+              <Ionicons name="send" size={20} color="#000" />
             </TouchableOpacity>
-          ))}
+          </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
       <DisclaimerBar />
     </View>
   );

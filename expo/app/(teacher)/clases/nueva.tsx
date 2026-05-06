@@ -1,35 +1,65 @@
-import React, { useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, ScrollView, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { TopBar } from '@/components/TopBar';
 import { Chip, PrimaryButton } from '@/components/ui';
 import { colors, input, typography } from '@/constants/theme';
+import { teacher } from '@/lib/api';
+
+const SUBJECTS = ['Historia de México', 'Biología', 'Matemáticas', 'Español', 'Física', 'Química', 'Geografía'];
+const GRADES = [6, 7, 8];
 
 export default function NuevaClase() {
   const router = useRouter();
-  const [name, setName] = useState<string>('');
-  const [subject, setSubject] = useState<string>('Historia de México');
-  const [grade, setGrade] = useState<string>('2° B');
+  const [groupName, setGroupName] = useState('');
+  const [subject, setSubject] = useState(SUBJECTS[0]);
+  const [grade, setGrade] = useState(7);
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    const g = groupName.trim();
+    if (!g) { Alert.alert('Falta el nombre del grupo', 'Escribe el nombre del grupo, por ejemplo: A, B, Matutino.'); return; }
+    setSaving(true);
+    try {
+      await teacher.createClass({ grade, group_name: g, subject });
+      router.back();
+    } catch (e: any) {
+      Alert.alert('Error', e.message ?? 'No se pudo crear la clase.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar title="Nueva clase" showBack rightLabel="Guardar" rightAction={() => router.back()} />
+      <TopBar title="Nueva clase" showBack rightLabel={saving ? '…' : 'Guardar'} rightAction={save} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
         <Text style={[typography.captionBold, { marginBottom: 6 }]}>Nombre del grupo</Text>
-        <TextInput value={name} onChangeText={setName} placeholder="Ej: Grupo B" placeholderTextColor={colors.textMuted} style={input} />
+        <TextInput
+          value={groupName}
+          onChangeText={setGroupName}
+          placeholder="Ej: A, B, Matutino..."
+          placeholderTextColor={colors.textMuted}
+          style={input}
+          maxLength={20}
+        />
+
+        <Text style={[typography.captionBold, { marginTop: 18, marginBottom: 8 }]}>Grado</Text>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {GRADES.map((g) => (
+            <Chip key={g} label={`${g}°`} active={grade === g} onPress={() => setGrade(g)} />
+          ))}
+        </View>
 
         <Text style={[typography.captionBold, { marginTop: 18, marginBottom: 8 }]}>Materia</Text>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          {['Historia de México', 'Biología', 'Matemáticas', 'Español'].map((s) => <Chip key={s} label={s} active={subject === s} onPress={() => setSubject(s)} />)}
-        </View>
-
-        <Text style={[typography.captionBold, { marginTop: 18, marginBottom: 8 }]}>Grado y grupo</Text>
-        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          {['1° A', '1° B', '2° A', '2° B', '3° A', '3° B'].map((g) => <Chip key={g} label={g} active={grade === g} onPress={() => setGrade(g)} />)}
+          {SUBJECTS.map((s) => (
+            <Chip key={s} label={s} active={subject === s} onPress={() => setSubject(s)} />
+          ))}
         </View>
 
         <View style={{ height: 24 }} />
-        <PrimaryButton label="Crear clase" onPress={() => router.back()} />
+        <PrimaryButton label={saving ? 'Guardando…' : 'Crear clase'} onPress={save} />
       </ScrollView>
     </View>
   );

@@ -28,7 +28,7 @@ export default function Analiza() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar title="Analiza" showBack subtitle="Alineado a SEP · Sin subir archivos" />
+      <TopBar title="Analiza" showBack subtitle="Alineado a SEP · Sin subir archivos" onBack={() => router.replace('/(student)/agentes')} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
         <Text style={typography.agentName}>Aprendizajes esperados, causas y relaciones</Text>
         <Text style={[typography.body, { marginTop: 6, marginBottom: 16 }]}>

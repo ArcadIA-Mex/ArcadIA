@@ -6,10 +6,12 @@ import { TopBar } from '@/components/TopBar';
 import { ErrorCard, PrimaryButton } from '@/components/ui';
 import { colors, input, typography } from '@/constants/theme';
 import { useAuth } from '@/providers/AuthProvider';
+import { useLang } from '@/providers/LanguageProvider';
 
 export default function Login() {
   const router = useRouter();
   const { login, loginStatus } = useAuth();
+  const { t } = useLang();
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [showPw, setShowPw] = useState<boolean>(false);
@@ -18,38 +20,34 @@ export default function Login() {
   const handleLogin = async () => {
     setError('');
     if (!email || !password) {
-      setError('Completa todos los campos para continuar.');
+      setError(t('login.emptyError'));
       return;
     }
     try {
       const u = await login({ email: email.trim(), password });
       if (u.role === 'docente') router.replace('/(teacher)/home');
-      else if (u.role === 'director') router.replace('/(admin)/home');
+      else if (u.role === 'admin') router.replace('/(admin)/home');
       else router.replace('/(student)/home');
     } catch (e) {
-      setError('No se pudo iniciar sesión. Verifica tus datos.');
+      setError(t('login.error'));
     }
   };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar title="Iniciar sesión" />
+      <TopBar title={t('login.title')} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 32 }} keyboardShouldPersistTaps="handled">
           <Text style={{ fontSize: 36, fontWeight: '900', color: colors.textPrimary, textAlign: 'center' }}>
             Arcad<Text style={{ color: colors.accent }}>IA</Text>
           </Text>
           <Text style={[typography.body, { textAlign: 'center', marginTop: 6, marginBottom: 28 }]}>
-            IA educativa verificada por la SEP
+            {t('login.subtitle')}
           </Text>
 
-          {error ? (
-            <View style={{ marginBottom: 16 }}>
-              <ErrorCard message={error} />
-            </View>
-          ) : null}
+          {error ? <View style={{ marginBottom: 16 }}><ErrorCard message={error} /></View> : null}
 
-          <Text style={[typography.captionBold, { marginBottom: 6 }]}>Correo electrónico</Text>
+          <Text style={[typography.captionBold, { marginBottom: 6 }]}>{t('login.email')}</Text>
           <TextInput
             value={email}
             onChangeText={setEmail}
@@ -61,7 +59,7 @@ export default function Login() {
             testID="login-email"
           />
 
-          <Text style={[typography.captionBold, { marginBottom: 6, marginTop: 16 }]}>Contraseña</Text>
+          <Text style={[typography.captionBold, { marginBottom: 6, marginTop: 16 }]}>{t('login.password')}</Text>
           <View style={{ position: 'relative' }}>
             <TextInput
               value={password}
@@ -72,23 +70,17 @@ export default function Login() {
               style={[input, { paddingRight: 48 }]}
               testID="login-password"
             />
-            <TouchableOpacity
-              onPress={() => setShowPw((s) => !s)}
-              style={{ position: 'absolute', right: 14, top: 14 }}
-            >
+            <TouchableOpacity onPress={() => setShowPw((s) => !s)} style={{ position: 'absolute', right: 14, top: 14 }}>
               <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={22} color={colors.textMuted} />
             </TouchableOpacity>
           </View>
 
-          <TouchableOpacity
-            onPress={() => router.push('/(auth)/forgot-password')}
-            style={{ alignSelf: 'flex-end', marginTop: 12, marginBottom: 24 }}
-          >
-            <Text style={typography.link}>¿Olvidaste tu contraseña?</Text>
+          <TouchableOpacity onPress={() => router.push('/(auth)/forgot-password')} style={{ alignSelf: 'flex-end', marginTop: 12, marginBottom: 24 }}>
+            <Text style={typography.link}>{t('login.forgot')}</Text>
           </TouchableOpacity>
 
           <PrimaryButton
-            label={loginStatus === 'pending' ? 'Iniciando...' : 'Iniciar sesión'}
+            label={loginStatus === 'pending' ? t('login.submitting') : t('login.submit')}
             onPress={handleLogin}
             disabled={loginStatus === 'pending'}
             testID="login-submit"
@@ -96,7 +88,7 @@ export default function Login() {
 
           <View style={{ marginTop: 32, paddingHorizontal: 8 }}>
             <Text style={[typography.caption, { textAlign: 'center', lineHeight: 18 }]}>
-              Tu acceso fue creado por tu escuela. ¿Problemas? Habla con tu maestro/a.
+              {t('login.footer')}
             </Text>
           </View>
         </ScrollView>

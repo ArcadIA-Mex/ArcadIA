@@ -1,130 +1,241 @@
-import { useLocalSearchParams } from 'expo-router';
-import React, { useState } from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator, KeyboardAvoidingView, Platform,
+  ScrollView, Text, TextInput, TouchableOpacity, View,
+} from 'react-native';
 import { TopBar } from '@/components/TopBar';
-import { Chip, CitationBadge, DisclaimerBar, PrimaryButton, SecondaryButton } from '@/components/ui';
-import { colors, typography } from '@/constants/theme';
+import { DisclaimerBar, ErrorCard } from '@/components/ui';
+import { MarkdownText } from '@/components/MarkdownText';
+import { AGENTS, generatePresets, type AgentKey } from '@/constants/catalog';
+import { colors, input, typography } from '@/constants/theme';
+import { student } from '@/lib/api';
+
+interface Msg {
+  role: 'user' | 'agent';
+  text: string;
+  libro?: string;
+}
 
 export default function Recurso() {
-  const params = useLocalSearchParams<{ id: string }>();
-  const [tab, setTab] = useState<'recurso' | 'ia'>('recurso');
+  const router = useRouter();
+  const params = useLocalSearchParams<{ id: string; subject: string; unit: string; page: string }>();
+  const unitNum = params.id ?? '1';
+  const subjectName = decodeURIComponent(params.subject ?? '');
+  const unitTitle = decodeURIComponent(params.unit ?? `Unidad ${unitNum}`);
+  const bookPage = params.page ? `p. ${params.page}` : '';
+
+  // Auto-loaded unit summary
+  const [summary, setSummary] = useState('');
+  const [summaryBook, setSummaryBook] = useState('');
+  const [summaryLoading, setSummaryLoading] = useState(true);
+  const [summaryError, setSummaryError] = useState('');
+
+  // Follow-up chat
+  const [messages, setMessages] = useState<Msg[]>([]);
+  const [prompt, setPrompt] = useState('');
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatError, setChatError] = useState('');
+  const [activeAgent, setActiveAgent] = useState<AgentKey>('explica');
+  const [showChat, setShowChat] = useState(false);
+  const scrollRef = useRef<ScrollView>(null);
+
+  useEffect(() => {
+    student
+      .agent('resumia', `Resume la unidad: ${unitTitle}`, {
+        subject: subjectName,
+        tipo: 'antes_examen',
+      })
+      .then((res) => {
+        setSummary(res.respuesta);
+        setSummaryBook(res.fuentes?.[0]?.libro ?? '');
+      })
+      .catch((e) => setSummaryError(e.message ?? 'No se pudo cargar el contenido.'))
+      .finally(() => setSummaryLoading(false));
+  }, []);
+
+  const sendChat = async (text: string, agentKey: AgentKey = activeAgent) => {
+    if (!text.trim() || chatLoading) return;
+    setMessages((prev) => [...prev, { role: 'user', text: text.trim() }]);
+    setPrompt('');
+    setChatError('');
+    setChatLoading(true);
+    try {
+      const res = await student.agent(agentKey, text.trim(), { subject: subjectName });
+      const libro = res.fuentes?.[0]?.libro ?? res.fuente?.libro ?? '';
+      setMessages((prev) => [...prev, { role: 'agent', text: res.respuesta, libro }]);
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+    } catch (e: any) {
+      setChatError(e.message ?? 'Error al procesar tu pregunta.');
+      setMessages((prev) => prev.slice(0, -1));
+    } finally {
+      setChatLoading(false);
+    }
+  };
+
+  const presets = generatePresets(activeAgent, unitTitle);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar title="Biología · U2" showBack rightIcon="ellipsis-horizontal" />
-      <View style={{ paddingHorizontal: 16, paddingTop: 10 }}>
-        <View style={{ alignSelf: 'flex-start' }}>
-          <Chip label="Secundaria · 2°" icon="school-outline" />
-        </View>
-      </View>
+      <TopBar
+        title={unitTitle}
+        subtitle={[subjectName, bookPage].filter(Boolean).join(' · ')}
+        showBack
+        onBack={() => router.replace(`/(student)/explorar/${encodeURIComponent(subjectName)}`)}
+      />
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView ref={scrollRef} contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
 
-      <View style={{ flexDirection: 'row', marginTop: 14, paddingHorizontal: 16 }}>
-        {(['recurso', 'ia'] as const).map((t) => {
-          const active = tab === t;
-          return (
-            <TouchableOpacity
-              key={t}
-              onPress={() => setTab(t)}
-              style={{ flex: 1, paddingVertical: 12, alignItems: 'center', borderBottomWidth: 2, borderBottomColor: active ? colors.accent : 'transparent' }}
-            >
-              <Text style={{ color: active ? colors.textPrimary : colors.textMuted, fontWeight: active ? '800' : '500' }}>
-                {t === 'recurso' ? 'Recurso' : 'Agente IA'}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-        {tab === 'recurso' ? (
-          <>
-            <Image
-              source={{ uri: 'https://images.unsplash.com/photo-1576086213369-97a306d36557?w=900' }}
-              style={{ width: '100%', height: 200, borderRadius: 14, marginBottom: 14 }}
-              contentFit="cover"
-            />
-            <Text style={[typography.agentName, { marginBottom: 10 }]}>La célula: estructura y función</Text>
-
-            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14, flexWrap: 'wrap' }}>
-              <Chip label="Bloque 1" />
-              <Chip label="Unidad 2" />
-              <Chip label="Página 42" />
+          {/* Auto-loaded unit content */}
+          {summaryLoading ? (
+            <View style={{ backgroundColor: colors.bgCard, borderRadius: 14, borderWidth: 1, borderColor: colors.border, padding: 24, alignItems: 'center', gap: 10, marginBottom: 16 }}>
+              <ActivityIndicator color={colors.accent} />
+              <Text style={typography.caption}>Cargando contenido del libro…</Text>
             </View>
-
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 16 }}>
-              <Ionicons name="time-outline" size={14} color={colors.textMuted} />
-              <Text style={typography.caption}>Lectura estimada: 12 min</Text>
-            </View>
-
-            <Text style={[typography.bodyWhite, { lineHeight: 22, marginBottom: 16 }]}>
-              La célula es la unidad estructural, funcional y de origen de todos los seres vivos. Se clasifica en procariota y
-              eucariota según la presencia de un núcleo definido. Cada célula mantiene funciones de nutrición, relación y reproducción
-              a través de sus distintas organelas y de la información contenida en el ADN.
-            </Text>
-
-            <Text style={[typography.sectionHead]}>Conceptos clave</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
-              {['Membrana', 'Citoplasma', 'Núcleo', 'Ribosoma', 'Mitocondria'].map((c) => <Chip key={c} label={c} />)}
-            </View>
-
-            <Text style={[typography.sectionHead]}>Preguntas de repaso</Text>
-            <View style={{ backgroundColor: colors.bgCard, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: colors.border, gap: 10, marginBottom: 20 }}>
-              {['¿Cuál es la función de la membrana celular?', '¿Qué tipos de célula existen?', '¿Qué hay dentro del núcleo?'].map((q, i) => (
-                <Text key={i} style={[typography.bodyWhite, { fontSize: 14 }]}>{i + 1}. {q}</Text>
-              ))}
-            </View>
-
-            <PrimaryButton label="Enviar dudas al docente" icon="paper-plane-outline" />
-            <View style={{ height: 8 }} />
-            <SecondaryButton label="Agregar al plan de estudio" icon="calendar-outline" />
-          </>
-        ) : (
-          <>
-            <Text style={[typography.caption, { marginBottom: 10 }]}>
-              La IA no entrega tareas; te guía paso a paso. Alineado a SEP · Bloque 1 / Unidad 2
-            </Text>
-
-            <View style={{ backgroundColor: colors.bgCard, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: colors.border, marginBottom: 14 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-                <Ionicons name="document-text-outline" size={22} color={colors.accent} />
-                <Text style={[typography.bodyBold, { fontSize: 16 }]}>Resume</Text>
+          ) : summaryError ? (
+            <View style={{ marginBottom: 16 }}><ErrorCard message={summaryError} /></View>
+          ) : (
+            <View style={{ backgroundColor: colors.bgCard, borderRadius: 14, borderWidth: 1, borderColor: colors.border, marginBottom: 16, overflow: 'hidden' }}>
+              <View style={{ backgroundColor: colors.accentBg, padding: 14, borderBottomWidth: 1, borderBottomColor: colors.border, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Ionicons name="document-text-outline" size={18} color={colors.accent} />
+                <Text style={[typography.bodyBold, { color: colors.accent }]}>Contenido de la unidad</Text>
               </View>
-              <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
-                <Chip label="Resume en 5 viñetas" />
-                <Chip label="Incluye fechas clave" />
-                <Chip label="Cita la página" />
+              <View style={{ padding: 16 }}>
+                <MarkdownText content={summary} fontSize={14} />
+                {summaryBook ? (
+                  <Text style={[typography.caption, { marginTop: 10, fontStyle: 'italic' }]}>
+                    Fuente: {summaryBook}
+                  </Text>
+                ) : null}
               </View>
-              <View style={{ backgroundColor: colors.bgCardElevated, padding: 12, borderRadius: 10, gap: 6, marginBottom: 8 }}>
-                {['Célula: unidad de la vida.', 'Membrana regula el paso de sustancias.', 'Núcleo contiene ADN.', 'Mitocondria produce energía.', 'Ribosoma sintetiza proteínas.'].map((b, i) => (
-                  <View key={i} style={{ flexDirection: 'row', gap: 8 }}>
-                    <Text style={{ color: colors.accent }}>•</Text>
-                    <Text style={[typography.bodyWhite, { fontSize: 13, flex: 1 }]}>{b}</Text>
-                  </View>
+            </View>
+          )}
+
+          {/* Ask a question toggle */}
+          <TouchableOpacity
+            onPress={() => setShowChat((v) => !v)}
+            style={{
+              flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+              backgroundColor: colors.bgCard, borderRadius: 12, borderWidth: 1,
+              borderColor: showChat ? colors.accent : colors.border, padding: 14, marginBottom: 12,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Ionicons name="chatbubble-ellipses-outline" size={18} color={colors.accent} />
+              <Text style={typography.bodyBold}>Pregunta a los agentes IA</Text>
+            </View>
+            <Ionicons name={showChat ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
+          </TouchableOpacity>
+
+          {showChat && (
+            <>
+              {/* Agent selector */}
+              <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
+                {AGENTS.map((a) => (
+                  <TouchableOpacity
+                    key={a.key}
+                    onPress={() => setActiveAgent(a.key as AgentKey)}
+                    style={{
+                      flexDirection: 'row', alignItems: 'center', gap: 4,
+                      paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999,
+                      borderWidth: 1,
+                      backgroundColor: activeAgent === a.key ? colors.bgCardElevated : 'transparent',
+                      borderColor: activeAgent === a.key ? a.color : colors.border,
+                    }}
+                  >
+                    <Text style={{ fontSize: 12 }}>{a.emoji}</Text>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: activeAgent === a.key ? a.color : colors.textMuted }}>
+                      {a.name}
+                    </Text>
+                  </TouchableOpacity>
                 ))}
               </View>
-              <CitationBadge bloque={1} unidad={2} pagina={42} />
-            </View>
 
-            <View style={{ backgroundColor: colors.bgCard, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: colors.border }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-                <Ionicons name="bookmark-outline" size={22} color={colors.accent} />
-                <Text style={[typography.bodyBold, { fontSize: 16 }]}>Destaca</Text>
+              {/* Presets */}
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+                {presets.map((p) => (
+                  <TouchableOpacity
+                    key={p}
+                    onPress={() => sendChat(p, activeAgent)}
+                    style={{
+                      backgroundColor: colors.bgCardElevated, borderWidth: 1, borderColor: colors.border,
+                      borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6,
+                      flexDirection: 'row', alignItems: 'center', gap: 4,
+                    }}
+                  >
+                    <Ionicons name="sparkles" size={10} color={colors.accent} />
+                    <Text style={{ color: colors.textPrimary, fontSize: 11, fontWeight: '600' }}>{p}</Text>
+                  </TouchableOpacity>
+                ))}
               </View>
-              <Text style={[typography.body, { fontSize: 13, marginBottom: 10 }]}>
-                Resalta 5 oraciones esenciales para el examen y explica por qué.
-              </Text>
-              <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
-                <Chip label="Resaltar oraciones" />
-                <Chip label="Marcar definiciones" />
-                <Chip label="Marcar fechas" />
+
+              {chatError ? <View style={{ marginBottom: 8 }}><ErrorCard message={chatError} /></View> : null}
+
+              {/* Chat messages */}
+              <View style={{ gap: 10 }}>
+                {messages.map((m, i) => (
+                  <View
+                    key={i}
+                    style={{
+                      alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start',
+                      backgroundColor: m.role === 'user' ? colors.bgCardElevated : colors.bgCard,
+                      maxWidth: '88%', padding: 12, borderRadius: 14,
+                      borderTopRightRadius: m.role === 'user' ? 4 : 14,
+                      borderTopLeftRadius: m.role === 'agent' ? 4 : 14,
+                      borderWidth: 1, borderColor: colors.border,
+                    }}
+                  >
+                    {m.role === 'agent'
+                      ? <MarkdownText content={m.text} fontSize={14} />
+                      : <Text style={[typography.bodyWhite, { fontSize: 14, lineHeight: 20 }]}>{m.text}</Text>
+                    }
+                    {m.role === 'agent' && m.libro ? (
+                      <Text style={[typography.caption, { marginTop: 6, fontSize: 10, fontStyle: 'italic' }]}>
+                        Fuente: {m.libro}
+                      </Text>
+                    ) : null}
+                  </View>
+                ))}
+                {chatLoading ? (
+                  <View style={{ alignSelf: 'flex-start', padding: 12, backgroundColor: colors.bgCard, borderRadius: 14, borderWidth: 1, borderColor: colors.border }}>
+                    <ActivityIndicator size="small" color={colors.accent} />
+                  </View>
+                ) : null}
               </View>
-              <CitationBadge bloque={1} unidad={2} pagina={42} />
+            </>
+          )}
+        </ScrollView>
+
+        {showChat && (
+          <View style={{ padding: 12, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.bg }}>
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+              <TextInput
+                value={prompt}
+                onChangeText={setPrompt}
+                placeholder={`Pregunta sobre ${unitTitle}...`}
+                placeholderTextColor={colors.textMuted}
+                style={[input, { flex: 1, minHeight: 44 }]}
+                multiline
+                maxLength={500}
+                onSubmitEditing={() => sendChat(prompt)}
+              />
+              <TouchableOpacity
+                onPress={() => sendChat(prompt)}
+                disabled={!prompt.trim() || chatLoading}
+                style={{
+                  width: 44, height: 44, borderRadius: 12,
+                  backgroundColor: colors.accent,
+                  alignItems: 'center', justifyContent: 'center',
+                  opacity: !prompt.trim() || chatLoading ? 0.4 : 1,
+                }}
+              >
+                <Ionicons name="send" size={20} color="#000" />
+              </TouchableOpacity>
             </View>
-          </>
+          </View>
         )}
-      </ScrollView>
+      </KeyboardAvoidingView>
       <DisclaimerBar />
     </View>
   );

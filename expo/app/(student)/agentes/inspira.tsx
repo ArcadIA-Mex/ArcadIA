@@ -35,7 +35,7 @@ export default function Inspira() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar title="Inspira" showBack />
+      <TopBar title="Inspira" showBack onBack={() => router.replace('/(student)/agentes')} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
         <LinearGradient
           colors={[colors.accentBg, colors.bg]}

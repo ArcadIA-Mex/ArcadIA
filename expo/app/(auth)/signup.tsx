@@ -1,135 +1,109 @@
-import { useRouter } from 'expo-router';
-import React, { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import React, { useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { TopBar } from '@/components/TopBar';
-import { ErrorCard, PrimaryButton, ProgressBar } from '@/components/ui';
+import { ErrorCard, PrimaryButton } from '@/components/ui';
 import { colors, input, typography } from '@/constants/theme';
-
-export interface SignupDraft {
-  name: string;
-  email: string;
-  password: string;
-}
+import { useAuth } from '@/providers/AuthProvider';
+import { useLang } from '@/providers/LanguageProvider';
 
 export default function Signup() {
   const router = useRouter();
-  const [name, setName] = useState<string>('');
-  const [email, setEmail] = useState<string>('');
-  const [password, setPassword] = useState<string>('');
-  const [confirm, setConfirm] = useState<string>('');
-  const [agree, setAgree] = useState<boolean>(false);
-  const [error, setError] = useState<string>('');
+  const { register, registerStatus, registerError } = useAuth();
+  const { t } = useLang();
+  const [code, setCode]         = useState('');
+  const [email, setEmail]       = useState('');
+  const [nombre, setNombre]     = useState('');
+  const [apellido, setApellido] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPw, setShowPw]     = useState(false);
+  const [localError, setLocalError] = useState('');
 
-  const strength = useMemo(() => {
-    let s = 0;
-    if (password.length >= 6) s++;
-    if (password.length >= 10) s++;
-    if (/[A-Z]/.test(password) && /[a-z]/.test(password)) s++;
-    if (/[0-9]/.test(password) && /[^A-Za-z0-9]/.test(password)) s++;
-    return s;
-  }, [password]);
-  const strengthColor = [colors.textMuted, colors.danger, colors.warning, '#A3E635', colors.accent][strength];
+  const error = localError || (registerError?.message ?? '');
 
-  const handleNext = () => {
-    setError('');
-    if (!name || !email || !password) return setError('Completa todos los campos.');
-    if (password !== confirm) return setError('Las contraseñas no coinciden.');
-    if (!agree) return setError('Debes aceptar los términos para continuar.');
-    router.push({
-      pathname: '/(auth)/signup-role',
-      params: { name, email, password },
-    });
+  const handleRegister = async () => {
+    setLocalError('');
+    if (!code.trim() || !email.trim() || !nombre.trim() || !apellido.trim() || !password) {
+      setLocalError(t('signup.emptyError'));
+      return;
+    }
+    if (password.length < 8) {
+      setLocalError(t('signup.passwordError'));
+      return;
+    }
+    try {
+      const u = await register({
+        code: code.trim().toUpperCase(),
+        email: email.trim(),
+        nombre: nombre.trim(),
+        apellido: apellido.trim(),
+        password,
+      });
+      if (u.role === 'docente') router.replace('/(teacher)/home');
+      else if (u.role === 'admin') router.replace('/(admin)/home');
+      else router.replace('/(student)/home');
+    } catch {
+      // error shown via registerError
+    }
   };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar title="Crear cuenta" showBack rightLabel="1 de 3" />
-      <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
-        <ProgressBar pct={33} />
-      </View>
+      <TopBar title={t('signup.title')} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
-          {error ? (
-            <View style={{ marginBottom: 14 }}>
-              <ErrorCard message={error} />
-            </View>
-          ) : null}
+        <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 24 }} keyboardShouldPersistTaps="handled">
 
-          <Text style={[typography.captionBold, { marginBottom: 6 }]}>Nombre completo</Text>
-          <TextInput value={name} onChangeText={setName} placeholder="Tu nombre" placeholderTextColor={colors.textMuted} style={input} />
+          <Text style={{ fontSize: 28, fontWeight: '900', color: colors.textPrimary, marginBottom: 4 }}>
+            Arcad<Text style={{ color: colors.accent }}>IA</Text>
+          </Text>
+          <Text style={[typography.body, { marginBottom: 24 }]}>
+            {t('signup.subtitle')}
+          </Text>
 
-          <Text style={[typography.captionBold, { marginBottom: 6, marginTop: 16 }]}>Correo electrónico</Text>
+          {error ? <View style={{ marginBottom: 16 }}><ErrorCard message={error} /></View> : null}
+
+          <Text style={[typography.captionBold, { marginBottom: 6 }]}>{t('signup.accessCode')}</Text>
           <TextInput
-            value={email}
-            onChangeText={setEmail}
-            placeholder="tu@correo.com"
+            value={code} onChangeText={(v) => setCode(v.toUpperCase())}
+            placeholder="ARC-XXXXXXXX"
             placeholderTextColor={colors.textMuted}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            style={input}
+            autoCapitalize="characters"
+            style={[input, { marginBottom: 16, letterSpacing: 2, fontWeight: '700' }]}
           />
 
-          <Text style={[typography.captionBold, { marginBottom: 6, marginTop: 16 }]}>Contraseña</Text>
-          <TextInput
-            value={password}
-            onChangeText={setPassword}
-            placeholder="Mínimo 6 caracteres"
-            placeholderTextColor={colors.textMuted}
-            secureTextEntry
-            style={input}
-          />
-          <View style={{ flexDirection: 'row', gap: 4, marginTop: 8 }}>
-            {[0, 1, 2, 3].map((i) => (
-              <View
-                key={i}
-                style={{
-                  flex: 1,
-                  height: 4,
-                  borderRadius: 2,
-                  backgroundColor: i < strength ? strengthColor : colors.border,
-                }}
-              />
-            ))}
+          <Text style={[typography.captionBold, { marginBottom: 6 }]}>{t('signup.nombre')}</Text>
+          <TextInput value={nombre} onChangeText={setNombre} placeholder={t('signup.nombrePh')}
+            placeholderTextColor={colors.textMuted} style={[input, { marginBottom: 12 }]} />
+
+          <Text style={[typography.captionBold, { marginBottom: 6 }]}>{t('signup.apellido')}</Text>
+          <TextInput value={apellido} onChangeText={setApellido} placeholder={t('signup.apellidoPh')}
+            placeholderTextColor={colors.textMuted} style={[input, { marginBottom: 12 }]} />
+
+          <Text style={[typography.captionBold, { marginBottom: 6 }]}>{t('signup.email')}</Text>
+          <TextInput value={email} onChangeText={setEmail} placeholder="tu@correo.com"
+            placeholderTextColor={colors.textMuted} keyboardType="email-address"
+            autoCapitalize="none" style={[input, { marginBottom: 12 }]} />
+
+          <Text style={[typography.captionBold, { marginBottom: 6 }]}>{t('signup.password')}</Text>
+          <View style={{ position: 'relative', marginBottom: 24 }}>
+            <TextInput value={password} onChangeText={setPassword} placeholder="••••••••"
+              placeholderTextColor={colors.textMuted} secureTextEntry={!showPw}
+              style={[input, { paddingRight: 48 }]} />
+            <TouchableOpacity onPress={() => setShowPw((s) => !s)} style={{ position: 'absolute', right: 14, top: 14 }}>
+              <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={22} color={colors.textMuted} />
+            </TouchableOpacity>
           </View>
 
-          <Text style={[typography.captionBold, { marginBottom: 6, marginTop: 16 }]}>Confirmar contraseña</Text>
-          <TextInput
-            value={confirm}
-            onChangeText={setConfirm}
-            placeholder="Repite tu contraseña"
-            placeholderTextColor={colors.textMuted}
-            secureTextEntry
-            style={input}
+          <PrimaryButton
+            label={registerStatus === 'pending' ? t('signup.submitting') : t('signup.submit')}
+            onPress={handleRegister}
+            disabled={registerStatus === 'pending'}
           />
 
-          <TouchableOpacity
-            onPress={() => setAgree((a) => !a)}
-            style={{ flexDirection: 'row', gap: 10, marginTop: 20, alignItems: 'flex-start' }}
-          >
-            <View
-              style={{
-                width: 22,
-                height: 22,
-                borderRadius: 6,
-                borderWidth: 2,
-                borderColor: agree ? colors.accent : colors.border,
-                backgroundColor: agree ? colors.accent : 'transparent',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginTop: 2,
-              }}
-            >
-              {agree ? <Ionicons name="checkmark" size={14} color={colors.textInverse} /> : null}
-            </View>
-            <Text style={[typography.body, { flex: 1 }]}>
-              Acepto los <Text style={typography.link}>Términos de uso</Text> y la{' '}
-              <Text style={typography.link}>Política de privacidad</Text>.
-            </Text>
+          <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 20, alignItems: 'center' }}>
+            <Text style={typography.link}>{t('signup.haveAccount')}</Text>
           </TouchableOpacity>
-
-          <View style={{ height: 28 }} />
-          <PrimaryButton label="Continuar" onPress={handleNext} testID="signup-next" />
         </ScrollView>
       </KeyboardAvoidingView>
     </View>

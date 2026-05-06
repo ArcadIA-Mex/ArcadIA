@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { ScrollView, Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { TopBar } from '@/components/TopBar';
 import { colors, typography } from '@/constants/theme';
+import { useAuth } from '@/providers/AuthProvider';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -37,6 +39,8 @@ function Row({ label, value, toggle, onToggle }: { label: string; value?: string
 }
 
 export default function Configuracion() {
+  const router = useRouter();
+  const { user } = useAuth();
   const [reminder, setReminder] = useState<boolean>(true);
   const [results, setResults] = useState<boolean>(true);
   const [messages, setMessages] = useState<boolean>(true);
@@ -46,13 +50,13 @@ export default function Configuracion() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar title="Configuración" showBack />
+      <TopBar title="Configuración" showBack onBack={() => router.replace('/(student)/perfil')} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
         <Section title="Cuenta">
-          <Row label="Nombre completo" value="María López" />
-          <Row label="Correo electrónico" value="maria@escuela.mx" />
+          <Row label="Nombre completo" value={user ? `${user.nombre} ${user.apellido}` : '—'} />
+          <Row label="Correo electrónico" value={user?.email ?? '—'} />
           <Row label="Contraseña" value="Cambiar" />
-          <Row label="Grado escolar" value="2° Secundaria" />
+          <Row label="Grado escolar" value={user?.grade ? `${user.grade}° ${user.schoolName ?? ''}` : '—'} />
         </Section>
 
         <Section title="Notificaciones">

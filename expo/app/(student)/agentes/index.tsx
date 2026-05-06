@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { TopBar } from '@/components/TopBar';
 import { DisclaimerBar, ProgressBar, SectionHeader } from '@/components/ui';
 import { colors, typography } from '@/constants/theme';
+import { student, type LimitsResponse } from '@/lib/api';
 import { useAuth } from '@/providers/AuthProvider';
 import { useLevelTheme } from '@/providers/LevelThemeProvider';
 
@@ -14,8 +15,14 @@ export default function AgentsHub() {
   const router = useRouter();
   const { user } = useAuth();
   const { visibleAgents, isPrimaria, theme } = useLevelTheme();
-  const used = user?.promptsUsedToday ?? 3;
-  const limit = user?.promptsLimit ?? 10;
+  const [limits, setLimits] = useState<LimitsResponse | null>(null);
+
+  useEffect(() => {
+    student.limits().then(setLimits).catch(() => {});
+  }, []);
+
+  const used = limits?.promptsUsedToday ?? 0;
+  const limit = limits?.dailyLimit ?? 30;
   const reached = used >= limit;
 
   const primaryAgents = visibleAgents.slice(0, isPrimaria ? visibleAgents.length : 4);
