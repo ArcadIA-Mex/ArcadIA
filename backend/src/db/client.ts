@@ -1,11 +1,28 @@
 import { Database } from 'bun:sqlite'
-import { mkdirSync } from 'fs'
+import { mkdirSync, unlinkSync, existsSync } from 'fs'
 import { join } from 'path'
 
 const DATA_DIR = process.env.DATA_DIR ?? join(import.meta.dir, '../../../data')
 mkdirSync(DATA_DIR, { recursive: true })
 
-export const db = new Database(join(DATA_DIR, 'arcadia.db'), { create: true })
+const DB_PATH = join(DATA_DIR, 'arcadia.db')
+
+function openDB(): Database {
+  try {
+    const d = new Database(DB_PATH, { create: true })
+    d.run('PRAGMA integrity_check')
+    return d
+  } catch {
+    console.warn('[db] Database corrupted — removing and starting fresh')
+    for (const ext of ['', '-shm', '-wal']) {
+      const p = DB_PATH + ext
+      if (existsSync(p)) unlinkSync(p)
+    }
+    return new Database(DB_PATH, { create: true })
+  }
+}
+
+export const db = openDB()
 
 export function initDB() {
   db.run('PRAGMA journal_mode=WAL')
