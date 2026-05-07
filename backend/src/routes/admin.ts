@@ -195,3 +195,14 @@ adminRoutes.get('/rag-status', async (c) => {
   `).all() as any[]
   return c.json(rows)
 })
+
+// Rebuild FTS5 index from pdf_chunks content table
+adminRoutes.post('/rebuild-fts', async (c) => {
+  try {
+    db.run("INSERT INTO pdf_chunks_fts(pdf_chunks_fts) VALUES('rebuild')")
+    const row = db.query("SELECT COUNT(*) as cnt FROM pdf_chunks_fts").get() as any
+    return c.json({ ok: true, ftsRows: row?.cnt ?? 0 })
+  } catch (err: any) {
+    return c.json({ ok: false, error: String(err?.message ?? err) }, 500)
+  }
+})
