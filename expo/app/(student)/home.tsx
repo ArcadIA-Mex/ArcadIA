@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { FlatList, Platform, Pressable, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
+import { User, Settings, Search, Globe } from 'lucide-react-native';
 import { colors, typography } from '@/constants/theme';
 import { AGENTS, SEP_CURRICULUM, type AgentKey } from '@/constants/catalog';
 import { student } from '@/lib/api';
@@ -64,14 +65,17 @@ function Grade1Home({ name, greeting, promptsLeft, streak, sessions, grado, acce
         <View style={{ paddingHorizontal: 20, paddingTop: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: accent + '22', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: accent }}>
-              <Text style={{ fontSize: 18 }}>👤</Text>
+              <User size={20} color={accent} strokeWidth={2} />
             </View>
             <View>
               <Text style={{ fontSize: 14, fontWeight: '700', color: colors.textPrimary }}>{name}</Text>
               <Text style={{ fontSize: 11, color: colors.textMuted }}>{t('student.gradeInfo').replace('{grade}', '6')}</Text>
             </View>
           </View>
-          <Text style={{ fontSize: 16, fontWeight: '800', color: accent }}>🌐 ArcadIA</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Globe size={18} color={accent} strokeWidth={2} />
+            <Text style={{ fontSize: 16, fontWeight: '800', color: accent }}>ArcadIA</Text>
+          </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <LangToggle />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: '#FEF3C7', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 }}>
@@ -175,7 +179,7 @@ function Grade1Home({ name, greeting, promptsLeft, streak, sessions, grado, acce
         <View style={{ paddingHorizontal: 20, marginTop: 24 }}>
           <Pressable onPress={() => router.push('/(student)/search' as never)}
             style={{ height: 52, borderRadius: 26, backgroundColor: colors.bgInput, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, gap: 10 }}>
-            <Text style={{ fontSize: 18 }}>🔍</Text>
+            <Search size={18} color={colors.textMuted} strokeWidth={2} />
             <Text style={{ fontSize: 15, color: colors.textMuted, flex: 1 }}>{t('student.searchPlaceholder')}</Text>
           </Pressable>
         </View>
@@ -192,14 +196,17 @@ function Grade2Home({ name, streak, sessions, promptsLeft, grado, accent, openAg
         <View style={{ paddingHorizontal: 16, paddingTop: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 56 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: accent + '22', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: accent }}>
-              <Text style={{ fontSize: 16 }}>👤</Text>
+              <User size={18} color={accent} strokeWidth={2} />
             </View>
             <View>
               <Text style={{ fontSize: 13, fontWeight: '700', color: colors.textPrimary }}>{name}</Text>
               <Text style={{ fontSize: 10, color: colors.textMuted }}>{t('student.gradeInfo').replace('{grade}', '7')}</Text>
             </View>
           </View>
-          <Text style={{ fontSize: 15, fontWeight: '800', color: accent }}>🌐 ArcadIA</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <Globe size={16} color={accent} strokeWidth={2} />
+            <Text style={{ fontSize: 15, fontWeight: '800', color: accent }}>ArcadIA</Text>
+          </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <LangToggle />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: '#FEF3C7', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 }}>
@@ -281,7 +288,7 @@ function Grade2Home({ name, streak, sessions, promptsLeft, grado, accent, openAg
         <View style={{ paddingHorizontal: 16, marginTop: 16 }}>
           <Pressable onPress={() => router.push('/(student)/search' as never)}
             style={{ height: 44, borderRadius: 22, backgroundColor: colors.bgInput, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 8 }}>
-            <Text style={{ fontSize: 16 }}>🔍</Text>
+            <Search size={16} color={colors.textMuted} strokeWidth={2} />
             <Text style={{ fontSize: 14, color: colors.textMuted, flex: 1 }}>{t('student.searchPlaceholder')}</Text>
           </Pressable>
         </View>
@@ -301,11 +308,14 @@ function Grade3Home({ name, user, promptsLeft, streak, sessions, grado, accent, 
             <Text style={{ fontSize: 14, fontWeight: '700', color: colors.textPrimary }}>{name}</Text>
             <Text style={{ fontSize: 10, color: colors.textMuted }}>{user?.schoolName ?? ''} · {grado.nombre}</Text>
           </View>
-          <Text style={{ fontSize: 14, fontWeight: '800', color: accent }}>🌐 ArcadIA</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <Globe size={15} color={accent} strokeWidth={2} />
+            <Text style={{ fontSize: 14, fontWeight: '800', color: accent }}>ArcadIA</Text>
+          </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <LangToggle />
             <TouchableOpacity style={{ padding: 6 }} onPress={() => router.push('/(student)/perfil/configuracion')}>
-              <Text style={{ fontSize: 18 }}>⚙️</Text>
+              <Settings size={20} color={colors.textMuted} strokeWidth={2} />
             </TouchableOpacity>
           </View>
         </View>
@@ -336,7 +346,7 @@ function Grade3Home({ name, user, promptsLeft, streak, sessions, grado, accent, 
         {/* Search bar */}
         <Pressable onPress={() => router.push('/(student)/search' as never)}
           style={{ marginHorizontal: 16, marginTop: 14, height: 40, borderRadius: 8, backgroundColor: colors.bgInput, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 8 }}>
-          <Text style={{ fontSize: 16 }}>🔍</Text>
+          <Search size={15} color={colors.textMuted} strokeWidth={2} />
           <Text style={{ fontSize: 13, color: colors.textMuted, flex: 1 }}>{t('student.searchSEP2')}</Text>
         </Pressable>
 

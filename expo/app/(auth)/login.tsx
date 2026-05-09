@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Eye, EyeOff } from 'lucide-react-native';
 import { ErrorCard, PrimaryButton } from '@/components/ui';
 import { colors, input, typography } from '@/constants/theme';
 import { useAuth } from '@/providers/AuthProvider';
@@ -120,7 +121,7 @@ export default function Login() {
               testID="login-password"
             />
             <TouchableOpacity onPress={() => setShowPw((s) => !s)} style={{ position: 'absolute', right: 14, top: 14 }}>
-              <Text style={{ fontSize: 22 }}>{showPw ? '🙈' : '👁'}</Text>
+              {showPw ? <EyeOff size={22} color={colors.textMuted} /> : <Eye size={22} color={colors.textMuted} />}
             </TouchableOpacity>
           </View>
 
