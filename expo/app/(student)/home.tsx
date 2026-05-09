@@ -68,7 +68,7 @@ function Grade1Home({ name, greeting, promptsLeft, streak, sessions, grado, acce
             </View>
             <View>
               <Text style={{ fontSize: 14, fontWeight: '700', color: colors.textPrimary }}>{name}</Text>
-              <Text style={{ fontSize: 11, color: colors.textMuted }}>6° Grado · Estudiante</Text>
+              <Text style={{ fontSize: 11, color: colors.textMuted }}>{t('student.gradeInfo').replace('{grade}', '6')}</Text>
             </View>
           </View>
           <Text style={{ fontSize: 16, fontWeight: '800', color: accent }}>🌐 ArcadIA</Text>
@@ -92,10 +92,10 @@ function Grade1Home({ name, greeting, promptsLeft, streak, sessions, grado, acce
           borderColor: accent + '55',
         }}>
           <Text style={{ fontSize: 22, fontWeight: '900', color: colors.textPrimary }}>
-            ¡Hola, {name}! 👋
+            {t('student.helloGreeting').replace('{name}', name)}
           </Text>
           <Text style={{ fontSize: 14, color: colors.textSecondary, marginTop: 6 }}>
-            Esta semana: {sessions ?? 0} sesiones · Streak: {streak} días 🔥⭐🎯
+            {t('student.thisWeek')}: {sessions ?? 0} {t('student.sessions')} · {t('student.streak')}: {streak} {t('student.days')} 🔥⭐🎯
           </Text>
           <Text style={{ fontSize: 13, color: colors.textMuted, marginTop: 4 }}>{greeting}</Text>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
@@ -163,7 +163,7 @@ function Grade1Home({ name, greeting, promptsLeft, streak, sessions, grado, acce
                   <Text style={{ fontSize: 15, fontWeight: '800', color: colors.textPrimary }}>{a.name}</Text>
                   <Text style={{ fontSize: 11, color: colors.textSecondary }} numberOfLines={2}>{a.desc}</Text>
                   <View style={{ alignSelf: 'flex-start', backgroundColor: colors.accentBg, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, marginTop: 4 }}>
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: colors.accent }}>Disponible</Text>
+                    <Text style={{ fontSize: 10, fontWeight: '700', color: colors.accent }}>{t('student.available')}</Text>
                   </View>
                 </View>
               </TouchableOpacity>
@@ -196,7 +196,7 @@ function Grade2Home({ name, streak, sessions, promptsLeft, grado, accent, openAg
             </View>
             <View>
               <Text style={{ fontSize: 13, fontWeight: '700', color: colors.textPrimary }}>{name}</Text>
-              <Text style={{ fontSize: 10, color: colors.textMuted }}>7° Grado · Estudiante</Text>
+              <Text style={{ fontSize: 10, color: colors.textMuted }}>{t('student.gradeInfo').replace('{grade}', '7')}</Text>
             </View>
           </View>
           <Text style={{ fontSize: 15, fontWeight: '800', color: accent }}>🌐 ArcadIA</Text>
@@ -219,7 +219,7 @@ function Grade2Home({ name, streak, sessions, promptsLeft, grado, accent, openAg
           borderWidth: 1,
           borderColor: accent + '55',
         }}>
-          <Text style={{ fontSize: 18, fontWeight: '800', color: colors.textPrimary }}>Hola, {name} 👋</Text>
+          <Text style={{ fontSize: 18, fontWeight: '800', color: colors.textPrimary }}>{t('student.helloGreeting').replace('{name}', name)}</Text>
           <Text style={{ fontSize: 13, color: colors.textSecondary, marginTop: 5 }}>
             {t('student.thisWeek')}: {sessions} {t('student.sessions')} · {t('student.streak')}: {streak} {t('student.days')} 🔥
           </Text>
@@ -269,7 +269,7 @@ function Grade2Home({ name, streak, sessions, promptsLeft, grado, accent, openAg
                 <View>
                   <Text style={{ fontSize: 11, color: colors.textSecondary }} numberOfLines={2}>{a.desc}</Text>
                   <View style={{ alignSelf: 'flex-start', backgroundColor: colors.accentBg, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, marginTop: 6 }}>
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: accent }}>Disponible</Text>
+                    <Text style={{ fontSize: 10, fontWeight: '700', color: accent }}>{t('student.available')}</Text>
                   </View>
                 </View>
               </TouchableOpacity>
@@ -351,7 +351,7 @@ function Grade3Home({ name, user, promptsLeft, streak, sessions, grado, accent, 
                   <Text style={{ fontSize: 18 }}>{a.emoji}</Text>
                   <Text style={{ fontSize: 13, fontWeight: '700', color: colors.textPrimary }}>{a.name}</Text>
                 </View>
-                <Text style={{ fontSize: 10, color: accent, fontWeight: '600' }}>Disponible</Text>
+                <Text style={{ fontSize: 10, color: accent, fontWeight: '600' }}>{t('student.available')}</Text>
               </TouchableOpacity>
             ))}
           </View>

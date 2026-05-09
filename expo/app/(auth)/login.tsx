@@ -46,7 +46,7 @@ export default function Login() {
           borderBottomColor: colors.border,
         }}>
           <TouchableOpacity onPress={() => router.canGoBack() ? router.back() : router.replace('/(auth)/welcome')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Text style={{ fontSize: 16, color: colors.textPrimary, fontWeight: '600' }}>← Atrás</Text>
+            <Text style={{ fontSize: 16, color: colors.textPrimary, fontWeight: '600' }}>{t('common.back')}</Text>
           </TouchableOpacity>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={{ fontSize: 18 }}>🌐</Text>
@@ -88,7 +88,7 @@ export default function Login() {
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text style={{ fontSize: 14 }}>🏛️</Text>
-              <Text style={{ fontSize: 13, color: colors.textMuted }}>IA educativa verificada por la SEP</Text>
+              <Text style={{ fontSize: 13, color: colors.textMuted }}>{t('login.subtitle')}</Text>
             </View>
           </View>
 
@@ -143,9 +143,9 @@ export default function Login() {
               {t('login.footer')}
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Text style={typography.caption}>¿No tienes cuenta?</Text>
+              <Text style={typography.caption}>{t('login.noAccount')}</Text>
               <TouchableOpacity onPress={() => router.push('/(auth)/signup')}>
-                <Text style={[typography.link, { fontSize: 12 }]}>Crear cuenta</Text>
+                <Text style={[typography.link, { fontSize: 12 }]}>{t('login.createAccount')}</Text>
               </TouchableOpacity>
             </View>
           </View>

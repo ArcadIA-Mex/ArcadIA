@@ -2,14 +2,22 @@ export type Lang = 'es' | 'en'
 
 export const translations = {
   es: {
+    common: {
+      back: '← Atrás',
+    },
     welcome: {
-      tagline: 'Soluciones de IA para profesores y estudiantes',
+      tagline: 'Plataforma educativa diseñada para estudiantes mexicanos',
+      badge: 'Soluciones de IA para profesores y estudiantes',
+      hero: '¡Aprende con\nInteligencia Artificial!',
+      feature1: 'IA que te entiende',
+      feature2: 'Contenido SEP',
+      feature3: 'Aprende con amigos',
       dataProtected: 'Datos protegidos',
       privateLLM: 'LLM privado',
       books: 'Libros y material de la SEP y CONALITEG',
-      start: 'Comenzar',
+      start: 'Comenzar ahora',
       haveAccount: 'Ya tengo cuenta',
-      footer: 'ArcadIA · Educación con IA verificada',
+      footer: 'IA educativa verificada por la SEP',
     },
     login: {
       title: 'Iniciar sesión',
@@ -22,6 +30,8 @@ export const translations = {
       error: 'No se pudo iniciar sesión. Verifica tus datos.',
       emptyError: 'Completa todos los campos para continuar.',
       footer: 'Tu acceso fue creado por tu escuela. ¿Problemas? Habla con tu maestro/a.',
+      noAccount: '¿No tienes cuenta?',
+      createAccount: 'Crear cuenta',
     },
     signup: {
       title: 'Crear cuenta',
@@ -77,6 +87,11 @@ export const translations = {
       lastSession: 'Última sesión',
       changeSubject: 'Cambiar materia',
       lastToday: 'Última: hoy',
+      available: 'Disponible',
+      grade: 'Grado',
+      studentLabel: 'Estudiante',
+      gradeInfo: '{grade}° Grado · Estudiante',
+      helloGreeting: '¡Hola, {name}! 👋',
     },
     teacher: {
       welcome: 'Bienvenido',
@@ -113,14 +128,22 @@ export const translations = {
     },
   },
   en: {
+    common: {
+      back: '← Back',
+    },
     welcome: {
-      tagline: 'AI solutions for teachers and students',
+      tagline: 'Educational platform designed for Mexican students',
+      badge: 'AI solutions for teachers and students',
+      hero: 'Learn with\nArtificial Intelligence!',
+      feature1: 'AI that understands you',
+      feature2: 'SEP Content',
+      feature3: 'Learn with friends',
       dataProtected: 'Protected data',
       privateLLM: 'Private LLM',
       books: 'SEP and CONALITEG textbooks and materials',
       start: 'Get started',
       haveAccount: 'I already have an account',
-      footer: 'ArcadIA · Verified AI Education',
+      footer: 'SEP-verified educational AI',
     },
     login: {
       title: 'Log in',
@@ -133,6 +156,8 @@ export const translations = {
       error: 'Login failed. Please check your credentials.',
       emptyError: 'Please fill in all fields.',
       footer: 'Your account was created by your school. Problems? Talk to your teacher.',
+      noAccount: "Don't have an account?",
+      createAccount: 'Create account',
     },
     signup: {
       title: 'Create account',
@@ -188,6 +213,11 @@ export const translations = {
       lastSession: 'Last session',
       changeSubject: 'Change subject',
       lastToday: 'Last: today',
+      available: 'Available',
+      grade: 'Grade',
+      studentLabel: 'Student',
+      gradeInfo: 'Grade {grade} · Student',
+      helloGreeting: 'Hi, {name}! 👋',
     },
     teacher: {
       welcome: 'Welcome',

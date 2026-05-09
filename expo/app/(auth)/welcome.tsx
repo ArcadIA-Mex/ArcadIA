@@ -63,12 +63,11 @@ export default function Welcome() {
             <View style={{ alignItems: 'center', marginTop: 32 }}>
               <View style={{ backgroundColor: colors.accentBg, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 6, marginBottom: 18 }}>
                 <Text style={{ fontSize: 12, color: colors.accent, fontWeight: '700' }}>
-                  Soluciones de IA para profesores y estudiantes
+                  {t('welcome.badge')}
                 </Text>
               </View>
               <Text style={{ fontSize: 34, fontWeight: '900', color: colors.textPrimary, textAlign: 'center', lineHeight: 42 }} testID="welcome-title">
-                ¡Aprende con{'\n'}
-                <Text style={{ color: colors.accent }}>Inteligencia Artificial!</Text>
+                {t('welcome.hero')}
               </Text>
               <Text style={{ marginTop: 14, fontSize: 15, color: colors.textSecondary, textAlign: 'center', lineHeight: 22 }}>
                 {t('welcome.tagline')}
@@ -96,7 +95,7 @@ export default function Welcome() {
                   elevation: 6,
                 }}
               >
-                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 17 }}>Comenzar ahora ›</Text>
+                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 17 }}>{t('welcome.start')} ›</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => router.push('/(auth)/login')}
@@ -121,9 +120,9 @@ export default function Welcome() {
           <FadeInView delay={500}>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 28, justifyContent: 'center' }}>
               {[
-                { emoji: '✨', label: 'IA que te entiende' },
-                { emoji: '📖', label: 'Contenido SEP' },
-                { emoji: '👥', label: 'Aprende con amigos' },
+                { emoji: '✨', label: t('welcome.feature1') },
+                { emoji: '📖', label: t('welcome.feature2') },
+                { emoji: '👥', label: t('welcome.feature3') },
               ].map((f) => (
                 <View key={f.label} style={{
                   flex: 1,
