@@ -1,0 +1,284 @@
+/**
+ * PDF Ingestion Script
+ * Usage: bun run ingest
+ * - Tracks exact page numbers per chunk (OCR: from pdftoppm filenames; native: form-feed split)
+ * - Extracts table of contents (TOC) from the first pages of each book
+ */
+
+import { db, initDB } from '../db/client'
+import { newId } from '../utils/id'
+import { readdirSync, existsSync, mkdtempSync, rmSync } from 'fs'
+import { join, extname, basename } from 'path'
+import { tmpdir } from 'os'
+import { $ } from 'bun'
+
+const GRADE_PATHS: Record<number, string | undefined> = {
+  7: process.env.PDF_GRADE7_PATH,
+  6: process.env.PDF_GRADE6_PATH,
+  8: process.env.PDF_GRADE8_PATH,
+}
+
+const SUBJECT_PATTERNS: Array<{ pattern: RegExp; subject: string }> = [
+  { pattern: /readings|projects.and.readings/i, subject: 'Projects and Readings' },
+  { pattern: /saberes|pensamiento.cient/i, subject: 'Saberes y Pensamiento Científico' },
+  { pattern: /SEC\d-Multiples|Multiples-lenguajes|múltiples.lenguajes/i, subject: 'Múltiples Lenguajes' },
+  { pattern: /lenguajes|lenguaje/i, subject: 'Lenguajes' },
+  { pattern: /ética|naturaleza|sociedades/i, subject: 'Ética, Naturaleza y Sociedades' },
+  { pattern: /proyectos/i, subject: 'Nuestro Libro de Proyectos' },
+  { pattern: /humano|comunitario/i, subject: 'De lo Humano y lo Comunitario' },
+  { pattern: /recetas|LPM/i, subject: 'Libro Para el Maestro' },
+  { pattern: /matemat/i, subject: 'Matemáticas' },
+  { pattern: /historia/i, subject: 'Historia' },
+  { pattern: /geografía|geografia/i, subject: 'Geografía' },
+]
+
+function detectSubject(filename: string, title: string): string {
+  const text = `${filename} ${title}`
+  for (const { pattern, subject } of SUBJECT_PATTERNS) {
+    if (pattern.test(text)) return subject
+  }
+  return 'General'
+}
+
+// --- Per-page text extraction ---
+
+interface PageText { text: string; page: number }
+
+async function extractPagesNative(filePath: string): Promise<PageText[]> {
+  try {
+    const pdfParse = (await import('pdf-parse')).default
+    const { readFileSync } = await import('fs')
+    const buffer = readFileSync(filePath)
+    const data = await pdfParse(buffer)
+    // pdf-parse separates pages with form-feed (\f)
+    return data.text
+      .split('\f')
+      .map((text: string, idx: number) => ({ text: text.trim(), page: idx + 1 }))
+      .filter((p: PageText) => p.text.replace(/\s/g, '').length > 50)
+  } catch {
+    return []
+  }
+}
+
+async function extractPagesOCR(filePath: string): Promise<PageText[]> {
+  const tmpDir = mkdtempSync(join(tmpdir(), 'arcadia-ocr-'))
+  try {
+    const pdfInfo = await $`pdfinfo "${filePath}" 2>/dev/null || echo "Pages: 0"`.quiet()
+    const pagesMatch = pdfInfo.stdout.toString().match(/Pages:\s*(\d+)/)
+    const totalPages = pagesMatch ? parseInt(pagesMatch[1]) : 0
+    if (totalPages === 0) return []
+
+    await $`pdftoppm -r 150 -png "${filePath}" "${join(tmpDir, 'page')}"`.quiet()
+
+    const imageFiles = readdirSync(tmpDir)
+      .filter(f => f.endsWith('.png'))
+      .sort()
+
+    const result: PageText[] = []
+    for (const imgFile of imageFiles) {
+      // pdftoppm names files like page-001.png — parse the actual page number
+      const pageNum = parseInt(imgFile.match(/(\d+)\.png$/)?.[1] ?? '1')
+      const imgPath = join(tmpDir, imgFile)
+      const outBase = join(tmpDir, imgFile.replace('.png', ''))
+      await $`tesseract "${imgPath}" "${outBase}" -l spa+eng --oem 1 --psm 6 quiet`.quiet()
+      const txtPath = outBase + '.txt'
+      if (existsSync(txtPath)) {
+        const { readFileSync } = await import('fs')
+        const pageText = readFileSync(txtPath, 'utf-8').trim()
+        if (pageText.replace(/\s/g, '').length > 20) {
+          result.push({ text: pageText, page: pageNum })
+        }
+      }
+    }
+    return result
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true })
+  }
+}
+
+// --- Chunking (per page, so every chunk carries the exact page number) ---
+
+function chunkPages(pageTexts: PageText[], chunkSize = 900, overlap = 150): Array<{ content: string; page: number }> {
+  const all: Array<{ content: string; page: number }> = []
+
+  for (const { text, page } of pageTexts) {
+    const paragraphs = text.split(/\n\s*\n+/).filter(p => p.trim().length > 60)
+    let current = ''
+
+    for (const para of paragraphs) {
+      const clean = para.replace(/\s+/g, ' ').trim()
+      if (!clean || clean.length < 40) continue
+
+      if ((current + '\n' + clean).length <= chunkSize) {
+        current = current ? current + '\n' + clean : clean
+      } else {
+        if (current.length > 100) all.push({ content: current.trim(), page })
+        const words = current.split(' ')
+        const overlapText = words.slice(-Math.floor(overlap / 6)).join(' ')
+        current = overlapText ? overlapText + ' ' + clean : clean
+      }
+    }
+    if (current.length > 100) all.push({ content: current.trim(), page })
+  }
+
+  return all
+}
+
+// --- TOC extraction from the first pages ---
+
+interface TocItem { unit: string; page: number }
+
+function extractTOC(pageTexts: PageText[]): TocItem[] {
+  // Only look at the first 12 pages (where the índice/contenido almost always lives)
+  const firstPages = pageTexts.filter(p => p.page <= 12)
+  const combined = firstPages.map(p => p.text).join('\n')
+
+  const items: TocItem[] = []
+
+  // Primary pattern: classic dot-leader  "Unit name ......... 45"
+  // Matches 5-80 chars of text, then 3+ dots/spaces/middle-dots, then 1-3 digit page number
+  const dotLeader = /^(.{5,80}?)[.\s·•]{3,}(\d{1,3})\s*$/gm
+  let m: RegExpExecArray | null
+  while ((m = dotLeader.exec(combined)) !== null) {
+    const unit = m[1].trim().replace(/[.\s·•]+$/, '').trim()
+    const page = parseInt(m[2])
+    if (unit.length >= 5 && page >= 1 && page <= 500) {
+      items.push({ unit, page })
+    }
+  }
+
+  // Secondary pattern (no dots): "Unit name    45" — only use if primary found nothing
+  if (items.length < 3) {
+    const noDot = /^([A-ZÁÉÍÓÚÑ][^0-9\n]{4,60}?)\s{2,}(\d{1,3})\s*$/gm
+    while ((m = noDot.exec(combined)) !== null) {
+      const unit = m[1].trim()
+      const page = parseInt(m[2])
+      if (unit.length >= 5 && page >= 1 && page <= 500) {
+        items.push({ unit, page })
+      }
+    }
+  }
+
+  // Deduplicate by unit name
+  const seen = new Set<string>()
+  return items.filter(item => {
+    const key = item.unit.toLowerCase()
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  }).slice(0, 40)
+}
+
+// --- Main ingestion ---
+
+async function ingestPDF(filePath: string, grade: number): Promise<{ chunks: number; tocCount: number }> {
+  const filename = basename(filePath)
+
+  // Try native text extraction first
+  let pageTexts = await extractPagesNative(filePath)
+  const totalNativeChars = pageTexts.reduce((sum, p) => sum + p.text.replace(/\s/g, '').length, 0)
+  const usedOCR = totalNativeChars < 200
+
+  if (usedOCR) {
+    process.stdout.write(`[OCR] `)
+    pageTexts = await extractPagesOCR(filePath)
+  }
+
+  if (pageTexts.length === 0) return { chunks: 0, tocCount: 0 }
+
+  const chunks = chunkPages(pageTexts)
+  if (chunks.length === 0) return { chunks: 0, tocCount: 0 }
+
+  const bookTitle = filename
+    .replace(/\.pdf$/i, '')
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80)
+  const detectedSubject = detectSubject(filename, bookTitle)
+
+  // Extract table of contents
+  const toc = extractTOC(pageTexts)
+
+  // Clear existing data for this file
+  db.run('DELETE FROM pdf_chunks WHERE file_name = ? AND grade = ?', [filename, grade])
+  db.run('DELETE FROM toc_items WHERE file_name = ? AND grade = ?', [filename, grade])
+
+  // Insert chunks with exact page numbers
+  const insertChunk = db.prepare(`
+    INSERT INTO pdf_chunks (id, grade, subject, book_title, file_name, chunk_index, content, page_approx)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `)
+  for (let i = 0; i < chunks.length; i++) {
+    insertChunk.run(newId(), grade, detectedSubject, bookTitle, filename, i, chunks[i].content, chunks[i].page)
+  }
+
+  // Insert TOC items
+  if (toc.length > 0) {
+    const insertToc = db.prepare(`
+      INSERT INTO toc_items (id, grade, book_title, file_name, subject, unit_name, page_number, item_order)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `)
+    for (let i = 0; i < toc.length; i++) {
+      insertToc.run(newId(), grade, bookTitle, filename, detectedSubject, toc[i].unit, toc[i].page, i)
+    }
+  }
+
+  // Rebuild FTS index
+  db.run(`INSERT INTO pdf_chunks_fts(pdf_chunks_fts) VALUES('rebuild')`)
+
+  return { chunks: chunks.length, tocCount: toc.length }
+}
+
+async function main() {
+  console.log('🔧 Inicializando base de datos...')
+  initDB()
+
+  let totalChunks = 0
+  let totalFiles = 0
+
+  for (const [gradeStr, folderPath] of Object.entries(GRADE_PATHS)) {
+    const grade = Number(gradeStr)
+    if (!folderPath) {
+      console.log(`⏭️  Grado ${grade}: sin carpeta configurada, omitiendo`)
+      continue
+    }
+    if (!existsSync(folderPath)) {
+      console.warn(`⚠️  Grado ${grade}: carpeta no encontrada: ${folderPath}`)
+      continue
+    }
+
+    console.log(`\n📂 Procesando Grado ${grade}: ${folderPath}`)
+    const files = readdirSync(folderPath)
+      .filter(f => extname(f).toLowerCase() === '.pdf')
+      .filter(f => !f.startsWith('.'))
+
+    if (files.length === 0) {
+      console.log(`   Sin archivos PDF`)
+      continue
+    }
+
+    for (const file of files) {
+      const fullPath = join(folderPath, file)
+      try {
+        process.stdout.write(`   📄 ${file.slice(0, 55).padEnd(55)} `)
+        const { chunks, tocCount } = await ingestPDF(fullPath, grade)
+        console.log(`✅ ${chunks} fragmentos · ${tocCount > 0 ? `${tocCount} unidades en índice` : 'índice no detectado'}`)
+        totalChunks += chunks
+        if (chunks > 0) totalFiles++
+      } catch (err: any) {
+        console.log(`❌ ${err.message?.slice(0, 60)}`)
+      }
+    }
+  }
+
+  console.log(`\n✨ Ingesta completa: ${totalFiles} archivo(s), ${totalChunks} fragmentos`)
+
+  const chunkStats = db.query('SELECT grade, COUNT(*) as cnt FROM pdf_chunks GROUP BY grade').all() as any[]
+  for (const s of chunkStats) console.log(`   Grado ${s.grade}: ${s.cnt} fragmentos`)
+
+  const tocStats = db.query('SELECT grade, COUNT(*) as cnt FROM toc_items GROUP BY grade').all() as any[]
+  for (const s of tocStats) console.log(`   Grado ${s.grade}: ${s.cnt} entradas de índice extraídas`)
+}
+
+main().catch(err => { console.error(err); process.exit(1) })

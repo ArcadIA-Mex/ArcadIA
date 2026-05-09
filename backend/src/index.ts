@@ -1,0 +1,60 @@
+import { Hono } from 'hono'
+import { cors } from 'hono/cors'
+import { secureHeaders } from 'hono/secure-headers'
+import { initDB } from './db/client'
+import { authRoutes } from './routes/auth'
+import { adminRoutes } from './routes/admin'
+import { teacherRoutes } from './routes/teacher'
+import { studentRoutes } from './routes/student'
+import { ipRateLimit } from './middleware/rateLimit'
+
+const app = new Hono()
+
+const allowedOrigins = [
+  'http://localhost:8081',
+  'http://localhost:19006',
+  'http://localhost:3000',
+  'http://localhost:3001',
+  'http://127.0.0.1:8081',
+  ...(process.env.ALLOWED_ORIGINS?.split(',').map(o => o.trim()) ?? []),
+]
+
+app.use('*', cors({
+  origin: (origin) => allowedOrigins.includes(origin) ? origin : allowedOrigins[0],
+  allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowHeaders: ['Content-Type', 'Authorization'],
+  credentials: true,
+  maxAge: 86400,
+}))
+
+app.use('*', secureHeaders())
+
+// Global rate limit: 200 requests per minute per IP
+app.use('*', ipRateLimit(200, 60 * 1000))
+
+app.get('/health', (c) => c.json({
+  status: 'ok',
+  timestamp: Date.now(),
+  hasAI: !!process.env.OPENROUTER_API_KEY,
+}))
+
+app.route('/api/auth', authRoutes)
+app.route('/api/admin', adminRoutes)
+app.route('/api/teacher', teacherRoutes)
+app.route('/api/student', studentRoutes)
+
+app.notFound((c) => c.json({ error: 'Ruta no encontrada' }, 404))
+app.onError((err, c) => {
+  console.error('[Error]', err)
+  return c.json({ error: 'Error interno del servidor' }, 500)
+})
+
+initDB()
+console.log('✅ Base de datos lista')
+console.log(`🚀 Servidor ArcadIA corriendo en http://localhost:${process.env.PORT ?? 3001}`)
+console.log(`🤖 IA: ${process.env.OPENROUTER_API_KEY ? '✅ Activa' : '⚠️  Sin API key — configura OPENROUTER_API_KEY en .env'}`)
+
+export default {
+  port: Number(process.env.PORT ?? 3001),
+  fetch: app.fetch,
+}
