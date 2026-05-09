@@ -1,9 +1,13 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import React from 'react';
+import { Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@/constants/theme';
 import { useLang } from '@/providers/LanguageProvider';
+
+function TabIcon({ emoji, focused }: { emoji: string; focused: boolean }) {
+  return <Text style={{ fontSize: 22, opacity: focused ? 1 : 0.5 }}>{emoji}</Text>;
+}
 
 export default function AdminLayout() {
   const insets = useSafeAreaInsets();
@@ -25,10 +29,10 @@ export default function AdminLayout() {
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
       }}
     >
-      <Tabs.Screen name="home" options={{ title: t('tabs.home'), tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'home' : 'home-outline'} size={22} color={color} /> }} />
-      <Tabs.Screen name="analitica" options={{ title: t('tabs.analytics'), tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'stats-chart' : 'stats-chart-outline'} size={22} color={color} /> }} />
-      <Tabs.Screen name="escuelas" options={{ title: t('tabs.schools'), tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'school' : 'school-outline'} size={22} color={color} /> }} />
-      <Tabs.Screen name="perfil" options={{ title: t('tabs.profile'), tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'person' : 'person-outline'} size={22} color={color} /> }} />
+      <Tabs.Screen name="home" options={{ title: t('tabs.home'), tabBarIcon: ({ focused }) => <TabIcon emoji="🏠" focused={focused} /> }} />
+      <Tabs.Screen name="analitica" options={{ title: t('tabs.analytics'), tabBarIcon: ({ focused }) => <TabIcon emoji="📊" focused={focused} /> }} />
+      <Tabs.Screen name="escuelas" options={{ title: t('tabs.schools'), tabBarIcon: ({ focused }) => <TabIcon emoji="🏫" focused={focused} /> }} />
+      <Tabs.Screen name="perfil" options={{ title: t('tabs.profile'), tabBarIcon: ({ focused }) => <TabIcon emoji="👤" focused={focused} /> }} />
     </Tabs>
   );
 }

@@ -31,7 +31,7 @@ function AuthGate() {
     }
     if (user) {
       const roleGroup = user.role === 'docente' ? '(teacher)' : user.role === 'admin' ? '(admin)' : '(student)';
-      if (first !== roleGroup && (inAuth || !first)) {
+      if (first !== roleGroup) {
         router.replace(`/${roleGroup}/home` as never);
       }
     }
@@ -71,7 +71,7 @@ export default function RootLayout() {
           <LanguageProvider>
             <AuthProvider>
               <LevelThemeProvider>
-                <StatusBar style="light" />
+                <StatusBar style="dark" />
                 <RootLayoutNav />
               </LevelThemeProvider>
             </AuthProvider>

@@ -1,21 +1,18 @@
-import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleProp, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
+import { Animated, Easing, Platform, StyleProp, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { Platform } from 'react-native';
 import { btnPrimary, btnSecondary, chipActive, chipStyle, colors, typography } from '@/constants/theme';
 
 export function Chip({
   label,
   active,
   onPress,
-  icon,
   testID,
 }: {
   label: string;
   active?: boolean;
   onPress?: () => void;
-  icon?: keyof typeof Ionicons.glyphMap;
+  icon?: string;
   testID?: string;
 }) {
   return (
@@ -28,13 +25,6 @@ export function Chip({
       testID={testID}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        {icon ? (
-          <Ionicons
-            name={icon}
-            size={14}
-            color={active ? colors.textInverse : colors.textPrimary}
-          />
-        ) : null}
         <Text
           style={[
             typography.chipLabel,
@@ -76,7 +66,7 @@ export function PrimaryButton({
   label: string;
   onPress?: () => void;
   disabled?: boolean;
-  icon?: keyof typeof Ionicons.glyphMap;
+  icon?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -93,7 +83,6 @@ export function PrimaryButton({
       testID={testID}
     >
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-        {icon ? <Ionicons name={icon} size={18} color={colors.textInverse} /> : null}
         <Text style={{ color: colors.textInverse, fontWeight: '800', fontSize: 16 }}>{label}</Text>
       </View>
     </TouchableOpacity>
@@ -109,7 +98,7 @@ export function SecondaryButton({
 }: {
   label: string;
   onPress?: () => void;
-  icon?: keyof typeof Ionicons.glyphMap;
+  icon?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -124,7 +113,6 @@ export function SecondaryButton({
       testID={testID}
     >
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-        {icon ? <Ionicons name={icon} size={18} color={colors.textPrimary} /> : null}
         <Text style={{ color: colors.textPrimary, fontWeight: '700', fontSize: 15 }}>{label}</Text>
       </View>
     </TouchableOpacity>
@@ -145,14 +133,14 @@ export function DisclaimerBar() {
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Ionicons name="shield-checkmark" size={13} color={colors.accent} />
+          <Text style={{ fontSize: 13, color: colors.accent }}>🛡️</Text>
           <Text style={typography.citation}>Alineado a SEP · Sin subir archivos</Text>
         </View>
-        <Ionicons name="options-outline" size={16} color={colors.textMuted} />
+        <Text style={{ fontSize: 16, color: colors.textMuted }}>⚙️</Text>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Text style={typography.caption}>La IA no entrega tareas; te guía paso a paso.</Text>
-        <Ionicons name="information-circle-outline" size={16} color={colors.textMuted} />
+        <Text style={{ fontSize: 16, color: colors.textMuted }}>ℹ️</Text>
       </View>
     </View>
   );
@@ -196,13 +184,13 @@ export function SepCitationBadge({
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Ionicons name="library" size={13} color={colors.accent} />
+        <Text style={{ fontSize: 13, color: colors.accent }}>📚</Text>
         <Text style={[typography.captionBold, { color: colors.textPrimary }]} numberOfLines={2}>{bookTitle}</Text>
       </View>
       <Text style={typography.caption}>{collection} · {grade}</Text>
       <Text style={typography.caption}>SEP-CONALITEG · Ciclo 2025-2026</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
-        <Ionicons name="school" size={12} color={colors.gold} />
+        <Text style={{ fontSize: 12, color: colors.gold }}>🏫</Text>
         <Text style={[typography.caption, { color: colors.goldSoft }]}>Alineado al Plan NEM · Fase 6</Text>
       </View>
     </View>
@@ -238,7 +226,7 @@ export function LoadingCard({ lines = 5 }: { lines?: number }) {
           style={{
             height: 12,
             borderRadius: 6,
-            backgroundColor: colors.border,
+            backgroundColor: '#F1F5F9',
             width: `${70 + (i % 3) * 10}%`,
             opacity: v,
           }}
@@ -252,7 +240,7 @@ export function ErrorCard({ message, onRetry }: { message: string; onRetry?: () 
   return (
     <View
       style={{
-        backgroundColor: '#2A1515',
+        backgroundColor: '#FEF2F2',
         borderRadius: 12,
         padding: 16,
         borderWidth: 1,
@@ -262,7 +250,7 @@ export function ErrorCard({ message, onRetry }: { message: string; onRetry?: () 
         gap: 12,
       }}
     >
-      <Ionicons name="alert-circle" size={22} color={colors.danger} />
+      <Text style={{ fontSize: 22, color: colors.danger }}>⚠️</Text>
       <Text style={{ flex: 1, color: colors.textPrimary, fontSize: 14 }}>{message}</Text>
       {onRetry ? (
         <TouchableOpacity onPress={onRetry}>
@@ -274,13 +262,13 @@ export function ErrorCard({ message, onRetry }: { message: string; onRetry?: () 
 }
 
 export function EmptyState({
-  icon = 'file-tray-outline',
+  icon,
   title,
   subtitle,
   actionLabel,
   onAction,
 }: {
-  icon?: keyof typeof Ionicons.glyphMap;
+  icon?: string;
   title: string;
   subtitle?: string;
   actionLabel?: string;
@@ -301,7 +289,7 @@ export function EmptyState({
           borderColor: colors.border,
         }}
       >
-        <Ionicons name={icon} size={32} color={colors.accent} />
+        <Text style={{ fontSize: 32 }}>{icon ?? '📄'}</Text>
       </View>
       <Text style={[typography.agentName, { textAlign: 'center', marginBottom: 6 }]}>{title}</Text>
       {subtitle ? (
@@ -318,7 +306,7 @@ export function PromptLimitBanner({ used, limit }: { used: number; limit: number
   return (
     <View
       style={{
-        backgroundColor: reached ? '#2A1515' : '#2A1F0A',
+        backgroundColor: reached ? '#FEF2F2' : '#FFFBEB',
         borderRadius: 10,
         padding: 10,
         flexDirection: 'row',
@@ -328,7 +316,7 @@ export function PromptLimitBanner({ used, limit }: { used: number; limit: number
         borderColor: reached ? colors.danger : colors.warning,
       }}
     >
-      <Ionicons name={reached ? 'alert-circle' : 'warning'} color={reached ? colors.danger : colors.warning} size={16} />
+      <Text style={{ fontSize: 16 }}>{reached ? '🚨' : '⚠️'}</Text>
       <Text style={[typography.caption, { color: colors.textPrimary, flex: 1 }]}>
         {reached ? 'Alcanzaste el límite diario de prompts.' : `Usaste ${used}/${limit} prompts hoy`}
       </Text>
@@ -378,7 +366,7 @@ export function ProgressBar({ pct, color = colors.accent, height = 6 }: { pct: n
   );
 }
 
-export function AgentIcon({ icon, size = 40 }: { icon: keyof typeof Ionicons.glyphMap; size?: number }) {
+export function AgentIcon({ icon, size = 40 }: { icon?: string; size?: number }) {
   return (
     <View
       style={{
@@ -392,7 +380,7 @@ export function AgentIcon({ icon, size = 40 }: { icon: keyof typeof Ionicons.gly
         borderColor: colors.border,
       }}
     >
-      <Ionicons name={icon} size={size * 0.55} color={colors.accent} />
+      <Text style={{ fontSize: size * 0.55 }}>{icon ?? '🤖'}</Text>
     </View>
   );
 }

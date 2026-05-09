@@ -1,8 +1,7 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { TopBar } from '@/components/TopBar';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { ErrorCard, PrimaryButton } from '@/components/ui';
 import { colors, input, typography } from '@/constants/theme';
 import { useAuth } from '@/providers/AuthProvider';
@@ -11,7 +10,7 @@ import { useLang } from '@/providers/LanguageProvider';
 export default function Login() {
   const router = useRouter();
   const { login, loginStatus } = useAuth();
-  const { t } = useLang();
+  const { lang, toggle, t } = useLang();
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [showPw, setShowPw] = useState<boolean>(false);
@@ -35,19 +34,68 @@ export default function Login() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar title={t('login.title')} />
+      {/* Top bar */}
+      <SafeAreaView edges={['top']} style={{ backgroundColor: colors.bg }}>
+        <View style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          paddingHorizontal: 16,
+          paddingVertical: 12,
+          borderBottomWidth: 1,
+          borderBottomColor: colors.border,
+        }}>
+          <TouchableOpacity onPress={() => router.canGoBack() ? router.back() : router.replace('/(auth)/welcome')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Text style={{ fontSize: 16, color: colors.textPrimary, fontWeight: '600' }}>← Atrás</Text>
+          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={{ fontSize: 18 }}>🌐</Text>
+            <Text style={{ fontSize: 18, fontWeight: '800', color: colors.textPrimary }}>
+              Arcad<Text style={{ color: colors.accent }}>IA</Text>
+            </Text>
+          </View>
+          <TouchableOpacity onPress={toggle} style={{
+            flexDirection: 'row',
+            borderRadius: 999,
+            borderWidth: 1,
+            borderColor: colors.border,
+            overflow: 'hidden',
+          }}>
+            {(['es', 'en'] as const).map((l) => (
+              <View key={l} style={{
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+                backgroundColor: lang === l ? colors.accent : 'transparent',
+              }}>
+                <Text style={{
+                  fontSize: 11,
+                  fontWeight: '800',
+                  color: lang === l ? '#FFFFFF' : colors.textMuted,
+                  textTransform: 'uppercase',
+                }}>{l}</Text>
+              </View>
+            ))}
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 32 }} keyboardShouldPersistTaps="handled">
-          <Text style={{ fontSize: 36, fontWeight: '900', color: colors.textPrimary, textAlign: 'center' }}>
-            Arcad<Text style={{ color: colors.accent }}>IA</Text>
-          </Text>
-          <Text style={[typography.body, { textAlign: 'center', marginTop: 6, marginBottom: 28 }]}>
-            {t('login.subtitle')}
-          </Text>
+        <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 32 }} keyboardShouldPersistTaps="handled">
+          {/* Title */}
+          <View style={{ marginBottom: 28 }}>
+            <Text style={{ fontSize: 28, fontWeight: '900', color: colors.textPrimary, marginBottom: 6 }}>
+              {t('login.title')}
+            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={{ fontSize: 14 }}>🏛️</Text>
+              <Text style={{ fontSize: 13, color: colors.textMuted }}>IA educativa verificada por la SEP</Text>
+            </View>
+          </View>
 
           {error ? <View style={{ marginBottom: 16 }}><ErrorCard message={error} /></View> : null}
 
-          <Text style={[typography.captionBold, { marginBottom: 6 }]}>{t('login.email')}</Text>
+          {/* Email */}
+          <Text style={[typography.captionBold, { marginBottom: 8, fontSize: 13 }]}>{t('login.email')}</Text>
           <TextInput
             value={email}
             onChangeText={setEmail}
@@ -55,30 +103,33 @@ export default function Login() {
             placeholderTextColor={colors.textMuted}
             autoCapitalize="none"
             keyboardType="email-address"
-            style={input}
+            style={[input, { marginBottom: 16 }]}
             testID="login-email"
           />
 
-          <Text style={[typography.captionBold, { marginBottom: 6, marginTop: 16 }]}>{t('login.password')}</Text>
-          <View style={{ position: 'relative' }}>
+          {/* Password */}
+          <Text style={[typography.captionBold, { marginBottom: 8, fontSize: 13 }]}>{t('login.password')}</Text>
+          <View style={{ position: 'relative', marginBottom: 8 }}>
             <TextInput
               value={password}
               onChangeText={setPassword}
               placeholder="••••••••"
               placeholderTextColor={colors.textMuted}
               secureTextEntry={!showPw}
-              style={[input, { paddingRight: 48 }]}
+              style={[input, { paddingRight: 52 }]}
               testID="login-password"
             />
             <TouchableOpacity onPress={() => setShowPw((s) => !s)} style={{ position: 'absolute', right: 14, top: 14 }}>
-              <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={22} color={colors.textMuted} />
+              <Text style={{ fontSize: 22 }}>{showPw ? '🙈' : '👁'}</Text>
             </TouchableOpacity>
           </View>
 
-          <TouchableOpacity onPress={() => router.push('/(auth)/forgot-password')} style={{ alignSelf: 'flex-end', marginTop: 12, marginBottom: 24 }}>
-            <Text style={typography.link}>{t('login.forgot')}</Text>
+          {/* Forgot password */}
+          <TouchableOpacity onPress={() => router.push('/(auth)/forgot-password')} style={{ alignSelf: 'flex-end', marginBottom: 28 }}>
+            <Text style={[typography.link, { fontSize: 13 }]}>{t('login.forgot')}</Text>
           </TouchableOpacity>
 
+          {/* Submit */}
           <PrimaryButton
             label={loginStatus === 'pending' ? t('login.submitting') : t('login.submit')}
             onPress={handleLogin}
@@ -86,10 +137,17 @@ export default function Login() {
             testID="login-submit"
           />
 
-          <View style={{ marginTop: 32, paddingHorizontal: 8 }}>
+          {/* Footer */}
+          <View style={{ marginTop: 28, alignItems: 'center', gap: 8 }}>
             <Text style={[typography.caption, { textAlign: 'center', lineHeight: 18 }]}>
               {t('login.footer')}
             </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Text style={typography.caption}>¿No tienes cuenta?</Text>
+              <TouchableOpacity onPress={() => router.push('/(auth)/signup')}>
+                <Text style={[typography.link, { fontSize: 12 }]}>Crear cuenta</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

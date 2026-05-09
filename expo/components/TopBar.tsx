@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
@@ -11,7 +10,7 @@ interface Props {
   subtitle?: string;
   showBack?: boolean;
   onBack?: () => void;
-  rightIcon?: keyof typeof Ionicons.glyphMap;
+  rightIcon?: string;
   rightAction?: () => void;
   rightLabel?: string;
 }
@@ -45,7 +44,7 @@ export function TopBar({ title, subtitle, showBack, onBack, rightIcon, rightActi
           <Text style={{
             fontSize: 10,
             fontWeight: '800',
-            color: lang === l ? '#000' : colors.textMuted,
+            color: lang === l ? '#FFFFFF' : colors.textMuted,
             textTransform: 'uppercase',
           }}>{l}</Text>
         </View>
@@ -55,7 +54,7 @@ export function TopBar({ title, subtitle, showBack, onBack, rightIcon, rightActi
 
   const right = rightIcon ? (
     <TouchableOpacity onPress={rightAction} style={{ padding: 4 }} testID="topbar-right">
-      <Ionicons name={rightIcon} size={22} color={colors.textSecondary} />
+      <Text style={{ fontSize: 22, color: colors.textSecondary }}>⚙️</Text>
     </TouchableOpacity>
   ) : rightLabel ? (
     <TouchableOpacity onPress={rightAction} testID="topbar-right-label">
@@ -74,10 +73,11 @@ export function TopBar({ title, subtitle, showBack, onBack, rightIcon, rightActi
         paddingHorizontal: 16,
         borderBottomWidth: 1,
         borderBottomColor: colors.border,
+        backgroundColor: colors.bg,
       }}>
         {showBack ? (
           <TouchableOpacity onPress={handleBack} style={{ marginRight: 12, padding: 4 }} testID="topbar-back">
-            <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
+            <Text style={{ fontSize: 24, color: colors.textPrimary }}>‹</Text>
           </TouchableOpacity>
         ) : (
           <View style={{ width: 32 }} />

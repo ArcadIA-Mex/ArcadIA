@@ -1,39 +1,39 @@
 import { TextStyle, ViewStyle } from 'react-native';
 
 export const colors = {
-  bg: '#0A0E27',
-  bgCard: '#0F1419',
-  bgCardElevated: '#141B2E',
-  bgCardWarm: '#1A1410',
-  bgCardCream: '#2A1F14',
-  bgInput: '#0F1419',
-  bgModal: '#070A1A',
+  bg: '#FFFFFF',
+  bgCard: '#FFFFFF',
+  bgCardElevated: '#F8FAFF',
+  bgCardWarm: '#FFF8F0',
+  bgCardCream: '#FFFBF0',
+  bgInput: '#F1F5F9',
+  bgModal: '#FFFFFF',
 
-  border: '#2A3F5F',
-  borderFocus: '#00D1B2',
+  border: '#E2E8F0',
+  borderFocus: '#0B9E8A',
 
-  accent: '#00D1B2',
-  accentDim: '#00B39A',
-  accentSoft: '#66E8D4',
-  accentBg: '#0C2A2A',
+  accent: '#0B9E8A',
+  accentDim: '#089080',
+  accentSoft: '#6DD5C8',
+  accentBg: '#E6F7F5',
 
-  gold: '#FFD700',
-  goldSoft: '#F8D85A',
+  gold: '#F59E0B',
+  goldSoft: '#FCD34D',
 
-  textPrimary: '#E0E0E0',
-  textSecondary: '#A0A0A0',
-  textMuted: '#6C7B8F',
-  textInverse: '#0A0E27',
+  textPrimary: '#1A1A2E',
+  textSecondary: '#64748B',
+  textMuted: '#94A3B8',
+  textInverse: '#FFFFFF',
 
-  success: '#51CF66',
-  danger: '#FF6B6B',
-  warning: '#FFD166',
-  info: '#60A5FA',
+  success: '#10B981',
+  danger: '#EF4444',
+  warning: '#F59E0B',
+  info: '#3B82F6',
 
-  tabActive: '#00D1B2',
-  tabInactive: '#6C7B8F',
-  tabBg: '#0A0E27',
-  tabBorder: '#2A3F5F',
+  tabActive: '#0B9E8A',
+  tabInactive: '#94A3B8',
+  tabBg: '#FFFFFF',
+  tabBorder: '#E2E8F0',
 } as const;
 
 export const typography = {
@@ -94,7 +94,7 @@ export const btnSecondary: ViewStyle = {
   borderColor: colors.border,
 };
 export const btnDanger: ViewStyle = {
-  backgroundColor: '#3D1515',
+  backgroundColor: '#FEF2F2',
   borderRadius: 12,
   height: 52,
   alignItems: 'center',
@@ -132,13 +132,13 @@ export const row: ViewStyle = { flexDirection: 'row', alignItems: 'center' };
 export const rowBetween: ViewStyle = { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' };
 
 export const GRADE_ACCENT: Record<1 | 2 | 3, string> = {
-  1: '#FF6B9D',
-  2: '#7B5EA7',
-  3: '#00D1B2',
+  1: '#7C3AED',
+  2: '#0B9E8A',
+  3: '#1E40AF',
 };
 
 export const GRADE_META = {
-  1: { label: '1er Grado', age: '12 años', coleccion: 'Colección Ximhai', accent: '#FF6B9D', radius: 24, fontSize: 18, touchTarget: 60, cardPadding: 20 },
-  2: { label: '2do Grado', age: '13 años', coleccion: 'Colección Sk\'asolil', accent: '#7B5EA7', radius: 16, fontSize: 16, touchTarget: 52, cardPadding: 16 },
-  3: { label: '3er Grado', age: '14-15 años', coleccion: 'Colección Nanahuatzin', accent: '#00D1B2', radius: 10, fontSize: 15, touchTarget: 44, cardPadding: 14 },
+  1: { label: '1er Grado', age: '12 años', coleccion: 'Colección Ximhai', accent: '#7C3AED', radius: 24, fontSize: 18, touchTarget: 60, cardPadding: 20 },
+  2: { label: '2do Grado', age: '13 años', coleccion: 'Colección Sk\'asolil', accent: '#0B9E8A', radius: 16, fontSize: 16, touchTarget: 52, cardPadding: 16 },
+  3: { label: '3er Grado', age: '14-15 años', coleccion: 'Colección Nanahuatzin', accent: '#1E40AF', radius: 10, fontSize: 15, touchTarget: 44, cardPadding: 14 },
 } as const;
