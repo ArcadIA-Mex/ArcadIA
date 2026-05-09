@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { Settings } from 'lucide-react-native';
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -54,7 +55,7 @@ export function TopBar({ title, subtitle, showBack, onBack, rightIcon, rightActi
 
   const right = rightIcon ? (
     <TouchableOpacity onPress={rightAction} style={{ padding: 4 }} testID="topbar-right">
-      <Text style={{ fontSize: 22, color: colors.textSecondary }}>⚙️</Text>
+      <Settings size={22} color={colors.textSecondary} strokeWidth={2} />
     </TouchableOpacity>
   ) : rightLabel ? (
     <TouchableOpacity onPress={rightAction} testID="topbar-right-label">

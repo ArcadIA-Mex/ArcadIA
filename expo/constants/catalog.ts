@@ -1226,14 +1226,15 @@ export function generatePresets(agentKey: AgentKey, unitName: string): string[] 
 }
 
 const SECONDARY_SUBJECT_IMAGES: Record<string, string> = {
-  'Ética, Naturaleza y Sociedades': 'https://images.unsplash.com/photo-1461360228754-6e81c478b882?w=600',
-  'Historia del Pueblo Mexicano':   'https://images.unsplash.com/photo-1518659526054-190340b32735?w=600',
-  'Saberes y Pensamiento Científico': 'https://images.unsplash.com/photo-1636466497217-26a8cbeaf0aa?w=600',
-  'Lenguajes':                       'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=600',
-  'Múltiples Lenguajes':             'https://images.unsplash.com/photo-1513475382585-d06e58bcb0e0?w=600',
-  'De lo Humano y lo Comunitario':   'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=600',
-  'Nuestro Libro de Proyectos':      'https://images.unsplash.com/photo-1509228468518-180dd4864904?w=600',
-  'Projects and Readings':           'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=600',
+  'Ética, Naturaleza y Sociedades':   'https://images.unsplash.com/photo-1589994965851-a8f479c573a9?w=600',
+  'Historia del Pueblo Mexicano':     'https://images.unsplash.com/photo-1518659526054-190340b32735?w=600',
+  'Saberes y Pensamiento Científico': 'https://images.unsplash.com/photo-1576086213369-97a306d36557?w=600',
+  'Lenguajes':                        'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=600',
+  'Múltiples Lenguajes':              'https://images.unsplash.com/photo-1513475382585-d06e58bcb0e0?w=600',
+  'De lo Humano y lo Comunitario':    'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=600',
+  'Nuestro Libro de Proyectos':       'https://images.unsplash.com/photo-1481627834876-b7833e8f5570?w=600',
+  'Projects and Readings':            'https://images.unsplash.com/photo-1455390582262-044cdead277a?w=600',
+  'Un Libro sin Recetas para el Maestro': 'https://images.unsplash.com/photo-1509062522246-3755977927d7?w=600',
 };
 
 export const SUBJECTS_BY_LEVEL: Record<'Primaria' | 'Secundaria' | 'Prepa', Subject[]> = {

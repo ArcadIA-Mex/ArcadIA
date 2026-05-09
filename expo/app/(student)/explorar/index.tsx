@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { FlatList, Text, TouchableOpacity, View } from 'react-native';
+import { FlatList, Image, Text, TouchableOpacity, View } from 'react-native';
 import { TopBar } from '@/components/TopBar';
 import { SUBJECTS_BY_LEVEL } from '@/constants/catalog';
 import { colors, typography } from '@/constants/theme';
@@ -34,59 +34,57 @@ const SUBJECT_COLOR_PALETTE = [
   { bg: '#F0F9FF', border: '#0EA5E9' },  // sky
 ];
 
+type GridItem = Subject | null;
+
 export default function Explorar() {
   const router = useRouter();
   const { user } = useAuth();
   const level: Level = GRADE_TO_LEVEL[user?.grade ?? 7] ?? 'Secundaria';
   const subjects = SUBJECTS_BY_LEVEL[level];
+  const gridData: GridItem[] = subjects.length % 2 !== 0 ? [...subjects, null] : subjects;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <TopBar title="Catálogo SEP" subtitle="Libros de texto gratuitos" />
       <FlatList
-        data={subjects}
+        data={gridData}
         numColumns={2}
-        keyExtractor={(i) => i.name}
+        keyExtractor={(item, i) => item?.name ?? `placeholder-${i}`}
         contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
         columnWrapperStyle={{ gap: 12 }}
         ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
         renderItem={({ item, index }) => {
+          if (!item) return <View style={{ flex: 1 }} />;
           const palette = SUBJECT_COLOR_PALETTE[index % SUBJECT_COLOR_PALETTE.length];
           return (
             <TouchableOpacity
               onPress={() => router.push(`/(student)/explorar/${encodeURIComponent(item.name)}`)}
               style={{
                 flex: 1,
-                backgroundColor: palette.bg,
+                backgroundColor: '#FFFFFF',
                 borderRadius: 16,
                 overflow: 'hidden',
                 borderWidth: 1.5,
-                borderColor: palette.border + '66',
+                borderColor: palette.border + '44',
                 shadowColor: '#000',
-                shadowOpacity: 0.04,
-                shadowRadius: 6,
+                shadowOpacity: 0.06,
+                shadowRadius: 8,
                 shadowOffset: { width: 0, height: 2 },
-                elevation: 2,
+                elevation: 3,
               }}
             >
-              {/* Colored top bar */}
-              <View style={{ height: 6, backgroundColor: palette.border }} />
-              <View style={{ padding: 14, gap: 8 }}>
-                {/* Subject icon */}
-                <View style={{
-                  width: 48,
-                  height: 48,
-                  borderRadius: 24,
-                  backgroundColor: palette.border + '22',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderWidth: 1,
-                  borderColor: palette.border + '44',
-                }}>
-                  <Text style={{ fontSize: 26 }}>{item.emoji}</Text>
-                </View>
-                <Text style={[typography.bodyBold, { fontSize: 14, color: colors.textPrimary }]} numberOfLines={2}>{item.name}</Text>
-                <Text style={[typography.caption, { color: colors.textMuted }]}>SEP · {item.units} unidades</Text>
+              {/* Subject image */}
+              <View style={{ height: 96, backgroundColor: palette.bg }}>
+                <Image
+                  source={{ uri: item.image }}
+                  style={{ width: '100%', height: '100%' }}
+                  resizeMode="cover"
+                />
+                <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 4, backgroundColor: palette.border }} />
+              </View>
+              <View style={{ padding: 12, gap: 6 }}>
+                <Text style={[typography.bodyBold, { fontSize: 13, color: colors.textPrimary }]} numberOfLines={2}>{item.name}</Text>
+                <Text style={[typography.caption, { color: colors.textMuted, fontSize: 11 }]}>SEP · {item.units} unidades</Text>
                 <View style={{ alignSelf: 'flex-start', backgroundColor: palette.border + '22', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
                   <Text style={{ fontSize: 10, color: palette.border, fontWeight: '700' }}>{item.resources} recursos</Text>
                 </View>

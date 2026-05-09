@@ -1,5 +1,5 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { Eye, EyeOff } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { TopBar } from '@/components/TopBar';
@@ -52,14 +52,17 @@ export default function Signup() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <TopBar title={t('signup.title')} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 24 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', paddingTop: 24, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
+          <View style={{ width: '100%', maxWidth: 460, paddingHorizontal: 20 }}>
 
-          <Text style={{ fontSize: 28, fontWeight: '900', color: colors.textPrimary, marginBottom: 4 }}>
-            Arcad<Text style={{ color: colors.accent }}>IA</Text>
-          </Text>
-          <Text style={[typography.body, { marginBottom: 24 }]}>
-            {t('signup.subtitle')}
-          </Text>
+          <View style={{ alignItems: 'center', marginBottom: 24 }}>
+            <Text style={{ fontSize: 28, fontWeight: '900', color: colors.textPrimary, marginBottom: 4, textAlign: 'center' }}>
+              Arcad<Text style={{ color: colors.accent }}>IA</Text>
+            </Text>
+            <Text style={[typography.body, { textAlign: 'center' }]}>
+              {t('signup.subtitle')}
+            </Text>
+          </View>
 
           {error ? <View style={{ marginBottom: 16 }}><ErrorCard message={error} /></View> : null}
 
@@ -91,7 +94,7 @@ export default function Signup() {
               placeholderTextColor={colors.textMuted} secureTextEntry={!showPw}
               style={[input, { paddingRight: 48 }]} />
             <TouchableOpacity onPress={() => setShowPw((s) => !s)} style={{ position: 'absolute', right: 14, top: 14 }}>
-              <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={22} color={colors.textMuted} />
+              {showPw ? <EyeOff size={22} color={colors.textMuted} /> : <Eye size={22} color={colors.textMuted} />}
             </TouchableOpacity>
           </View>
 
@@ -104,6 +107,7 @@ export default function Signup() {
           <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 20, alignItems: 'center' }}>
             <Text style={typography.link}>{t('signup.haveAccount')}</Text>
           </TouchableOpacity>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>

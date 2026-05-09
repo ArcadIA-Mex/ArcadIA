@@ -1,9 +1,9 @@
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { FlatList, Platform, Pressable, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { FlatList, Platform, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import { User, Settings, Search, Globe } from 'lucide-react-native';
+import { User, Settings, Globe } from 'lucide-react-native';
 import { colors, typography } from '@/constants/theme';
 import { AGENTS, SEP_CURRICULUM, type AgentKey } from '@/constants/catalog';
 import { student } from '@/lib/api';
@@ -175,14 +175,6 @@ function Grade1Home({ name, greeting, promptsLeft, streak, sessions, grado, acce
           </View>
         </View>
 
-        {/* Search bar */}
-        <View style={{ paddingHorizontal: 20, marginTop: 24 }}>
-          <Pressable onPress={() => router.push('/(student)/search' as never)}
-            style={{ height: 52, borderRadius: 26, backgroundColor: colors.bgInput, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, gap: 10 }}>
-            <Search size={18} color={colors.textMuted} strokeWidth={2} />
-            <Text style={{ fontSize: 15, color: colors.textMuted, flex: 1 }}>{t('student.searchPlaceholder')}</Text>
-          </Pressable>
-        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -284,14 +276,6 @@ function Grade2Home({ name, streak, sessions, promptsLeft, grado, accent, openAg
           </ScrollView>
         </View>
 
-        {/* Search */}
-        <View style={{ paddingHorizontal: 16, marginTop: 16 }}>
-          <Pressable onPress={() => router.push('/(student)/search' as never)}
-            style={{ height: 44, borderRadius: 22, backgroundColor: colors.bgInput, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 8 }}>
-            <Search size={16} color={colors.textMuted} strokeWidth={2} />
-            <Text style={{ fontSize: 14, color: colors.textMuted, flex: 1 }}>{t('student.searchPlaceholder')}</Text>
-          </Pressable>
-        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -342,13 +326,6 @@ function Grade3Home({ name, user, promptsLeft, streak, sessions, grado, accent, 
             <Text style={{ fontSize: 13, color: accent, fontWeight: '600' }}>{t('student.changeSubject')}</Text>
           </TouchableOpacity>
         </View>
-
-        {/* Search bar */}
-        <Pressable onPress={() => router.push('/(student)/search' as never)}
-          style={{ marginHorizontal: 16, marginTop: 14, height: 40, borderRadius: 8, backgroundColor: colors.bgInput, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 8 }}>
-          <Search size={15} color={colors.textMuted} strokeWidth={2} />
-          <Text style={{ fontSize: 13, color: colors.textMuted, flex: 1 }}>{t('student.searchSEP2')}</Text>
-        </Pressable>
 
         {/* Assistants grid */}
         <View style={{ paddingHorizontal: 16, marginTop: 20 }}>

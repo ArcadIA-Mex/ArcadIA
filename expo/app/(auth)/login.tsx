@@ -81,15 +81,16 @@ export default function Login() {
       </SafeAreaView>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 32 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', paddingTop: 32, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
+          <View style={{ width: '100%', maxWidth: 460, paddingHorizontal: 24 }}>
           {/* Title */}
-          <View style={{ marginBottom: 28 }}>
-            <Text style={{ fontSize: 28, fontWeight: '900', color: colors.textPrimary, marginBottom: 6 }}>
+          <View style={{ marginBottom: 28, alignItems: 'center' }}>
+            <Text style={{ fontSize: 28, fontWeight: '900', color: colors.textPrimary, marginBottom: 6, textAlign: 'center' }}>
               {t('login.title')}
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text style={{ fontSize: 14 }}>🏛️</Text>
-              <Text style={{ fontSize: 13, color: colors.textMuted }}>{t('login.subtitle')}</Text>
+              <Text style={{ fontSize: 13, color: colors.textMuted, textAlign: 'center' }}>{t('login.subtitle')}</Text>
             </View>
           </View>
 
@@ -149,6 +150,7 @@ export default function Login() {
                 <Text style={[typography.link, { fontSize: 12 }]}>{t('login.createAccount')}</Text>
               </TouchableOpacity>
             </View>
+          </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

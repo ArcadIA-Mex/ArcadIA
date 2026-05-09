@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { Shield, Cpu, BookOpen } from 'lucide-react-native';
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -27,7 +28,6 @@ export default function Welcome() {
         {/* Top bar */}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text style={{ fontSize: 22 }}>🌐</Text>
             <Text style={{ fontSize: 20, fontWeight: '800', color: colors.textPrimary }}>
               Arcad<Text style={{ color: colors.accent }}>IA</Text>
             </Text>
@@ -75,27 +75,29 @@ export default function Welcome() {
             </View>
           </FadeInView>
 
-          {/* CTA button */}
+          {/* CTA buttons */}
           <FadeInView delay={300}>
-            <View style={{ gap: 12, marginTop: 32 }}>
+            <View style={{ gap: 12, marginTop: 32, alignItems: 'center' }}>
               <TouchableOpacity
-                onPress={() => router.push('/(auth)/login')}
+                onPress={() => router.push('/(auth)/signup')}
                 activeOpacity={0.85}
                 testID="welcome-start"
                 style={{
                   backgroundColor: colors.accent,
                   borderRadius: 14,
-                  height: 56,
+                  height: 50,
+                  width: '100%',
+                  maxWidth: 320,
                   alignItems: 'center',
                   justifyContent: 'center',
                   shadowColor: colors.accent,
                   shadowOpacity: 0.3,
-                  shadowRadius: 12,
+                  shadowRadius: 10,
                   shadowOffset: { width: 0, height: 4 },
-                  elevation: 6,
+                  elevation: 5,
                 }}
               >
-                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 17 }}>{t('welcome.start')} ›</Text>
+                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 16 }}>{t('welcome.start')} ›</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => router.push('/(auth)/login')}
@@ -104,43 +106,43 @@ export default function Welcome() {
                 style={{
                   backgroundColor: '#FFFFFF',
                   borderRadius: 14,
-                  height: 52,
+                  height: 46,
+                  width: '100%',
+                  maxWidth: 320,
                   alignItems: 'center',
                   justifyContent: 'center',
                   borderWidth: 1,
                   borderColor: colors.border,
                 }}
               >
-                <Text style={{ color: colors.textPrimary, fontWeight: '700', fontSize: 15 }}>{t('welcome.haveAccount')}</Text>
+                <Text style={{ color: colors.textPrimary, fontWeight: '700', fontSize: 14 }}>{t('welcome.haveAccount')}</Text>
               </TouchableOpacity>
             </View>
           </FadeInView>
 
-          {/* Feature cards */}
+          {/* Feature list */}
           <FadeInView delay={500}>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 28, justifyContent: 'center' }}>
+            <View style={{ marginTop: 36, alignSelf: 'center', width: 280, gap: 16 }}>
               {[
-                { emoji: '✨', label: t('welcome.feature1') },
-                { emoji: '📖', label: t('welcome.feature2') },
-                { emoji: '👥', label: t('welcome.feature3') },
-              ].map((f) => (
-                <View key={f.label} style={{
-                  flex: 1,
-                  backgroundColor: '#FFFFFF',
-                  borderRadius: 14,
-                  padding: 12,
-                  alignItems: 'center',
-                  gap: 6,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  shadowColor: '#000',
-                  shadowOpacity: 0.04,
-                  shadowRadius: 4,
-                  shadowOffset: { width: 0, height: 2 },
-                  elevation: 1,
-                }}>
-                  <Text style={{ fontSize: 22 }}>{f.emoji}</Text>
-                  <Text style={{ fontSize: 11, color: colors.textSecondary, fontWeight: '600', textAlign: 'center' }}>{f.label}</Text>
+                { Icon: Shield,   label: t('welcome.feature1') },
+                { Icon: Cpu,      label: t('welcome.feature2') },
+                { Icon: BookOpen, label: t('welcome.feature3') },
+              ].map(({ Icon, label }) => (
+                <View key={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                  <View style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 8,
+                    backgroundColor: colors.accent + '22',
+                    borderWidth: 1.5,
+                    borderColor: colors.accent,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}>
+                    <Icon size={18} color={colors.accent} strokeWidth={2} />
+                  </View>
+                  <Text style={{ fontSize: 14, color: colors.textSecondary, fontWeight: '600', flex: 1 }}>{label}</Text>
                 </View>
               ))}
             </View>

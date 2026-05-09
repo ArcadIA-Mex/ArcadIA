@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { LogOut } from 'lucide-react-native';
 import { TopBar } from '@/components/TopBar';
 import { LangToggle } from '@/components/LangToggle';
 import { ProgressBar } from '@/components/ui';
@@ -177,7 +178,7 @@ export default function Perfil() {
               borderColor: colors.danger,
             }}
           >
-            <Text style={{ fontSize: 20 }}>🚪</Text>
+            <LogOut size={20} color={colors.danger} strokeWidth={2} />
             <Text style={{ color: colors.danger, fontWeight: '700', fontSize: 15 }}>Cerrar sesión</Text>
           </TouchableOpacity>
         </View>
