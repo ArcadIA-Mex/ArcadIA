@@ -1,0 +1,34 @@
+
+{
+  "book": {
+    "grade_level": "3° Secundaria",
+    "subjects": [
+      {
+        "name": "English",
+        "units": [
+          {"title": "Afro-Mexican Communities: Stories for Inclusion", "page": 10},
+          {"title": "The Independence of Latin America During the 19th Century", "page": 18},
+          {"title": "Traditions", "page": 26},
+          {"title": "Is the Desert Tortoise... Endangered?", "page": 32},
+          {"title": "Matter, Everywhere and Everywhen", "page": 36},
+          {"title": "Everything We Create Is Art ∴ We Are All Artists", "page": 50},
+          {"title": "The Cultural and Historical Legacy of Indigenous Languages", "page": 60},
+          {"title": "Human Rights Promoters", "page": 70},
+          {"title": "Building Creative, Tactical and Strategic Thinking", "page": 80},
+          {"title": "Stop Racism!", "page": 90},
+          {"title": "I Guess, Then I Make Decisions", "page": 98},
+          {"title": "Technical Solutions Using Sustainable Energies", "page": 108},
+          {"title": "Theatrical Script About a Current Community Problem", "page": 116},
+          {"title": "Extra, Extra! The World Is at War Again!", "page": 128},
+          {"title": "Democracy and the Right to Information in the Age of Infodemic", "page": 138},
+          {"title": "Experience Active and Healthy Habits", "page": 146},
+          {"title": "Chemical Reactions: Transforming Humankind and the World", "page": 154},
+          {"title": "Reliable Information", "page": 166},
+          {"title": "Social Media and Their Importance in the Transmission of Current Cultural and Artistic Manifestations", "page": 174},
+          {"title": "Bibliography", "page": 184},
+          {"title": "Illustration and Photo Credits", "page": 184}
+        ]
+      }
+    ]
+  }
+}
