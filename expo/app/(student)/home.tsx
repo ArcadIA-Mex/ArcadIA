@@ -12,6 +12,20 @@ import { useLevelTheme } from '@/providers/LevelThemeProvider';
 import { useLang } from '@/providers/LanguageProvider';
 import { translations } from '@/constants/i18n';
 import { LangToggle } from '@/components/LangToggle';
+import { ArcadIcon } from '@/components/ArcadIcon';
+import { XpBar, StreakPill, DailyChallengeCard } from '@/components/Gamification';
+import { AGENT_MASCOT, brand } from '@/constants/brand';
+
+const SUBJECT_ICON: Record<string, { icon: 'globe' | 'books-stack' | 'chat-bubble' | 'students-pair' | 'target' | 'sparkle'; color: string }> = {
+  'Ética, Naturaleza y Sociedades': { icon: 'globe', color: brand.veloci },
+  'Saberes y Pensamiento Científico': { icon: 'sparkle', color: brand.examia },
+  'Lenguajes': { icon: 'books-stack', color: brand.estela },
+  'Múltiples Lenguajes': { icon: 'books-stack', color: '#EC4899' },
+  'De lo Humano y lo Comunitario': { icon: 'students-pair', color: brand.cronos },
+  'Nuestro Libro de Proyectos': { icon: 'target', color: brand.lumi },
+  'Projects and Readings': { icon: 'chat-bubble', color: '#EC4899' },
+  'Historia del Pueblo Mexicano': { icon: 'globe', color: brand.estela },
+};
 
 export default function StudentHome() {
   const router = useRouter();
@@ -26,6 +40,7 @@ export default function StudentHome() {
   const accent = theme?.accent ?? '#7B5EA7';
 
   const [promptsLeft, setPromptsLeft] = useState(20);
+  const [promptsUsed, setPromptsUsed] = useState(0);
   const [streak, setStreak] = useState(0);
   const [sessions, setSessions] = useState(0);
 
@@ -33,6 +48,7 @@ export default function StudentHome() {
     Promise.all([student.limits(), student.stats()])
       .then(([limits, stats]) => {
         setPromptsLeft(Math.max(0, limits.dailyLimit - limits.promptsUsedToday));
+        setPromptsUsed(limits.promptsUsedToday ?? 0);
         setStreak(stats.streak);
         setSessions(stats.sessions);
       })
@@ -44,14 +60,14 @@ export default function StudentHome() {
     router.push(`/(student)/agentes/${key}` as never);
   };
 
-  if (isGrade6) return <Grade1Home name={name} greeting={greetings[new Date().getDate() % greetings.length]} promptsLeft={promptsLeft} streak={streak} grado={grado} accent={accent} openAgent={openAgent} router={router} t={t} />;
-  if (isGrade8) return <Grade3Home name={name} user={user} promptsLeft={promptsLeft} streak={streak} sessions={sessions} grado={grado} accent={accent} openAgent={openAgent} router={router} t={t} />;
-  return <Grade2Home name={name} streak={streak} sessions={sessions} promptsLeft={promptsLeft} grado={grado} accent={accent} openAgent={openAgent} router={router} t={t} />;
+  if (isGrade6) return <Grade1Home name={name} greeting={greetings[new Date().getDate() % greetings.length]} promptsLeft={promptsLeft} promptsUsed={promptsUsed} streak={streak} grado={grado} accent={accent} openAgent={openAgent} router={router} t={t} />;
+  if (isGrade8) return <Grade3Home name={name} user={user} promptsLeft={promptsLeft} promptsUsed={promptsUsed} streak={streak} sessions={sessions} grado={grado} accent={accent} openAgent={openAgent} router={router} t={t} />;
+  return <Grade2Home name={name} streak={streak} sessions={sessions} promptsLeft={promptsLeft} promptsUsed={promptsUsed} grado={grado} accent={accent} openAgent={openAgent} router={router} t={t} />;
 }
 
 type TFn = (key: string) => string
 
-function Grade1Home({ name, greeting, promptsLeft, streak, grado, accent, openAgent, router, t }: { name: string; greeting: string; promptsLeft: number; streak: number; grado: typeof SEP_CURRICULUM.grados[0]; accent: string; openAgent: (k: AgentKey) => void; router: ReturnType<typeof useRouter>; t: TFn }) {
+function Grade1Home({ name, greeting, promptsLeft, promptsUsed, streak, grado, accent, openAgent, router, t }: { name: string; greeting: string; promptsLeft: number; promptsUsed: number; streak: number; grado: typeof SEP_CURRICULUM.grados[0]; accent: string; openAgent: (k: AgentKey) => void; router: ReturnType<typeof useRouter>; t: TFn }) {
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
@@ -60,16 +76,24 @@ function Grade1Home({ name, greeting, promptsLeft, streak, grado, accent, openAg
             <LangToggle />
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 28, fontWeight: '800', color: '#FFFFFF', lineHeight: 34 }}>
-                ¡Hola, {name}! 👋
-              </Text>
-              <Text style={{ fontSize: 18, color: colors.textSecondary, marginTop: 4 }}>{greeting}</Text>
+            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <ArcadIcon name="wave-hand" size={36} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 26, fontWeight: '800', color: '#FFFFFF', lineHeight: 32 }}>
+                  ¡Hola, {name}!
+                </Text>
+                <Text style={{ fontSize: 16, color: colors.textSecondary, marginTop: 2 }}>{greeting}</Text>
+              </View>
             </View>
             <View style={{ gap: 6, alignItems: 'flex-end' }}>
-              <BubblePill color={colors.gold} textColor="#1A1410" label={`🔥 ${streak} ${t('student.days')}`} />
-              <BubblePill color={accent} textColor="#fff" label={`🎯 ${promptsLeft}`} />
+              <StreakPill days={streak} />
             </View>
+          </View>
+          <View style={{ marginTop: 16 }}>
+            <XpBar promptsUsed={promptsUsed} />
+          </View>
+          <View style={{ marginTop: 16 }}>
+            <DailyChallengeCard onAccept={() => router.push('/(student)/search' as never)} />
           </View>
         </View>
 
@@ -83,8 +107,8 @@ function Grade1Home({ name, greeting, promptsLeft, streak, grado, accent, openAg
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}
-            renderItem={({ item, index }) => {
-              const gradients = ['#1a2f4a', '#2d1b4a', '#0f2d1a', '#2a1a0f', '#1a0f2d', '#0f1a2d', '#2d2a0f', '#0f2d2a'];
+            renderItem={({ item }) => {
+              const meta = SUBJECT_ICON[item.nombre] ?? { icon: 'sparkle' as const, color: brand.mint };
               return (
                 <TouchableOpacity
                   onPress={() => {
@@ -92,10 +116,15 @@ function Grade1Home({ name, greeting, promptsLeft, streak, grado, accent, openAg
                     router.push(`/(student)/explorar/${item.nombre}` as never);
                   }}
                   activeOpacity={0.85}
-                  style={{ width: 160, height: 120, borderRadius: 24, backgroundColor: gradients[index % gradients.length], padding: 16, justifyContent: 'space-between', borderWidth: 2, borderColor: colors.border }}
+                  style={{ width: 152, height: 180, borderRadius: 24, backgroundColor: colors.bgCardElevated, padding: 14, justifyContent: 'space-between', borderWidth: 1, borderColor: meta.color + '55' }}
                 >
-                  <Text style={{ fontSize: 44 }}>{item.emoji}</Text>
-                  <Text style={{ fontSize: 14, color: '#FFF', fontWeight: '700' }} numberOfLines={2}>{item.nombre}</Text>
+                  <View style={{ alignSelf: 'center', backgroundColor: meta.color + '15', borderRadius: 16, padding: 8 }}>
+                    <ArcadIcon name={meta.icon} size={84} />
+                  </View>
+                  <View>
+                    <Text style={{ fontSize: 14, color: '#FFF', fontWeight: '700' }} numberOfLines={2}>{item.nombre}</Text>
+                    <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 2 }}>SEP · {item.unidades.length} unidades</Text>
+                  </View>
                 </TouchableOpacity>
               );
             }}
@@ -105,23 +134,26 @@ function Grade1Home({ name, greeting, promptsLeft, streak, grado, accent, openAg
         <View style={{ paddingHorizontal: 20, marginTop: 28 }}>
           <Text style={{ fontSize: 16, fontWeight: '700', color: '#FFF', marginBottom: 12 }}>{t('student.myAgents')}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-            {AGENTS.map((a) => (
-              <TouchableOpacity key={a.key} onPress={() => openAgent(a.key as AgentKey)} activeOpacity={0.85}
-                style={{ width: '48%', height: 140, borderRadius: 24, backgroundColor: colors.bgCardElevated, borderWidth: 2, borderColor: a.color + '44', padding: 16, justifyContent: 'space-between' }}>
-                <Text style={{ fontSize: 36 }}>{a.emoji}</Text>
-                <View>
-                  <Text style={{ fontSize: 18, fontWeight: '800', color: a.color }}>{a.name}</Text>
-                  <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }} numberOfLines={2}>{a.desc}</Text>
-                </View>
-              </TouchableOpacity>
-            ))}
+            {AGENTS.map((a) => {
+              const mascot = AGENT_MASCOT[a.key] ?? 'lumi';
+              return (
+                <TouchableOpacity key={a.key} onPress={() => openAgent(a.key as AgentKey)} activeOpacity={0.85}
+                  style={{ width: '48%', height: 150, borderRadius: 24, backgroundColor: colors.bgCardElevated, borderWidth: 2, borderColor: a.color + '44', padding: 14, justifyContent: 'space-between' }}>
+                  <ArcadIcon name={mascot} size={64} />
+                  <View>
+                    <Text style={{ fontSize: 18, fontWeight: '800', color: a.color }}>{a.name}</Text>
+                    <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }} numberOfLines={2}>{a.desc}</Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
           </View>
         </View>
 
         <View style={{ paddingHorizontal: 20, marginTop: 24 }}>
           <Pressable onPress={() => router.push('/(student)/search' as never)}
-            style={{ height: 60, borderRadius: 30, backgroundColor: colors.bgCardElevated, borderWidth: 2, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, gap: 12 }}>
-            <Text style={{ fontSize: 22 }}>🔍</Text>
+            style={{ height: 60, borderRadius: 30, backgroundColor: colors.bgCardElevated, borderWidth: 2, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 12 }}>
+            <ArcadIcon name="veloci" size={36} />
             <Text style={{ fontSize: 16, color: colors.textMuted, flex: 1 }}>{t('student.searchPlaceholder')}</Text>
           </Pressable>
         </View>
@@ -130,7 +162,7 @@ function Grade1Home({ name, greeting, promptsLeft, streak, grado, accent, openAg
   );
 }
 
-function Grade2Home({ name, streak, sessions, promptsLeft, grado, accent, openAgent, router, t }: { name: string; streak: number; sessions: number; promptsLeft: number; grado: typeof SEP_CURRICULUM.grados[0]; accent: string; openAgent: (k: AgentKey) => void; router: ReturnType<typeof useRouter>; t: TFn }) {
+function Grade2Home({ name, streak, sessions, promptsLeft, promptsUsed, grado, accent, openAgent, router, t }: { name: string; streak: number; sessions: number; promptsLeft: number; promptsUsed: number; grado: typeof SEP_CURRICULUM.grados[0]; accent: string; openAgent: (k: AgentKey) => void; router: ReturnType<typeof useRouter>; t: TFn }) {
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
@@ -146,11 +178,18 @@ function Grade2Home({ name, streak, sessions, promptsLeft, grado, accent, openAg
           </TouchableOpacity>
         </View>
 
-        <View style={{ marginHorizontal: 16, marginTop: 12, borderRadius: 16, padding: 18, backgroundColor: accent + '22', borderWidth: 1, borderColor: accent + '55' }}>
-          <Text style={{ fontSize: 20, fontWeight: '800', color: '#FFF' }}>Hola, {name}</Text>
-          <Text style={{ fontSize: 14, color: colors.textSecondary, marginTop: 4 }}>
-            {t('student.thisWeek')}: {sessions} {t('student.sessions')} · {t('student.streak')}: {streak} {t('student.days')} 🔥
-          </Text>
+        <View style={{ marginHorizontal: 16, marginTop: 12, borderRadius: 16, padding: 16, backgroundColor: accent + '22', borderWidth: 1, borderColor: accent + '55', flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+          <ArcadIcon name="wave-hand" size={40} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 20, fontWeight: '800', color: '#FFF' }}>Hola, {name}</Text>
+            <Text style={{ fontSize: 13, color: colors.textSecondary, marginTop: 2 }}>
+              {t('student.thisWeek')}: {sessions} {t('student.sessions')} · {streak} {t('student.days')}
+            </Text>
+          </View>
+          <StreakPill days={streak} />
+        </View>
+        <View style={{ marginHorizontal: 16, marginTop: 14 }}>
+          <XpBar promptsUsed={promptsUsed} />
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 16, gap: 8 }}>
@@ -166,16 +205,19 @@ function Grade2Home({ name, streak, sessions, promptsLeft, grado, accent, openAg
         <View style={{ paddingHorizontal: 16, marginTop: 4 }}>
           <Text style={[typography.sectionHead, { fontSize: 16 }]}>{t('student.agents')}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingBottom: 8 }}>
-            {AGENTS.map((a) => (
-              <TouchableOpacity key={a.key} onPress={() => openAgent(a.key as AgentKey)} activeOpacity={0.85}
-                style={{ width: 180, height: 110, borderRadius: 16, backgroundColor: colors.bgCardElevated, borderWidth: 1, borderColor: a.color + '55', padding: 14, justifyContent: 'space-between' }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Ionicons name={a.icon as keyof typeof Ionicons.glyphMap} size={22} color={a.color} />
-                  <Text style={{ fontSize: 16, fontWeight: '700', color: colors.textPrimary }}>{a.name}</Text>
-                </View>
-                <Text style={{ fontSize: 12, color: colors.textSecondary }} numberOfLines={2}>{a.desc}</Text>
-              </TouchableOpacity>
-            ))}
+            {AGENTS.map((a) => {
+              const mascot = AGENT_MASCOT[a.key] ?? 'lumi';
+              return (
+                <TouchableOpacity key={a.key} onPress={() => openAgent(a.key as AgentKey)} activeOpacity={0.85}
+                  style={{ width: 200, height: 120, borderRadius: 16, backgroundColor: colors.bgCardElevated, borderWidth: 1, borderColor: a.color + '55', padding: 12, flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+                  <ArcadIcon name={mascot} size={56} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 16, fontWeight: '800', color: a.color }}>{a.name}</Text>
+                    <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }} numberOfLines={2}>{a.desc}</Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
           </ScrollView>
         </View>
 
@@ -184,7 +226,7 @@ function Grade2Home({ name, streak, sessions, promptsLeft, grado, accent, openAg
   );
 }
 
-function Grade3Home({ name, user, promptsLeft, streak, sessions, grado, accent, openAgent, router, t }: { name: string; user: ReturnType<typeof useAuth>['user']; promptsLeft: number; streak: number; sessions: number; grado: typeof SEP_CURRICULUM.grados[0]; accent: string; openAgent: (k: AgentKey) => void; router: ReturnType<typeof useRouter>; t: TFn }) {
+function Grade3Home({ name, user, promptsLeft, promptsUsed, streak, sessions, grado, accent, openAgent, router, t }: { name: string; user: ReturnType<typeof useAuth>['user']; promptsLeft: number; promptsUsed: number; streak: number; sessions: number; grado: typeof SEP_CURRICULUM.grados[0]; accent: string; openAgent: (k: AgentKey) => void; router: ReturnType<typeof useRouter>; t: TFn }) {
   const firstMateria = grado.materias[2];
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -230,19 +272,26 @@ function Grade3Home({ name, user, promptsLeft, streak, sessions, grado, accent, 
           <Text style={{ fontSize: 13, color: colors.textMuted, flex: 1 }}>{t('student.searchSEP2')}</Text>
         </Pressable>
 
+        <View style={{ marginHorizontal: 16, marginTop: 16 }}>
+          <XpBar promptsUsed={promptsUsed} />
+        </View>
+
         <View style={{ paddingHorizontal: 16, marginTop: 20 }}>
           <Text style={[typography.captionBold, { textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 10, color: colors.textMuted }]}>{t('student.assistants')}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {AGENTS.map((a) => (
-              <TouchableOpacity key={a.key} onPress={() => openAgent(a.key as AgentKey)} activeOpacity={0.8}
-                style={{ width: '48.5%', height: 72, padding: 12, borderRadius: 10, backgroundColor: a.color + '10', borderWidth: 1, borderColor: a.color + '33', justifyContent: 'space-between' }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Ionicons name={a.icon as keyof typeof Ionicons.glyphMap} size={18} color={a.color} />
-                  <Text style={{ fontSize: 14, fontWeight: '700', color: colors.textPrimary }}>{a.name}</Text>
-                </View>
-                <Text style={{ fontSize: 11, color: colors.textMuted }}>{t('student.lastToday')}</Text>
-              </TouchableOpacity>
-            ))}
+            {AGENTS.map((a) => {
+              const mascot = AGENT_MASCOT[a.key] ?? 'lumi';
+              return (
+                <TouchableOpacity key={a.key} onPress={() => openAgent(a.key as AgentKey)} activeOpacity={0.8}
+                  style={{ width: '48.5%', height: 84, padding: 10, borderRadius: 10, backgroundColor: a.color + '10', borderWidth: 1, borderColor: a.color + '33', flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <ArcadIcon name={mascot} size={44} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 14, fontWeight: '700', color: colors.textPrimary }}>{a.name}</Text>
+                    <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 2 }} numberOfLines={1}>{a.desc}</Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
           </View>
         </View>
 

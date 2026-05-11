@@ -1,16 +1,21 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Animated, Easing, RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, typography } from '@/constants/theme';
 import { teacher, type ClassRow, type MonitorRow } from '@/lib/api';
+import { ArcadIcon } from '@/components/ArcadIcon';
+import { AGENT_MASCOT, brand, type MascotName } from '@/constants/brand';
 
 const ALL_GRADES = [6, 7, 8];
 
 const AGENTS = ['explica', 'resumia', 'destaca', 'planifica', 'busca'] as const;
 const AGENT_COLORS: Record<string, string> = {
-  explica: '#F59E0B', resumia: '#4ECDC4', destaca: '#FFD700',
-  planifica: '#10B981', busca: '#60A5FA',
+  explica: brand.lumi,
+  resumia: brand.notea,
+  destaca: brand.estela,
+  planifica: brand.cronos,
+  busca: brand.veloci,
 };
 
 function timeAgo(ts: number): string {
@@ -19,6 +24,13 @@ function timeAgo(ts: number): string {
   if (diff < 3600) return `${Math.floor(diff / 60)}m`;
   if (diff < 86400) return `${Math.floor(diff / 3600)}h`;
   return `${Math.floor(diff / 86400)}d`;
+}
+
+function statusColor(ts: number): string {
+  const diff = Math.floor(Date.now() / 1000) - ts;
+  if (diff < 5 * 60) return colors.success;
+  if (diff < 30 * 60) return colors.warning;
+  return colors.textMuted;
 }
 
 interface StudentActivity {
@@ -72,6 +84,60 @@ function buildGradeHierarchy(classes: ClassRow[], rows: MonitorRow[]): GradeGrou
   }));
 }
 
+/** Pulsing red LIVE dot. */
+function LiveDot() {
+  const v = React.useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(v, { toValue: 1.4, duration: 600, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.timing(v, { toValue: 1, duration: 600, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [v]);
+  return (
+    <Animated.View style={{ transform: [{ scale: v }], width: 8, height: 8, borderRadius: 4, backgroundColor: brand.live }} />
+  );
+}
+
+/** 24-bar hour heatmap of recent activity. */
+function HourHeatmap({ rows }: { rows: MonitorRow[] }) {
+  const buckets = useMemo(() => {
+    const now = Math.floor(Date.now() / 1000);
+    const arr = new Array<number>(24).fill(0);
+    for (const r of rows) {
+      const diffHours = Math.floor((now - r.created_at) / 3600);
+      if (diffHours >= 0 && diffHours < 24) arr[23 - diffHours] += 1;
+    }
+    return arr;
+  }, [rows]);
+  const max = Math.max(1, ...buckets);
+  return (
+    <View style={{ backgroundColor: colors.bgCard, borderRadius: 14, borderWidth: 1, borderColor: colors.border, padding: 14 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+        <ArcadIcon name="trend" size={22} />
+        <Text style={[typography.captionBold, { color: colors.textMuted, letterSpacing: 1, textTransform: 'uppercase', fontSize: 11 }]}>
+          Actividad por hora · Últimas 24h
+        </Text>
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 44, gap: 2 }}>
+        {buckets.map((v, i) => {
+          const pct = v / max;
+          return (
+            <View key={i} style={{ flex: 1, height: Math.max(3, 44 * pct), backgroundColor: brand.mint, opacity: 0.3 + 0.7 * pct, borderRadius: 2 }} />
+          );
+        })}
+      </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
+        <Text style={[typography.caption, { fontSize: 10 }]}>-24h</Text>
+        <Text style={[typography.caption, { fontSize: 10 }]}>ahora</Text>
+      </View>
+    </View>
+  );
+}
+
 export default function Monitor() {
   const [rows, setRows] = useState<MonitorRow[]>([]);
   const [classes, setClasses] = useState<ClassRow[]>([]);
@@ -114,46 +180,74 @@ export default function Monitor() {
   };
 
   const gradeGroups = buildGradeHierarchy(classes, rows);
+  const activeNow = useMemo(() => {
+    const now = Math.floor(Date.now() / 1000);
+    const seen = new Set<string>();
+    for (const r of rows) {
+      if (now - r.created_at < 5 * 60) seen.add(`${r.nombre}-${r.apellido}`);
+    }
+    return seen.size;
+  }, [rows]);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView
         contentContainerStyle={{ paddingBottom: 40 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={colors.accent} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={brand.mint} />}
+        stickyHeaderIndices={[1]}
       >
-        <View style={{ padding: 16, paddingBottom: 8 }}>
-          <Text style={[typography.screenTitle, { marginBottom: 12 }]}>Monitor en vivo</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-            <TouchableOpacity
-              onPress={() => setAgentFilter(null)}
-              style={{
-                paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999,
-                backgroundColor: !agentFilter ? colors.accent : colors.bgCard,
-                borderWidth: 1, borderColor: !agentFilter ? colors.accent : colors.border,
-              }}
-            >
-              <Text style={{ color: !agentFilter ? '#000' : colors.textMuted, fontSize: 12, fontWeight: '700' }}>Todos</Text>
-            </TouchableOpacity>
-            {AGENTS.map((a) => (
-              <TouchableOpacity
-                key={a}
-                onPress={() => setAgentFilter(agentFilter === a ? null : a)}
-                style={{
-                  paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999,
-                  backgroundColor: agentFilter === a ? (AGENT_COLORS[a] + '22') : colors.bgCard,
-                  borderWidth: 1, borderColor: agentFilter === a ? AGENT_COLORS[a] : colors.border,
-                }}
-              >
-                <Text style={{ color: agentFilter === a ? AGENT_COLORS[a] : colors.textMuted, fontSize: 12, fontWeight: '700' }}>{a}</Text>
-              </TouchableOpacity>
-            ))}
+        <View style={{ padding: 16, paddingBottom: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ flex: 1 }}>
+              <Text style={[typography.screenTitle, { fontSize: 22 }]}>Monitor en vivo</Text>
+              <Text style={[typography.caption, { fontSize: 12, marginTop: 4 }]}>
+                {activeNow} {activeNow === 1 ? 'alumno activo' : 'alumnos activos'} ahora
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: brand.liveBg }}>
+              <LiveDot />
+              <Text style={{ color: brand.live, fontSize: 11, fontWeight: '800' }}>LIVE</Text>
+            </View>
+          </View>
+
+          <View style={{ marginTop: 16 }}>
+            <HourHeatmap rows={rows} />
+          </View>
+        </View>
+
+        {/* Sticky filter chips */}
+        <View style={{ backgroundColor: colors.bg, paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 6 }}>
+            <FilterChip label="Todos" active={!agentFilter} onPress={() => setAgentFilter(null)} />
+            {AGENTS.map((a) => {
+              const mascot = AGENT_MASCOT[a] ?? 'lumi';
+              const color = AGENT_COLORS[a];
+              return (
+                <FilterChip
+                  key={a}
+                  label={a}
+                  mascot={mascot}
+                  color={color}
+                  active={agentFilter === a}
+                  onPress={() => setAgentFilter(agentFilter === a ? null : a)}
+                />
+              );
+            })}
           </ScrollView>
         </View>
 
         {loading ? (
-          <ActivityIndicator style={{ marginTop: 40 }} color={colors.accent} />
+          <ActivityIndicator style={{ marginTop: 40 }} color={brand.mint} />
+        ) : rows.length === 0 && classes.length === 0 ? (
+          <View style={{ alignItems: 'center', paddingTop: 60, paddingHorizontal: 24 }}>
+            <ArcadIcon name="empty-mailbox" size={120} />
+            <Text style={{ fontSize: 18, fontWeight: '800', color: colors.textPrimary, marginTop: 16 }}>Aún no hay actividad</Text>
+            <Text style={{ fontSize: 13, color: colors.textMuted, textAlign: 'center', marginTop: 6 }}>
+              Tus alumnos verán los agentes cuando inicien sesión.
+            </Text>
+          </View>
         ) : (
-          <View style={{ paddingHorizontal: 16, gap: 16 }}>
+          <View style={{ paddingHorizontal: 16, paddingTop: 12, gap: 14 }}>
             {gradeGroups.map((gradeGroup) => {
               const totalActive = gradeGroup.sections.reduce((sum, s) => sum + s.students.length, 0);
               const hasClasses = gradeGroup.sections.length > 0;
@@ -161,7 +255,6 @@ export default function Monitor() {
 
               return (
                 <View key={gradeGroup.grade} style={{ backgroundColor: colors.bgCard, borderRadius: 16, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' }}>
-                  {/* Grade header — tappable */}
                   <TouchableOpacity
                     onPress={() => toggleGrade(gradeGroup.grade)}
                     style={{
@@ -169,16 +262,16 @@ export default function Monitor() {
                       padding: 14,
                       borderBottomWidth: isExpanded && hasClasses ? 1 : 0,
                       borderBottomColor: colors.border,
-                      backgroundColor: isExpanded ? colors.accentBg : colors.bgCardElevated,
+                      backgroundColor: isExpanded ? brand.mintBg : colors.bgCardElevated,
                     }}
                   >
                     <View style={{
-                      width: 36, height: 36, borderRadius: 18,
-                      backgroundColor: isExpanded ? colors.accent + '33' : colors.bgCard,
+                      width: 38, height: 38, borderRadius: 19,
+                      backgroundColor: isExpanded ? brand.mint + '33' : colors.bgCard,
                       alignItems: 'center', justifyContent: 'center',
-                      borderWidth: 1.5, borderColor: isExpanded ? colors.accent : colors.border,
+                      borderWidth: 1.5, borderColor: isExpanded ? brand.mint : colors.border,
                     }}>
-                      <Text style={{ color: isExpanded ? colors.accent : colors.textMuted, fontWeight: '900', fontSize: 13 }}>{gradeGroup.grade}°</Text>
+                      <Text style={{ color: isExpanded ? brand.mint : colors.textMuted, fontWeight: '900', fontSize: 13 }}>{gradeGroup.grade}°</Text>
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={[typography.bodyBold, { fontSize: 16 }]}>Grado {gradeGroup.grade}°</Text>
@@ -190,86 +283,94 @@ export default function Monitor() {
                             : `${totalActive} ${totalActive === 1 ? 'alumno activo' : 'alumnos activos'}`}
                       </Text>
                     </View>
-                    {!hasClasses ? (
+                    {hasClasses ? (
+                      <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: isExpanded ? brand.mint + '22' : colors.border }}>
+                        <Text style={{ color: isExpanded ? brand.mint : colors.textMuted, fontSize: 10, fontWeight: '800' }}>{totalActive}</Text>
+                      </View>
+                    ) : (
                       <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: colors.border }}>
                         <Text style={{ color: colors.textMuted, fontSize: 10, fontWeight: '700' }}>PRÓXIMAMENTE</Text>
                       </View>
-                    ) : (
-                      <Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
                     )}
+                    {hasClasses ? <Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} /> : null}
                   </TouchableOpacity>
 
-                  {/* Sections — only visible when grade is expanded */}
                   {isExpanded && hasClasses && gradeGroup.sections.map((section, si) => (
                     <View key={section.sectionKey} style={{ borderBottomWidth: si < gradeGroup.sections.length - 1 ? 1 : 0, borderBottomColor: colors.border }}>
-                      {/* Section sub-header */}
                       <View style={{
                         flexDirection: 'row', alignItems: 'center', gap: 8,
-                        paddingHorizontal: 14, paddingVertical: 8,
+                        paddingHorizontal: 14, paddingVertical: 10,
                         backgroundColor: colors.bg + 'AA',
                       }}>
-                        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent }} />
-                        <Text style={[typography.captionBold, { fontSize: 12, color: colors.accent }]}>
+                        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: brand.mint }} />
+                        <Text style={[typography.captionBold, { fontSize: 12, color: brand.mint }]}>
                           {section.group_name ? `Grupo ${section.group_name}` : 'Sección'}
                         </Text>
                         <Text style={[typography.caption, { fontSize: 11 }]}>
-                          · {section.students.length} {section.students.length === 1 ? 'alumno activo' : 'alumnos activos'}
+                          · {section.students.length} {section.students.length === 1 ? 'alumno' : 'alumnos'}
                         </Text>
                       </View>
 
-                      {/* Students */}
                       {section.students.length === 0 ? (
-                        <View style={{ padding: 14, paddingTop: 8, alignItems: 'center' }}>
+                        <View style={{ padding: 14, alignItems: 'center' }}>
                           <Text style={[typography.caption, { fontSize: 12 }]}>
                             Sin actividad{agentFilter ? ` con "${agentFilter}"` : ' reciente'}
                           </Text>
                         </View>
                       ) : (
-                        <View style={{ padding: 10, gap: 6 }}>
+                        <View style={{ padding: 10, gap: 8 }}>
                           {section.students.map((student) => {
-                            const isExpanded = expandedStudents.has(student.key);
+                            const isStudentExpanded = expandedStudents.has(student.key);
                             const lastPrompt = student.prompts[0];
-                            const initials = `${student.nombre[0] ?? ''}${student.apellido[0] ?? ''}`.toUpperCase();
+                            const mascot: MascotName = lastPrompt ? (AGENT_MASCOT[lastPrompt.agent] ?? 'notea') : 'notea';
+                            const agentColor = lastPrompt ? (AGENT_COLORS[lastPrompt.agent] ?? brand.mint) : brand.mint;
                             return (
-                              <View key={student.key} style={{ backgroundColor: colors.bgCardElevated, borderRadius: 10, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' }}>
+                              <View key={student.key} style={{ backgroundColor: colors.bgCardElevated, borderRadius: 12, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' }}>
                                 <TouchableOpacity
                                   onPress={() => toggleStudent(student.key)}
-                                  style={{ flexDirection: 'row', alignItems: 'center', padding: 10, gap: 10 }}
+                                  style={{ flexDirection: 'row', alignItems: 'center', padding: 12, gap: 12 }}
                                 >
-                                  <View style={{
-                                    width: 32, height: 32, borderRadius: 16,
-                                    backgroundColor: colors.accentBg,
-                                    alignItems: 'center', justifyContent: 'center',
-                                    borderWidth: 1, borderColor: colors.accent,
-                                  }}>
-                                    <Text style={{ color: colors.accent, fontWeight: '800', fontSize: 10 }}>{initials}</Text>
+                                  <View style={{ position: 'relative' }}>
+                                    <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: agentColor + '22', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: agentColor + '55', overflow: 'hidden' }}>
+                                      <ArcadIcon name={mascot} size={36} />
+                                    </View>
+                                    {lastPrompt ? (
+                                      <View style={{ position: 'absolute', top: -2, right: -2, width: 12, height: 12, borderRadius: 6, backgroundColor: statusColor(lastPrompt.created_at), borderWidth: 2, borderColor: colors.bgCardElevated }} />
+                                    ) : null}
                                   </View>
                                   <View style={{ flex: 1 }}>
-                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                                      <Text style={[typography.bodyBold, { fontSize: 13 }]}>{student.nombre} {student.apellido}</Text>
-                                      <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.accent + '22' }}>
-                                        <Text style={{ fontSize: 10, color: colors.accent, fontWeight: '700' }}>{student.prompts.length}</Text>
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                      <Text style={[typography.bodyBold, { fontSize: 14 }]}>{student.nombre} {student.apellido}</Text>
+                                      <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: brand.mint + '22' }}>
+                                        <Text style={{ fontSize: 10, color: brand.mint, fontWeight: '800' }}>{student.prompts.length * 10} XP</Text>
                                       </View>
                                     </View>
                                     {lastPrompt ? (
-                                      <Text style={[typography.caption, { fontSize: 11, marginTop: 1 }]} numberOfLines={1}>
-                                        {lastPrompt.prompt}
+                                      <Text style={[typography.caption, { fontSize: 11, marginTop: 3, color: agentColor, fontWeight: '700' }]}>
+                                        {lastPrompt.agent}{lastPrompt.subject ? ` · ${lastPrompt.subject}` : ''}
                                       </Text>
                                     ) : null}
+                                    {lastPrompt ? (
+                                      <View style={{ marginTop: 6, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, backgroundColor: colors.bgCard }}>
+                                        <Text style={[typography.caption, { fontSize: 11, color: colors.textMuted }]} numberOfLines={1}>
+                                          “{lastPrompt.prompt}”
+                                        </Text>
+                                      </View>
+                                    ) : null}
                                   </View>
-                                  <View style={{ alignItems: 'flex-end', gap: 3 }}>
-                                    {lastPrompt ? <Text style={[typography.caption, { fontSize: 10 }]}>{timeAgo(lastPrompt.created_at)}</Text> : null}
-                                    <Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={13} color={colors.textMuted} />
+                                  <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                                    {lastPrompt ? <Text style={[typography.caption, { fontSize: 10 }]}>hace {timeAgo(lastPrompt.created_at)}</Text> : null}
+                                    <Ionicons name={isStudentExpanded ? 'chevron-up' : 'chevron-down'} size={13} color={colors.textMuted} />
                                   </View>
                                 </TouchableOpacity>
-                                {isExpanded && (
+                                {isStudentExpanded && (
                                   <View style={{ borderTopWidth: 1, borderTopColor: colors.border }}>
                                     {student.prompts.map((p, i) => (
-                                      <View key={p.id ?? i} style={{ padding: 10, borderBottomWidth: i < student.prompts.length - 1 ? 1 : 0, borderBottomColor: colors.border }}>
+                                      <View key={p.id ?? i} style={{ padding: 12, borderBottomWidth: i < student.prompts.length - 1 ? 1 : 0, borderBottomColor: colors.border }}>
                                         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 }}>
                                           <View style={{ flexDirection: 'row', gap: 5 }}>
-                                            <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: (AGENT_COLORS[p.agent] ?? colors.accent) + '22' }}>
-                                              <Text style={{ fontSize: 10, fontWeight: '700', color: AGENT_COLORS[p.agent] ?? colors.accent }}>{p.agent}</Text>
+                                            <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: (AGENT_COLORS[p.agent] ?? brand.mint) + '22' }}>
+                                              <Text style={{ fontSize: 10, fontWeight: '800', color: AGENT_COLORS[p.agent] ?? brand.mint }}>{p.agent}</Text>
                                             </View>
                                             {p.subject ? (
                                               <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.border }}>
@@ -298,5 +399,36 @@ export default function Monitor() {
         )}
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+function FilterChip({
+  label,
+  mascot,
+  color,
+  active,
+  onPress,
+}: {
+  label: string;
+  mascot?: MascotName;
+  color?: string;
+  active: boolean;
+  onPress: () => void;
+}) {
+  const accent = color ?? brand.mint;
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      style={{
+        paddingHorizontal: 12, paddingVertical: 6,
+        borderRadius: 999,
+        flexDirection: 'row', alignItems: 'center', gap: 6,
+        backgroundColor: active ? accent : colors.bgCard,
+        borderWidth: 1, borderColor: active ? accent : colors.border,
+      }}
+    >
+      {mascot ? <ArcadIcon name={mascot} size={18} /> : null}
+      <Text style={{ color: active ? '#062017' : colors.textMuted, fontSize: 12, fontWeight: '800', textTransform: 'capitalize' }}>{label}</Text>
+    </TouchableOpacity>
   );
 }
