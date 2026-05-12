@@ -41,7 +41,7 @@ teacherRoutes.post('/classes', async (c) => {
   return c.json({ id }, 201)
 })
 
-// Monitor — live feed of student prompts
+// Monitor — live feed of student prompts (restricted to teacher's assigned classes)
 teacherRoutes.get('/monitor', async (c) => {
   const user = c.get('user')
   const grade = c.req.query('grade')
@@ -54,8 +54,12 @@ teacherRoutes.get('/monitor', async (c) => {
            u.nombre, u.apellido, u.grade, u.group_name
     FROM prompt_logs p JOIN users u ON p.user_id = u.id
     WHERE p.school_id = ? AND u.role = 'estudiante'
+    AND EXISTS (
+      SELECT 1 FROM classes c
+      WHERE c.teacher_id = ? AND c.grade = u.grade AND c.group_name = u.group_name AND c.is_active = 1
+    )
   `
-  const params: any[] = [user.schoolId]
+  const params: any[] = [user.schoolId, user.sub]
 
   if (grade) { query += ' AND u.grade = ?'; params.push(Number(grade)) }
   if (group) { query += ' AND u.group_name = ?'; params.push(group) }
@@ -78,11 +82,16 @@ teacherRoutes.get('/trends', async (c) => {
   const since = fromParam ? Number(fromParam) : now - days * 86400
   const until = toParam ? Number(toParam) : now
 
+  const classFilter = `EXISTS (
+    SELECT 1 FROM classes c
+    WHERE c.teacher_id = ? AND c.grade = u.grade AND c.group_name = u.group_name AND c.is_active = 1
+  )`
+
   let gradeFilter = ''
-  const params: any[] = [user.schoolId, since, until]
+  const params: any[] = [user.schoolId, user.sub, since, until]
   if (grade) { gradeFilter = 'AND u.grade = ?'; params.push(Number(grade)) }
 
-  const timeFilter = `p.school_id = ? AND p.created_at >= ? AND p.created_at <= ?`
+  const timeFilter = `p.school_id = ? AND ${classFilter} AND p.created_at >= ? AND p.created_at <= ?`
 
   const agentStats = db.query(`
     SELECT p.agent, COUNT(*) as count
@@ -304,12 +313,22 @@ teacherRoutes.get('/dashboard', async (c) => {
   ).get(user.sub) as any)?.cnt ?? 0
 
   const promptsToday = (db.query(
-    'SELECT COUNT(*) as cnt FROM prompt_logs WHERE school_id = ? AND created_at >= ?'
-  ).get(user.schoolId, todayStart) as any)?.cnt ?? 0
+    `SELECT COUNT(*) as cnt FROM prompt_logs p JOIN users u ON p.user_id = u.id
+     WHERE p.school_id = ? AND p.created_at >= ?
+     AND EXISTS (
+       SELECT 1 FROM classes c
+       WHERE c.teacher_id = ? AND c.grade = u.grade AND c.group_name = u.group_name AND c.is_active = 1
+     )`
+  ).get(user.schoolId, todayStart, user.sub) as any)?.cnt ?? 0
 
   const activeToday = (db.query(
-    'SELECT COUNT(DISTINCT user_id) as cnt FROM prompt_logs WHERE school_id = ? AND created_at >= ?'
-  ).get(user.schoolId, todayStart) as any)?.cnt ?? 0
+    `SELECT COUNT(DISTINCT p.user_id) as cnt FROM prompt_logs p JOIN users u ON p.user_id = u.id
+     WHERE p.school_id = ? AND p.created_at >= ?
+     AND EXISTS (
+       SELECT 1 FROM classes c
+       WHERE c.teacher_id = ? AND c.grade = u.grade AND c.group_name = u.group_name AND c.is_active = 1
+     )`
+  ).get(user.schoolId, todayStart, user.sub) as any)?.cnt ?? 0
 
   return c.json({ classCount, studentCount, promptsToday, activeToday })
 })
@@ -331,12 +350,17 @@ teacherRoutes.get('/classes/:id', async (c) => {
   return c.json(row)
 })
 
-// Activity for a specific class (grade + group)
+// Activity for a specific class (grade + group) — teacher must own this class
 teacherRoutes.get('/class-activity', async (c) => {
   const user = c.get('user')
   const grade = c.req.query('grade')
   const group = c.req.query('group')
   if (!grade || !group) return c.json({ error: 'grade and group required' }, 400)
+
+  const ownsClass = db.query(
+    `SELECT 1 FROM classes WHERE teacher_id = ? AND grade = ? AND group_name = ? AND is_active = 1`
+  ).get(user.sub, Number(grade), group)
+  if (!ownsClass) return c.json({ error: 'Acceso denegado' }, 403)
 
   const recentPrompts = db.query(
     `SELECT p.id, p.agent, p.subject, p.prompt, p.created_at, u.nombre, u.apellido
@@ -362,15 +386,19 @@ teacherRoutes.get('/class-activity', async (c) => {
   return c.json({ recentPrompts, agentUsage, topSubjects })
 })
 
-// Single student detail for teacher view
+// Single student detail for teacher view — teacher must have a class for this student's grade/group
 teacherRoutes.get('/student/:studentId', async (c) => {
   const user = c.get('user')
   const studentId = c.req.param('studentId')
 
   const studentInfo = db.query(
     `SELECT u.id, u.nombre, u.apellido, u.grade, u.group_name
-     FROM users u WHERE u.id = ? AND u.school_id = ? AND u.role = 'estudiante'`
-  ).get(studentId, user.schoolId) as any
+     FROM users u WHERE u.id = ? AND u.school_id = ? AND u.role = 'estudiante'
+     AND EXISTS (
+       SELECT 1 FROM classes c
+       WHERE c.teacher_id = ? AND c.grade = u.grade AND c.group_name = u.group_name AND c.is_active = 1
+     )`
+  ).get(studentId, user.schoolId, user.sub) as any
 
   if (!studentInfo) return c.json({ error: 'Not found' }, 404)
 
@@ -398,11 +426,16 @@ teacherRoutes.get('/student/:studentId', async (c) => {
   return c.json({ ...studentInfo, promptsToday, totalPrompts, sessions, subjects })
 })
 
-// Student stats for a class
+// Student stats for a class — teacher must own this class
 teacherRoutes.get('/students/:grade/:group', async (c) => {
   const user = c.get('user')
   const { grade, group } = c.req.param()
   const dayStart = Math.floor(Date.now() / 1000) - 86400
+
+  const ownsClass = db.query(
+    `SELECT 1 FROM classes WHERE teacher_id = ? AND grade = ? AND group_name = ? AND is_active = 1`
+  ).get(user.sub, Number(grade), group)
+  if (!ownsClass) return c.json({ error: 'Acceso denegado' }, 403)
 
   const students = db.query(`
     SELECT u.id, u.nombre, u.apellido,
