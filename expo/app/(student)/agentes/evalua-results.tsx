@@ -3,12 +3,15 @@ import { Animated, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { TopBar } from '@/components/TopBar';
-import { Chip, DisclaimerBar, PrimaryButton, SecondaryButton } from '@/components/ui';
+import { Chip, PrimaryButton, SecondaryButton } from '@/components/ui';
+import { localizeCatalogText } from '@/constants/catalog';
 import { colors, typography } from '@/constants/theme';
+import { useLang } from '@/providers/LanguageProvider';
 
 export default function EvaluaResults() {
   const params = useLocalSearchParams<{ score: string; total: string; correct: string }>();
   const router = useRouter();
+  const { lang, t } = useLang();
   const score = Number(params.score ?? 80);
   const total = Number(params.total ?? 5);
   const correct = Number(params.correct ?? 4);
@@ -21,15 +24,15 @@ export default function EvaluaResults() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar title="Resultados" showBack onBack={() => router.replace('/(student)/agentes')} />
+      <TopBar title={t('student.resultsTitle')} showBack onBack={() => router.replace('/(student)/agentes')} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
         <View style={{ alignItems: 'center', paddingVertical: 24 }}>
           <Text style={typography.statXL}>{score}<Text style={{ color: colors.textMuted, fontSize: 24 }}>/100</Text></Text>
           <Text style={[typography.bodyWhite, { marginTop: 6, fontSize: 16 }]}>
-            {passed ? '¡Aprobado! 🎉' : 'Sigue practicando 💪'}
+            {passed ? t('student.passedStatus') : t('student.keepPracticingStatus')}
           </Text>
           <Text style={[typography.caption, { marginTop: 4 }]}>
-            {correct} de {total} preguntas correctas
+            {t('student.correctAnswersCount').replace('{correct}', String(correct)).replace('{total}', String(total))}
           </Text>
         </View>
 
@@ -46,7 +49,7 @@ export default function EvaluaResults() {
 
         <View style={{ height: 28 }} />
 
-        <Text style={[typography.sectionHead, { marginBottom: 8 }]}>Revisión por pregunta</Text>
+        <Text style={[typography.sectionHead, { marginBottom: 8 }]}>{t('student.reviewByQuestionTitle')}</Text>
         {Array.from({ length: total }).map((_, i) => {
           const ok = i < correct;
           return (
@@ -61,27 +64,27 @@ export default function EvaluaResults() {
                 borderBottomColor: colors.border,
               }}
             >
-              <Text style={typography.bodyWhite}>Pregunta {i + 1}</Text>
+              <Text style={typography.bodyWhite}>{t('student.questionLabel').replace('{number}', String(i + 1))}</Text>
               <Ionicons name={ok ? 'checkmark-circle' : 'close-circle'} size={22} color={ok ? colors.accent : colors.danger} />
             </View>
           );
         })}
 
         <View style={{ height: 22 }} />
-        <Text style={[typography.sectionHead, { marginBottom: 8 }]}>Conceptos a reforzar</Text>
+        <Text style={[typography.sectionHead, { marginBottom: 8 }]}>{t('student.conceptsToReinforceTitle')}</Text>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          {['Evolución', 'Mitosis', 'Ecosistemas'].map((c) => <Chip key={c} label={c} />)}
+          {['Evolución', 'Mitosis', 'Ecosistemas'].map((c) => <Chip key={c} label={localizeCatalogText(c, lang)} />)}
         </View>
 
         <View style={{ height: 22 }} />
-        <Text style={[typography.sectionHead, { marginBottom: 8 }]}>Plan de mejora personalizado</Text>
+        <Text style={[typography.sectionHead, { marginBottom: 8 }]}>{t('student.personalizedImprovementPlanTitle')}</Text>
         {[
-          { title: 'Revisión de contenido', desc: 'Repasa los capítulos correspondientes.' },
-          { title: 'Ejercicios prácticos', desc: 'Completa los ejercicios en línea.' },
-          { title: 'Discusión en grupo', desc: 'Participa en el foro de la clase.' },
-        ].map((t) => (
+          { title: t('student.reviewContentTitle'), desc: t('student.reviewContentDesc') },
+          { title: t('student.practicalExercisesTitle'), desc: t('student.practicalExercisesDesc') },
+          { title: t('student.groupDiscussionTitle'), desc: t('student.groupDiscussionDesc') },
+        ].map((item) => (
           <View
-            key={t.title}
+            key={item.title}
             style={{
               backgroundColor: colors.bgCard,
               padding: 14,
@@ -91,19 +94,18 @@ export default function EvaluaResults() {
               borderColor: colors.border,
             }}
           >
-            <Text style={typography.bodyBold}>{t.title}</Text>
-            <Text style={[typography.body, { marginTop: 4, fontSize: 13 }]}>{t.desc}</Text>
+            <Text style={typography.bodyBold}>{item.title}</Text>
+            <Text style={[typography.body, { marginTop: 4, fontSize: 13 }]}>{item.desc}</Text>
           </View>
         ))}
 
         <View style={{ height: 16 }} />
-        <PrimaryButton label="Practicar conceptos débiles" icon="flash-outline" onPress={() => router.replace('/(student)/agentes/evalua')} />
+        <PrimaryButton label={t('student.practiceWeakConcepts')} icon="flash-outline" onPress={() => router.replace('/(student)/agentes/evalua')} />
         <View style={{ height: 8 }} />
-        <SecondaryButton label="Ver soluciones detalladas" icon="eye-outline" />
+        <SecondaryButton label={t('student.viewDetailedSolutions')} icon="eye-outline" />
         <View style={{ height: 8 }} />
-        <SecondaryButton label="Compartir con docente" icon="paper-plane-outline" />
+        <SecondaryButton label={t('student.shareWithTeacher')} icon="paper-plane-outline" />
       </ScrollView>
-      <DisclaimerBar />
     </View>
   );
 }

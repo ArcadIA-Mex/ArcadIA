@@ -1,3 +1,5 @@
+import type { Lang } from './i18n';
+
 export interface Subject {
   name: string;
   emoji: string;
@@ -48,7 +50,7 @@ export const SEP_CURRICULUM: { nivel: string; fase: string; cicloEscolar: string
         {
           id: 'sec1_etica',
           nombre: 'Ética, Naturaleza y Sociedades',
-          emoji: '🌍',
+          emoji: '🌎',
           asignaturas: ['Geografía', 'Historia', 'Formación Cívica y Ética'],
           grupos: [
             { nombre: 'Geografía', unidades: [
@@ -166,7 +168,7 @@ export const SEP_CURRICULUM: { nivel: string; fase: string; cicloEscolar: string
         {
           id: 'sec1_saberes',
           nombre: 'Saberes y Pensamiento Científico',
-          emoji: '🧪',
+          emoji: '🔬',
           asignaturas: ['Matemáticas', 'Biología'],
           grupos: [
             { nombre: 'Matemáticas', unidades: [
@@ -218,7 +220,7 @@ export const SEP_CURRICULUM: { nivel: string; fase: string; cicloEscolar: string
         {
           id: 'sec1_lenguajes',
           nombre: 'Lenguajes',
-          emoji: '📝',
+          emoji: '📕',
           asignaturas: ['Lengua Materna', 'Artes', 'Lenguas Indígenas'],
           unidades: [
             'Comprensión lectora',
@@ -270,7 +272,7 @@ export const SEP_CURRICULUM: { nivel: string; fase: string; cicloEscolar: string
         {
           id: 'sec1_multiples',
           nombre: 'Múltiples Lenguajes',
-          emoji: '🎨',
+          emoji: '🎭',
           asignaturas: ['Expresión artística y lenguajes múltiples'],
           unidades: [
             'Lenguaje visual',
@@ -286,7 +288,7 @@ export const SEP_CURRICULUM: { nivel: string; fase: string; cicloEscolar: string
         {
           id: 'sec1_humano',
           nombre: 'De lo Humano y lo Comunitario',
-          emoji: '🤝',
+          emoji: '🤲',
           asignaturas: ['Tecnología', 'Educación Física', 'Tutoría y Educación Socioemocional'],
           grupos: [
             { nombre: 'Tecnología', unidades: [
@@ -348,7 +350,7 @@ export const SEP_CURRICULUM: { nivel: string; fase: string; cicloEscolar: string
         {
           id: 'sec1_proyectos',
           nombre: 'Nuestro Libro de Proyectos',
-          emoji: '🎯',
+          emoji: '📒',
           asignaturas: ['Todos los campos formativos'],
           grupos: [
             { nombre: 'Lenguajes', unidades: [
@@ -432,7 +434,7 @@ export const SEP_CURRICULUM: { nivel: string; fase: string; cicloEscolar: string
         {
           id: 'sec1_ingles',
           nombre: 'Projects and Readings',
-          emoji: '🗣️',
+          emoji: '📖',
           asignaturas: ['Inglés'],
           unidades: [
             'Art and Healthy Living',
@@ -460,7 +462,7 @@ export const SEP_CURRICULUM: { nivel: string; fase: string; cicloEscolar: string
         {
           id: 'sec1_maestro',
           nombre: 'Un Libro sin Recetas para el Maestro',
-          emoji: '👩‍🏫',
+          emoji: '🧑‍🏫',
           asignaturas: ['Formación docente'],
           unidades: [
             'Maestras, maestros, recuperemos nuestra historia',
@@ -493,7 +495,7 @@ export const SEP_CURRICULUM: { nivel: string; fase: string; cicloEscolar: string
         {
           id: 'sec2_etica',
           nombre: 'Ética, Naturaleza y Sociedades',
-          emoji: '🌍',
+          emoji: '🌎',
           asignaturas: ['Historia', 'Formación Cívica y Ética'],
           grupos: [
             {
@@ -599,7 +601,7 @@ export const SEP_CURRICULUM: { nivel: string; fase: string; cicloEscolar: string
         {
           id: 'sec2_saberes',
           nombre: 'Saberes y Pensamiento Científico',
-          emoji: '⚗️',
+          emoji: '🔬',
           asignaturas: ['Matemáticas', 'Física'],
           grupos: [
             {
@@ -715,7 +717,7 @@ export const SEP_CURRICULUM: { nivel: string; fase: string; cicloEscolar: string
         {
           id: 'sec2_lenguajes',
           nombre: 'Lenguajes',
-          emoji: '📝',
+          emoji: '📕',
           asignaturas: ['Lengua Materna', 'Artes', 'Lenguas Indígenas'],
           unidades: [
             'El comentario crítico de una obra literaria como instrumento para la reflexión personal',
@@ -764,7 +766,7 @@ export const SEP_CURRICULUM: { nivel: string; fase: string; cicloEscolar: string
         {
           id: 'sec2_multiples',
           nombre: 'Múltiples Lenguajes',
-          emoji: '🎨',
+          emoji: '🎭',
           asignaturas: ['Expresión artística'],
           unidades: [
             'Arte: pintura y murales mexicanos',
@@ -779,7 +781,7 @@ export const SEP_CURRICULUM: { nivel: string; fase: string; cicloEscolar: string
         {
           id: 'sec2_humano',
           nombre: 'De lo Humano y lo Comunitario',
-          emoji: '🤝',
+          emoji: '🤲',
           asignaturas: ['Tecnología', 'Educación Física', 'Tutoría y Educación Socioemocional'],
           grupos: [
             {
@@ -874,7 +876,7 @@ export const SEP_CURRICULUM: { nivel: string; fase: string; cicloEscolar: string
         {
           id: 'sec2_proyectos',
           nombre: 'Nuestro Libro de Proyectos',
-          emoji: '🎯',
+          emoji: '📒',
           asignaturas: ['Todos los campos'],
           unidades: [
             'Las formas de mi comunidad',
@@ -914,7 +916,7 @@ export const SEP_CURRICULUM: { nivel: string; fase: string; cicloEscolar: string
         {
           id: 'sec2_ingles',
           nombre: 'Projects and Readings',
-          emoji: '🗣️',
+          emoji: '📖',
           asignaturas: ['Inglés'],
           unidades: [
             'Opinions and Positions in News Articles and Popular Science Texts',
@@ -942,7 +944,7 @@ export const SEP_CURRICULUM: { nivel: string; fase: string; cicloEscolar: string
         {
           id: 'sec2_maestro',
           nombre: 'Un Libro sin Recetas para el Maestro',
-          emoji: '👩‍🏫',
+          emoji: '🧑‍🏫',
           asignaturas: ['Formación docente'],
           unidades: [
             'Maestras, maestros, recuperemos nuestra historia',
@@ -975,7 +977,7 @@ export const SEP_CURRICULUM: { nivel: string; fase: string; cicloEscolar: string
         {
           id: 'sec3_etica',
           nombre: 'Ética, Naturaleza y Sociedades',
-          emoji: '🌍',
+          emoji: '🌎',
           asignaturas: ['Historia', 'Formación Cívica y Ética'],
           unidades: [
             'Revolución Industrial y siglo XIX',
@@ -1104,7 +1106,7 @@ export const SEP_CURRICULUM: { nivel: string; fase: string; cicloEscolar: string
         {
           id: 'sec3_lenguajes',
           nombre: 'Lenguajes',
-          emoji: '📝',
+          emoji: '📕',
           asignaturas: ['Español', 'Artes'],
           unidades: [
             'Argumentación avanzada',
@@ -1122,7 +1124,7 @@ export const SEP_CURRICULUM: { nivel: string; fase: string; cicloEscolar: string
         {
           id: 'sec3_multiples',
           nombre: 'Múltiples Lenguajes',
-          emoji: '🎨',
+          emoji: '🎭',
           asignaturas: ['Expresión artística'],
           unidades: [
             'Arte contemporáneo siglos XX-XXI',
@@ -1137,7 +1139,7 @@ export const SEP_CURRICULUM: { nivel: string; fase: string; cicloEscolar: string
         {
           id: 'sec3_humano',
           nombre: 'De lo Humano y lo Comunitario',
-          emoji: '🤝',
+          emoji: '🤲',
           asignaturas: ['Tecnología', 'Tutoría', 'Educación Física'],
           unidades: [
             'Sistemas tecnológicos avanzados',
@@ -1155,7 +1157,7 @@ export const SEP_CURRICULUM: { nivel: string; fase: string; cicloEscolar: string
         {
           id: 'sec3_proyectos',
           nombre: 'Nuestro Libro de Proyectos',
-          emoji: '🎯',
+          emoji: '📒',
           asignaturas: ['Todos los campos'],
           unidades: [
             'Investigación periodística',
@@ -1171,7 +1173,7 @@ export const SEP_CURRICULUM: { nivel: string; fase: string; cicloEscolar: string
         {
           id: 'sec3_ingles',
           nombre: 'Projects and Readings',
-          emoji: '🗣️',
+          emoji: '📖',
           asignaturas: ['Inglés'],
           unidades: [
             'Global Citizenship',
@@ -1194,7 +1196,25 @@ export function gradeById(id: GradeId | undefined | null): SepGrado {
   return SEP_CURRICULUM.grados.find((g) => g.id === id) ?? SEP_CURRICULUM.grados[2];
 }
 
-export function generatePresets(agentKey: AgentKey, unitName: string): string[] {
+export function localizeCatalogText(text: string, _lang: Lang = 'es'): string {
+  return text;
+}
+
+const MONOGRAM_STOP_WORDS = new Set(['de', 'del', 'la', 'las', 'lo', 'los', 'y', 'sin', 'para']);
+
+export function getMonogramLabel(text: string): string {
+  const words = text
+    .split(/\s+/)
+    .map((word) => word.trim())
+    .filter(Boolean)
+    .filter((word) => !MONOGRAM_STOP_WORDS.has(word.toLowerCase()));
+
+  if (words.length === 0) return text.slice(0, 2).toUpperCase();
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return `${words[0][0] ?? ''}${words[1][0] ?? ''}`.toUpperCase();
+}
+
+export function generatePresets(agentKey: AgentKey, unitName: string, lang: Lang = 'es'): string[] {
   const map: Record<AgentKey, string[]> = {
     explica: [
       `Explica ${unitName}`,
@@ -1237,13 +1257,17 @@ const SECONDARY_SUBJECT_IMAGES: Record<string, string> = {
   'Un Libro sin Recetas para el Maestro': 'https://images.unsplash.com/photo-1509062522246-3755977927d7?w=600',
 };
 
+export function getSubjectImage(subjectName: string): string {
+  return SECONDARY_SUBJECT_IMAGES[subjectName] ?? 'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=600';
+}
+
 export const SUBJECTS_BY_LEVEL: Record<'Primaria' | 'Secundaria' | 'Prepa', Subject[]> = {
   Primaria: SEP_CURRICULUM.grados[0].materias
     .filter(m => m.nombre !== 'Múltiples Lenguajes')
     .map((m) => ({
       name: m.nombre,
       emoji: m.emoji,
-      image: SECONDARY_SUBJECT_IMAGES[m.nombre] ?? 'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=600',
+      image: getSubjectImage(m.nombre),
       units: m.unidades.length,
       resources: m.unidades.length * 4,
       levels: ['Primaria'] as Array<'Primaria' | 'Secundaria' | 'Prepa'>,
@@ -1253,7 +1277,7 @@ export const SUBJECTS_BY_LEVEL: Record<'Primaria' | 'Secundaria' | 'Prepa', Subj
     .map((m) => ({
       name: m.nombre,
       emoji: m.emoji,
-      image: SECONDARY_SUBJECT_IMAGES[m.nombre] ?? 'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=600',
+      image: getSubjectImage(m.nombre),
       units: m.unidades.length,
       resources: m.unidades.length * 4,
       levels: ['Secundaria'] as Array<'Primaria' | 'Secundaria' | 'Prepa'>,
@@ -1263,7 +1287,7 @@ export const SUBJECTS_BY_LEVEL: Record<'Primaria' | 'Secundaria' | 'Prepa', Subj
     .map((m) => ({
       name: m.nombre,
       emoji: m.emoji,
-      image: SECONDARY_SUBJECT_IMAGES[m.nombre] ?? 'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=600',
+      image: getSubjectImage(m.nombre),
       units: m.unidades.length,
       resources: m.unidades.length * 4,
       levels: ['Prepa'] as Array<'Primaria' | 'Secundaria' | 'Prepa'>,
@@ -1271,11 +1295,11 @@ export const SUBJECTS_BY_LEVEL: Record<'Primaria' | 'Secundaria' | 'Prepa', Subj
 };
 
 export const AGENTS = [
-  { key: 'explica',  name: 'Explica',   icon: 'chatbubble-ellipses-outline', emoji: '💡', color: '#F59E0B', desc: 'Explícame paso a paso',       tagline: 'Explicaciones guiadas' },
-  { key: 'resumia',  name: 'ResumIA',   icon: 'document-text-outline',       emoji: '📋', color: '#4ECDC4', desc: 'Resúmenes con citas SEP',      tagline: 'Resúmenes claros' },
-  { key: 'destaca',  name: 'Destaca',   icon: 'star-outline',                emoji: '⭐', color: '#FFD700', desc: 'Lo más importante del tema',   tagline: 'Lo esencial' },
-  { key: 'planifica',name: 'Planifica', icon: 'calendar-outline',            emoji: '📅', color: '#10B981', desc: 'Plan de estudio personal',     tagline: 'Organiza tu estudio' },
-  { key: 'busca',    name: 'Busca',     icon: 'search-outline',              emoji: '🔎', color: '#60A5FA', desc: 'Búsqueda rápida (clase)',       tagline: 'Respuesta rápida' },
+  { key: 'explica',  name: 'Explica',   icon: 'chatbubble-ellipses-outline', emoji: '💡', color: '#F2C94C', badgeBg: '#FFF8DB', desc: 'Explícame paso a paso',       tagline: 'Explicaciones guiadas' },
+  { key: 'resumia',  name: 'ResumIA',   icon: 'document-text-outline',       emoji: '📋', color: '#4ECDC4', badgeBg: '#E9FBF8', desc: 'Resúmenes con citas SEP',      tagline: 'Resúmenes claros' },
+  { key: 'destaca',  name: 'Destaca',   icon: 'star-outline',                emoji: '⭐', color: '#FFD166', badgeBg: '#FFF6DE', desc: 'Lo más importante del tema',   tagline: 'Lo esencial' },
+  { key: 'planifica',name: 'Planifica', icon: 'calendar-outline',            emoji: '📅', color: '#5B8DEF', badgeBg: '#EAF2FF', desc: 'Plan de estudio personal',     tagline: 'Organiza tu estudio' },
+  { key: 'busca',    name: 'Busca',     icon: 'search-outline',              emoji: '🔎', color: '#F29E4C', badgeBg: '#FFF1E2', desc: 'Búsqueda rápida (clase)',       tagline: 'Respuesta rápida' },
 ] as const;
 
 export type AgentKey = (typeof AGENTS)[number]['key'];

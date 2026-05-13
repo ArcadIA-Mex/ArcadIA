@@ -5,13 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, typography } from '@/constants/theme';
 import { teacher, type ClassRow, type MonitorRow } from '@/lib/api';
 
-const ALL_GRADES = [6, 7, 8];
-
 const AGENTS = ['explica', 'resumia', 'destaca', 'planifica', 'busca'] as const;
-const AGENT_COLORS: Record<string, string> = {
-  explica: '#F59E0B', resumia: '#4ECDC4', destaca: '#FFD700',
-  planifica: '#10B981', busca: '#60A5FA',
-};
 
 function timeAgo(ts: number): string {
   const diff = Math.floor(Date.now() / 1000) - ts;
@@ -51,9 +45,7 @@ function buildGradeHierarchy(classes: ClassRow[], rows: MonitorRow[]): GradeGrou
 
   for (const row of rows) {
     const key = `${row.grade}-${row.group_name ?? ''}`;
-    if (!sectionMap[key]) {
-      sectionMap[key] = { group_name: row.group_name ?? '', sectionKey: key, students: [] };
-    }
+    if (!sectionMap[key]) continue; // ignore data from unassigned classes
     const section = sectionMap[key];
     const studentKey = `${row.nombre}-${row.apellido}`;
     let s = section.students.find((x) => x.key === studentKey);
@@ -64,7 +56,9 @@ function buildGradeHierarchy(classes: ClassRow[], rows: MonitorRow[]): GradeGrou
     s.prompts.push(row);
   }
 
-  return ALL_GRADES.map((grade) => ({
+  // Only show grades the teacher actually has classes for
+  const assignedGrades = [...new Set(classes.map((c) => c.grade))].sort();
+  return assignedGrades.map((grade) => ({
     grade,
     sections: Object.values(sectionMap)
       .filter((s) => s.sectionKey.startsWith(`${grade}-`))
@@ -140,11 +134,11 @@ export default function Monitor() {
                 onPress={() => setAgentFilter(agentFilter === a ? null : a)}
                 style={{
                   paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999,
-                  backgroundColor: agentFilter === a ? (AGENT_COLORS[a] + '22') : colors.bgCard,
-                  borderWidth: 1, borderColor: agentFilter === a ? AGENT_COLORS[a] : colors.border,
+                  backgroundColor: agentFilter === a ? colors.accentBg : colors.bgCard,
+                  borderWidth: 1, borderColor: agentFilter === a ? colors.accent : colors.border,
                 }}
               >
-                <Text style={{ color: agentFilter === a ? AGENT_COLORS[a] : colors.textMuted, fontSize: 12, fontWeight: '700' }}>{a}</Text>
+                <Text style={{ color: agentFilter === a ? colors.accent : colors.textMuted, fontSize: 12, fontWeight: '700' }}>{a}</Text>
               </TouchableOpacity>
             ))}
           </ScrollView>
@@ -247,8 +241,8 @@ export default function Monitor() {
                                   <View style={{ flex: 1 }}>
                                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                                       <Text style={[typography.bodyBold, { fontSize: 13 }]}>{student.nombre} {student.apellido}</Text>
-                                      <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.accent + '22' }}>
-                                        <Text style={{ fontSize: 10, color: colors.accent, fontWeight: '700' }}>{student.prompts.length}</Text>
+                                      <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: colors.bgCardElevated, borderWidth: 1, borderColor: colors.border }}>
+                                        <Text style={{ fontSize: 10, color: colors.textSecondary, fontWeight: '600' }}>{student.prompts.length}</Text>
                                       </View>
                                     </View>
                                     {lastPrompt ? (
@@ -268,8 +262,8 @@ export default function Monitor() {
                                       <View key={p.id ?? i} style={{ padding: 10, borderBottomWidth: i < student.prompts.length - 1 ? 1 : 0, borderBottomColor: colors.border }}>
                                         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 }}>
                                           <View style={{ flexDirection: 'row', gap: 5 }}>
-                                            <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: (AGENT_COLORS[p.agent] ?? colors.accent) + '22' }}>
-                                              <Text style={{ fontSize: 10, fontWeight: '700', color: AGENT_COLORS[p.agent] ?? colors.accent }}>{p.agent}</Text>
+                                            <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, backgroundColor: colors.bgCardElevated, borderWidth: 1, borderColor: colors.border }}>
+                                              <Text style={{ fontSize: 10, fontWeight: '600', color: colors.textSecondary }}>{p.agent}</Text>
                                             </View>
                                             {p.subject ? (
                                               <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.border }}>

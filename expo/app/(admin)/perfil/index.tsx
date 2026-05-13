@@ -2,7 +2,6 @@ import React from 'react';
 import { useRouter } from 'expo-router';
 import { ScrollView, Text, View } from 'react-native';
 import { TopBar } from '@/components/TopBar';
-import { LangToggle } from '@/components/LangToggle';
 import { SecondaryButton } from '@/components/ui';
 import { colors, typography } from '@/constants/theme';
 import { useAuth } from '@/providers/AuthProvider';
@@ -24,11 +23,14 @@ export default function DirectorPerfil() {
           <Text style={[typography.caption, { marginTop: 4 }]}>{user?.schoolName ?? 'Colegio'}</Text>
         </View>
 
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: colors.bgCard, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: colors.border, marginBottom: 10 }}>
-          <Text style={typography.bodyBold}>Idioma / Language</Text>
-          <LangToggle size="md" />
+        <View style={{ alignItems: 'center', paddingTop: 8, paddingBottom: 24 }}>
+          <SecondaryButton
+            label="Cerrar sesión"
+            icon="log-out-outline"
+            onPress={async () => { await logout(); router.replace('/(auth)/welcome'); }}
+            style={{ width: 260, maxWidth: '90%' }}
+          />
         </View>
-        <SecondaryButton label="Cerrar sesión" icon="log-out-outline" onPress={async () => { await logout(); router.replace('/(auth)/welcome'); }} />
       </ScrollView>
     </View>
   );

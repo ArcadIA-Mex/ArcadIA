@@ -1,20 +1,23 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { TopBar } from '@/components/TopBar';
-import { DisclaimerBar, ErrorCard, PrimaryButton } from '@/components/ui';
+import { ErrorCard, PrimaryButton } from '@/components/ui';
 import { MarkdownText } from '@/components/MarkdownText';
+import { localizeCatalogText } from '@/constants/catalog';
 import { colors, input, typography } from '@/constants/theme';
 import { student } from '@/lib/api';
+import { useLang } from '@/providers/LanguageProvider';
 
 const TIPOS = [
-  { key: 'resumen',      label: 'Resumen general' },
-  { key: 'ideas_clave',  label: 'Ideas clave' },
-  { key: 'antes_examen', label: 'Antes del examen' },
+  { key: 'resumen', labelKey: 'student.generalSummaryOption' },
+  { key: 'ideas_clave', labelKey: 'student.keyIdeasOption' },
+  { key: 'antes_examen', labelKey: 'student.beforeExamOption' },
 ] as const;
 
 type TipoKey = typeof TIPOS[number]['key'];
 
 export default function Resumia() {
+  const { lang, t } = useLang();
   const [tipo, setTipo] = useState<TipoKey>('resumen');
   const [prompt, setPrompt] = useState('');
   const [result, setResult] = useState('');
@@ -30,7 +33,7 @@ export default function Resumia() {
       setResult(res.respuesta);
       setFuentes(res.fuentes ?? []);
     } catch (e: any) {
-      setError(e.message ?? 'Error al generar el resumen.');
+      setError(e.message ?? t('student.summaryError'));
     } finally {
       setLoading(false);
     }
@@ -38,36 +41,36 @@ export default function Resumia() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar title="ResumIA" subtitle="Resúmenes del libro" showBack />
+      <TopBar title={localizeCatalogText('ResumIA', lang)} subtitle={t('student.resumiaSubtitle')} showBack />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
         {error ? <View style={{ marginBottom: 12 }}><ErrorCard message={error} /></View> : null}
 
-        <Text style={[typography.captionBold, { marginBottom: 8 }]}>Tipo de resumen</Text>
+        <Text style={[typography.captionBold, { marginBottom: 8 }]}>{t('student.summaryTypeLabel')}</Text>
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: 16 }}>
-          {TIPOS.map(t => (
-            <TouchableOpacity key={t.key} onPress={() => setTipo(t.key)} style={{
+          {TIPOS.map((option) => (
+            <TouchableOpacity key={option.key} onPress={() => setTipo(option.key)} style={{
               flex: 1, padding: 10, borderRadius: 10, alignItems: 'center',
-              backgroundColor: tipo === t.key ? colors.accent + '22' : colors.bgCard,
-              borderWidth: 1, borderColor: tipo === t.key ? colors.accent : colors.border,
+              backgroundColor: tipo === option.key ? colors.accent + '22' : colors.bgCard,
+              borderWidth: 1, borderColor: tipo === option.key ? colors.accent : colors.border,
             }}>
-              <Text style={{ color: tipo === t.key ? colors.accent : colors.textMuted, fontWeight: '700', fontSize: 12, textAlign: 'center' }}>
-                {t.label}
+              <Text style={{ color: tipo === option.key ? colors.accent : colors.textMuted, fontWeight: '700', fontSize: 12, textAlign: 'center' }}>
+                {t(option.labelKey)}
               </Text>
             </TouchableOpacity>
           ))}
         </View>
 
-        <Text style={[typography.captionBold, { marginBottom: 6 }]}>¿Qué quieres resumir?</Text>
+        <Text style={[typography.captionBold, { marginBottom: 6 }]}>{t('student.whatToSummarizeLabel')}</Text>
         <TextInput
           value={prompt} onChangeText={setPrompt}
-          placeholder="Ej. La unidad de fracciones, El renacimiento, Lenguaje..."
+          placeholder={localizeCatalogText(t('student.summarizePlaceholder'), lang)}
           placeholderTextColor={colors.textMuted}
           style={[input, { minHeight: 80, textAlignVertical: 'top' }]}
           multiline maxLength={400}
         />
 
         <View style={{ marginTop: 16 }}>
-          <PrimaryButton label={loading ? 'Generando...' : 'Generar resumen'} onPress={run} disabled={loading || !prompt.trim()} />
+          <PrimaryButton label={loading ? t('student.generatingSummary') : t('student.generateSummary')} onPress={run} disabled={loading || !prompt.trim()} />
         </View>
 
         {loading
@@ -78,14 +81,13 @@ export default function Resumia() {
                 <MarkdownText content={result} fontSize={14} />
                 {fuentes.length > 0 && (
                   <View style={{ marginTop: 12, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10 }}>
-                    <Text style={[typography.caption, { fontSize: 11 }]}>Fuente: {fuentes[0].libro}</Text>
+                    <Text style={[typography.caption, { fontSize: 11 }]}>{t('student.sourceLabel')}: {fuentes[0].libro}</Text>
                   </View>
                 )}
               </View>
             )
             : null}
       </ScrollView>
-      <DisclaimerBar />
     </View>
   );
 }

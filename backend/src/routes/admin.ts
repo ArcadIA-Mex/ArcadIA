@@ -1,10 +1,10 @@
 import { Hono } from 'hono'
 import { db } from '../db/client'
-import { authMiddleware, requireRole } from '../middleware/auth'
+import { authMiddleware, requireRole, type AppEnv } from '../middleware/auth'
 import { hashPassword } from '../utils/crypto'
 import { newId, newInviteCode } from '../utils/id'
 
-export const adminRoutes = new Hono()
+export const adminRoutes = new Hono<AppEnv>()
 adminRoutes.use('*', authMiddleware)
 adminRoutes.use('*', requireRole('admin'))
 
@@ -184,6 +184,91 @@ adminRoutes.get('/teacher-stats', async (c) => {
   `).all(since, since, user.schoolId) as any[]
 
   return c.json(teachers)
+})
+
+// Class assignments — admin creates/removes teacher↔class links
+adminRoutes.get('/classes', async (c) => {
+  const user = c.get('user')
+  const rows = db.query(`
+    SELECT c.id, c.grade, c.group_name, c.subject, c.is_active, c.created_at,
+           c.day_of_week, c.start_time, c.end_time,
+           u.id as teacher_id, u.nombre as teacher_nombre, u.apellido as teacher_apellido,
+           (SELECT COUNT(*) FROM users st
+            WHERE st.school_id = c.school_id AND st.grade = c.grade
+              AND st.group_name = c.group_name AND st.role = 'estudiante' AND st.is_active = 1
+           ) as student_count
+    FROM classes c JOIN users u ON c.teacher_id = u.id
+    WHERE c.school_id = ?
+    ORDER BY c.grade, c.group_name, u.apellido
+  `).all(user.schoolId) as any[]
+  return c.json(rows)
+})
+
+adminRoutes.post('/classes', async (c) => {
+  const user = c.get('user')
+  const body = await c.req.json().catch(() => null)
+  if (!body?.teacher_id || !body?.grade || !body?.group_name || !body?.subject) {
+    return c.json({ error: 'teacher_id, grade, group_name y subject son requeridos' }, 400)
+  }
+  if (![6, 7, 8].includes(Number(body.grade))) {
+    return c.json({ error: 'Grado debe ser 6, 7 u 8' }, 400)
+  }
+
+  const teacherExists = db.query(
+    `SELECT id FROM users WHERE id = ? AND school_id = ? AND role = 'docente' AND is_active = 1`
+  ).get(body.teacher_id, user.schoolId)
+  if (!teacherExists) return c.json({ error: 'Docente no encontrado' }, 404)
+
+  const duplicate = db.query(
+    `SELECT id FROM classes WHERE teacher_id = ? AND grade = ? AND group_name = ? AND is_active = 1`
+  ).get(body.teacher_id, Number(body.grade), String(body.group_name).trim().toUpperCase())
+  if (duplicate) return c.json({ error: 'Este docente ya tiene asignada esa clase' }, 409)
+
+  const id = newId()
+  db.run(
+    `INSERT INTO classes (id, teacher_id, school_id, grade, group_name, subject) VALUES (?, ?, ?, ?, ?, ?)`,
+    [id, body.teacher_id, user.schoolId, Number(body.grade),
+     String(body.group_name).trim().toUpperCase(), String(body.subject).trim()]
+  )
+  return c.json({ id }, 201)
+})
+
+adminRoutes.patch('/classes/:id/schedule', async (c) => {
+  const user = c.get('user')
+  const { id } = c.req.param()
+  const body = await c.req.json().catch(() => null)
+  const cls = db.query(`SELECT id, teacher_id FROM classes WHERE id = ? AND school_id = ?`).get(id, user.schoolId) as any
+  if (!cls) return c.json({ error: 'Clase no encontrada' }, 404)
+
+  // Conflict check: same teacher, same day, overlapping time
+  if (body?.day_of_week && body?.start_time) {
+    const newStart = String(body.start_time)
+    const newEnd = body.end_time ? String(body.end_time) : '23:59'
+    const conflict = db.query(`
+      SELECT subject FROM classes
+      WHERE teacher_id = ? AND id != ? AND is_active = 1
+        AND day_of_week = ? AND start_time IS NOT NULL
+        AND start_time < ? AND COALESCE(end_time, '23:59') > ?
+    `).get(cls.teacher_id, id, body.day_of_week, newEnd, newStart) as any
+    if (conflict) {
+      return c.json({ error: `Conflicto con "${conflict.subject}" — ese horario ya está ocupado` }, 409)
+    }
+  }
+
+  db.run(
+    `UPDATE classes SET day_of_week = ?, start_time = ?, end_time = ? WHERE id = ?`,
+    [body?.day_of_week ?? null, body?.start_time ?? null, body?.end_time ?? null, id]
+  )
+  return c.json({ ok: true })
+})
+
+adminRoutes.delete('/classes/:id', async (c) => {
+  const user = c.get('user')
+  const { id } = c.req.param()
+  const cls = db.query(`SELECT id FROM classes WHERE id = ? AND school_id = ?`).get(id, user.schoolId)
+  if (!cls) return c.json({ error: 'Clase no encontrada' }, 404)
+  db.run('DELETE FROM classes WHERE id = ?', [id])
+  return c.json({ ok: true })
 })
 
 // RAG ingest status

@@ -131,17 +131,7 @@ export function DisclaimerBar() {
         backgroundColor: colors.bg,
       }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text style={{ fontSize: 13, color: colors.accent }}>🛡️</Text>
-          <Text style={typography.citation}>Alineado a SEP · Sin subir archivos</Text>
-        </View>
-        <Text style={{ fontSize: 16, color: colors.textMuted }}>⚙️</Text>
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text style={typography.caption}>La IA no entrega tareas; te guía paso a paso.</Text>
-        <Text style={{ fontSize: 16, color: colors.textMuted }}>ℹ️</Text>
-      </View>
+      <Text style={typography.caption}>La IA no entrega tareas; te guía paso a paso.</Text>
     </View>
   );
 }

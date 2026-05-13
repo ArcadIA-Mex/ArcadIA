@@ -8,7 +8,6 @@ import { admin, type AdminAnalytics } from '@/lib/api';
 const AGENT_LABELS: Record<string, string> = {
   explica: 'Explica', resumia: 'ResumIA', destaca: 'Destaca', planifica: 'Planifica', busca: 'Busca',
 };
-const AGENT_COLORS = ['#F59E0B', '#4ECDC4', '#FFD700', '#10B981', '#60A5FA'];
 
 function StatCard({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
   return (
@@ -85,12 +84,12 @@ export default function Analitica() {
                   <View key={a.agent} style={{ padding: 14, borderBottomWidth: i < data.byAgent.length - 1 ? 1 : 0, borderBottomColor: colors.border }}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
                       <Text style={typography.bodyBold}>{AGENT_LABELS[a.agent] ?? a.agent}</Text>
-                      <Text style={{ fontWeight: '700', color: AGENT_COLORS[i % AGENT_COLORS.length], fontSize: 13 }}>
+                      <Text style={{ fontWeight: '700', color: colors.textSecondary, fontSize: 13 }}>
                         {a.count} consultas
                       </Text>
                     </View>
-                    <View style={{ height: 6, backgroundColor: colors.bgCardElevated, borderRadius: 3, overflow: 'hidden' }}>
-                      <View style={{ width: `${maxCount > 0 ? (a.count / maxCount) * 100 : 0}%`, height: '100%', backgroundColor: AGENT_COLORS[i % AGENT_COLORS.length], borderRadius: 3 }} />
+                    <View style={{ height: 5, backgroundColor: colors.border, borderRadius: 3, overflow: 'hidden' }}>
+                      <View style={{ width: `${maxCount > 0 ? (a.count / maxCount) * 100 : 0}%`, height: '100%', backgroundColor: colors.accent, borderRadius: 3 }} />
                     </View>
                   </View>
                 ));

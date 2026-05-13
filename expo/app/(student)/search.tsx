@@ -1,14 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useState, useMemo, useEffect } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, typography } from '@/constants/theme';
-import { SEP_CURRICULUM } from '@/constants/catalog';
+import { SEP_CURRICULUM, getSubjectImage, localizeCatalogText } from '@/constants/catalog';
 import { PrimaryButton, SepCitationBadge } from '@/components/ui';
 import { useAuth } from '@/providers/AuthProvider';
 import { useLevelTheme } from '@/providers/LevelThemeProvider';
 import { student } from '@/lib/api';
+import { useLang } from '@/providers/LanguageProvider';
 
 const MAX_CHARS = 280;
 
@@ -16,6 +17,7 @@ export default function StudentSearch() {
   const router = useRouter();
   const { user } = useAuth();
   const { grade, theme, isGrade1, isGrade3 } = useLevelTheme();
+  const { lang, t } = useLang();
   const [query, setQuery] = useState<string>('');
   const [recents, setRecents] = useState<string[]>([]);
 
@@ -38,10 +40,10 @@ export default function StudentSearch() {
   const accent = theme.palette.accent;
 
   const placeholder = useMemo(() => {
-    if (isGrade1) return 'Pregunta lo que quieras saber... ✨';
-    if (isGrade3) return 'Consultar programa SEP...';
-    return 'Escribe tu pregunta sobre cualquier tema...';
-  }, [isGrade1, isGrade3]);
+    if (isGrade1) return t('student.searchPlaceholder');
+    if (isGrade3) return t('student.searchSEP2');
+    return t('student.writeQuestionPlaceholder');
+  }, [isGrade1, isGrade3, t]);
 
   const canSubmit = query.trim().length > 3 && query.length <= MAX_CHARS;
 
@@ -60,12 +62,12 @@ export default function StudentSearch() {
           <TouchableOpacity onPress={() => router.back()} style={{ padding: 6 }}>
             <Ionicons name="close" size={24} color={colors.textPrimary} />
           </TouchableOpacity>
-          <Text style={[typography.screenTitle, { flex: 1, marginLeft: 8, fontSize: 20 }]}>Búsqueda Rápida</Text>
+          <Text style={[typography.screenTitle, { flex: 1, marginLeft: 8, fontSize: 20 }]}>{t('student.quickSearchPageTitle')}</Text>
         </View>
 
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
           <View style={{ alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: accent + '22', borderWidth: 1, borderColor: accent + '55', marginBottom: 14 }}>
-            <Text style={{ fontSize: 11, color: accent, fontWeight: '600' }}>📚 Basado en tus libros SEP · {grado.nombre}</Text>
+            <Text style={{ fontSize: 11, color: accent, fontWeight: '600' }}>📚 {t('student.basedOnSepBooks').replace('{grade}', localizeCatalogText(grado.nombre, lang))}</Text>
           </View>
 
           <View style={{ position: 'relative' }}>
@@ -97,17 +99,17 @@ export default function StudentSearch() {
 
           <View style={{ height: 22 }} />
 
-          <Text style={[typography.captionBold, { marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }]}>Filtrar por materia</Text>
+          <Text style={[typography.captionBold, { marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }]}>{t('student.filterBySubjectLabel')}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
-            <Chip label="Todas" active accent={accent} />
+            <Chip label={t('student.allSubjects')} active accent={accent} />
             {grado.materias.slice(0, 5).map((m) => (
-              <Chip key={m.id} label={`${m.emoji} ${m.nombre.split(' ')[0]}`} accent={accent} />
+              <Chip key={m.id} label={localizeCatalogText(m.nombre, lang).split(' ')[0]} imageUrl={getSubjectImage(m.nombre)} accent={accent} />
             ))}
           </ScrollView>
 
           {recents.length > 0 ? (
             <>
-              <Text style={[typography.captionBold, { marginTop: 18, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }]}>Recientes</Text>
+              <Text style={[typography.captionBold, { marginTop: 18, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }]}>{t('student.recentsTitle')}</Text>
               <View style={{ gap: 6 }}>
                 {recents.map((r) => (
                   <TouchableOpacity
@@ -125,7 +127,7 @@ export default function StudentSearch() {
 
           <View style={{ marginTop: 20 }}>
             <PrimaryButton
-              label={isGrade1 ? '🚀 Preguntar' : isGrade3 ? 'Buscar' : 'Preguntar →'}
+              label={isGrade1 ? t('student.askButtonGrade1') : isGrade3 ? t('student.searchButton') : t('student.askButton')}
               onPress={onSubmit}
               disabled={!canSubmit}
               style={{ backgroundColor: accent }}
@@ -134,13 +136,13 @@ export default function StudentSearch() {
 
           {submitted ? (
             <View style={{ marginTop: 20, padding: 16, borderRadius: radius, backgroundColor: colors.bgCardElevated, borderWidth: 1, borderColor: colors.border }}>
-              <Text style={[typography.bodyBold, { marginBottom: 8 }]}>💡 Respuesta</Text>
+              <Text style={[typography.bodyBold, { marginBottom: 8 }]}>{t('student.answerTitle')}</Text>
               <Text style={[typography.bodyWhite, { lineHeight: 22 }]}>
-                Respuesta basada exclusivamente en materiales SEP verificados para {grado.nombre}. Tu pregunta &quot;{submitted}&quot; está relacionada con los temas del currículo oficial. Consulta el libro correspondiente para profundizar.
+                {t('student.verifiedAnswerText').replace('{grade}', localizeCatalogText(grado.nombre, lang)).replace('{question}', submitted)}
               </Text>
               <SepCitationBadge bookTitle={grado.materias[2]?.nombre ?? 'Saberes y Pensamiento Científico'} collection={grado.coleccion} grade={grado.nombre} />
               <Text style={[typography.caption, { marginTop: 10, fontStyle: 'italic' }]}>
-                Esta respuesta proviene exclusivamente de materiales SEP verificados.
+                {t('student.verifiedSepOnly')}
               </Text>
             </View>
           ) : null}
@@ -150,9 +152,10 @@ export default function StudentSearch() {
   );
 }
 
-function Chip({ label, active, accent }: { label: string; active?: boolean; accent: string }) {
+function Chip({ label, active, accent, imageUrl }: { label: string; active?: boolean; accent: string; imageUrl?: string }) {
   return (
-    <View style={{ paddingHorizontal: 12, height: 32, borderRadius: 16, backgroundColor: active ? accent : 'transparent', borderWidth: 1, borderColor: active ? accent : colors.border, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ paddingHorizontal: 12, height: 32, borderRadius: 16, backgroundColor: active ? accent : 'transparent', borderWidth: 1, borderColor: active ? accent : colors.border, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 }}>
+      {imageUrl ? <Image source={{ uri: imageUrl }} style={{ width: 18, height: 18, borderRadius: 9 }} /> : null}
       <Text style={{ fontSize: 12, color: active ? '#fff' : colors.textSecondary, fontWeight: '600' }}>{label}</Text>
     </View>
   );

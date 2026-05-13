@@ -1,10 +1,10 @@
 import { Hono } from 'hono'
 import { db } from '../db/client'
-import { authMiddleware, requireRole } from '../middleware/auth'
+import { authMiddleware, requireRole, type AppEnv } from '../middleware/auth'
 import { newId } from '../utils/id'
 import { callAI } from '../services/openai'
 
-export const teacherRoutes = new Hono()
+export const teacherRoutes = new Hono<AppEnv>()
 teacherRoutes.use('*', authMiddleware)
 teacherRoutes.use('*', requireRole('docente', 'admin'))
 
@@ -13,13 +13,14 @@ teacherRoutes.get('/classes', async (c) => {
   const user = c.get('user')
   const rows = db.query(`
     SELECT c.id, c.grade, c.group_name, c.subject, c.is_active, c.created_at,
+           c.day_of_week, c.start_time, c.end_time,
            COUNT(u.id) as student_count
     FROM classes c
     LEFT JOIN users u ON u.school_id = c.school_id AND u.grade = c.grade
       AND u.group_name = c.group_name AND u.role = 'estudiante' AND u.is_active = 1
     WHERE c.teacher_id = ? AND c.is_active = 1
     GROUP BY c.id
-    ORDER BY c.grade, c.group_name
+    ORDER BY c.day_of_week, c.start_time
   `).all(user.sub) as any[]
   return c.json(rows)
 })
@@ -41,7 +42,7 @@ teacherRoutes.post('/classes', async (c) => {
   return c.json({ id }, 201)
 })
 
-// Monitor — live feed of student prompts
+// Monitor — live feed of student prompts (restricted to teacher's assigned classes)
 teacherRoutes.get('/monitor', async (c) => {
   const user = c.get('user')
   const grade = c.req.query('grade')
@@ -54,8 +55,12 @@ teacherRoutes.get('/monitor', async (c) => {
            u.nombre, u.apellido, u.grade, u.group_name
     FROM prompt_logs p JOIN users u ON p.user_id = u.id
     WHERE p.school_id = ? AND u.role = 'estudiante'
+    AND EXISTS (
+      SELECT 1 FROM classes c
+      WHERE c.teacher_id = ? AND c.grade = u.grade AND c.group_name = u.group_name AND c.is_active = 1
+    )
   `
-  const params: any[] = [user.schoolId]
+  const params: any[] = [user.schoolId, user.sub]
 
   if (grade) { query += ' AND u.grade = ?'; params.push(Number(grade)) }
   if (group) { query += ' AND u.group_name = ?'; params.push(group) }
@@ -78,11 +83,16 @@ teacherRoutes.get('/trends', async (c) => {
   const since = fromParam ? Number(fromParam) : now - days * 86400
   const until = toParam ? Number(toParam) : now
 
+  const classFilter = `EXISTS (
+    SELECT 1 FROM classes c
+    WHERE c.teacher_id = ? AND c.grade = u.grade AND c.group_name = u.group_name AND c.is_active = 1
+  )`
+
   let gradeFilter = ''
-  const params: any[] = [user.schoolId, since, until]
+  const params: any[] = [user.schoolId, user.sub, since, until]
   if (grade) { gradeFilter = 'AND u.grade = ?'; params.push(Number(grade)) }
 
-  const timeFilter = `p.school_id = ? AND p.created_at >= ? AND p.created_at <= ?`
+  const timeFilter = `p.school_id = ? AND ${classFilter} AND p.created_at >= ? AND p.created_at <= ?`
 
   const agentStats = db.query(`
     SELECT p.agent, COUNT(*) as count
@@ -258,7 +268,6 @@ teacherRoutes.put('/concepts', async (c) => {
 
 // Quiz generation
 teacherRoutes.post('/quiz', async (c) => {
-  const user = c.get('user')
   const body = await c.req.json().catch(() => null)
   if (!body?.topic || !body?.grade) {
     return c.json({ error: 'Tema y grado requeridos' }, 400)
@@ -288,6 +297,264 @@ teacherRoutes.post('/quiz', async (c) => {
   return c.json({ questions, topic: body.topic, grade: body.grade })
 })
 
+// ── Pedagogy endpoints ──────────────────────────────────────────────────────
+
+// GET /api/teacher/pedagogy
+// Returns SQL-derived at_risk + coverage_gaps immediately, plus cached LLM analysis (if available).
+teacherRoutes.get('/pedagogy', async (c) => {
+  const user = c.get('user')
+  const gradeQ = c.req.query('grade')
+  const groupQ = c.req.query('group')
+  const days = Math.min(Number(c.req.query('days') ?? 7), 30)
+  const since = Math.floor(Date.now() / 1000) - days * 86400
+  const gradeGroupKey = gradeQ && groupQ ? `${gradeQ}-${groupQ}` : 'all'
+
+  const classFilter = `EXISTS (
+    SELECT 1 FROM classes c
+    WHERE c.teacher_id = ? AND c.grade = u.grade AND c.group_name = u.group_name AND c.is_active = 1
+  )`
+
+  // ── at-risk: rephrasers (same subject, 3+ prompts in window) ──
+  const rephraseParams: any[] = [user.schoolId, user.sub, since]
+  let rephraseSQL = `
+    SELECT u.id, u.nombre, u.apellido, u.grade, u.group_name, p.subject, COUNT(*) as rephrase_count
+    FROM prompt_logs p JOIN users u ON p.user_id = u.id
+    WHERE p.school_id = ? AND ${classFilter} AND p.created_at >= ? AND p.subject IS NOT NULL`
+  if (gradeQ) { rephraseSQL += ' AND u.grade = ?'; rephraseParams.push(Number(gradeQ)) }
+  if (groupQ) { rephraseSQL += ' AND u.group_name = ?'; rephraseParams.push(groupQ) }
+  rephraseSQL += ' GROUP BY u.id, p.subject HAVING rephrase_count >= 3 ORDER BY rephrase_count DESC LIMIT 15'
+  const rephrasers = db.query(rephraseSQL).all(...rephraseParams) as any[]
+
+  // ── at-risk: silent (had prompts 8–21d ago, nothing in past 7d) ──
+  const silentSince = Math.floor(Date.now() / 1000) - 7 * 86400
+  const activeBefore = Math.floor(Date.now() / 1000) - 21 * 86400
+  const silentParams: any[] = [user.schoolId, user.sub]
+  let silentSQL = `
+    SELECT u.id, u.nombre, u.apellido, u.grade, u.group_name, MAX(p.created_at) as last_seen
+    FROM users u
+    LEFT JOIN prompt_logs p ON p.user_id = u.id AND p.school_id = u.school_id
+    WHERE u.school_id = ? AND u.role = 'estudiante' AND u.is_active = 1
+    AND ${classFilter}`
+  if (gradeQ) { silentSQL += ' AND u.grade = ?'; silentParams.push(Number(gradeQ)) }
+  if (groupQ) { silentSQL += ' AND u.group_name = ?'; silentParams.push(groupQ) }
+  silentParams.push(silentSince, activeBefore)
+  silentSQL += `
+    GROUP BY u.id
+    HAVING last_seen IS NOT NULL AND last_seen < ? AND last_seen > ?
+    ORDER BY last_seen ASC LIMIT 10`
+  const silentStudents = db.query(silentSQL).all(...silentParams) as any[]
+
+  // ── coverage gaps: teacher's subjects with 0 prompts this period ──
+  const subjectParams: any[] = [user.sub]
+  let subjectSQL = `SELECT grade, group_name, subject FROM classes WHERE teacher_id = ? AND is_active = 1`
+  if (gradeQ) { subjectSQL += ' AND grade = ?'; subjectParams.push(Number(gradeQ)) }
+  if (groupQ) { subjectSQL += ' AND group_name = ?'; subjectParams.push(groupQ) }
+  const teacherSubjects = db.query(subjectSQL).all(...subjectParams) as any[]
+
+  const activeSubjectParams: any[] = [user.schoolId, user.sub, since]
+  let activeSubjectSQL = `
+    SELECT DISTINCT p.subject, u.grade, u.group_name
+    FROM prompt_logs p JOIN users u ON p.user_id = u.id
+    WHERE p.school_id = ? AND ${classFilter} AND p.created_at >= ? AND p.subject IS NOT NULL`
+  if (gradeQ) { activeSubjectSQL += ' AND u.grade = ?'; activeSubjectParams.push(Number(gradeQ)) }
+  if (groupQ) { activeSubjectSQL += ' AND u.group_name = ?'; activeSubjectParams.push(groupQ) }
+  const activeSubjects = db.query(activeSubjectSQL).all(...activeSubjectParams) as any[]
+  const activeKeys = new Set(activeSubjects.map((r: any) => `${r.grade}-${r.group_name}-${r.subject}`))
+  const coverageGaps = teacherSubjects.filter((s: any) =>
+    !activeKeys.has(`${s.grade}-${s.group_name}-${s.subject}`)
+  )
+
+  // ── cached LLM analysis ──
+  const SIX_HOURS = 6 * 3600
+  const cached = db.query(
+    `SELECT analysis_json, analyzed_at, prompt_count FROM pedagogy_cache
+     WHERE teacher_id = ? AND school_id = ? AND grade_group = ?`
+  ).get(user.sub, user.schoolId, gradeGroupKey) as any
+
+  let analysis = null
+  let analysisAgeHours: number | null = null
+  let analysisPending = false
+
+  if (cached) {
+    const ageSeconds = Math.floor(Date.now() / 1000) - cached.analyzed_at
+    analysisAgeHours = Math.round(ageSeconds / 360) / 10
+    try { analysis = JSON.parse(cached.analysis_json) } catch {}
+    if (ageSeconds > SIX_HOURS) analysisPending = true
+  } else {
+    analysisPending = true
+  }
+
+  return c.json({
+    at_risk: [
+      ...rephrasers.map((r: any) => ({ ...r, reason: 'rephrase' })),
+      ...silentStudents.map((r: any) => ({ ...r, reason: 'silent' })),
+    ],
+    coverage_gaps: coverageGaps,
+    analysis,
+    analysis_age_hours: analysisAgeHours,
+    analysis_pending: analysisPending,
+  })
+})
+
+// POST /api/teacher/pedagogy/refresh
+// Runs LLM analysis on recent prompts, stores result in pedagogy_cache.
+teacherRoutes.post('/pedagogy/refresh', async (c) => {
+  const user = c.get('user')
+  const gradeQ = c.req.query('grade')
+  const groupQ = c.req.query('group')
+  const days = Math.min(Number(c.req.query('days') ?? 7), 30)
+  const since = Math.floor(Date.now() / 1000) - days * 86400
+  const gradeGroupKey = gradeQ && groupQ ? `${gradeQ}-${groupQ}` : 'all'
+
+  const classFilter = `EXISTS (
+    SELECT 1 FROM classes c
+    WHERE c.teacher_id = ? AND c.grade = u.grade AND c.group_name = u.group_name AND c.is_active = 1
+  )`
+
+  const promptParams: any[] = [user.schoolId, user.sub, since]
+  let promptSQL = `
+    SELECT p.id, p.user_id as student_id, p.subject, p.prompt, u.grade, u.group_name
+    FROM prompt_logs p JOIN users u ON p.user_id = u.id
+    WHERE p.school_id = ? AND ${classFilter} AND p.created_at >= ?`
+  if (gradeQ) { promptSQL += ' AND u.grade = ?'; promptParams.push(Number(gradeQ)) }
+  if (groupQ) { promptSQL += ' AND u.group_name = ?'; promptParams.push(groupQ) }
+  promptSQL += ' ORDER BY p.created_at DESC LIMIT 100'
+
+  const prompts = db.query(promptSQL).all(...promptParams) as any[]
+
+  if (prompts.length < 1) {
+    return c.json({ ok: true, message: 'Sin consultas en este período', prompt_count: 0 })
+  }
+
+  const classes = db.query(
+    `SELECT grade, group_name, subject FROM classes WHERE teacher_id = ? AND is_active = 1`
+  ).all(user.sub) as any[]
+  const contextStr = classes.map((cls: any) => `Grado ${cls.grade}° ${cls.group_name} — ${cls.subject}`).join(', ')
+
+  const promptLines = prompts.slice(0, 80)
+    .map((p: any) => `${p.student_id} | ${p.subject ?? 'sin materia'} | ${p.prompt.slice(0, 150)}`)
+    .join('\n')
+
+  const userMsg = `Contexto del docente: ${contextStr}
+Período: últimos ${days} días (${prompts.length} consultas)
+
+CONSULTAS (student_id | materia | texto):
+${promptLines}
+
+Devuelve SOLO JSON válido con esta estructura:
+{
+  "concept_clusters": [
+    {
+      "concept": "nombre del concepto",
+      "student_count": 8,
+      "prompt_count": 14,
+      "confusion": "descripción del malentendido específico",
+      "severity": "high|medium|low",
+      "suggestion": "acción concreta para el docente (máx 25 palabras)"
+    }
+  ],
+  "prereq_gaps": [
+    {
+      "missing_concept": "concepto previo que falta",
+      "needed_for": "tema que estudian",
+      "student_count": 4,
+      "example": "ejemplo textual de una pregunta que revela la brecha (máx 80 chars)"
+    }
+  ],
+  "monday_opener": "Frase de 1-2 oraciones para que el docente abra la clase del lunes, basada en las dudas detectadas."
+}
+Si hay menos de 5 consultas, devuelve {"concept_clusters":[],"prereq_gaps":[],"monday_opener":""}`
+
+  try {
+    const result = await callAI({
+      systemPrompt: `Eres un analista pedagógico para docentes de secundaria (SEP México, reforma 2022). Analiza consultas de alumnos e identifica patrones de confusión y brechas conceptuales. Devuelve SOLO JSON válido sin markdown ni texto adicional.`,
+      userMessage: userMsg,
+      maxTokens: 1400,
+      temperature: 0.2,
+    })
+
+    let parsed: any = { concept_clusters: [], prereq_gaps: [], monday_opener: '' }
+    try {
+      const jsonMatch = result.text.match(/\{[\s\S]*\}/)
+      if (jsonMatch) parsed = JSON.parse(jsonMatch[0])
+    } catch {}
+
+    const existing = db.query(
+      `SELECT id FROM pedagogy_cache WHERE teacher_id = ? AND grade_group = ?`
+    ).get(user.sub, gradeGroupKey) as any
+
+    if (existing) {
+      db.run(
+        `UPDATE pedagogy_cache SET analysis_json = ?, prompt_count = ?, analyzed_at = unixepoch() WHERE id = ?`,
+        [JSON.stringify(parsed), prompts.length, existing.id]
+      )
+    } else {
+      db.run(
+        `INSERT INTO pedagogy_cache (id, teacher_id, school_id, grade_group, analysis_json, prompt_count) VALUES (?, ?, ?, ?, ?, ?)`,
+        [newId(), user.sub, user.schoolId, gradeGroupKey, JSON.stringify(parsed), prompts.length]
+      )
+    }
+
+    return c.json({ ok: true, prompt_count: prompts.length })
+  } catch (err: any) {
+    return c.json({ error: err?.message ?? 'Error en análisis' }, 500)
+  }
+})
+
+// Stats for a specific class — used by the home page dropdown
+teacherRoutes.get('/class-stats', async (c) => {
+  const user = c.get('user')
+  const grade = c.req.query('grade')
+  const group = c.req.query('group')
+  if (!grade || !group) return c.json({ error: 'grade and group required' }, 400)
+
+  const ownsClass = db.query(
+    `SELECT 1 FROM classes WHERE teacher_id = ? AND grade = ? AND group_name = ? AND is_active = 1`
+  ).get(user.sub, Number(grade), group)
+  if (!ownsClass) return c.json({ error: 'Acceso denegado' }, 403)
+
+  const todayStart = Math.floor(new Date().setHours(0, 0, 0, 0) / 1000)
+
+  const totalStudents = (db.query(
+    `SELECT COUNT(*) as cnt FROM users WHERE school_id = ? AND grade = ? AND group_name = ? AND role = 'estudiante' AND is_active = 1`
+  ).get(user.schoolId, Number(grade), group) as any)?.cnt ?? 0
+
+  const activeToday = (db.query(
+    `SELECT COUNT(DISTINCT p.user_id) as cnt FROM prompt_logs p JOIN users u ON p.user_id = u.id
+     WHERE p.school_id = ? AND u.grade = ? AND u.group_name = ? AND p.created_at >= ?`
+  ).get(user.schoolId, Number(grade), group, todayStart) as any)?.cnt ?? 0
+
+  const promptsToday = (db.query(
+    `SELECT COUNT(*) as cnt FROM prompt_logs p JOIN users u ON p.user_id = u.id
+     WHERE p.school_id = ? AND u.grade = ? AND u.group_name = ? AND p.created_at >= ?`
+  ).get(user.schoolId, Number(grade), group, todayStart) as any)?.cnt ?? 0
+
+  return c.json({ totalStudents, activeToday, promptsToday })
+})
+
+// All prompts for a specific student (teacher's class only)
+teacherRoutes.get('/student/:studentId/prompts', async (c) => {
+  const user = c.get('user')
+  const studentId = c.req.param('studentId')
+
+  const student = db.query(
+    `SELECT u.id, u.nombre, u.apellido, u.grade, u.group_name
+     FROM users u WHERE u.id = ? AND u.school_id = ? AND u.role = 'estudiante'
+     AND EXISTS (
+       SELECT 1 FROM classes c
+       WHERE c.teacher_id = ? AND c.grade = u.grade AND c.group_name = u.group_name AND c.is_active = 1
+     )`
+  ).get(studentId, user.schoolId, user.sub) as any
+  if (!student) return c.json({ error: 'Not found' }, 404)
+
+  const prompts = db.query(
+    `SELECT id, agent, subject, prompt, response_preview, created_at
+     FROM prompt_logs WHERE user_id = ? ORDER BY created_at DESC LIMIT 50`
+  ).all(studentId) as any[]
+
+  return c.json({ student, prompts })
+})
+
 // Dashboard summary for teacher home
 teacherRoutes.get('/dashboard', async (c) => {
   const user = c.get('user')
@@ -304,12 +571,22 @@ teacherRoutes.get('/dashboard', async (c) => {
   ).get(user.sub) as any)?.cnt ?? 0
 
   const promptsToday = (db.query(
-    'SELECT COUNT(*) as cnt FROM prompt_logs WHERE school_id = ? AND created_at >= ?'
-  ).get(user.schoolId, todayStart) as any)?.cnt ?? 0
+    `SELECT COUNT(*) as cnt FROM prompt_logs p JOIN users u ON p.user_id = u.id
+     WHERE p.school_id = ? AND p.created_at >= ?
+     AND EXISTS (
+       SELECT 1 FROM classes c
+       WHERE c.teacher_id = ? AND c.grade = u.grade AND c.group_name = u.group_name AND c.is_active = 1
+     )`
+  ).get(user.schoolId, todayStart, user.sub) as any)?.cnt ?? 0
 
   const activeToday = (db.query(
-    'SELECT COUNT(DISTINCT user_id) as cnt FROM prompt_logs WHERE school_id = ? AND created_at >= ?'
-  ).get(user.schoolId, todayStart) as any)?.cnt ?? 0
+    `SELECT COUNT(DISTINCT p.user_id) as cnt FROM prompt_logs p JOIN users u ON p.user_id = u.id
+     WHERE p.school_id = ? AND p.created_at >= ?
+     AND EXISTS (
+       SELECT 1 FROM classes c
+       WHERE c.teacher_id = ? AND c.grade = u.grade AND c.group_name = u.group_name AND c.is_active = 1
+     )`
+  ).get(user.schoolId, todayStart, user.sub) as any)?.cnt ?? 0
 
   return c.json({ classCount, studentCount, promptsToday, activeToday })
 })
@@ -331,12 +608,17 @@ teacherRoutes.get('/classes/:id', async (c) => {
   return c.json(row)
 })
 
-// Activity for a specific class (grade + group)
+// Activity for a specific class (grade + group) — teacher must own this class
 teacherRoutes.get('/class-activity', async (c) => {
   const user = c.get('user')
   const grade = c.req.query('grade')
   const group = c.req.query('group')
   if (!grade || !group) return c.json({ error: 'grade and group required' }, 400)
+
+  const ownsClass = db.query(
+    `SELECT 1 FROM classes WHERE teacher_id = ? AND grade = ? AND group_name = ? AND is_active = 1`
+  ).get(user.sub, Number(grade), group)
+  if (!ownsClass) return c.json({ error: 'Acceso denegado' }, 403)
 
   const recentPrompts = db.query(
     `SELECT p.id, p.agent, p.subject, p.prompt, p.created_at, u.nombre, u.apellido
@@ -362,15 +644,19 @@ teacherRoutes.get('/class-activity', async (c) => {
   return c.json({ recentPrompts, agentUsage, topSubjects })
 })
 
-// Single student detail for teacher view
+// Single student detail for teacher view — teacher must have a class for this student's grade/group
 teacherRoutes.get('/student/:studentId', async (c) => {
   const user = c.get('user')
   const studentId = c.req.param('studentId')
 
   const studentInfo = db.query(
     `SELECT u.id, u.nombre, u.apellido, u.grade, u.group_name
-     FROM users u WHERE u.id = ? AND u.school_id = ? AND u.role = 'estudiante'`
-  ).get(studentId, user.schoolId) as any
+     FROM users u WHERE u.id = ? AND u.school_id = ? AND u.role = 'estudiante'
+     AND EXISTS (
+       SELECT 1 FROM classes c
+       WHERE c.teacher_id = ? AND c.grade = u.grade AND c.group_name = u.group_name AND c.is_active = 1
+     )`
+  ).get(studentId, user.schoolId, user.sub) as any
 
   if (!studentInfo) return c.json({ error: 'Not found' }, 404)
 
@@ -398,11 +684,16 @@ teacherRoutes.get('/student/:studentId', async (c) => {
   return c.json({ ...studentInfo, promptsToday, totalPrompts, sessions, subjects })
 })
 
-// Student stats for a class
+// Student stats for a class — teacher must own this class
 teacherRoutes.get('/students/:grade/:group', async (c) => {
   const user = c.get('user')
   const { grade, group } = c.req.param()
   const dayStart = Math.floor(Date.now() / 1000) - 86400
+
+  const ownsClass = db.query(
+    `SELECT 1 FROM classes WHERE teacher_id = ? AND grade = ? AND group_name = ? AND is_active = 1`
+  ).get(user.sub, Number(grade), group)
+  if (!ownsClass) return c.json({ error: 'Acceso denegado' }, 403)
 
   const students = db.query(`
     SELECT u.id, u.nombre, u.apellido,
