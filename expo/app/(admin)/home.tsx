@@ -54,7 +54,6 @@ export default function AdminHome() {
               <Text style={[typography.screenTitle, { fontSize: 20 }]}>{user?.schoolName ?? 'Institución'}</Text>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <LangToggle />
               <View style={{
                 width: 38, height: 38, borderRadius: 19,
                 backgroundColor: colors.accentBg,
