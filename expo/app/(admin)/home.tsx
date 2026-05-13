@@ -1,3 +1,4 @@
+import { BarChart2, BookOpen, GraduationCap, Key, LogOut, RefreshCw } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,18 +8,10 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useLang } from '@/providers/LanguageProvider';
 import { admin, type AdminAnalytics } from '@/lib/api';
 
-const KPI_CONFIGS = [
-  { icon: '👨‍🎓', bg: '#E6F7F5', accent: '#0B9E8A', label: '' },
-  { icon: '👩‍🏫', bg: '#EDE9FE', accent: '#7C3AED', label: '' },
-  { icon: '💬', bg: '#FEF3C7', accent: '#F59E0B', label: '' },
-  { icon: '🏫', bg: '#DBEAFE', accent: '#3B82F6', label: '' },
-];
-
-const ACTION_CONFIGS = [
-  { icon: '👥', bg: '#E6F7F5', accent: '#0B9E8A' },
-  { icon: '🔑', bg: '#EDE9FE', accent: '#7C3AED' },
-  { icon: '📊', bg: '#DBEAFE', accent: '#3B82F6' },
-  { icon: '🏫', bg: '#FEF3C7', accent: '#F59E0B' },
+const ACTIONS = [
+  { label: 'Docentes', sub: 'Gestionar cuentas', Icon: GraduationCap, route: '/(admin)/docentes' },
+  { label: 'Códigos de acceso', sub: 'Invitar usuarios', Icon: Key, route: '/(admin)/escuelas' },
+  { label: 'Analítica', sub: 'Ver estadísticas', Icon: BarChart2, route: '/(admin)/analitica' },
 ];
 
 export default function AdminHome() {
@@ -37,24 +30,12 @@ export default function AdminHome() {
 
   useEffect(() => { load(); }, []);
 
-  const ACTIONS = [
-    { label: t('admin.users'), icon: 'people-outline', route: '/(admin)/escuelas' },
-    { label: t('admin.accessCodes'), icon: 'key-outline', route: '/(admin)/escuelas' },
-    { label: t('admin.analytics'), icon: 'bar-chart-outline', route: '/(admin)/analitica' },
-    { label: t('admin.docentesLabel'), icon: 'school-outline', route: '/(admin)/analitica/docentes' },
-  ];
-
-  const kpiValues = data ? [
-    { l: t('admin.students'), v: String(data.totals.total_students) },
-    { l: t('admin.teachers'), v: String(data.totals.total_teachers) },
-    { l: t('admin.prompts30d'), v: String(data.totals.total_prompts) },
-    { l: t('admin.activeUsers'), v: String(data.totals.active_users) },
-  ] : [
-    { l: t('admin.students'), v: '…' },
-    { l: t('admin.teachers'), v: '…' },
-    { l: t('admin.prompts30d'), v: '…' },
-    { l: t('admin.activeUsers'), v: '…' },
-  ];
+  const kpis = data ? [
+    { label: 'Estudiantes', value: data.totals.total_students },
+    { label: 'Docentes', value: data.totals.total_teachers },
+    { label: 'Prompts (30d)', value: data.totals.total_prompts },
+    { label: 'Activos', value: data.totals.active_users },
+  ] : null;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -63,184 +44,144 @@ export default function AdminHome() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={colors.accent} />}
       >
         {/* Header */}
-        <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, backgroundColor: colors.bgCardElevated, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <View style={{
+          paddingHorizontal: 20, paddingTop: 16, paddingBottom: 16,
+          borderBottomWidth: 1, borderBottomColor: colors.border,
+        }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <View style={{ flex: 1 }}>
-              <Text style={[typography.screenTitle, { fontSize: 20 }]}>{t('admin.title')}</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
-                <Text style={{ fontSize: 14 }}>🏫</Text>
-                <Text style={[typography.caption, { fontSize: 12 }]}>{user?.schoolName ?? 'Institución'}</Text>
-              </View>
+              <Text style={[typography.caption, { marginBottom: 2 }]}>Panel de administración</Text>
+              <Text style={[typography.screenTitle, { fontSize: 20 }]}>{user?.schoolName ?? 'Institución'}</Text>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#DBEAFE', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#3B82F6' }}>
-                <Text style={{ fontSize: 18 }}>🔐</Text>
+              <LangToggle />
+              <View style={{
+                width: 38, height: 38, borderRadius: 19,
+                backgroundColor: colors.accentBg,
+                alignItems: 'center', justifyContent: 'center',
+                borderWidth: 1.5, borderColor: colors.accent,
+              }}>
+                <Text style={{ color: colors.accent, fontWeight: '800', fontSize: 13 }}>
+                  {(user?.nombre?.[0] ?? '') + (user?.apellido?.[0] ?? '')}
+                </Text>
               </View>
             </View>
           </View>
         </View>
 
-        {/* KPI grid */}
-        <View style={{ paddingHorizontal: 16, marginTop: 16 }}>
-          <Text style={[typography.sectionHead, { fontSize: 16, marginBottom: 12 }]}>Métricas del sistema</Text>
-          {loading ? (
-            <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} />
-          ) : (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-              {kpiValues.map((k, i) => {
-                const cfg = KPI_CONFIGS[i];
-                return (
-                  <View key={k.l} style={{
-                    width: '47%',
-                    backgroundColor: colors.bgCard,
-                    borderRadius: 16,
-                    padding: 16,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    gap: 8,
-                    shadowColor: '#000',
-                    shadowOpacity: 0.04,
-                    shadowRadius: 8,
-                    shadowOffset: { width: 0, height: 2 },
-                    elevation: 2,
-                  }}>
-                    <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: cfg.bg, alignItems: 'center', justifyContent: 'center' }}>
-                      <Text style={{ fontSize: 20 }}>{cfg.icon}</Text>
-                    </View>
-                    <Text style={{ fontSize: 28, fontWeight: '900', color: cfg.accent }}>{k.v}</Text>
-                    <Text style={[typography.caption, { fontSize: 12 }]}>{k.l}</Text>
-                  </View>
-                );
-              })}
-            </View>
-          )}
+        {/* Primary CTA — Assign classes */}
+        <View style={{ paddingHorizontal: 20, paddingTop: 20 }}>
+          <TouchableOpacity
+            onPress={() => router.push('/(admin)/clases' as never)}
+            style={{
+              backgroundColor: colors.accent,
+              borderRadius: 12, height: 52,
+              flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
+            }}>
+            <BookOpen size={18} color="#fff" strokeWidth={2} />
+            <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>Asignar clases a docentes</Text>
+          </TouchableOpacity>
         </View>
 
-        {/* RAG/System status */}
-        {data && data.ragStatus.length > 0 && (
-          <View style={{ paddingHorizontal: 16, marginTop: 24 }}>
-            <Text style={[typography.sectionHead, { fontSize: 16, marginBottom: 12 }]}>Estado del sistema</Text>
-            <View style={{
-              backgroundColor: colors.bgCard,
-              borderRadius: 14,
-              padding: 16,
-              borderWidth: 1,
-              borderColor: colors.border,
-              shadowColor: '#000',
-              shadowOpacity: 0.04,
-              shadowRadius: 8,
-              shadowOffset: { width: 0, height: 2 },
-              elevation: 2,
-            }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#10B981' }} />
-                <Text style={[typography.bodyBold, { fontSize: 14 }]}>RAG activo · IA operacional</Text>
-              </View>
-              {data.ragStatus.map(r => (
-                <View key={r.grade} style={{
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  paddingVertical: 8,
-                  borderBottomWidth: 1,
-                  borderBottomColor: colors.border,
+        {/* KPI row */}
+        <View style={{ paddingHorizontal: 20, marginTop: 20 }}>
+          <Text style={[typography.captionBold, { marginBottom: 10, letterSpacing: 0.5, textTransform: 'uppercase', fontSize: 11 }]}>
+            Métricas · últimos 30 días
+          </Text>
+          {loading ? (
+            <ActivityIndicator color={colors.accent} style={{ marginVertical: 20 }} />
+          ) : kpis ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+              {kpis.map((k) => (
+                <View key={k.label} style={{
+                  width: '47%',
+                  backgroundColor: colors.bgCardElevated,
+                  borderRadius: 12, padding: 14,
+                  borderWidth: 1, borderColor: colors.border,
                 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#10B981' }} />
-                    <Text style={[typography.caption, { flex: 1 }]}>{t('admin.grade')} {r.grade} · {r.subjects} {t('admin.subjects')}</Text>
-                  </View>
-                  <View style={{ backgroundColor: colors.accentBg, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
-                    <Text style={[typography.captionBold, { color: colors.accent, fontSize: 11 }]}>{r.chunks} {t('admin.fragments')}</Text>
-                  </View>
+                  <Text style={{ fontSize: 28, fontWeight: '900', color: colors.textPrimary, lineHeight: 32 }}>{k.value}</Text>
+                  <Text style={[typography.caption, { marginTop: 4 }]}>{k.label}</Text>
                 </View>
               ))}
             </View>
-          </View>
-        )}
+          ) : null}
+        </View>
 
-        {/* By agent usage */}
+        {/* Agent usage */}
         {data && data.byAgent.length > 0 && (
-          <View style={{ paddingHorizontal: 16, marginTop: 20 }}>
-            <Text style={[typography.sectionHead, { fontSize: 16, marginBottom: 12 }]}>{t('admin.usageByAgent')}</Text>
+          <View style={{ paddingHorizontal: 20, marginTop: 24 }}>
+            <Text style={[typography.captionBold, { marginBottom: 10, letterSpacing: 0.5, textTransform: 'uppercase', fontSize: 11 }]}>
+              Uso por agente IA
+            </Text>
             <View style={{
-              backgroundColor: colors.bgCard,
-              borderRadius: 14,
-              padding: 16,
-              borderWidth: 1,
-              borderColor: colors.border,
-              gap: 8,
-              shadowColor: '#000',
-              shadowOpacity: 0.04,
-              shadowRadius: 8,
-              shadowOffset: { width: 0, height: 2 },
-              elevation: 2,
+              backgroundColor: colors.bgCardElevated,
+              borderRadius: 12, borderWidth: 1, borderColor: colors.border,
+              overflow: 'hidden',
             }}>
-              {data.byAgent.map((r, i) => {
-                const dotColors = ['#0B9E8A', '#7C3AED', '#F59E0B', '#3B82F6', '#EC4899'];
-                return (
-                  <View key={r.agent} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: dotColors[i % dotColors.length] }} />
-                      <Text style={typography.caption}>{r.agent}</Text>
+              {(() => {
+                const max = Math.max(...data.byAgent.map((a) => a.count));
+                return data.byAgent.map((a, i) => (
+                  <View key={a.agent} style={{
+                    padding: 12,
+                    borderBottomWidth: i < data.byAgent.length - 1 ? 1 : 0,
+                    borderBottomColor: colors.border,
+                  }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+                      <Text style={[typography.captionBold, { fontSize: 12 }]}>{a.agent}</Text>
+                      <Text style={[typography.captionBold, { fontSize: 12, color: colors.textSecondary }]}>{a.count}</Text>
                     </View>
-                    <Text style={[typography.captionBold, { color: dotColors[i % dotColors.length], fontSize: 14, fontWeight: '800' }]}>{r.count}</Text>
+                    <View style={{ height: 4, backgroundColor: colors.border, borderRadius: 2 }}>
+                      <View style={{ width: `${max > 0 ? (a.count / max) * 100 : 0}%`, height: '100%', backgroundColor: colors.accent, borderRadius: 2 }} />
+                    </View>
                   </View>
-                );
-              })}
+                ));
+              })()}
             </View>
           </View>
         )}
 
         {/* Quick actions */}
-        <View style={{ paddingHorizontal: 16, marginTop: 24 }}>
-          <Text style={[typography.sectionHead, { fontSize: 16, marginBottom: 12 }]}>{t('admin.actions')}</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-            {ACTIONS.map((a, i) => {
-              const cfg = ACTION_CONFIGS[i];
-              return (
-                <TouchableOpacity key={a.label} onPress={() => router.push(a.route as never)} style={{
-                  width: '47%',
-                  backgroundColor: colors.bgCard,
-                  borderRadius: 14,
-                  padding: 16,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  gap: 10,
-                  shadowColor: '#000',
-                  shadowOpacity: 0.04,
-                  shadowRadius: 6,
-                  shadowOffset: { width: 0, height: 2 },
-                  elevation: 2,
+        <View style={{ paddingHorizontal: 20, marginTop: 24 }}>
+          <Text style={[typography.captionBold, { marginBottom: 10, letterSpacing: 0.5, textTransform: 'uppercase', fontSize: 11 }]}>
+            Acciones
+          </Text>
+          <View style={{ gap: 8 }}>
+            {ACTIONS.map((a) => (
+              <TouchableOpacity key={a.label} onPress={() => router.push(a.route as never)}
+                style={{
+                  flexDirection: 'row', alignItems: 'center', gap: 14,
+                  backgroundColor: colors.bgCardElevated,
+                  borderRadius: 12, padding: 14,
+                  borderWidth: 1, borderColor: colors.border,
                 }}>
-                  <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: cfg.bg, alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ fontSize: 20 }}>{cfg.icon}</Text>
-                  </View>
+                <View style={{
+                  width: 38, height: 38, borderRadius: 10,
+                  backgroundColor: colors.accentBg,
+                  alignItems: 'center', justifyContent: 'center',
+                }}>
+                  <a.Icon size={18} color={colors.accent} strokeWidth={2} />
+                </View>
+                <View style={{ flex: 1 }}>
                   <Text style={[typography.bodyBold, { fontSize: 14 }]}>{a.label}</Text>
-                </TouchableOpacity>
-              );
-            })}
+                  <Text style={[typography.caption, { marginTop: 1 }]}>{a.sub}</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
           </View>
         </View>
 
-        {/* Logout — compact, centered */}
-        <View style={{ paddingHorizontal: 16, marginTop: 20, marginBottom: 24, alignItems: 'center' }}>
+        {/* Logout */}
+        <View style={{ paddingHorizontal: 20, marginTop: 20 }}>
           <TouchableOpacity
             onPress={logout}
             style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 8,
-              paddingVertical: 12,
-              paddingHorizontal: 28,
-              borderRadius: 999,
-              borderWidth: 1.5,
-              backgroundColor: '#FEF2F2',
-              borderColor: colors.danger,
-            }}
-          >
-            <Text style={{ fontSize: 20 }}>🚪</Text>
-            <Text style={{ color: colors.danger, fontWeight: '700', fontSize: 15 }}>Cerrar sesión</Text>
+              flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+              height: 48, borderRadius: 12,
+              borderWidth: 1, borderColor: colors.border,
+              backgroundColor: colors.bgCardElevated,
+            }}>
+            <LogOut size={16} color={colors.textMuted} strokeWidth={2} />
+            <Text style={{ color: colors.textMuted, fontWeight: '600', fontSize: 14 }}>Cerrar sesión</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

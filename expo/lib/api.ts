@@ -58,6 +58,10 @@ export function patch<T = unknown>(path: string, data?: unknown): Promise<T> {
   return request<T>(path, { method: 'PATCH', body: JSON.stringify(data) });
 }
 
+export function del<T = unknown>(path: string): Promise<T> {
+  return request<T>(path, { method: 'DELETE' });
+}
+
 // Auth endpoints
 export const auth = {
   login: (email: string, password: string) =>
@@ -87,7 +91,7 @@ export const teacher = {
   createClass: (data: { grade: number; group_name: string; subject: string }) =>
     post('/api/teacher/classes', data),
   monitor: (params?: MonitorParams) =>
-    get<MonitorRow[]>(`/api/teacher/monitor${toQuery(params)}`),
+    get<MonitorRow[]>(`/api/teacher/monitor${toQuery(params as Record<string, unknown>)}`),
   dashboard: () => get<TeacherDashboard>('/api/teacher/dashboard'),
   classActivity: (grade: number, group: string) =>
     get<ClassActivity>(`/api/teacher/class-activity?grade=${grade}&group=${encodeURIComponent(group)}`),
@@ -104,6 +108,17 @@ export const teacher = {
     post<QuizResponse>('/api/teacher/quiz', { topic, grade, questions }),
   students: (grade: number, group: string) =>
     get<StudentStat[]>(`/api/teacher/students/${grade}/${group}`),
+  classStats: (grade: number, group: string) =>
+    get<ClassStats>(`/api/teacher/class-stats?grade=${grade}&group=${encodeURIComponent(group)}`),
+  studentPrompts: (studentId: string) =>
+    get<StudentPromptsResponse>(`/api/teacher/student/${studentId}/prompts`),
+  pedagogy: (params?: { grade?: number; group?: string; days?: number }) =>
+    get<PedagogyData>(`/api/teacher/pedagogy${toQuery(params as Record<string, unknown>)}`),
+  refreshPedagogy: (params?: { grade?: number; group?: string; days?: number }) =>
+    post<{ ok: boolean; prompt_count: number; message?: string }>(
+      `/api/teacher/pedagogy/refresh${toQuery(params as Record<string, unknown>)}`,
+      {}
+    ),
 };
 
 // Admin endpoints
@@ -119,6 +134,11 @@ export const admin = {
     get<AdminAnalytics>(`/api/admin/analytics${days ? `?days=${days}` : ''}`),
   ragStatus: () => get<RagStatus[]>('/api/admin/rag-status'),
   teacherStats: () => get<TeacherStat[]>('/api/admin/teacher-stats'),
+  classes: () => get<AdminClass[]>('/api/admin/classes'),
+  assignClass: (data: AssignClassData) => post<{ id: string }>('/api/admin/classes', data),
+  removeClass: (id: string) => del<{ ok: boolean }>(`/api/admin/classes/${id}`),
+  setSchedule: (id: string, data: { day_of_week: number; start_time: string; end_time: string }) =>
+    patch(`/api/admin/classes/${id}/schedule`, data),
 };
 
 function toQuery(params?: Record<string, unknown>): string {
@@ -193,6 +213,9 @@ export interface ClassRow {
   subject: string;
   student_count: number;
   is_active: number;
+  day_of_week?: number | null;
+  start_time?: string | null;
+  end_time?: string | null;
 }
 
 export interface MonitorParams {
@@ -223,6 +246,44 @@ export interface TrendsData {
   dailyUsage: Array<{ day: string; count: number }>;
   keywords: Array<{ word: string; count: number }>;
   byGrade: Array<{ grade: number; count: number }>;
+}
+
+export interface PedagogyData {
+  at_risk: Array<{
+    id: string;
+    nombre: string;
+    apellido: string;
+    grade: number;
+    group_name: string;
+    reason: 'rephrase' | 'silent';
+    subject?: string;
+    rephrase_count?: number;
+    last_seen?: number;
+  }>;
+  coverage_gaps: Array<{
+    grade: number;
+    group_name: string;
+    subject: string;
+  }>;
+  analysis: {
+    concept_clusters: Array<{
+      concept: string;
+      student_count: number;
+      prompt_count: number;
+      confusion: string;
+      severity: 'high' | 'medium' | 'low';
+      suggestion: string;
+    }>;
+    prereq_gaps: Array<{
+      missing_concept: string;
+      needed_for: string;
+      student_count: number;
+      example: string;
+    }>;
+    monday_opener: string;
+  } | null;
+  analysis_age_hours: number | null;
+  analysis_pending: boolean;
 }
 
 export interface PromptLimit {
@@ -394,4 +455,52 @@ export interface StudentDetailResponse {
   totalPrompts: number;
   sessions: number;
   subjects: Array<{ subject: string; count: number }>;
+}
+
+export interface ClassStats {
+  totalStudents: number;
+  activeToday: number;
+  promptsToday: number;
+}
+
+export interface StudentPrompt {
+  id: string;
+  agent: string;
+  subject: string | null;
+  prompt: string;
+  response_preview: string | null;
+  created_at: number;
+}
+
+export interface StudentPromptsResponse {
+  student: {
+    id: string;
+    nombre: string;
+    apellido: string;
+    grade: number;
+    group_name: string;
+  };
+  prompts: StudentPrompt[];
+}
+
+export interface AdminClass {
+  id: string;
+  grade: number;
+  group_name: string;
+  subject: string;
+  is_active: number;
+  teacher_id: string;
+  teacher_nombre: string;
+  teacher_apellido: string;
+  student_count: number;
+  day_of_week?: number | null;
+  start_time?: string | null;
+  end_time?: string | null;
+}
+
+export interface AssignClassData {
+  teacher_id: string;
+  grade: number;
+  group_name: string;
+  subject: string;
 }
