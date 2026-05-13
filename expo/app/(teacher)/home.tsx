@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { LangToggle } from '@/components/LangToggle';
+//import { LangToggle } from '@/components/LangToggle';
 import { colors, typography } from '@/constants/theme';
 import { teacher, type ClassRow, type ClassStats, type StudentStat } from '@/lib/api';
 import { useAuth } from '@/providers/AuthProvider';
