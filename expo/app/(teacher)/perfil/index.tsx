@@ -3,7 +3,6 @@ import { useRouter } from 'expo-router';
 import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { TopBar } from '@/components/TopBar';
-import { LangToggle } from '@/components/LangToggle';
 import { SecondaryButton } from '@/components/ui';
 import { colors, typography } from '@/constants/theme';
 import { useAuth } from '@/providers/AuthProvider';
@@ -326,23 +325,6 @@ export default function TeacherPerfil() {
 
         <View style={{ height: 12 }} />
 
-        {/* Language & logout */}
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            backgroundColor: colors.bgCard,
-            padding: 14,
-            borderRadius: 12,
-            borderWidth: 1,
-            borderColor: colors.border,
-            marginBottom: 10,
-          }}
-        >
-          <Text style={typography.bodyBold}>Idioma / Language</Text>
-          <LangToggle size="md" />
-        </View>
         <SecondaryButton
           label="Cerrar sesión"
           icon="log-out-outline"

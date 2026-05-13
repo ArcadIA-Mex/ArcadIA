@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { TopBar } from '@/components/TopBar';
 import { colors, typography } from '@/constants/theme';
 import { useAuth } from '@/providers/AuthProvider';
+import { useLang } from '@/providers/LanguageProvider';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -40,6 +41,7 @@ function Row({ label, value, toggle, onToggle }: { label: string; value?: string
 
 export default function Configuracion() {
   const router = useRouter();
+  const { t } = useLang();
   const { user } = useAuth();
   const [reminder, setReminder] = useState<boolean>(true);
   const [results, setResults] = useState<boolean>(true);
@@ -50,38 +52,38 @@ export default function Configuracion() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar title="Configuración" showBack onBack={() => router.replace('/(student)/perfil')} />
+      <TopBar title={t('student.settingsTitle')} showBack onBack={() => router.replace('/(student)/perfil')} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-        <Section title="Cuenta">
-          <Row label="Nombre completo" value={user ? `${user.nombre} ${user.apellido}` : '—'} />
-          <Row label="Correo electrónico" value={user?.email ?? '—'} />
-          <Row label="Contraseña" value="Cambiar" />
-          <Row label="Grado escolar" value={user?.grade ? `${user.grade}° ${user.schoolName ?? ''}` : '—'} />
+        <Section title={t('student.accountSection')}>
+          <Row label={t('student.fullNameLabel')} value={user ? `${user.nombre} ${user.apellido}` : '—'} />
+          <Row label={t('student.emailLabel')} value={user?.email ?? '—'} />
+          <Row label={t('student.passwordLabel')} value={t('student.changeLabel')} />
+          <Row label={t('student.schoolGradeLabel')} value={user?.grade ? `${user.grade}° ${user.schoolName ?? ''}` : '—'} />
         </Section>
 
-        <Section title="Notificaciones">
-          <Row label="Recordatorio diario de estudio" toggle={reminder} onToggle={setReminder} />
-          <Row label="Resultados de exámenes" toggle={results} onToggle={setResults} />
-          <Row label="Mensajes del docente" toggle={messages} onToggle={setMessages} />
-          <Row label="Motivación diaria (Inspira)" toggle={motivation} onToggle={setMotivation} />
+        <Section title={t('student.notificationsSection')}>
+          <Row label={t('student.dailyStudyReminder')} toggle={reminder} onToggle={setReminder} />
+          <Row label={t('student.examResultsLabel')} toggle={results} onToggle={setResults} />
+          <Row label={t('student.teacherMessagesLabel')} toggle={messages} onToggle={setMessages} />
+          <Row label={t('student.dailyMotivationLabel')} toggle={motivation} onToggle={setMotivation} />
         </Section>
 
-        <Section title="Privacidad">
-          <Row label="Compartir progreso con docente" toggle={shareProgress} onToggle={setShareProgress} />
-          <Row label="Datos anónimos para analítica" toggle={anonymous} onToggle={setAnonymous} />
-          <Row label="Exportar mis datos" value="" />
-          <Row label="Eliminar mi cuenta" value="" />
+        <Section title={t('student.privacySection')}>
+          <Row label={t('student.shareProgressTeacherLabel')} toggle={shareProgress} onToggle={setShareProgress} />
+          <Row label={t('student.anonymousAnalyticsLabel')} toggle={anonymous} onToggle={setAnonymous} />
+          <Row label={t('student.exportDataLabel')} value="" />
+          <Row label={t('student.deleteAccountLabel')} value="" />
         </Section>
 
-        <Section title="Apariencia">
-          <Row label="Modo oscuro" value="Activo" />
-          <Row label="Tamaño de texto" value="Normal" />
+        <Section title={t('student.appearanceSection')}>
+          <Row label={t('student.darkModeLabel')} value={t('student.activeLabel')} />
+          <Row label={t('student.textSizeLabel')} value={t('student.normalLabel')} />
         </Section>
 
-        <Section title="Acerca de">
-          <Row label="Versión" value="1.0.0" />
-          <Row label="Términos de uso" value="" />
-          <Row label="Política de privacidad" value="" />
+        <Section title={t('student.aboutSection')}>
+          <Row label={t('student.versionLabel')} value="1.0.0" />
+          <Row label={t('student.termsOfUseLabel')} value="" />
+          <Row label={t('student.privacyPolicyLabel')} value="" />
         </Section>
       </ScrollView>
     </View>

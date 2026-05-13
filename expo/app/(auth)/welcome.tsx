@@ -20,7 +20,7 @@ function FadeInView({ children, delay }: { children: React.ReactNode; delay: num
 
 export default function Welcome() {
   const router = useRouter();
-  const { lang, toggle, t } = useLang();
+  const { t } = useLang();
 
   return (
     <View style={{ flex: 1, backgroundColor: '#EFF6FF' }}>
@@ -32,29 +32,7 @@ export default function Welcome() {
               Arcad<Text style={{ color: colors.accent }}>IA</Text>
             </Text>
           </View>
-          <TouchableOpacity onPress={toggle} style={{
-            flexDirection: 'row',
-            borderRadius: 999,
-            borderWidth: 1,
-            borderColor: colors.border,
-            overflow: 'hidden',
-            backgroundColor: '#FFFFFF',
-          }}>
-            {(['es', 'en'] as const).map((l) => (
-              <View key={l} style={{
-                paddingHorizontal: 12,
-                paddingVertical: 6,
-                backgroundColor: lang === l ? colors.accent : 'transparent',
-              }}>
-                <Text style={{
-                  fontSize: 12,
-                  fontWeight: '800',
-                  color: lang === l ? '#FFFFFF' : colors.textMuted,
-                  textTransform: 'uppercase',
-                }}>{l}</Text>
-              </View>
-            ))}
-          </TouchableOpacity>
+          <View style={{ width: 64 }} />
         </View>
 
         {/* Hero section */}

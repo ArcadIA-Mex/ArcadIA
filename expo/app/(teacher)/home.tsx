@@ -7,7 +7,6 @@ import { colors, typography } from '@/constants/theme';
 import { teacher, type ClassRow, type MonitorRow, type TeacherDashboard } from '@/lib/api';
 import { useAuth } from '@/providers/AuthProvider';
 import { useLang } from '@/providers/LanguageProvider';
-import { LangToggle } from '@/components/LangToggle';
 
 const AGENT_LABELS: Record<string, string> = {
   explica: 'Explica', resumia: 'Resume', destaca: 'Destaca', planifica: 'Planifica', busca: 'Busca',
@@ -97,7 +96,6 @@ export default function TeacherHome() {
               </View>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <LangToggle />
               <TouchableOpacity
                 onPress={() => router.push('/(teacher)/perfil')}
                 style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#E6F7F5', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.accent }}>

@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
+import { useRouter } from 'expo-router';
 import { ScrollView, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { TopBar } from '@/components/TopBar';
 import { Chip, CitationBadge, DisclaimerBar, LoadingCard, PrimaryButton, SecondaryButton } from '@/components/ui';
+import { localizeCatalogText } from '@/constants/catalog';
 import { colors, typography } from '@/constants/theme';
+import { useLang } from '@/providers/LanguageProvider';
 
 const PRESETS = [
   'Aprendizajes esperados',
@@ -13,6 +16,8 @@ const PRESETS = [
 ];
 
 export default function Analiza() {
+  const router = useRouter();
+  const { lang, t } = useLang();
   const [preset, setPreset] = useState<string>(PRESETS[0]);
   const [loading, setLoading] = useState<boolean>(false);
   const [done, setDone] = useState<boolean>(false);
@@ -28,25 +33,25 @@ export default function Analiza() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar title="Analiza" showBack subtitle="Alineado a SEP · Sin subir archivos" onBack={() => router.replace('/(student)/agentes')} />
+      <TopBar title={localizeCatalogText('Analiza', lang)} showBack onBack={() => router.replace('/(student)/agentes')} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-        <Text style={typography.agentName}>Aprendizajes esperados, causas y relaciones</Text>
+        <Text style={typography.agentName}>{t('student.analizaIntroTitle')}</Text>
         <Text style={[typography.body, { marginTop: 6, marginBottom: 16 }]}>
-          Identifica aprendizajes esperados, causas, efectos y relaciones entre conceptos.
+          {t('student.analizaIntroText')}
         </Text>
 
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
-          {PRESETS.map((t) => (
-            <Chip key={t} label={t} active={preset === t} onPress={() => setPreset(t)} />
+          {PRESETS.map((presetLabel) => (
+            <Chip key={presetLabel} label={localizeCatalogText(presetLabel, lang)} active={preset === presetLabel} onPress={() => setPreset(presetLabel)} />
           ))}
         </View>
 
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
-          <Chip label="Materia: Biología" />
-          <Chip label="Unidad 2" />
+          <Chip label={`${t('student.subjectFieldLabel')}: ${localizeCatalogText('Biología', lang)}`} />
+          <Chip label={localizeCatalogText('Unidad 2', lang)} />
         </View>
 
-        <PrimaryButton label="Analizar recurso" icon="search-outline" onPress={run} />
+        <PrimaryButton label={t('student.analyzeResource')} icon="search-outline" onPress={run} />
 
         <View style={{ height: 20 }} />
         {loading ? <LoadingCard /> : null}
@@ -68,15 +73,15 @@ export default function Analiza() {
                 style={{ height: 130, borderRadius: 10, marginBottom: 12 }}
                 contentFit="cover"
               />
-              <Text style={[typography.bodyBold, { fontSize: 16, marginBottom: 8 }]}>Aprendizajes esperados</Text>
+              <Text style={[typography.bodyBold, { fontSize: 16, marginBottom: 8 }]}>{localizeCatalogText('Aprendizajes esperados', lang)}</Text>
               {[
                 'Identifica las características de los seres vivos.',
                 'Describe los procesos de nutrición, relación y reproducción.',
                 'Explica la importancia de la biodiversidad.',
-              ].map((t, i) => (
+              ].map((item, i) => (
                 <View key={`ae-${i}`} style={{ flexDirection: 'row', gap: 10, marginBottom: 6 }}>
                   <Text style={{ color: colors.accent, fontSize: 15 }}>•</Text>
-                  <Text style={[typography.bodyWhite, { flex: 1, fontSize: 14 }]}>{t}</Text>
+                  <Text style={[typography.bodyWhite, { flex: 1, fontSize: 14 }]}>{localizeCatalogText(item, lang)}</Text>
                 </View>
               ))}
             </View>
@@ -91,7 +96,7 @@ export default function Analiza() {
                 marginBottom: 12,
               }}
             >
-              <Text style={[typography.bodyBold, { fontSize: 16, marginBottom: 10 }]}>Mapa de relaciones</Text>
+              <Text style={[typography.bodyBold, { fontSize: 16, marginBottom: 10 }]}>{t('student.relationMapTitle')}</Text>
               {[
                 { t: 'Célula', level: 0 },
                 { t: 'Nutrición', level: 1 },
@@ -103,7 +108,7 @@ export default function Analiza() {
                   <Text style={{ color: colors.accent, marginRight: 8 }}>
                     {n.level === 0 ? '◆' : n.level === 1 ? '▸' : '·'}
                   </Text>
-                  <Text style={[typography.bodyWhite, { fontSize: 14 }]}>{n.t}</Text>
+                  <Text style={[typography.bodyWhite, { fontSize: 14 }]}>{localizeCatalogText(n.t, lang)}</Text>
                 </View>
               ))}
             </View>
@@ -118,20 +123,20 @@ export default function Analiza() {
                 marginBottom: 16,
               }}
             >
-              <Text style={[typography.bodyBold, { fontSize: 16, marginBottom: 8 }]}>Conceptos clave</Text>
+              <Text style={[typography.bodyBold, { fontSize: 16, marginBottom: 8 }]}>{t('student.keyConceptsTitle')}</Text>
               <Text style={[typography.bodyWhite, { fontSize: 14 }]}>
-                Célula (p. 12) · Organismo (p. 15) · Ecosistema (p. 20) · Adaptación (p. 25) · Evolución (p. 30)
+                {localizeCatalogText('Célula', lang)} (p. 12) · {localizeCatalogText('Organismo', lang)} (p. 15) · {localizeCatalogText('Ecosistema', lang)} (p. 20) · {localizeCatalogText('Adaptación', lang)} (p. 25) · {localizeCatalogText('Evolución', lang)} (p. 30)
               </Text>
             </View>
 
             <CitationBadge bloque={1} unidad={2} pagina={42} />
             <Text style={[typography.caption, { marginTop: 6, marginBottom: 16 }]}>
-              Solo contenidos aprobados por SEP/CONALITEG.
+              {t('student.sepApprovedOnly')}
             </Text>
 
-            <PrimaryButton label="Guardar análisis" icon="bookmark-outline" />
+            <PrimaryButton label={t('student.saveAnalysis')} icon="bookmark-outline" />
             <View style={{ height: 8 }} />
-            <SecondaryButton label="Añadir al plan de estudio" icon="calendar-outline" />
+            <SecondaryButton label={t('student.addToStudyPlan')} icon="calendar-outline" />
           </>
         ) : null}
       </ScrollView>

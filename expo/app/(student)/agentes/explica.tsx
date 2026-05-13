@@ -4,9 +4,11 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Text, Te
 import { TopBar } from '@/components/TopBar';
 import { DisclaimerBar, ErrorCard } from '@/components/ui';
 import { MarkdownText } from '@/components/MarkdownText';
+import { localizeCatalogText } from '@/constants/catalog';
 import { colors, input, typography } from '@/constants/theme';
 import { useAuth } from '@/providers/AuthProvider';
 import { student } from '@/lib/api';
+import { useLang } from '@/providers/LanguageProvider';
 
 const PRESETS_BY_GRADE: Record<number, string[]> = {
   6: [
@@ -37,10 +39,12 @@ interface Msg {
 
 export default function Explica() {
   const { user } = useAuth();
+  const { lang, t } = useLang();
   const gradeNum = user?.grade ?? 7;
   const presets = PRESETS_BY_GRADE[gradeNum] ?? PRESETS_BY_GRADE[7];
+  const introText = t('student.explicaIntro').replace('{grade}', t('student.gradeBadge').replace('{grade}', String(gradeNum)));
   const [messages, setMessages] = useState<Msg[]>([
-    { role: 'agent', text: `¡Hola! Soy Explica. Escribe el tema o concepto que quieres entender (por ejemplo: "fotosíntesis", "Revolución Mexicana", "ecuaciones"). Mis respuestas se basan en tus libros de texto de ${gradeNum}° grado.` },
+    { role: 'agent', text: introText },
   ]);
   const [prompt, setPrompt] = useState('');
   const [loading, setLoading] = useState(false);
@@ -59,7 +63,7 @@ export default function Explica() {
       setMessages(prev => [...prev, { role: 'agent', text: res.respuesta, fuentes: res.fuentes }]);
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
     } catch (e: any) {
-      setError(e.message ?? 'Error al procesar tu pregunta.');
+      setError(e.message ?? t('student.chatProcessError'));
       setMessages(prev => prev.slice(0, -1));
     } finally {
       setLoading(false);
@@ -68,7 +72,7 @@ export default function Explica() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar title="Explica" subtitle={`Grado ${user?.grade ?? 7}°`} showBack />
+      <TopBar title={localizeCatalogText('Explica', lang)} subtitle={t('student.gradeBadge').replace('{grade}', String(user?.grade ?? 7))} showBack />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView ref={scrollRef} contentContainerStyle={{ padding: 16, paddingBottom: 12 }}>
           {error ? <ErrorCard message={error} /> : null}
@@ -88,7 +92,7 @@ export default function Explica() {
                 }
                 {m.fuentes?.length ? (
                   <Text style={[typography.caption, { marginTop: 6, fontSize: 10 }]}>
-                    Fuente: {m.fuentes[0].libro}
+                    {t('student.sourceLabel')}: {m.fuentes[0].libro}
                   </Text>
                 ) : null}
               </View>
@@ -103,21 +107,21 @@ export default function Explica() {
 
         <View style={{ padding: 12, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.bg, gap: 8 }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 4 }}>
-            {presets.map(p => (
+            {presets.map((p) => (
               <TouchableOpacity key={p} onPress={() => send(p)} style={{
                 backgroundColor: colors.bgCardElevated, borderWidth: 1, borderColor: colors.border,
                 borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6,
                 flexDirection: 'row', alignItems: 'center', gap: 4,
               }}>
                 <Ionicons name="sparkles" size={10} color={colors.accent} />
-                <Text style={{ color: colors.textPrimary, fontSize: 11, fontWeight: '600' }}>{p}</Text>
+                <Text style={{ color: colors.textPrimary, fontSize: 11, fontWeight: '600' }}>{localizeCatalogText(p, lang)}</Text>
               </TouchableOpacity>
             ))}
           </View>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
             <TextInput
               value={prompt} onChangeText={setPrompt}
-              placeholder="Escribe tu pregunta..."
+              placeholder={t('student.writeQuestionPlaceholder')}
               placeholderTextColor={colors.textMuted}
               style={[input, { flex: 1, minHeight: 44 }]}
               multiline maxLength={500}

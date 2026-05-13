@@ -5,7 +5,6 @@ import { useRouter } from 'expo-router';
 import { colors, typography } from '@/constants/theme';
 import { useAuth } from '@/providers/AuthProvider';
 import { useLang } from '@/providers/LanguageProvider';
-import { LangToggle } from '@/components/LangToggle';
 import { admin, type AdminAnalytics } from '@/lib/api';
 
 const KPI_CONFIGS = [
@@ -74,7 +73,6 @@ export default function AdminHome() {
               </View>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <LangToggle />
               <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#DBEAFE', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#3B82F6' }}>
                 <Text style={{ fontSize: 18 }}>🔐</Text>
               </View>
@@ -224,8 +222,8 @@ export default function AdminHome() {
           </View>
         </View>
 
-        {/* Logout */}
-        <View style={{ paddingHorizontal: 16, marginTop: 20 }}>
+        {/* Logout — compact, centered */}
+        <View style={{ paddingHorizontal: 16, marginTop: 20, marginBottom: 24, alignItems: 'center' }}>
           <TouchableOpacity
             onPress={logout}
             style={{
@@ -233,8 +231,9 @@ export default function AdminHome() {
               alignItems: 'center',
               justifyContent: 'center',
               gap: 8,
-              height: 52,
-              borderRadius: 14,
+              paddingVertical: 12,
+              paddingHorizontal: 28,
+              borderRadius: 999,
               borderWidth: 1.5,
               backgroundColor: '#FEF2F2',
               borderColor: colors.danger,

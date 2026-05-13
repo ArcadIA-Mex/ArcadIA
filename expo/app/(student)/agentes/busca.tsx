@@ -5,9 +5,11 @@ import { useRouter } from 'expo-router';
 import { TopBar } from '@/components/TopBar';
 import { DisclaimerBar, ErrorCard } from '@/components/ui';
 import { MarkdownText } from '@/components/MarkdownText';
+import { localizeCatalogText } from '@/constants/catalog';
 import { colors, input, typography } from '@/constants/theme';
 import { student } from '@/lib/api';
 import { useAuth } from '@/providers/AuthProvider';
+import { useLang } from '@/providers/LanguageProvider';
 
 const SUGERENCIAS_BY_GRADE: Record<number, string[]> = {
   6: [
@@ -33,6 +35,7 @@ const SUGERENCIAS_BY_GRADE: Record<number, string[]> = {
 export default function Busca() {
   const router = useRouter();
   const { user } = useAuth();
+  const { lang, t } = useLang();
   const sugerencias = SUGERENCIAS_BY_GRADE[user?.grade ?? 7] ?? SUGERENCIAS_BY_GRADE[7];
   const [prompt, setPrompt] = useState('');
   const [result, setResult] = useState('');
@@ -57,7 +60,7 @@ export default function Busca() {
     const query = (q ?? prompt).trim().slice(0, 200);
     if (!query || loading) return;
     if (remaining <= 0) {
-      setError(`Límite de búsquedas rápidas alcanzado (${buscaLimit} por día). Intenta mañana.`);
+      setError(t('student.quickSearchLimitError').replace('{limit}', String(buscaLimit)));
       return;
     }
     setError(''); setResult(''); setLoading(true);
@@ -68,7 +71,7 @@ export default function Busca() {
       setBuscaUsed((c) => c + 1);
       setPrompt('');
     } catch (e: any) {
-      setError(e.message ?? 'Error en la búsqueda.');
+      setError(e.message ?? t('student.quickSearchError'));
     } finally {
       setLoading(false);
     }
@@ -77,8 +80,8 @@ export default function Busca() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <TopBar
-        title="Busca Rápida"
-        subtitle={`${remaining} búsqueda${remaining !== 1 ? 's' : ''} restante${remaining !== 1 ? 's' : ''} hoy`}
+        title={localizeCatalogText('Busca', lang)}
+        subtitle={t('student.searchesRemainingToday').replace('{count}', String(remaining))}
         showBack
         onBack={() => router.replace('/(student)/agentes')}
       />
@@ -87,8 +90,8 @@ export default function Busca() {
 
           <View style={{ backgroundColor: colors.bgCard, borderRadius: 10, padding: 12, borderWidth: 1, borderColor: colors.border, marginBottom: 16 }}>
             <Text style={[typography.caption, { lineHeight: 18 }]}>
-              Búsqueda rápida para usar <Text style={{ fontWeight: '700', color: colors.accent }}>durante la clase</Text>.{'\n'}
-              Límite: {buscaLimit} búsquedas por día · Respuesta máx. 100 palabras
+              {t('student.quickSearchClassroom')}{'\n'}
+              {t('student.quickSearchRules').replace('{limit}', String(buscaLimit))}
             </Text>
           </View>
 
@@ -99,7 +102,7 @@ export default function Busca() {
               <MarkdownText content={result} fontSize={14} />
               {fuente && (
                 <Text style={[typography.caption, { marginTop: 10, fontSize: 11 }]}>
-                  Fuente: {fuente.libro}
+                  {t('student.sourceLabel')}: {fuente.libro}
                 </Text>
               )}
             </View>
@@ -107,7 +110,7 @@ export default function Busca() {
 
           {!result && !loading && (
             <>
-              <Text style={[typography.captionBold, { marginBottom: 8 }]}>Sugerencias</Text>
+              <Text style={[typography.captionBold, { marginBottom: 8 }]}>{t('student.quickSearchSuggestions')}</Text>
               {sugerencias.map((s) => (
                 <TouchableOpacity
                   key={s}
@@ -119,7 +122,7 @@ export default function Busca() {
                   }}
                 >
                   <Ionicons name="search-outline" size={16} color={colors.textMuted} />
-                  <Text style={typography.body}>{s}</Text>
+                  <Text style={typography.body}>{localizeCatalogText(s, lang)}</Text>
                 </TouchableOpacity>
               ))}
             </>
@@ -137,7 +140,7 @@ export default function Busca() {
             <TextInput
               value={prompt}
               onChangeText={(t) => setPrompt(t.slice(0, 200))}
-              placeholder="Pregunta rápida (máx. 200 caracteres)..."
+              placeholder={t('student.quickSearchPlaceholder')}
               placeholderTextColor={colors.textMuted}
               style={[input, { flex: 1 }]}
               maxLength={200}

@@ -4,16 +4,19 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { TopBar } from '@/components/TopBar';
-import { SEP_CURRICULUM, SUBJECTS_BY_LEVEL } from '@/constants/catalog';
+import { SEP_CURRICULUM, SUBJECTS_BY_LEVEL, localizeCatalogText } from '@/constants/catalog';
 import { colors, typography } from '@/constants/theme';
 import { student, type TocItem } from '@/lib/api';
 import { useAuth } from '@/providers/AuthProvider';
+import { useLang } from '@/providers/LanguageProvider';
 
 export default function SubjectDetail() {
   const router = useRouter();
   const { user } = useAuth();
+  const { lang, t } = useLang();
   const params = useLocalSearchParams<{ subject: string }>();
   const subjectName = decodeURIComponent(params.subject ?? '');
+  const localizedSubjectName = localizeCatalogText(subjectName, lang);
   const grade = user?.grade ?? 7;
 
   const [tocItems, setTocItems] = useState<TocItem[]>([]);
@@ -59,43 +62,47 @@ export default function SubjectDetail() {
     if (!materia?.grupos) return null;
     let idx = 0;
     return materia.grupos.map((g) => ({
-      nombre: g.nombre,
-      items: g.unidades.map((u) => ({ title: u, globalIdx: idx++ })),
+      nombre: localizeCatalogText(g.nombre, lang),
+      items: g.unidades.map((u) => ({
+        rawTitle: u,
+        title: localizeCatalogText(u, lang),
+        globalIdx: idx++,
+      })),
     }));
-  }, [materia]);
+  }, [materia, lang]);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar title={subjectName} showBack onBack={() => router.replace('/(student)/explorar')} />
+      <TopBar title={localizedSubjectName} showBack onBack={() => router.replace('/(student)/explorar')} />
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
         <LinearGradient
           colors={[colors.accentBg, colors.bgCard]}
           style={{ margin: 16, borderRadius: 20, padding: 22, alignItems: 'center', borderWidth: 1, borderColor: colors.border }}
         >
           <Text style={{ fontSize: 52 }}>{subject?.emoji ?? materia?.emoji ?? '📘'}</Text>
-          <Text style={[typography.screenTitle, { marginTop: 8, textAlign: 'center' }]}>{subjectName}</Text>
+          <Text style={[typography.screenTitle, { marginTop: 8, textAlign: 'center' }]}>{localizedSubjectName}</Text>
           {materia ? (
             <Text style={[typography.caption, { marginTop: 4, textAlign: 'center' }]}>
-              {materia.asignaturas.join(' · ')}
+              {materia.asignaturas.map((asignatura) => localizeCatalogText(asignatura, lang)).join(' · ')}
             </Text>
           ) : null}
           <Text style={[typography.caption, { marginTop: 4 }]}>
-            {materia?.grado.coleccion ?? 'SEP/UNAM'}
+            {materia?.grado.coleccion ? localizeCatalogText(materia.grado.coleccion, lang) : 'SEP/UNAM'}
           </Text>
         </LinearGradient>
 
         <View style={{ paddingHorizontal: 16 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
             <Text style={typography.sectionHead}>
-              {hasToc ? 'Índice del libro' : 'Unidades'}
+              {hasToc ? t('student.bookIndex') : t('student.unitsTitle')}
             </Text>
             <Text style={typography.caption}>
               {hasToc
-                ? `${tocItems.length} entradas`
+                ? `${tocItems.length} ${t('student.entriesLabel')}`
                 : groupedUnits
-                  ? `${fallbackUnits.length} temas`
+                  ? `${fallbackUnits.length} ${t('student.topicsLabel')}`
                   : fallbackUnits.length > 0
-                    ? `${fallbackUnits.length} unidades`
+                    ? `${fallbackUnits.length} ${t('student.unitsLabel')}`
                     : null}
             </Text>
           </View>
@@ -103,7 +110,7 @@ export default function SubjectDetail() {
           {tocLoading ? (
             <View style={{ alignItems: 'center', paddingVertical: 24 }}>
               <ActivityIndicator color={colors.accent} />
-              <Text style={[typography.caption, { marginTop: 8 }]}>Cargando índice…</Text>
+              <Text style={[typography.caption, { marginTop: 8 }]}>{t('student.loadingIndex')}</Text>
             </View>
           ) : hasToc ? (
             // Real TOC from indexed book
@@ -137,7 +144,7 @@ export default function SubjectDetail() {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[typography.bodyBold, { fontSize: 13 }]} numberOfLines={2}>
-                      {item.unit_name}
+                      {localizeCatalogText(item.unit_name, lang)}
                     </Text>
                   </View>
                   {item.page_number != null && (
@@ -183,7 +190,7 @@ export default function SubjectDetail() {
                         key={item.globalIdx}
                         onPress={() =>
                           router.push(
-                            `/(student)/explorar/recurso/${item.globalIdx + 1}?subject=${encodeURIComponent(subjectName)}&unit=${encodeURIComponent(item.title)}` as never
+                            `/(student)/explorar/recurso/${item.globalIdx + 1}?subject=${encodeURIComponent(subjectName)}&unit=${encodeURIComponent(item.rawTitle)}` as never
                           )
                         }
                         style={{
@@ -248,7 +255,9 @@ export default function SubjectDetail() {
                     <Text style={{ color: colors.textInverse, fontWeight: '900', fontSize: 13 }}>{i + 1}</Text>
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={[typography.bodyBold, { fontSize: 14 }]} numberOfLines={2}>{unitTitle}</Text>
+                    <Text style={[typography.bodyBold, { fontSize: 14 }]} numberOfLines={2}>
+                      {localizeCatalogText(unitTitle, lang)}
+                    </Text>
                   </View>
                   <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
                 </TouchableOpacity>
@@ -256,7 +265,7 @@ export default function SubjectDetail() {
             </View>
           ) : (
             <Text style={[typography.caption, { textAlign: 'center', paddingVertical: 20 }]}>
-              Sin unidades disponibles
+              {t('student.noUnitsAvailable')}
             </Text>
           )}
         </View>

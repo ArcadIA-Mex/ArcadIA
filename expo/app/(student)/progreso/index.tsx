@@ -4,7 +4,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { TopBar } from '@/components/TopBar';
 import { Chip, DisclaimerBar, PrimaryButton, SecondaryButton } from '@/components/ui';
+import { localizeCatalogText } from '@/constants/catalog';
 import { colors, typography } from '@/constants/theme';
+import { useLang } from '@/providers/LanguageProvider';
 
 interface Task {
   id: string;
@@ -42,6 +44,7 @@ const SUBJECTS = ['Todas', 'Matemáticas', 'Historia', 'Biología', 'Español'];
 
 export default function Progreso() {
   const router = useRouter();
+  const { lang, t } = useLang();
   const [tab, setTab] = useState<'Semana' | 'Mes'>('Semana');
   const [subject, setSubject] = useState<string>('Todas');
   const [today] = useState<Date>(new Date());
@@ -60,10 +63,10 @@ export default function Progreso() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar title="Mi progreso" />
+      <TopBar title={t('tabs.progress')} />
       <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
         <View style={{ flexDirection: 'row', gap: 8, padding: 16 }}>
-          {(['Semana', 'Mes'] as const).map((t) => <Chip key={t} label={t} active={tab === t} onPress={() => setTab(t)} />)}
+          {(['Semana', 'Mes'] as const).map((tabLabel) => <Chip key={tabLabel} label={tabLabel === 'Semana' ? t('student.weekTab') : t('student.monthTab')} active={tab === tabLabel} onPress={() => setTab(tabLabel)} />)}
         </View>
 
         <View
@@ -119,17 +122,17 @@ export default function Progreso() {
 
         <View style={{ paddingHorizontal: 16, marginTop: 18 }}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {SUBJECTS.map((s) => <Chip key={s} label={s} active={subject === s} onPress={() => setSubject(s)} />)}
+            {SUBJECTS.map((s) => <Chip key={s} label={s === 'Todas' ? t('student.allSubjects') : localizeCatalogText(s, lang)} active={subject === s} onPress={() => setSubject(s)} />)}
           </ScrollView>
         </View>
 
         <View style={{ paddingHorizontal: 16, marginTop: 20 }}>
-          <Text style={[typography.sectionHead]}>Pendiente esta semana</Text>
+          <Text style={[typography.sectionHead]}>{t('student.pendingThisWeek')}</Text>
           <View style={{ gap: 12 }}>
-            {filtered.map((t) => (
+            {filtered.map((task) => (
               <TouchableOpacity
-                key={t.id}
-                onPress={() => router.push(`/(student)/progreso/tarea/${t.id}` as never)}
+                key={task.id}
+                onPress={() => router.push(`/(student)/progreso/tarea/${task.id}` as never)}
                 style={{ backgroundColor: colors.bgCard, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: colors.border }}
               >
                 <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
@@ -137,21 +140,21 @@ export default function Progreso() {
                     <Ionicons name="document-outline" size={18} color={colors.accent} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={typography.bodyBold} numberOfLines={2}>{t.title}</Text>
+                    <Text style={typography.bodyBold} numberOfLines={2}>{localizeCatalogText(task.title, lang)}</Text>
                     <View style={{ flexDirection: 'row', gap: 6, marginTop: 4, alignItems: 'center' }}>
-                      <Text style={typography.caption}>{t.subject}</Text>
-                      <Text style={{ color: t.dueInDays <= 1 ? colors.danger : colors.textMuted, fontSize: 12, fontWeight: '700' }}>
-                        · Vence en {t.dueInDays} {t.dueInDays === 1 ? 'día' : 'días'}
+                      <Text style={typography.caption}>{localizeCatalogText(task.subject, lang)}</Text>
+                      <Text style={{ color: task.dueInDays <= 1 ? colors.danger : colors.textMuted, fontSize: 12, fontWeight: '700' }}>
+                        · {t('student.dueInDays').replace('{count}', String(task.dueInDays)).replace('{unit}', task.dueInDays === 1 ? t('student.daySingular') : t('student.dayPlural'))}
                       </Text>
                     </View>
                   </View>
                 </View>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginTop: 12 }}>
-                  {t.aiActions.map((a) => <Chip key={a} label={a} />)}
+                  {task.aiActions.map((action) => <Chip key={action} label={localizeCatalogText(action, lang)} />)}
                 </ScrollView>
                 <View style={{ height: 10 }} />
                 <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <PrimaryButton label="Marcar como hecho" style={{ flex: 1, height: 42 }} />
+                  <PrimaryButton label={t('student.markAsDone')} style={{ flex: 1, height: 42 }} />
                 </View>
               </TouchableOpacity>
             ))}
@@ -159,17 +162,17 @@ export default function Progreso() {
         </View>
 
         <View style={{ paddingHorizontal: 16, marginTop: 24 }}>
-          <Text style={[typography.sectionHead]}>Completadas esta semana</Text>
-          {['Lectura de Biología U1', 'Ejercicios de álgebra básicos'].map((t) => (
-            <View key={t} style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+          <Text style={[typography.sectionHead]}>{t('student.completedThisWeek')}</Text>
+          {['Lectura de Biología U1', 'Ejercicios de álgebra básicos'].map((item) => (
+            <View key={item} style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border }}>
               <Ionicons name="checkmark-circle" size={18} color={colors.accent} />
-              <Text style={[typography.body, { flex: 1 }]}>{t}</Text>
-              <Text style={typography.caption}>ayer</Text>
+              <Text style={[typography.body, { flex: 1 }]}>{localizeCatalogText(item, lang)}</Text>
+              <Text style={typography.caption}>{t('student.yesterday')}</Text>
             </View>
           ))}
         </View>
         <View style={{ paddingHorizontal: 16, marginTop: 16 }}>
-          <SecondaryButton label="Ver historial completo" icon="time-outline" onPress={() => router.push('/(student)/progreso/historial')} />
+          <SecondaryButton label={t('student.fullHistory')} icon="time-outline" onPress={() => router.push('/(student)/progreso/historial')} />
         </View>
       </ScrollView>
       <DisclaimerBar />
