@@ -85,13 +85,9 @@ export default function Login() {
           <View style={{ width: '100%', maxWidth: 460, paddingHorizontal: 24 }}>
           {/* Title */}
           <View style={{ marginBottom: 28, alignItems: 'center' }}>
-            <Text style={{ fontSize: 28, fontWeight: '900', color: colors.textPrimary, marginBottom: 6, textAlign: 'center' }}>
+            <Text style={{ fontSize: 28, fontWeight: '900', color: colors.textPrimary, textAlign: 'center' }}>
               {t('login.title')}
             </Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={{ fontSize: 14 }}>🏛️</Text>
-              <Text style={{ fontSize: 13, color: colors.textMuted, textAlign: 'center' }}>{t('login.subtitle')}</Text>
-            </View>
           </View>
 
           {error ? <View style={{ marginBottom: 16 }}><ErrorCard message={error} /></View> : null}

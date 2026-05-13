@@ -4,7 +4,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { TopBar } from '@/components/TopBar';
 import { Chip, DisclaimerBar, PrimaryButton, ProgressBar } from '@/components/ui';
+import { localizeCatalogText } from '@/constants/catalog';
 import { colors, typography } from '@/constants/theme';
+import { useLang } from '@/providers/LanguageProvider';
 
 interface Question {
   q: string;
@@ -67,6 +69,7 @@ const QUESTIONS: Question[] = [
 
 export default function Evalua() {
   const router = useRouter();
+  const { lang, t } = useLang();
   const [stage, setStage] = useState<'setup' | 'quiz'>('setup');
   const [subject, setSubject] = useState<string>('Biología');
   const [difficulty, setDifficulty] = useState<'Básico' | 'Intermedio' | 'Avanzado'>('Intermedio');
@@ -98,26 +101,26 @@ export default function Evalua() {
   if (stage === 'setup') {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
-        <TopBar title="Evalúa" showBack subtitle="Autoevaluación segura" onBack={() => router.replace('/(student)/agentes')} />
+        <TopBar title={localizeCatalogText('Evalúa', lang)} showBack subtitle={t('student.evaluaSubtitle')} onBack={() => router.replace('/(student)/agentes')} />
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-          <Text style={typography.screenTitle}>Configura tu examen</Text>
-          <Text style={[typography.body, { marginTop: 6, marginBottom: 16 }]}>Todo se revisa en el servidor, sin filtrar respuestas.</Text>
+          <Text style={typography.screenTitle}>{t('student.setupExamTitle')}</Text>
+          <Text style={[typography.body, { marginTop: 6, marginBottom: 16 }]}>{t('student.secureServerReview')}</Text>
 
-          <Text style={[typography.captionBold, { marginBottom: 6 }]}>Materia</Text>
+          <Text style={[typography.captionBold, { marginBottom: 6 }]}>{t('student.subjectFieldLabel')}</Text>
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
             {['Biología', 'Matemáticas', 'Historia', 'Español'].map((s) => (
-              <Chip key={s} label={s} active={subject === s} onPress={() => setSubject(s)} />
+              <Chip key={s} label={localizeCatalogText(s, lang)} active={subject === s} onPress={() => setSubject(s)} />
             ))}
           </View>
 
-          <Text style={[typography.captionBold, { marginBottom: 6 }]}>Dificultad</Text>
+          <Text style={[typography.captionBold, { marginBottom: 6 }]}>{t('student.difficultyFieldLabel')}</Text>
           <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
             {(['Básico', 'Intermedio', 'Avanzado'] as const).map((d) => (
-              <Chip key={d} label={d} active={difficulty === d} onPress={() => setDifficulty(d)} />
+              <Chip key={d} label={localizeCatalogText(d, lang)} active={difficulty === d} onPress={() => setDifficulty(d)} />
             ))}
           </View>
 
-          <Text style={[typography.captionBold, { marginBottom: 6 }]}>Número de preguntas</Text>
+          <Text style={[typography.captionBold, { marginBottom: 6 }]}>{t('student.questionCountLabel')}</Text>
           <View style={{ flexDirection: 'row', gap: 8, marginBottom: 20 }}>
             {[3, 5, 10].map((n) => (
               <Chip key={n} label={`${n}`} active={count === n} onPress={() => setCount(n)} />
@@ -138,11 +141,11 @@ export default function Evalua() {
           >
             <Ionicons name="warning" color={colors.warning} size={18} />
             <Text style={[typography.caption, { color: colors.textPrimary, flex: 1 }]}>
-              La clave de respuestas se guarda en el servidor. Solo se revela después de enviar tus respuestas.
+              {t('student.answerKeyStoredNotice')}
             </Text>
           </View>
 
-          <PrimaryButton label="Generar examen" icon="play" onPress={() => setStage('quiz')} />
+          <PrimaryButton label={t('student.generateExam')} icon="play" onPress={() => setStage('quiz')} />
         </ScrollView>
       </View>
     );
@@ -153,7 +156,7 @@ export default function Evalua() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar title="Evalúa" showBack subtitle={`Pregunta ${idx + 1}/${total}`} onBack={() => router.replace('/(student)/agentes')} />
+      <TopBar title={localizeCatalogText('Evalúa', lang)} showBack subtitle={t('student.questionProgressLabel').replace('{current}', String(idx + 1)).replace('{total}', String(total))} onBack={() => router.replace('/(student)/agentes')} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
         <ProgressBar pct={((idx + 1) / total) * 100} />
         <View style={{ height: 16 }} />
@@ -170,11 +173,11 @@ export default function Evalua() {
           }}
         >
           <Ionicons name="help-circle" size={56} color={colors.bgCardCream} />
-          <Text style={{ color: colors.bgCardCream, fontWeight: '800', marginTop: 4 }}>Pregunta {idx + 1}</Text>
+          <Text style={{ color: colors.bgCardCream, fontWeight: '800', marginTop: 4 }}>{t('student.questionLabel').replace('{number}', String(idx + 1))}</Text>
         </View>
 
-        <Text style={[typography.bodyBold, { fontSize: 16, marginBottom: 6 }]}>{q.q}</Text>
-        <Text style={[typography.caption, { marginBottom: 16 }]}>La clave se revela solo tras enviar (en el servidor).</Text>
+        <Text style={[typography.bodyBold, { fontSize: 16, marginBottom: 6 }]}>{localizeCatalogText(q.q, lang)}</Text>
+        <Text style={[typography.caption, { marginBottom: 16 }]}>{t('student.answerKeyRevealNotice')}</Text>
 
         <View style={{ gap: 8, marginBottom: 20 }}>
           {q.options.map((opt, i) => {
@@ -209,13 +212,13 @@ export default function Evalua() {
                 >
                   {active ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.textInverse }} /> : null}
                 </View>
-                <Text style={{ color: colors.textPrimary, fontSize: 15 }}>{opt.label}. {opt.text}</Text>
+                <Text style={{ color: colors.textPrimary, fontSize: 15 }}>{opt.label}. {localizeCatalogText(opt.text, lang)}</Text>
               </TouchableOpacity>
             );
           })}
         </View>
 
-        <PrimaryButton label={idx + 1 === total ? 'Enviar respuestas' : 'Siguiente pregunta'} disabled={selected == null} onPress={next} />
+        <PrimaryButton label={idx + 1 === total ? t('student.submitAnswers') : t('student.nextQuestion')} disabled={selected == null} onPress={next} />
       </ScrollView>
       <DisclaimerBar />
     </View>

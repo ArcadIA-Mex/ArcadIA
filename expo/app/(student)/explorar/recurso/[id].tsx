@@ -5,12 +5,14 @@ import {
   ActivityIndicator, KeyboardAvoidingView, Platform,
   ScrollView, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
+import { AgentBadge } from '@/components/AgentBadge';
 import { TopBar } from '@/components/TopBar';
 import { DisclaimerBar, ErrorCard } from '@/components/ui';
 import { MarkdownText } from '@/components/MarkdownText';
-import { AGENTS, generatePresets, type AgentKey } from '@/constants/catalog';
+import { AGENTS, generatePresets, localizeCatalogText, type AgentKey } from '@/constants/catalog';
 import { colors, input, typography } from '@/constants/theme';
 import { student } from '@/lib/api';
+import { useLang } from '@/providers/LanguageProvider';
 
 interface Msg {
   role: 'user' | 'agent';
@@ -20,11 +22,23 @@ interface Msg {
 
 export default function Recurso() {
   const router = useRouter();
+  const { lang, t } = useLang();
   const params = useLocalSearchParams<{ id: string; subject: string; unit: string; page: string }>();
   const unitNum = params.id ?? '1';
   const subjectName = decodeURIComponent(params.subject ?? '');
   const unitTitle = decodeURIComponent(params.unit ?? `Unidad ${unitNum}`);
+  const localizedSubjectName = localizeCatalogText(subjectName, lang);
+  const localizedUnitTitle = localizeCatalogText(unitTitle, lang);
   const bookPage = params.page ? `p. ${params.page}` : '';
+  const loadErrorLabel = t('student.loadContentError');
+  const chatErrorLabel = t('student.chatProcessError');
+  const loadingBookLabel = t('student.loadingBookContent');
+  const unitContentLabel = t('student.unitContentTitle');
+  const sourceLabel = t('student.sourceLabel');
+  const askAgentsLabel = t('student.askAiAgents');
+  const askAboutLabel = t('student.askAboutUnit').replace('{unit}', localizedUnitTitle);
+  const summaryPrompt = t('student.summarizeUnitPrompt').replace('{unit}', unitTitle);
+  const replyInSelectedLanguage = t('student.replyInSelectedLanguage');
 
   // Auto-loaded unit summary
   const [summary, setSummary] = useState('');
@@ -42,8 +56,10 @@ export default function Recurso() {
   const scrollRef = useRef<ScrollView>(null);
 
   useEffect(() => {
+    setSummaryLoading(true);
+    setSummaryError('');
     student
-      .agent('resumia', `Resume la unidad: ${unitTitle}`, {
+      .agent('resumia', summaryPrompt, {
         subject: subjectName,
         tipo: 'antes_examen',
       })
@@ -51,9 +67,9 @@ export default function Recurso() {
         setSummary(res.respuesta);
         setSummaryBook(res.fuentes?.[0]?.libro ?? '');
       })
-      .catch((e) => setSummaryError(e.message ?? 'No se pudo cargar el contenido.'))
+      .catch((e) => setSummaryError(e.message ?? loadErrorLabel))
       .finally(() => setSummaryLoading(false));
-  }, []);
+  }, [loadErrorLabel, summaryPrompt, subjectName]);
 
   const sendChat = async (text: string, agentKey: AgentKey = activeAgent) => {
     if (!text.trim() || chatLoading) return;
@@ -62,25 +78,26 @@ export default function Recurso() {
     setChatError('');
     setChatLoading(true);
     try {
-      const res = await student.agent(agentKey, text.trim(), { subject: subjectName });
+      const message = `${text.trim()}${replyInSelectedLanguage}`;
+      const res = await student.agent(agentKey, message, { subject: subjectName });
       const libro = res.fuentes?.[0]?.libro ?? res.fuente?.libro ?? '';
       setMessages((prev) => [...prev, { role: 'agent', text: res.respuesta, libro }]);
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
     } catch (e: any) {
-      setChatError(e.message ?? 'Error al procesar tu pregunta.');
+      setChatError(e.message ?? chatErrorLabel);
       setMessages((prev) => prev.slice(0, -1));
     } finally {
       setChatLoading(false);
     }
   };
 
-  const presets = generatePresets(activeAgent, unitTitle);
+  const presets = generatePresets(activeAgent, unitTitle, lang);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <TopBar
-        title={unitTitle}
-        subtitle={[subjectName, bookPage].filter(Boolean).join(' · ')}
+        title={localizedUnitTitle}
+        subtitle={[localizedSubjectName, bookPage].filter(Boolean).join(' · ')}
         showBack
         onBack={() => router.replace(`/(student)/explorar/${encodeURIComponent(subjectName)}`)}
       />
@@ -91,7 +108,7 @@ export default function Recurso() {
           {summaryLoading ? (
             <View style={{ backgroundColor: colors.bgCard, borderRadius: 14, borderWidth: 1, borderColor: colors.border, padding: 24, alignItems: 'center', gap: 10, marginBottom: 16 }}>
               <ActivityIndicator color={colors.accent} />
-              <Text style={typography.caption}>Cargando contenido del libro…</Text>
+              <Text style={typography.caption}>{loadingBookLabel}</Text>
             </View>
           ) : summaryError ? (
             <View style={{ marginBottom: 16 }}><ErrorCard message={summaryError} /></View>
@@ -99,13 +116,13 @@ export default function Recurso() {
             <View style={{ backgroundColor: colors.bgCard, borderRadius: 14, borderWidth: 1, borderColor: colors.border, marginBottom: 16, overflow: 'hidden' }}>
               <View style={{ backgroundColor: colors.accentBg, padding: 14, borderBottomWidth: 1, borderBottomColor: colors.border, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Ionicons name="document-text-outline" size={18} color={colors.accent} />
-                <Text style={[typography.bodyBold, { color: colors.accent }]}>Contenido de la unidad</Text>
+                <Text style={[typography.bodyBold, { color: colors.accent }]}>{unitContentLabel}</Text>
               </View>
               <View style={{ padding: 16 }}>
                 <MarkdownText content={summary} fontSize={14} />
                 {summaryBook ? (
                   <Text style={[typography.caption, { marginTop: 10, fontStyle: 'italic' }]}>
-                    Fuente: {summaryBook}
+                    {sourceLabel}: {summaryBook}
                   </Text>
                 ) : null}
               </View>
@@ -123,7 +140,7 @@ export default function Recurso() {
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Ionicons name="chatbubble-ellipses-outline" size={18} color={colors.accent} />
-              <Text style={typography.bodyBold}>Pregunta a los agentes IA</Text>
+              <Text style={typography.bodyBold}>{askAgentsLabel}</Text>
             </View>
             <Ionicons name={showChat ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
           </TouchableOpacity>
@@ -140,13 +157,19 @@ export default function Recurso() {
                       flexDirection: 'row', alignItems: 'center', gap: 4,
                       paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999,
                       borderWidth: 1,
-                      backgroundColor: activeAgent === a.key ? colors.bgCardElevated : 'transparent',
+                      backgroundColor: activeAgent === a.key ? a.badgeBg : 'transparent',
                       borderColor: activeAgent === a.key ? a.color : colors.border,
                     }}
                   >
-                    <Text style={{ fontSize: 12 }}>{a.emoji}</Text>
+                    <AgentBadge
+                      icon={a.icon}
+                      color={activeAgent === a.key ? a.color : colors.textMuted}
+                      backgroundColor={activeAgent === a.key ? a.badgeBg : colors.bgCardElevated}
+                      size={10}
+                      containerSize={18}
+                    />
                     <Text style={{ fontSize: 12, fontWeight: '700', color: activeAgent === a.key ? a.color : colors.textMuted }}>
-                      {a.name}
+                      {localizeCatalogText(a.name, lang)}
                     </Text>
                   </TouchableOpacity>
                 ))}
@@ -192,7 +215,7 @@ export default function Recurso() {
                     }
                     {m.role === 'agent' && m.libro ? (
                       <Text style={[typography.caption, { marginTop: 6, fontSize: 10, fontStyle: 'italic' }]}>
-                        Fuente: {m.libro}
+                        {sourceLabel}: {m.libro}
                       </Text>
                     ) : null}
                   </View>
@@ -213,7 +236,7 @@ export default function Recurso() {
               <TextInput
                 value={prompt}
                 onChangeText={setPrompt}
-                placeholder={`Pregunta sobre ${unitTitle}...`}
+                placeholder={askAboutLabel}
                 placeholderTextColor={colors.textMuted}
                 style={[input, { flex: 1, minHeight: 44 }]}
                 multiline
