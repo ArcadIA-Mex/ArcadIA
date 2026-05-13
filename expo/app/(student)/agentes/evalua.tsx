@@ -3,7 +3,7 @@ import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { TopBar } from '@/components/TopBar';
-import { Chip, DisclaimerBar, PrimaryButton, ProgressBar } from '@/components/ui';
+import { Chip, PrimaryButton, ProgressBar } from '@/components/ui';
 import { localizeCatalogText } from '@/constants/catalog';
 import { colors, typography } from '@/constants/theme';
 import { useLang } from '@/providers/LanguageProvider';
@@ -220,7 +220,6 @@ export default function Evalua() {
 
         <PrimaryButton label={idx + 1 === total ? t('student.submitAnswers') : t('student.nextQuestion')} disabled={selected == null} onPress={next} />
       </ScrollView>
-      <DisclaimerBar />
     </View>
   );
 }

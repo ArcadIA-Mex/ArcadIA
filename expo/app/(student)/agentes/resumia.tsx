@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { TopBar } from '@/components/TopBar';
-import { DisclaimerBar, ErrorCard, PrimaryButton } from '@/components/ui';
+import { ErrorCard, PrimaryButton } from '@/components/ui';
 import { MarkdownText } from '@/components/MarkdownText';
 import { localizeCatalogText } from '@/constants/catalog';
 import { colors, input, typography } from '@/constants/theme';
@@ -88,7 +88,6 @@ export default function Resumia() {
             )
             : null}
       </ScrollView>
-      <DisclaimerBar />
     </View>
   );
 }

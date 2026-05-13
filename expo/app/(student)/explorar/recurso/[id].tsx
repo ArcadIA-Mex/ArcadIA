@@ -7,7 +7,7 @@ import {
 } from 'react-native';
 import { AgentBadge } from '@/components/AgentBadge';
 import { TopBar } from '@/components/TopBar';
-import { DisclaimerBar, ErrorCard } from '@/components/ui';
+import { ErrorCard } from '@/components/ui';
 import { MarkdownText } from '@/components/MarkdownText';
 import { AGENTS, generatePresets, localizeCatalogText, type AgentKey } from '@/constants/catalog';
 import { colors, input, typography } from '@/constants/theme';
@@ -23,9 +23,10 @@ interface Msg {
 export default function Recurso() {
   const router = useRouter();
   const { lang, t } = useLang();
-  const params = useLocalSearchParams<{ id: string; subject: string; unit: string; page: string }>();
+  const params = useLocalSearchParams<{ id: string; subject: string; unit: string; page: string; from?: string }>();
   const unitNum = params.id ?? '1';
   const subjectName = decodeURIComponent(params.subject ?? '');
+  const fromHome = params.from === 'home';
   const unitTitle = decodeURIComponent(params.unit ?? `Unidad ${unitNum}`);
   const localizedSubjectName = localizeCatalogText(subjectName, lang);
   const localizedUnitTitle = localizeCatalogText(unitTitle, lang);
@@ -99,7 +100,11 @@ export default function Recurso() {
         title={localizedUnitTitle}
         subtitle={[localizedSubjectName, bookPage].filter(Boolean).join(' · ')}
         showBack
-        onBack={() => router.replace(`/(student)/explorar/${encodeURIComponent(subjectName)}`)}
+        onBack={() =>
+          router.replace(
+            `/(student)/explorar/${encodeURIComponent(subjectName)}${fromHome ? '?from=home' : ''}` as never
+          )
+        }
       />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView ref={scrollRef} contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
@@ -259,7 +264,6 @@ export default function Recurso() {
           </View>
         )}
       </KeyboardAvoidingView>
-      <DisclaimerBar />
     </View>
   );
 }

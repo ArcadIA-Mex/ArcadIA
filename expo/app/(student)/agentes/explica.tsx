@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { TopBar } from '@/components/TopBar';
-import { DisclaimerBar, ErrorCard } from '@/components/ui';
+import { ErrorCard } from '@/components/ui';
 import { MarkdownText } from '@/components/MarkdownText';
 import { localizeCatalogText } from '@/constants/catalog';
 import { colors, input, typography } from '@/constants/theme';
@@ -134,7 +134,6 @@ export default function Explica() {
           </View>
         </View>
       </KeyboardAvoidingView>
-      <DisclaimerBar />
     </View>
   );
 }

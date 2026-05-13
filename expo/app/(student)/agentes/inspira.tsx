@@ -3,7 +3,7 @@ import { ScrollView, Text, View, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { TopBar } from '@/components/TopBar';
-import { DisclaimerBar, PrimaryButton } from '@/components/ui';
+import { PrimaryButton } from '@/components/ui';
 import { colors, typography } from '@/constants/theme';
 import { useAuth } from '@/providers/AuthProvider';
 
@@ -138,7 +138,6 @@ export default function Inspira() {
           ))}
         </ScrollView>
       </ScrollView>
-      <DisclaimerBar />
     </View>
   );
 }

@@ -14,8 +14,10 @@ export default function SubjectDetail() {
   const router = useRouter();
   const { user } = useAuth();
   const { lang, t } = useLang();
-  const params = useLocalSearchParams<{ subject: string }>();
+  const params = useLocalSearchParams<{ subject: string; from?: string }>();
   const subjectName = decodeURIComponent(params.subject ?? '');
+  const openedFromHome = params.from === 'home';
+  const recursoFromSuffix = openedFromHome ? '&from=home' : '';
   const localizedSubjectName = localizeCatalogText(subjectName, lang);
   const grade = user?.grade ?? 7;
 
@@ -73,7 +75,17 @@ export default function SubjectDetail() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar title={localizedSubjectName} showBack onBack={() => router.replace('/(student)/explorar')} />
+      <TopBar
+        title={localizedSubjectName}
+        showBack
+        onBack={() => {
+          if (openedFromHome) {
+            router.replace('/(student)/home');
+            return;
+          }
+          router.replace('/(student)/explorar');
+        }}
+      />
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
         <LinearGradient
           colors={[colors.accentBg, colors.bgCard]}
@@ -120,7 +132,7 @@ export default function SubjectDetail() {
                   key={i}
                   onPress={() =>
                     router.push(
-                      `/(student)/explorar/recurso/${i + 1}?subject=${encodeURIComponent(subjectName)}&unit=${encodeURIComponent(item.unit_name)}&page=${item.page_number ?? ''}` as never
+                      `/(student)/explorar/recurso/${i + 1}?subject=${encodeURIComponent(subjectName)}&unit=${encodeURIComponent(item.unit_name)}&page=${item.page_number ?? ''}${recursoFromSuffix}` as never
                     )
                   }
                   style={{
@@ -190,7 +202,7 @@ export default function SubjectDetail() {
                         key={item.globalIdx}
                         onPress={() =>
                           router.push(
-                            `/(student)/explorar/recurso/${item.globalIdx + 1}?subject=${encodeURIComponent(subjectName)}&unit=${encodeURIComponent(item.rawTitle)}` as never
+                            `/(student)/explorar/recurso/${item.globalIdx + 1}?subject=${encodeURIComponent(subjectName)}&unit=${encodeURIComponent(item.rawTitle)}${recursoFromSuffix}` as never
                           )
                         }
                         style={{
@@ -233,7 +245,7 @@ export default function SubjectDetail() {
                   key={i}
                   onPress={() =>
                     router.push(
-                      `/(student)/explorar/recurso/${i + 1}?subject=${encodeURIComponent(subjectName)}&unit=${encodeURIComponent(unitTitle)}` as never
+                      `/(student)/explorar/recurso/${i + 1}?subject=${encodeURIComponent(subjectName)}&unit=${encodeURIComponent(unitTitle)}${recursoFromSuffix}` as never
                     )
                   }
                   style={{

@@ -3,7 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { TopBar } from '@/components/TopBar';
-import { DisclaimerBar, ErrorCard } from '@/components/ui';
+import { ErrorCard } from '@/components/ui';
 import { MarkdownText } from '@/components/MarkdownText';
 import { localizeCatalogText } from '@/constants/catalog';
 import { colors, input, typography } from '@/constants/theme';
@@ -165,7 +165,6 @@ export default function Busca() {
           </Text>
         </View>
       </KeyboardAvoidingView>
-      <DisclaimerBar />
     </View>
   );
 }

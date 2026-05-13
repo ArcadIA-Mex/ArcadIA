@@ -131,10 +131,7 @@ export function DisclaimerBar() {
         backgroundColor: colors.bg,
       }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text style={typography.caption}>La IA no entrega tareas; te guía paso a paso.</Text>
-        <Text style={{ fontSize: 16, color: colors.textMuted }}>ℹ️</Text>
-      </View>
+      <Text style={typography.caption}>La IA no entrega tareas; te guía paso a paso.</Text>
     </View>
   );
 }
