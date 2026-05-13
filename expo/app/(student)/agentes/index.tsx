@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { AgentBadge } from '@/components/AgentBadge';
 import { TopBar } from '@/components/TopBar';
-import { DisclaimerBar, ProgressBar, SectionHeader } from '@/components/ui';
+import { ProgressBar, SectionHeader } from '@/components/ui';
 import { colors, typography } from '@/constants/theme';
 import { AGENTS, localizeCatalogText } from '@/constants/catalog';
 import { student, type LimitsResponse } from '@/lib/api';
@@ -167,7 +167,6 @@ export default function AgentsHub() {
           </>
         ) : null}
       </ScrollView>
-      <DisclaimerBar />
     </View>
   );
 }

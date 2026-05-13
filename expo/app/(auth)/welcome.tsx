@@ -125,16 +125,6 @@ export default function Welcome() {
               ))}
             </View>
           </FadeInView>
-
-          {/* Footer */}
-          <View style={{ alignItems: 'center', marginTop: 20 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={{ fontSize: 14 }}>🏛️</Text>
-              <Text style={{ fontSize: 12, color: colors.textMuted, fontStyle: 'italic' }}>
-                {t('welcome.footer')}
-              </Text>
-            </View>
-          </View>
         </View>
       </SafeAreaView>
     </View>

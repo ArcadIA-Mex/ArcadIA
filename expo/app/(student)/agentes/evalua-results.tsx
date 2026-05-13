@@ -3,7 +3,7 @@ import { Animated, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { TopBar } from '@/components/TopBar';
-import { Chip, DisclaimerBar, PrimaryButton, SecondaryButton } from '@/components/ui';
+import { Chip, PrimaryButton, SecondaryButton } from '@/components/ui';
 import { localizeCatalogText } from '@/constants/catalog';
 import { colors, typography } from '@/constants/theme';
 import { useLang } from '@/providers/LanguageProvider';
@@ -106,7 +106,6 @@ export default function EvaluaResults() {
         <View style={{ height: 8 }} />
         <SecondaryButton label={t('student.shareWithTeacher')} icon="paper-plane-outline" />
       </ScrollView>
-      <DisclaimerBar />
     </View>
   );
 }

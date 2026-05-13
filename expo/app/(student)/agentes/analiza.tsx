@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { ScrollView, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { TopBar } from '@/components/TopBar';
-import { Chip, CitationBadge, DisclaimerBar, LoadingCard, PrimaryButton, SecondaryButton } from '@/components/ui';
+import { Chip, CitationBadge, LoadingCard, PrimaryButton, SecondaryButton } from '@/components/ui';
 import { localizeCatalogText } from '@/constants/catalog';
 import { colors, typography } from '@/constants/theme';
 import { useLang } from '@/providers/LanguageProvider';
@@ -140,7 +140,6 @@ export default function Analiza() {
           </>
         ) : null}
       </ScrollView>
-      <DisclaimerBar />
     </View>
   );
 }

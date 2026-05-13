@@ -11,7 +11,7 @@ import { useLang } from '@/providers/LanguageProvider';
 export default function Login() {
   const router = useRouter();
   const { login, loginStatus } = useAuth();
-  const { lang, toggle, t } = useLang();
+  const { t } = useLang();
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [showPw, setShowPw] = useState<boolean>(false);
@@ -40,43 +40,22 @@ export default function Login() {
         <View style={{
           flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'space-between',
           paddingHorizontal: 16,
           paddingVertical: 12,
           borderBottomWidth: 1,
           borderBottomColor: colors.border,
         }}>
-          <TouchableOpacity onPress={() => router.canGoBack() ? router.back() : router.replace('/(auth)/welcome')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Text style={{ fontSize: 16, color: colors.textPrimary, fontWeight: '600' }}>{t('common.back')}</Text>
-          </TouchableOpacity>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Text style={{ fontSize: 18 }}>🌐</Text>
+          <View style={{ flex: 1 }}>
+            <TouchableOpacity onPress={() => router.canGoBack() ? router.back() : router.replace('/(auth)/welcome')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Text style={{ fontSize: 16, color: colors.textPrimary, fontWeight: '600' }}>{t('common.back')}</Text>
+            </TouchableOpacity>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Text style={{ fontSize: 18, fontWeight: '800', color: colors.textPrimary }}>
               Arcad<Text style={{ color: colors.accent }}>IA</Text>
             </Text>
           </View>
-          <TouchableOpacity onPress={toggle} style={{
-            flexDirection: 'row',
-            borderRadius: 999,
-            borderWidth: 1,
-            borderColor: colors.border,
-            overflow: 'hidden',
-          }}>
-            {(['es', 'en'] as const).map((l) => (
-              <View key={l} style={{
-                paddingHorizontal: 10,
-                paddingVertical: 4,
-                backgroundColor: lang === l ? colors.accent : 'transparent',
-              }}>
-                <Text style={{
-                  fontSize: 11,
-                  fontWeight: '800',
-                  color: lang === l ? '#FFFFFF' : colors.textMuted,
-                  textTransform: 'uppercase',
-                }}>{l}</Text>
-              </View>
-            ))}
-          </TouchableOpacity>
+          <View style={{ flex: 1 }} />
         </View>
       </SafeAreaView>
 

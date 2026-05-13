@@ -14,7 +14,6 @@ export const spanishTranslations = {
     books: 'Libros y material de la SEP y CONALITEG',
     start: 'Comenzar ahora',
     haveAccount: 'Ya tengo cuenta',
-    footer: 'IA educativa verificada por la SEP',
   },
   login: {
     title: 'Iniciar sesión',
@@ -87,6 +86,9 @@ export const spanishTranslations = {
     grade: 'Grado',
     studentLabel: 'Estudiante',
     gradeInfo: '{grade}° Grado · Estudiante',
+    gradePersonaLine6: 'Primero de secundaria',
+    gradePersonaLine7: 'Segundo de secundaria',
+    gradePersonaLine8: 'Tercero de secundaria',
     helloGreeting: '¡Hola, {name}! 👋',
     coursesTitle: 'Cursos',
     unitsTitle: 'Unidades',
@@ -97,7 +99,7 @@ export const spanishTranslations = {
     topicsLabel: 'temas',
     loadingIndex: 'Cargando índice...',
     noUnitsAvailable: 'Sin unidades disponibles',
-    loadingBookContent: 'Cargando contenido del libro...',
+    loadingBookContent: 'Cargando contenido...',
     unitContentTitle: 'Contenido de la unidad',
     sourceLabel: 'Fuente',
     askAiAgents: 'Pregunta a los agentes IA',
@@ -291,3 +293,12 @@ export const spanishTranslations = {
     docentesLabel: 'Docentes',
   },
 } as const;
+
+/** Subtitle under student name (home header & perfil) for grades 6–8. */
+export function studentPersonaGradeLine(grade: number | undefined, t: (key: string) => string): string {
+  const g = grade ?? 7;
+  if (g === 6) return t('student.gradePersonaLine6');
+  if (g === 7) return t('student.gradePersonaLine7');
+  if (g === 8) return t('student.gradePersonaLine8');
+  return t('student.gradeInfo').replace('{grade}', String(g));
+}

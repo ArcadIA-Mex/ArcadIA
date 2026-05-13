@@ -5,6 +5,7 @@ import { LogOut } from 'lucide-react-native';
 import { TopBar } from '@/components/TopBar';
 import { ProgressBar } from '@/components/ui';
 import { localizeCatalogText } from '@/constants/catalog';
+import { studentPersonaGradeLine } from '@/constants/spanishText';
 import { colors, typography } from '@/constants/theme';
 import { student, type StudentStats } from '@/lib/api';
 import { useAuth } from '@/providers/AuthProvider';
@@ -43,8 +44,6 @@ export default function Perfil() {
   const apellido = user?.apellido ?? '';
   const initials = [nombre[0], apellido[0]].filter(Boolean).join('').toUpperCase() || 'U';
   const fullName = user ? `${nombre} ${apellido}`.trim() : 'Usuario';
-  const levelLabel = localizeCatalogText((user?.grade ?? 7) === 6 ? 'Primaria' : (user?.grade ?? 7) === 8 ? 'Prepa' : 'Secundaria', lang);
-  const gradeLabel = t('student.gradeBadge').replace('{grade}', String(user?.grade ?? 2));
 
   // Pick avatar color based on name
   const avatarColor = AVATAR_COLORS[fullName.length % AVATAR_COLORS.length];
@@ -90,7 +89,7 @@ export default function Perfil() {
           </View>
           <Text style={[typography.agentName, { marginTop: 14, fontSize: 22 }]}>{fullName}</Text>
           <Text style={[typography.caption, { marginTop: 6, fontSize: 13 }]}>
-            {levelLabel} · {gradeLabel} · {user?.schoolName ?? 'Colegio'}
+            {studentPersonaGradeLine(user?.grade, t)} · {user?.schoolName ?? 'Colegio'}
           </Text>
         </View>
 
