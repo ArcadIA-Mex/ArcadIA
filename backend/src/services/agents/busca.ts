@@ -1,5 +1,5 @@
 import { callAI } from '../openai'
-import { searchChunks, buildContext } from '../rag'
+import { quickSearchChunks, buildContext } from '../rag'
 import { sanitizePrompt } from '../../utils/crypto'
 
 export async function runBusca(params: {
@@ -7,9 +7,8 @@ export async function runBusca(params: {
   grade: number
   subject?: string
 }) {
-  // Busca rápida: prompt max 100 chars, response max 100 words
   const clean = sanitizePrompt(params.prompt).slice(0, 200)
-  const chunks = searchChunks(clean, params.grade, 3)
+  const chunks = await quickSearchChunks(clean, params.grade, 4)
   const context = buildContext(chunks)
 
   const hasContext = context.length > 0
@@ -23,6 +22,12 @@ REGLAS ESTRICTAS:
 4. Si no encuentras la información, di: "No encontré este tema en los libros disponibles."
 5. No expliques, no desarrolles — solo responde la pregunta concretamente
 6. Al final menciona el nombre del libro y la página exacta
+
+MANEJO DE CONSULTAS CORTAS Y CON ERRORES:
+- El alumno puede escribir 2-3 palabras con errores ortográficos o sin acentos
+- Infiere el tema educativo que más probablemente buscan según el grado escolar
+- Si la consulta es ambigua, responde sobre el tema más relevante para ${params.grade}° de secundaria
+- No menciones que hubo errores ortográficos en tu respuesta
 
 ${hasContext ? `EXTRACTOS DEL LIBRO:\n${context}` : 'No hay contexto disponible.'}
 
