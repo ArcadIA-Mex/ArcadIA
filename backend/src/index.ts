@@ -20,7 +20,13 @@ const allowedOrigins = [
 ]
 
 app.use('*', cors({
-  origin: (origin) => allowedOrigins.includes(origin) ? origin : allowedOrigins[0],
+  origin: (origin) => {
+    if (!origin) return allowedOrigins[0]
+    if (allowedOrigins.includes(origin)) return origin
+    // Allow Expo tunnel URLs (*.exp.direct) for local development
+    if (origin.endsWith('.exp.direct')) return origin
+    return allowedOrigins[0]
+  },
   allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowHeaders: ['Content-Type', 'Authorization'],
   credentials: true,
@@ -35,7 +41,7 @@ app.use('*', ipRateLimit(200, 60 * 1000))
 app.get('/health', (c) => c.json({
   status: 'ok',
   timestamp: Date.now(),
-  hasAI: !!process.env.OPENROUTER_API_KEY,
+  hasAI: !!(process.env.OPENROUTER_API_KEY ?? process.env.OPENAI_API_KEY),
 }))
 
 app.route('/api/auth', authRoutes)
@@ -52,7 +58,8 @@ app.onError((err, c) => {
 initDB()
 console.log('✅ Base de datos lista')
 console.log(`🚀 Servidor ArcadIA corriendo en http://localhost:${process.env.PORT ?? 3001}`)
-console.log(`🤖 IA: ${process.env.OPENROUTER_API_KEY ? '✅ Activa' : '⚠️  Sin API key — configura OPENROUTER_API_KEY en .env'}`)
+const aiKey = process.env.OPENROUTER_API_KEY ?? process.env.OPENAI_API_KEY
+console.log(`🤖 IA: ${aiKey ? '✅ Activa' : '⚠️  Sin API key — configura OPENROUTER_API_KEY en .env'}`)
 
 export default {
   port: Number(process.env.PORT ?? 3001),

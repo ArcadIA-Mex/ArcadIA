@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { db } from '../db/client'
-import { authMiddleware, requireRole } from '../middleware/auth'
+import { authMiddleware, requireRole, type AppEnv } from '../middleware/auth'
 import { newId } from '../utils/id'
 import { runExplica } from '../services/agents/explica'
 import { runResumia } from '../services/agents/resumia'
@@ -8,7 +8,7 @@ import { runDestaca } from '../services/agents/destaca'
 import { runPlanifica } from '../services/agents/planifica'
 import { runBusca } from '../services/agents/busca'
 
-export const studentRoutes = new Hono()
+export const studentRoutes = new Hono<AppEnv>()
 studentRoutes.use('*', authMiddleware)
 studentRoutes.use('*', requireRole('estudiante'))
 

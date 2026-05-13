@@ -4,7 +4,7 @@ import OpenAI from 'openai'
 let _client: OpenAI | null = null
 
 function getClient(): OpenAI | null {
-  const key = process.env.OPENROUTER_API_KEY
+  const key = process.env.OPENROUTER_API_KEY ?? process.env.OPENAI_API_KEY
   if (!key || key.length < 20) return null
   if (!_client) {
     _client = new OpenAI({
@@ -46,6 +46,7 @@ export interface AICallOptions {
   userMessage: string
   maxTokens?: number
   temperature?: number
+  model?: string
 }
 
 export interface AIResult {
@@ -65,7 +66,7 @@ export async function callAI(opts: AICallOptions): Promise<AIResult> {
   await acquireAISlot()
   try {
     const response = await client.chat.completions.create({
-      model: 'openai/gpt-4o-mini',
+      model: opts.model ?? 'openai/gpt-4o-mini',
       max_tokens: opts.maxTokens ?? 600,
       temperature: opts.temperature ?? 0.3,
       messages: [

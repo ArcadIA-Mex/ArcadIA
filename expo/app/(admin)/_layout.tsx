@@ -1,7 +1,7 @@
 import { Tabs } from 'expo-router';
 import React from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Home, BarChart2, School, User } from 'lucide-react-native';
+import { Home, BarChart2, BookOpen, User } from 'lucide-react-native';
 import { colors } from '@/constants/theme';
 import { useLang } from '@/providers/LanguageProvider';
 
@@ -31,8 +31,10 @@ export default function AdminLayout() {
     >
       <Tabs.Screen name="home" options={{ title: t('tabs.home'), tabBarIcon: ({ color, size }) => <TabIcon Icon={Home} color={color} size={size} /> }} />
       <Tabs.Screen name="analitica" options={{ title: t('tabs.analytics'), tabBarIcon: ({ color, size }) => <TabIcon Icon={BarChart2} color={color} size={size} /> }} />
-      <Tabs.Screen name="escuelas" options={{ title: t('tabs.schools'), tabBarIcon: ({ color, size }) => <TabIcon Icon={School} color={color} size={size} /> }} />
-      <Tabs.Screen name="perfil" options={{ title: t('tabs.profile'), tabBarIcon: ({ color, size }) => <TabIcon Icon={User} color={color} size={size} /> }} />
+      <Tabs.Screen name="clases/index" options={{ title: 'Clases', tabBarIcon: ({ color, size }) => <TabIcon Icon={BookOpen} color={color} size={size} /> }} />
+      <Tabs.Screen name="perfil/index" options={{ title: t('tabs.profile'), tabBarIcon: ({ color, size }) => <TabIcon Icon={User} color={color} size={size} /> }} />
+      <Tabs.Screen name="escuelas/index" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} />
+      <Tabs.Screen name="docentes/index" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} />
     </Tabs>
   );
 }

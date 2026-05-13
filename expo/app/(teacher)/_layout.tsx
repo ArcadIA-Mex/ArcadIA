@@ -29,7 +29,7 @@ export default function TeacherLayout() {
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
       }}
     >
-      <Tabs.Screen name="home" options={{ title: t('tabs.dashboard'), tabBarIcon: ({ color, size }) => <TabIcon Icon={LayoutDashboard} color={color} size={size} /> }} />
+      <Tabs.Screen name="home" options={{ title: t('tabs.home'), tabBarIcon: ({ color, size }) => <TabIcon Icon={LayoutDashboard} color={color} size={size} /> }} />
       <Tabs.Screen name="monitor" options={{ title: t('tabs.monitor'), tabBarIcon: ({ color, size }) => <TabIcon Icon={Eye} color={color} size={size} /> }} />
       <Tabs.Screen name="tendencias" options={{ title: t('tabs.trends'), tabBarIcon: ({ color, size }) => <TabIcon Icon={TrendingUp} color={color} size={size} /> }} />
       <Tabs.Screen name="limites" options={{ title: t('tabs.limits'), tabBarIcon: ({ color, size }) => <TabIcon Icon={Settings} color={color} size={size} /> }} />

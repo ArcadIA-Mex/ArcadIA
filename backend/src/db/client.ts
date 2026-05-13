@@ -147,6 +147,13 @@ export function initDB() {
     created_at INTEGER DEFAULT (unixepoch())
   )`)
 
+  // Migrate: add schedule columns if they don't exist yet
+  for (const col of [
+    'ALTER TABLE classes ADD COLUMN day_of_week INTEGER',
+    'ALTER TABLE classes ADD COLUMN start_time TEXT',
+    'ALTER TABLE classes ADD COLUMN end_time TEXT',
+  ]) { try { db.run(col) } catch {} }
+
   db.run(`CREATE TABLE IF NOT EXISTS toc_items (
     id TEXT PRIMARY KEY,
     grade INTEGER NOT NULL,
@@ -156,6 +163,17 @@ export function initDB() {
     unit_name TEXT NOT NULL,
     page_number INTEGER,
     item_order INTEGER NOT NULL DEFAULT 0
+  )`)
+
+  db.run(`CREATE TABLE IF NOT EXISTS pedagogy_cache (
+    id TEXT PRIMARY KEY,
+    teacher_id TEXT NOT NULL,
+    school_id TEXT NOT NULL,
+    grade_group TEXT NOT NULL,
+    analysis_json TEXT NOT NULL,
+    prompt_count INTEGER DEFAULT 0,
+    analyzed_at INTEGER DEFAULT (unixepoch()),
+    UNIQUE(teacher_id, grade_group)
   )`)
 
   db.run(`CREATE INDEX IF NOT EXISTS idx_prompt_logs_user ON prompt_logs(user_id, created_at)`)
