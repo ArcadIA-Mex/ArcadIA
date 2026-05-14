@@ -5,6 +5,8 @@ import React, { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useFonts } from 'expo-font';
+import { Ionicons } from '@expo/vector-icons';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { LevelThemeProvider } from '@/providers/LevelThemeProvider';
 import { LanguageProvider } from '@/providers/LanguageProvider';
@@ -61,9 +63,18 @@ function RootLayoutNav() {
 }
 
 export default function RootLayout() {
+  // Preload the Ionicons font so the icons render on web builds (Cloudflare Pages).
+  // On native this load is automatic, but on web Expo serves the .ttf separately
+  // and the first render can race with the font fetch — producing blank "tofu" boxes.
+  // useFonts blocks rendering until the font is ready, which fixes the empty-circle issue.
+  const [fontsLoaded] = useFonts(Ionicons.font);
+
   useEffect(() => {
-    SplashScreen.hideAsync().catch(() => {});
-  }, []);
+    if (fontsLoaded) SplashScreen.hideAsync().catch(() => {});
+  }, [fontsLoaded]);
+
+  if (!fontsLoaded) return null;
+
   return (
     <QueryClientProvider client={queryClient}>
       <SafeAreaProvider>

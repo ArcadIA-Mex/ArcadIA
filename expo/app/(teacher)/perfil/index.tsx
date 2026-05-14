@@ -5,8 +5,8 @@ import {
   View, useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LogOut } from 'lucide-react-native';
 import { TopBar } from '@/components/TopBar';
-import { SecondaryButton } from '@/components/ui';
 import { colors, typography } from '@/constants/theme';
 import { useAuth } from '@/providers/AuthProvider';
 import { teacher, type ClassRow } from '@/lib/api';
@@ -66,6 +66,9 @@ function getWeekDates(offset = 0): Date[] {
 function CalendarView({ classes, lt }: { classes: ClassRow[]; lt: (key: string) => string }) {
   const { width: screenW } = useWindowDimensions();
   const [weekOffset, setWeekOffset] = useState(0);
+  // Calendar adapts to whatever width its parent gives it (not the full window),
+  // so wrapping it in a max-width centered column works on wide web layouts.
+  const [containerWidth, setContainerWidth] = useState(screenW);
 
   const scheduled = classes.filter(c => c.day_of_week != null && c.start_time != null);
   const weekDates = getWeekDates(weekOffset);
@@ -92,7 +95,7 @@ function CalendarView({ classes, lt }: { classes: ClassRow[]; lt: (key: string) 
 
   const hours = Array.from({ length: maxHour - minHour + 1 }, (_, i) => minHour + i);
   const gridH = (maxHour - minHour) * PPH + 16;
-  const colW = (screenW - 32 - TIME_COL_W) / 5;
+  const colW = Math.max(60, (containerWidth - TIME_COL_W) / 5);
 
   // Current time
   const nowMins = today.getHours() * 60 + today.getMinutes();
@@ -101,10 +104,12 @@ function CalendarView({ classes, lt }: { classes: ClassRow[]; lt: (key: string) 
 
   if (scheduled.length === 0) {
     return (
-      <View style={{
-        backgroundColor: colors.bgCard, borderRadius: 16, padding: 32,
-        borderWidth: 1, borderColor: colors.border, alignItems: 'center', marginBottom: 20,
-      }}>
+      <View
+        onLayout={(e) => setContainerWidth(e.nativeEvent.layout.width)}
+        style={{
+          backgroundColor: colors.bgCard, borderRadius: 16, padding: 32,
+          borderWidth: 1, borderColor: colors.border, alignItems: 'center', marginBottom: 20,
+        }}>
         <Ionicons name="calendar-outline" size={36} color={colors.textMuted} style={{ marginBottom: 10 }} />
         <Text style={[typography.bodyBold, { textAlign: 'center', marginBottom: 4 }]}>Sin horario asignado</Text>
         <Text style={[typography.caption, { textAlign: 'center', lineHeight: 18 }]}>
@@ -115,7 +120,10 @@ function CalendarView({ classes, lt }: { classes: ClassRow[]; lt: (key: string) 
   }
 
   return (
-    <View style={{ marginBottom: 24 }}>
+    <View
+      onLayout={(e) => setContainerWidth(e.nativeEvent.layout.width)}
+      style={{ marginBottom: 24 }}
+    >
       {/* Navigation bar */}
       <View style={{
         flexDirection: 'row', alignItems: 'center',
@@ -419,7 +427,10 @@ export default function TeacherPerfil() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <TopBar title="Perfil" />
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+
+        {/* Content column — centered with max width on wide screens (web). */}
+        <View style={{ width: '100%', maxWidth: 880, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 16 }}>
 
         {/* Avatar + name */}
         <View style={{ alignItems: 'center', paddingVertical: 24 }}>
@@ -494,12 +505,29 @@ export default function TeacherPerfil() {
           </TouchableOpacity>
         ))}
 
-        <View style={{ height: 12 }} />
-        <SecondaryButton
-          label="Cerrar sesión"
-          icon="log-out-outline"
-          onPress={async () => { await logout(); router.replace('/(auth)/welcome'); }}
-        />
+        {/* Logout — compact pill, centered (matches student profile) */}
+        <View style={{ paddingHorizontal: 16, paddingVertical: 20, alignItems: 'center' }}>
+          <TouchableOpacity
+            onPress={async () => { await logout(); router.replace('/(auth)/welcome'); }}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              paddingVertical: 10,
+              paddingHorizontal: 20,
+              borderRadius: 999,
+              borderWidth: 1.5,
+              backgroundColor: '#FEF2F2',
+              borderColor: colors.danger,
+            }}
+          >
+            <LogOut size={18} color={colors.danger} strokeWidth={2} />
+            <Text style={{ color: colors.danger, fontWeight: '700', fontSize: 13 }}>Cerrar sesión</Text>
+          </TouchableOpacity>
+        </View>
+
+        </View>{/* end content column */}
       </ScrollView>
     </View>
   );

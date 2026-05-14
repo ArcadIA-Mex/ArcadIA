@@ -52,7 +52,7 @@ export default function Perfil() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <TopBar title={t('tabs.profile')} rightIcon="settings" rightAction={() => router.push('/(student)/perfil/configuracion')} />
       <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
-        {/* Avatar section */}
+        {/* Avatar section — full-width header banner */}
         <View style={{ alignItems: 'center', paddingVertical: 28, backgroundColor: colors.bgCardElevated, borderBottomWidth: 1, borderBottomColor: colors.border }}>
           <View style={{ position: 'relative' }}>
             <View style={{
@@ -92,6 +92,9 @@ export default function Perfil() {
             {studentPersonaGradeLine(user?.grade, t)} · {user?.schoolName ?? 'Colegio'}
           </Text>
         </View>
+
+        {/* Content column — centered with max width on wide screens (web). */}
+        <View style={{ width: '100%', maxWidth: 720, alignSelf: 'center' }}>
 
         {/* Stats cards */}
         <View style={{ flexDirection: 'row', paddingHorizontal: 16, gap: 10, marginTop: 16 }}>
@@ -181,6 +184,8 @@ export default function Perfil() {
             <Text style={{ color: colors.danger, fontWeight: '700', fontSize: 13 }}>{t('student.logout')}</Text>
           </TouchableOpacity>
         </View>
+
+        </View>{/* end content column */}
       </ScrollView>
     </View>
   );

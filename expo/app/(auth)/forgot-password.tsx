@@ -12,7 +12,8 @@ export default function Forgot() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <TopBar title="Recuperar contraseña" showBack />
-      <ScrollView contentContainerStyle={{ padding: 20 }}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', paddingVertical: 20 }} keyboardShouldPersistTaps="handled">
+        <View style={{ width: '100%', maxWidth: 460, paddingHorizontal: 20 }}>
         {!sent ? (
           <>
             <Text style={[typography.body, { marginBottom: 24 }]}>
@@ -62,6 +63,7 @@ export default function Forgot() {
             </Text>
           </View>
         )}
+        </View>
       </ScrollView>
     </View>
   );
