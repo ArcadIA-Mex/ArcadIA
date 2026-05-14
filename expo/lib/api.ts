@@ -97,7 +97,7 @@ export const teacher = {
     get<ClassActivity>(`/api/teacher/class-activity?grade=${grade}&group=${encodeURIComponent(group)}`),
   studentDetail: (studentId: string) =>
     get<StudentDetailResponse>(`/api/teacher/student/${studentId}`),
-  trends: (params?: { grade?: number; days?: number; from?: number; to?: number }) =>
+  trends: (params?: { grade?: number; group?: string; days?: number; from?: number; to?: number }) =>
     get<TrendsData>(`/api/teacher/trends${toQuery(params)}`),
   limits: (params?: { grade?: number; group?: string }) =>
     get<PromptLimit[]>(`/api/teacher/limits${toQuery(params)}`),
@@ -216,6 +216,8 @@ export interface ClassRow {
   day_of_week?: number | null;
   start_time?: string | null;
   end_time?: string | null;
+  prompts_week?: number;
+  active_week?: number;
 }
 
 export interface MonitorParams {
@@ -241,11 +243,28 @@ export interface MonitorRow {
 export interface TrendsData {
   agentStats: Array<{ agent: string; count: number }>;
   subjectStats: Array<{ subject: string; count: number }>;
+  subjectStatsNormalized: Array<{ subject: string; count: number }>;
   subjectStatsByGrade: Array<{ grade: number; subject: string; count: number }>;
   hourlyUsage: Array<{ hour: string; count: number }>;
   dailyUsage: Array<{ day: string; count: number }>;
   keywords: Array<{ word: string; count: number }>;
   byGrade: Array<{ grade: number; count: number }>;
+  unitStats: Array<{ unit_name: string; count: number }>;
+}
+
+// Counts (student_count, prompt_count, reask_count, reask_rate) are computed in code, never by AI.
+// AI only provides misconception text, suggestion, and prescription.
+export interface FrictionCluster {
+  concept: string;
+  subject_normalized: string | null;
+  student_count: number;
+  prompt_count: number;
+  reask_count: number;
+  reask_rate: number;        // 0–100
+  severity: 'high' | 'medium' | 'low';
+  misconception: string | null;
+  suggestion: string | null;
+  prescription: string | null;
 }
 
 export interface PedagogyData {
@@ -256,6 +275,7 @@ export interface PedagogyData {
     grade: number;
     group_name: string;
     reason: 'rephrase' | 'silent';
+    concept?: string;
     subject?: string;
     rephrase_count?: number;
     last_seen?: number;
@@ -265,23 +285,8 @@ export interface PedagogyData {
     group_name: string;
     subject: string;
   }>;
-  analysis: {
-    concept_clusters: Array<{
-      concept: string;
-      student_count: number;
-      prompt_count: number;
-      confusion: string;
-      severity: 'high' | 'medium' | 'low';
-      suggestion: string;
-    }>;
-    prereq_gaps: Array<{
-      missing_concept: string;
-      needed_for: string;
-      student_count: number;
-      example: string;
-    }>;
-    monday_opener: string;
-  } | null;
+  friction_clusters: FrictionCluster[];
+  monday_opener: string | null;
   analysis_age_hours: number | null;
   analysis_pending: boolean;
 }

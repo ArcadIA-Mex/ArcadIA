@@ -284,6 +284,18 @@ export default function TeacherHome() {
                           <Text style={{ fontSize: 22, fontWeight: '900', color: isOpen ? colors.accent : gColor, letterSpacing: -0.5 }}>
                             {cls.group_name}
                           </Text>
+                          {(cls.prompts_week ?? 0) > 0 && (
+                            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
+                              <View style={{
+                                paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6,
+                                backgroundColor: colors.accentBg,
+                              }}>
+                                <Text style={{ fontSize: 10, fontWeight: '700', color: colors.accent }}>
+                                  {cls.prompts_week} consultas esta semana · {cls.active_week}/{cls.student_count} activos
+                                </Text>
+                              </View>
+                            </View>
+                          )}
                         </View>
 
                         <View style={{ flex: 1, minWidth: 0 }}>
