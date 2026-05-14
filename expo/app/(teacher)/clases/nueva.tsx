@@ -5,12 +5,15 @@ import { TopBar } from '@/components/TopBar';
 import { Chip, PrimaryButton } from '@/components/ui';
 import { colors, input, typography } from '@/constants/theme';
 import { teacher } from '@/lib/api';
+import { useLang } from '@/providers/LanguageProvider';
+import { gradeFullSecundariaLine } from '@/constants/spanishText';
 
 const SUBJECTS = ['Historia de México', 'Biología', 'Matemáticas', 'Español', 'Física', 'Química', 'Geografía'];
 const GRADES = [6, 7, 8];
 
 export default function NuevaClase() {
   const router = useRouter();
+  const { t: lt } = useLang();
   const [groupName, setGroupName] = useState('');
   const [subject, setSubject] = useState(SUBJECTS[0]);
   const [grade, setGrade] = useState(7);
@@ -47,7 +50,7 @@ export default function NuevaClase() {
         <Text style={[typography.captionBold, { marginTop: 18, marginBottom: 8 }]}>Grado</Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {GRADES.map((g) => (
-            <Chip key={g} label={`${g}°`} active={grade === g} onPress={() => setGrade(g)} />
+            <Chip key={g} label={gradeFullSecundariaLine(g, lt)} active={grade === g} onPress={() => setGrade(g)} />
           ))}
         </View>
 

@@ -5,11 +5,13 @@ import {
   View, useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LogOut } from 'lucide-react-native';
 import { TopBar } from '@/components/TopBar';
-import { SecondaryButton } from '@/components/ui';
 import { colors, typography } from '@/constants/theme';
 import { useAuth } from '@/providers/AuthProvider';
 import { teacher, type ClassRow } from '@/lib/api';
+import { useLang } from '@/providers/LanguageProvider';
+import { gradeFullSecundariaLine } from '@/constants/spanishText';
 
 // ── Constants ─────────────────────────────────────────────────────────────
 
@@ -24,7 +26,7 @@ const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
 const MONTHS_SHORT = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
   'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
-const TIME_COL_W = 46;
+const TIME_COL_W = 50;
 const PPH = 72; // pixels per hour
 
 // ── Helpers ───────────────────────────────────────────────────────────────
@@ -61,9 +63,12 @@ function getWeekDates(offset = 0): Date[] {
 
 // ── Calendar component ────────────────────────────────────────────────────
 
-function CalendarView({ classes }: { classes: ClassRow[] }) {
+function CalendarView({ classes, lt }: { classes: ClassRow[]; lt: (key: string) => string }) {
   const { width: screenW } = useWindowDimensions();
   const [weekOffset, setWeekOffset] = useState(0);
+  // Calendar adapts to whatever width its parent gives it (not the full window),
+  // so wrapping it in a max-width centered column works on wide web layouts.
+  const [containerWidth, setContainerWidth] = useState(screenW);
 
   const scheduled = classes.filter(c => c.day_of_week != null && c.start_time != null);
   const weekDates = getWeekDates(weekOffset);
@@ -90,7 +95,7 @@ function CalendarView({ classes }: { classes: ClassRow[] }) {
 
   const hours = Array.from({ length: maxHour - minHour + 1 }, (_, i) => minHour + i);
   const gridH = (maxHour - minHour) * PPH + 16;
-  const colW = (screenW - 32 - TIME_COL_W) / 5;
+  const colW = Math.max(60, (containerWidth - TIME_COL_W) / 5);
 
   // Current time
   const nowMins = today.getHours() * 60 + today.getMinutes();
@@ -99,10 +104,12 @@ function CalendarView({ classes }: { classes: ClassRow[] }) {
 
   if (scheduled.length === 0) {
     return (
-      <View style={{
-        backgroundColor: colors.bgCard, borderRadius: 16, padding: 32,
-        borderWidth: 1, borderColor: colors.border, alignItems: 'center', marginBottom: 20,
-      }}>
+      <View
+        onLayout={(e) => setContainerWidth(e.nativeEvent.layout.width)}
+        style={{
+          backgroundColor: colors.bgCard, borderRadius: 16, padding: 32,
+          borderWidth: 1, borderColor: colors.border, alignItems: 'center', marginBottom: 20,
+        }}>
         <Ionicons name="calendar-outline" size={36} color={colors.textMuted} style={{ marginBottom: 10 }} />
         <Text style={[typography.bodyBold, { textAlign: 'center', marginBottom: 4 }]}>Sin horario asignado</Text>
         <Text style={[typography.caption, { textAlign: 'center', lineHeight: 18 }]}>
@@ -113,7 +120,10 @@ function CalendarView({ classes }: { classes: ClassRow[] }) {
   }
 
   return (
-    <View style={{ marginBottom: 24 }}>
+    <View
+      onLayout={(e) => setContainerWidth(e.nativeEvent.layout.width)}
+      style={{ marginBottom: 24 }}
+    >
       {/* Navigation bar */}
       <View style={{
         flexDirection: 'row', alignItems: 'center',
@@ -134,7 +144,7 @@ function CalendarView({ classes }: { classes: ClassRow[] }) {
         </TouchableOpacity>
 
         <View style={{ flex: 1, alignItems: 'center' }}>
-          <Text style={{ fontSize: 13, fontWeight: '700', color: colors.textPrimary }}>
+          <Text style={{ fontSize: 14, fontWeight: '700', color: colors.textPrimary }}>
             {weekLabel}
           </Text>
         </View>
@@ -147,7 +157,7 @@ function CalendarView({ classes }: { classes: ClassRow[] }) {
               borderRadius: 8, backgroundColor: colors.accentBg,
               borderWidth: 1, borderColor: colors.accent + '44',
             }}>
-            <Text style={{ fontSize: 11, fontWeight: '700', color: colors.accent }}>Hoy</Text>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: colors.accent }}>Hoy</Text>
           </TouchableOpacity>
         )}
 
@@ -192,7 +202,7 @@ function CalendarView({ classes }: { classes: ClassRow[] }) {
                 borderLeftWidth: 1, borderLeftColor: colors.border + '40',
               }}>
                 <Text style={{
-                  fontSize: 9, fontWeight: '700',
+                  fontSize: 10, fontWeight: '700',
                   letterSpacing: 1, textTransform: 'uppercase',
                   color: isToday ? colors.accent : colors.textMuted,
                   marginBottom: 5,
@@ -205,7 +215,7 @@ function CalendarView({ classes }: { classes: ClassRow[] }) {
                   alignItems: 'center', justifyContent: 'center',
                 }}>
                   <Text style={{
-                    fontSize: 14, fontWeight: '800',
+                    fontSize: 15, fontWeight: '800',
                     color: isToday ? '#fff' : hasCls ? colors.textPrimary : colors.textMuted,
                   }}>
                     {date.getDate()}
@@ -242,7 +252,7 @@ function CalendarView({ classes }: { classes: ClassRow[] }) {
                     alignItems: 'flex-end',
                   }}>
                     <Text style={{
-                      fontSize: 9, fontWeight: '600',
+                      fontSize: 10, fontWeight: '600',
                       color: colors.textMuted,
                       letterSpacing: 0.3,
                     }}>
@@ -341,24 +351,24 @@ function CalendarView({ classes }: { classes: ClassRow[] }) {
                         overflow: 'hidden',
                       }}>
                         <Text style={{
-                          fontSize: 9, fontWeight: '800',
-                          color, lineHeight: 13,
+                          fontSize: 10, fontWeight: '800',
+                          color, lineHeight: 14,
                           letterSpacing: 0.1,
                         }} numberOfLines={height > 50 ? 2 : 1}>
                           {cls.subject}
                         </Text>
                         {height > 40 && (
                           <Text style={{
-                            fontSize: 8, fontWeight: '500',
+                            fontSize: 9, fontWeight: '500',
                             color: colors.textMuted,
-                            marginTop: 2, lineHeight: 11,
+                            marginTop: 2, lineHeight: 12,
                           }}>
-                            {cls.grade}° · Gr. {cls.group_name}
+                            {gradeFullSecundariaLine(cls.grade, lt)} · Gr. {cls.group_name}
                           </Text>
                         )}
                         {height > 56 && cls.start_time && (
                           <Text style={{
-                            fontSize: 8, fontWeight: '600',
+                            fontSize: 9, fontWeight: '600',
                             color: color + 'BB',
                             marginTop: 1,
                           }}>
@@ -380,13 +390,13 @@ function CalendarView({ classes }: { classes: ClassRow[] }) {
         {showNow && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <View style={{ width: 12, height: 2, backgroundColor: '#EF4444', borderRadius: 1 }} />
-            <Text style={[typography.caption, { fontSize: 9, color: colors.textMuted }]}>Ahora</Text>
+            <Text style={[typography.caption, { fontSize: 10, color: colors.textMuted }]}>Ahora</Text>
           </View>
         )}
         {Object.entries(GRADE_COLOR).map(([g, color]) => (
-          <View key={g} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <View key={g} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: 140 }}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />
-            <Text style={[typography.caption, { fontSize: 10 }]}>{g}°</Text>
+            <Text style={[typography.caption, { fontSize: 10, flex: 1 }]} numberOfLines={2}>{gradeFullSecundariaLine(Number(g), lt)}</Text>
           </View>
         ))}
       </View>
@@ -397,6 +407,7 @@ function CalendarView({ classes }: { classes: ClassRow[] }) {
 // ── Main screen ───────────────────────────────────────────────────────────
 
 export default function TeacherPerfil() {
+  const { t: lt } = useLang();
   const { user, logout } = useAuth();
   const router = useRouter();
   const [classes, setClasses] = useState<ClassRow[]>([]);
@@ -416,7 +427,10 @@ export default function TeacherPerfil() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <TopBar title="Perfil" />
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+
+        {/* Content column — centered with max width on wide screens (web). */}
+        <View style={{ width: '100%', maxWidth: 880, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 16 }}>
 
         {/* Avatar + name */}
         <View style={{ alignItems: 'center', paddingVertical: 24 }}>
@@ -462,7 +476,7 @@ export default function TeacherPerfil() {
         {loadingStats ? (
           <ActivityIndicator color={colors.accent} style={{ marginBottom: 20 }} />
         ) : (
-          <CalendarView classes={classes} />
+          <CalendarView classes={classes} lt={lt} />
         )}
 
         {/* Quick actions */}
@@ -491,12 +505,29 @@ export default function TeacherPerfil() {
           </TouchableOpacity>
         ))}
 
-        <View style={{ height: 12 }} />
-        <SecondaryButton
-          label="Cerrar sesión"
-          icon="log-out-outline"
-          onPress={async () => { await logout(); router.replace('/(auth)/welcome'); }}
-        />
+        {/* Logout — compact pill, centered (matches student profile) */}
+        <View style={{ paddingHorizontal: 16, paddingVertical: 20, alignItems: 'center' }}>
+          <TouchableOpacity
+            onPress={async () => { await logout(); router.replace('/(auth)/welcome'); }}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              paddingVertical: 10,
+              paddingHorizontal: 20,
+              borderRadius: 999,
+              borderWidth: 1.5,
+              backgroundColor: '#FEF2F2',
+              borderColor: colors.danger,
+            }}
+          >
+            <LogOut size={18} color={colors.danger} strokeWidth={2} />
+            <Text style={{ color: colors.danger, fontWeight: '700', fontSize: 13 }}>Cerrar sesión</Text>
+          </TouchableOpacity>
+        </View>
+
+        </View>{/* end content column */}
       </ScrollView>
     </View>
   );

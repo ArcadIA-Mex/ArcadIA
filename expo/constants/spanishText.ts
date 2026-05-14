@@ -2,6 +2,11 @@ export const spanishTranslations = {
   common: {
     back: '← Atrás',
   },
+  grades: {
+    fullLine6: 'Primero de secundaria',
+    fullLine7: 'Segundo de secundaria',
+    fullLine8: 'Tercero de secundaria',
+  },
   welcome: {
     tagline: 'Plataforma educativa diseñada para estudiantes mexicanos',
     badge: 'Soluciones de IA para profesores y estudiantes',
@@ -301,4 +306,13 @@ export function studentPersonaGradeLine(grade: number | undefined, t: (key: stri
   if (g === 7) return t('student.gradePersonaLine7');
   if (g === 8) return t('student.gradePersonaLine8');
   return t('student.gradeInfo').replace('{grade}', String(g));
+}
+
+/** Full grade label for admin/teacher (6–8 secundaria). */
+export function gradeFullSecundariaLine(grade: number | undefined, t: (key: string) => string): string {
+  const g = grade ?? 7;
+  if (g === 6) return t('grades.fullLine6');
+  if (g === 7) return t('grades.fullLine7');
+  if (g === 8) return t('grades.fullLine8');
+  return `${g}° grado`;
 }

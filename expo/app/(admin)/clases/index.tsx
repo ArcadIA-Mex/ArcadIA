@@ -8,6 +8,8 @@ import { TopBar } from '@/components/TopBar';
 import { ErrorCard } from '@/components/ui';
 import { colors, input, typography } from '@/constants/theme';
 import { admin, type AdminClass, type AdminUser } from '@/lib/api';
+import { useLang } from '@/providers/LanguageProvider';
+import { gradeFullSecundariaLine } from '@/constants/spanishText';
 
 const GRADES = [6, 7, 8];
 const SUBJECTS = [
@@ -367,6 +369,7 @@ interface TeacherGroup {
 }
 
 export default function AdminClases() {
+  const { t: lt } = useLang();
   const [classes, setClasses] = useState<AdminClass[]>([]);
   const [teachers, setTeachers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
@@ -428,7 +431,7 @@ export default function AdminClases() {
   };
 
   const handleRemove = (cls: AdminClass) => {
-    Alert.alert('Eliminar clase', `¿Quitar ${cls.subject} (${cls.grade}° ${cls.group_name})?`, [
+    Alert.alert('Eliminar clase', `¿Quitar ${cls.subject} (${gradeFullSecundariaLine(cls.grade, lt)} · Sección ${cls.group_name})?`, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Eliminar', style: 'destructive',
@@ -497,11 +500,13 @@ export default function AdminClases() {
                 return (
                   <TouchableOpacity key={g} onPress={() => setSelectedGrade(g)}
                     style={{
-                      flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: 'center',
+                      flex: 1, paddingVertical: 10, paddingHorizontal: 6, borderRadius: 10, alignItems: 'center',
                       backgroundColor: active ? c.bg : colors.bgCardElevated,
                       borderWidth: 1.5, borderColor: active ? c.border : colors.border,
                     }}>
-                    <Text style={{ color: active ? c.text : colors.textMuted, fontWeight: '800', fontSize: 15 }}>{g}°</Text>
+                    <Text style={{ color: active ? c.text : colors.textMuted, fontWeight: '800', fontSize: 10, textAlign: 'center' }} numberOfLines={3}>
+                      {gradeFullSecundariaLine(g, lt)}
+                    </Text>
                   </TouchableOpacity>
                 );
               })}
@@ -615,12 +620,14 @@ export default function AdminClases() {
                           }}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                               <View style={{
-                                width: 38, height: 38, borderRadius: 8,
+                                minWidth: 88, maxWidth: 120, minHeight: 44, paddingHorizontal: 4, paddingVertical: 4, borderRadius: 8,
                                 backgroundColor: gc.bg, borderWidth: 1.5, borderColor: gc.border,
                                 alignItems: 'center', justifyContent: 'center',
                               }}>
-                                <Text style={{ color: gc.text, fontWeight: '900', fontSize: 13 }}>{cls.grade}°</Text>
-                                <Text style={{ color: gc.text, fontWeight: '800', fontSize: 10 }}>{cls.group_name}</Text>
+                                <Text style={{ color: gc.text, fontWeight: '800', fontSize: 8, textAlign: 'center' }} numberOfLines={3}>
+                                  {gradeFullSecundariaLine(cls.grade, lt)}
+                                </Text>
+                                <Text style={{ color: gc.text, fontWeight: '800', fontSize: 10, marginTop: 2 }}>{cls.group_name}</Text>
                               </View>
                               <View style={{ flex: 1 }}>
                                 <Text style={[typography.bodyBold, { fontSize: 12 }]} numberOfLines={1}>{cls.subject}</Text>

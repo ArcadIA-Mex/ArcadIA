@@ -5,11 +5,14 @@ import { TopBar } from '@/components/TopBar';
 import { Chip, PrimaryButton } from '@/components/ui';
 import { colors, input, typography } from '@/constants/theme';
 import { teacher, type ClassRow } from '@/lib/api';
+import { useLang } from '@/providers/LanguageProvider';
+import { gradeFullSecundariaLine } from '@/constants/spanishText';
 
 const AGENT_NAMES = ['Explica', 'Resume', 'Destaca', 'Planifica'];
 
 export default function NuevaTarea() {
   const router = useRouter();
+  const { t: lt } = useLang();
   const [title, setTitle] = useState('');
   const [desc, setDesc] = useState('');
   const [classes, setClasses] = useState<ClassRow[]>([]);
@@ -21,7 +24,7 @@ export default function NuevaTarea() {
     teacher.classes()
       .then((cls) => {
         setClasses(cls);
-        if (cls.length > 0) setSelectedGroups([`${cls[0].grade}° ${cls[0].group_name}`]);
+        if (cls.length > 0) setSelectedGroups([`${cls[0].grade}-${cls[0].group_name}`]);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -30,7 +33,10 @@ export default function NuevaTarea() {
   const toggle = (list: string[], set: (l: string[]) => void, v: string) =>
     set(list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
-  const groupLabels = classes.map((c) => `${c.grade}° ${c.group_name}`);
+  const groupTargets = classes.map((c) => ({
+    key: `${c.grade}-${c.group_name}`,
+    label: `${gradeFullSecundariaLine(c.grade, lt)} · ${c.group_name}`,
+  }));
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -53,12 +59,12 @@ export default function NuevaTarea() {
         <Text style={[typography.captionBold, { marginTop: 18, marginBottom: 8 }]}>Grupo(s)</Text>
         {loading ? (
           <ActivityIndicator color={colors.accent} size="small" />
-        ) : groupLabels.length === 0 ? (
+        ) : groupTargets.length === 0 ? (
           <Text style={typography.caption}>No tienes clases creadas aún.</Text>
         ) : (
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-            {groupLabels.map((g) => (
-              <Chip key={g} label={g} active={selectedGroups.includes(g)} onPress={() => toggle(selectedGroups, setSelectedGroups, g)} />
+            {groupTargets.map((g) => (
+              <Chip key={g.key} label={g.label} active={selectedGroups.includes(g.key)} onPress={() => toggle(selectedGroups, setSelectedGroups, g.key)} />
             ))}
           </View>
         )}

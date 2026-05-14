@@ -4,6 +4,8 @@ import { TopBar } from '@/components/TopBar';
 import { ErrorCard, SectionHeader } from '@/components/ui';
 import { colors, typography } from '@/constants/theme';
 import { admin, type AdminAnalytics } from '@/lib/api';
+import { useLang } from '@/providers/LanguageProvider';
+import { gradeFullSecundariaLine } from '@/constants/spanishText';
 
 const AGENT_LABELS: Record<string, string> = {
   explica: 'Explica', resumia: 'ResumIA', destaca: 'Destaca', planifica: 'Planifica', busca: 'Busca',
@@ -20,6 +22,7 @@ function StatCard({ label, value, sub }: { label: string; value: string | number
 }
 
 export default function Analitica() {
+  const { t } = useLang();
   const [data, setData] = useState<AdminAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -103,7 +106,7 @@ export default function Analitica() {
               ) : [...data.byGrade].sort((a, b) => b.prompts - a.prompts).map((g) => (
                 <View key={g.grade} style={{ backgroundColor: colors.bgCard, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <View>
-                    <Text style={typography.bodyBold}>Grado {g.grade}°</Text>
+                    <Text style={typography.bodyBold}>{gradeFullSecundariaLine(g.grade, t)}</Text>
                     <Text style={typography.caption}>{g.active_students} alumno{g.active_students !== 1 ? 's' : ''} activo{g.active_students !== 1 ? 's' : ''}</Text>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
@@ -126,7 +129,7 @@ export default function Analitica() {
                         </Text>
                         <View>
                           <Text style={typography.bodyBold}>{g.group_name}</Text>
-                          <Text style={typography.caption}>Grado {g.grade}° · {g.active_students} activos</Text>
+                          <Text style={typography.caption}>{gradeFullSecundariaLine(g.grade, t)} · {g.active_students} activos</Text>
                         </View>
                       </View>
                       <Text style={typography.caption}>{g.prompts} consultas</Text>
@@ -147,7 +150,7 @@ export default function Analitica() {
               ) : data.ragStatus.map((r) => (
                 <View key={r.grade} style={{ backgroundColor: colors.bgCard, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <View>
-                    <Text style={typography.bodyBold}>Grado {r.grade}°</Text>
+                    <Text style={typography.bodyBold}>{gradeFullSecundariaLine(r.grade, t)}</Text>
                     <Text style={typography.caption}>{r.subjects} libro{r.subjects !== 1 ? 's' : ''} indexado{r.subjects !== 1 ? 's' : ''}</Text>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>

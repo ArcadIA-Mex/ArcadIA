@@ -6,6 +6,8 @@ import { TopBar } from '@/components/TopBar';
 import { PrimaryButton, SecondaryButton, SectionHeader } from '@/components/ui';
 import { colors, typography } from '@/constants/theme';
 import { teacher, type ClassActivity, type ClassRow, type StudentStat } from '@/lib/api';
+import { useLang } from '@/providers/LanguageProvider';
+import { gradeFullSecundariaLine } from '@/constants/spanishText';
 
 const AGENT_LABELS: Record<string, string> = {
   explica: 'Explica', resumia: 'Resume', destaca: 'Destaca', planifica: 'Planifica', busca: 'Busca',
@@ -20,6 +22,7 @@ function timeAgo(ts: number): string {
 }
 
 export default function ClaseDetail() {
+  const { t: lt } = useLang();
   const params = useLocalSearchParams<{ id: string; grade: string; group: string; subject: string }>();
   const router = useRouter();
 
@@ -61,7 +64,7 @@ export default function ClaseDetail() {
   }, [params.id]);
 
   const title = classInfo
-    ? `${classInfo.grade}° ${classInfo.group_name} · ${classInfo.subject}`
+    ? `${gradeFullSecundariaLine(classInfo.grade, lt)} · ${classInfo.group_name} · ${classInfo.subject}`
     : 'Clase';
 
   const agentUsage = activity?.agentUsage ?? [];

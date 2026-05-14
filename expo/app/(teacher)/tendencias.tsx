@@ -6,26 +6,25 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   AlertTriangle, BookOpen, CheckCircle, ChevronDown, ChevronUp,
-  Info, RefreshCw, User, UserX,
+  Info, RefreshCw, UserX,
 } from 'lucide-react-native';
 import { colors, typography } from '@/constants/theme';
-import { teacher, type PedagogyData, type TrendsData, type ClassRow } from '@/lib/api';
+import { teacher, type FrictionCluster, type PedagogyData, type TrendsData, type ClassRow } from '@/lib/api';
 
-// ─── Color palette for the 4 sections ─────────────────────────────────────────
+// ─── Severity palette ──────────────────────────────────────────────────────────
+const SEV = {
+  high:   { border: '#ef4444', bg: '#fef2f2', text: '#dc2626', label: 'ALTA' },
+  medium: { border: '#f97316', bg: '#fff7ed', text: '#ea580c', label: 'MEDIA' },
+  low:    { border: colors.border, bg: colors.bgCardElevated, text: colors.textSecondary, label: 'BAJA' },
+} as const
 
-const C = {
-  teal:    { border: colors.accent, bg: colors.accentBg, text: colors.accent, label: 'Positivo' },
-  neutral: { border: colors.border, bg: colors.bgCardElevated, text: colors.textSecondary, label: 'Dato' },
-} as const;
-
-// ─── Small helpers ─────────────────────────────────────────────────────────────
-
+// ─── Helpers ───────────────────────────────────────────────────────────────────
 function timeAgo(ts: number) {
-  const d = Math.floor(Date.now() / 1000) - ts;
-  if (d < 60) return 'ahora';
-  if (d < 3600) return `${Math.floor(d / 60)}m`;
-  if (d < 86400) return `${Math.floor(d / 3600)}h`;
-  return `${Math.floor(d / 86400)}d`;
+  const d = Math.floor(Date.now() / 1000) - ts
+  if (d < 60) return 'ahora'
+  if (d < 3600) return `${Math.floor(d / 60)}m`
+  if (d < 86400) return `${Math.floor(d / 3600)}h`
+  return `${Math.floor(d / 86400)}d`
 }
 
 function SectionLabel({ title, sub }: { title: string; sub?: string }) {
@@ -36,115 +35,184 @@ function SectionLabel({ title, sub }: { title: string; sub?: string }) {
       </Text>
       {sub ? <Text style={[typography.caption, { fontSize: 11, marginTop: 2 }]}>{sub}</Text> : null}
     </View>
-  );
+  )
 }
 
-function InsightCard({
-  color, icon, title, body, action, compact = false,
-}: {
-  color: typeof C[keyof typeof C];
-  icon: React.ReactNode;
-  title: string;
-  body: string;
-  action?: string;
-  compact?: boolean;
-}) {
+// ─── Friction cluster card (L3 + L4 + L6) ────────────────────────────────────
+function FrictionClusterCard({ cluster }: { cluster: FrictionCluster }) {
+  const [showPrescription, setShowPrescription] = useState(false)
+  const pal = SEV[cluster.severity]
+
   return (
     <View style={{
-      backgroundColor: color.bg,
-      borderRadius: 10,
-      borderWidth: 1,
-      borderColor: color.border,
-      borderLeftWidth: 3,
-      padding: compact ? 10 : 14,
-      gap: compact ? 4 : 6,
-      flex: compact ? 1 : undefined,
+      borderRadius: 12, borderWidth: 1, borderColor: pal.border,
+      borderLeftWidth: 4, backgroundColor: pal.bg, padding: 14, gap: 10,
     }}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 5 }}>
-        {icon}
-        <Text style={{ fontSize: compact ? 11 : 13, fontWeight: '800', color: color.text, flex: 1, lineHeight: compact ? 15 : 18 }} numberOfLines={compact ? 3 : undefined}>{title}</Text>
+      {/* Concept + severity */}
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontWeight: '800', fontSize: 14, color: colors.textPrimary, lineHeight: 20 }}>
+            {cluster.concept}
+          </Text>
+          {cluster.subject_normalized ? (
+            <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 2 }}>
+              {cluster.subject_normalized}
+            </Text>
+          ) : null}
+        </View>
+        <View style={{ backgroundColor: pal.border, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 }}>
+          <Text style={{ fontSize: 10, color: '#fff', fontWeight: '700' }}>{pal.label}</Text>
+        </View>
       </View>
-      <Text style={{ fontSize: compact ? 11 : 13, color: colors.textSecondary, lineHeight: compact ? 15 : 19 }} numberOfLines={compact ? 4 : undefined}>{body}</Text>
-      {action ? (
-        compact ? (
-          <Text style={{ fontSize: 10, color: color.text, fontWeight: '600', lineHeight: 14 }} numberOfLines={2}>→ {action}</Text>
-        ) : (
-          <View style={{ flexDirection: 'row', gap: 6, backgroundColor: 'rgba(0,0,0,0.04)', borderRadius: 8, padding: 8, marginTop: 2 }}>
-            <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 1 }}>→</Text>
-            <Text style={{ fontSize: 12, color: colors.textPrimary, fontWeight: '600', flex: 1, lineHeight: 17 }}>{action}</Text>
-          </View>
-        )
+
+      {/* Re-ask rate bar — the core L3 signal */}
+      <View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 }}>
+          <Text style={{ fontSize: 11, color: colors.textSecondary }}>Tasa de re-preguntas</Text>
+          <Text style={{ fontSize: 12, fontWeight: '800', color: pal.text }}>{cluster.reask_rate}%</Text>
+        </View>
+        <View style={{ height: 6, backgroundColor: `${pal.border}33`, borderRadius: 3 }}>
+          <View style={{
+            height: 6, borderRadius: 3, backgroundColor: pal.border,
+            width: `${Math.min(cluster.reask_rate, 100)}%`,
+          }} />
+        </View>
+        <Text style={{ fontSize: 10, color: colors.textMuted, marginTop: 4 }}>
+          {cluster.student_count} alumno{cluster.student_count !== 1 ? 's' : ''} ·{' '}
+          {cluster.prompt_count} consulta{cluster.prompt_count !== 1 ? 's' : ''} ·{' '}
+          {cluster.reask_count} re-pregunta{cluster.reask_count !== 1 ? 's' : ''}
+        </Text>
+      </View>
+
+      {/* Misconception — AI articulation of what exactly they misunderstand */}
+      {cluster.misconception ? (
+        <View style={{ backgroundColor: 'rgba(0,0,0,0.04)', borderRadius: 8, padding: 10 }}>
+          <Text style={{ fontSize: 12, color: colors.textSecondary, fontStyle: 'italic', lineHeight: 18 }}>
+            {cluster.misconception}
+          </Text>
+        </View>
+      ) : null}
+
+      {/* Suggestion — concise teacher action */}
+      {cluster.suggestion ? (
+        <View style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
+          <Text style={{ fontSize: 13, color: pal.text, marginTop: 1 }}>→</Text>
+          <Text style={{ fontSize: 12, color: colors.textPrimary, fontWeight: '600', flex: 1, lineHeight: 18 }}>
+            {cluster.suggestion}
+          </Text>
+        </View>
+      ) : null}
+
+      {/* Prescription — expandable RAG-grounded lesson plan */}
+      {cluster.prescription ? (
+        <>
+          <TouchableOpacity
+            onPress={() => setShowPrescription(v => !v)}
+            style={{
+              flexDirection: 'row', alignItems: 'center', gap: 6,
+              paddingTop: 8, borderTopWidth: 1, borderTopColor: 'rgba(0,0,0,0.08)',
+            }}
+          >
+            <BookOpen size={12} color={pal.text} strokeWidth={2} />
+            <Text style={{ fontSize: 11, color: pal.text, fontWeight: '700', flex: 1 }}>
+              Plan de intervención (8-10 min)
+            </Text>
+            {showPrescription
+              ? <ChevronUp size={12} color={pal.text} strokeWidth={2} />
+              : <ChevronDown size={12} color={pal.text} strokeWidth={2} />}
+          </TouchableOpacity>
+          {showPrescription ? (
+            <Text style={{ fontSize: 12, color: colors.textPrimary, lineHeight: 19 }}>
+              {cluster.prescription}
+            </Text>
+          ) : null}
+        </>
       ) : null}
     </View>
-  );
+  )
 }
 
 // ─── Main screen ──────────────────────────────────────────────────────────────
-
-const DAYS_OPTIONS = [7, 14, 30] as const;
+const DAYS_OPTIONS = [7, 14, 30] as const
 
 export default function Tendencias() {
-  const [days, setDays] = useState<7 | 14 | 30>(7);
-  const [selectedGrade, setSelectedGrade] = useState<number | undefined>();
-  const [selectedGroup, setSelectedGroup] = useState<string | undefined>();
+  const [days, setDays] = useState<7 | 14 | 30>(7)
+  const [selectedGrade, setSelectedGrade] = useState<number | undefined>()
+  const [selectedGroup, setSelectedGroup] = useState<string | undefined>()
 
-  const [pedagogy, setPedagogy] = useState<PedagogyData | null>(null);
-  const [trends, setTrends] = useState<TrendsData | null>(null);
-  const [classes, setClasses] = useState<ClassRow[]>([]);
+  const [pedagogy, setPedagogy] = useState<PedagogyData | null>(null)
+  const [trends, setTrends] = useState<TrendsData | null>(null)
+  const [classes, setClasses] = useState<ClassRow[]>([])
 
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [analyzing, setAnalyzing] = useState(false);
-  const [analyzeMsg, setAnalyzeMsg] = useState<string | null>(null);
-  const [statsExpanded, setStatsExpanded] = useState(false);
+  const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const [analyzing, setAnalyzing] = useState(false)
+  const [analyzeMsg, setAnalyzeMsg] = useState<string | null>(null)
+  const [statsExpanded, setStatsExpanded] = useState(false)
 
-  const availableGrades = [...new Set(classes.map((c) => c.grade))].sort();
+  const availableGrades = [...new Set(classes.map(c => c.grade))].sort()
   const groupsForGrade = selectedGrade
-    ? [...new Set(classes.filter((c) => c.grade === selectedGrade).map((c) => c.group_name))].sort()
-    : [];
+    ? [...new Set(classes.filter(c => c.grade === selectedGrade).map(c => c.group_name))].sort()
+    : []
 
   const load = async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true); else setLoading(true);
+    if (isRefresh) setRefreshing(true); else setLoading(true)
     try {
-      const params = { grade: selectedGrade, group: selectedGroup, days };
-      const [pd, td, cls] = await Promise.all([
+      let cls = classes
+      if (cls.length === 0) {
+        cls = await teacher.classes()
+        setClasses(cls)
+      }
+
+      // Auto-select first class only if nothing has been selected yet
+      let grade = selectedGrade
+      let group = selectedGroup
+      if (grade === undefined && group === undefined && cls.length > 0) {
+        grade = cls[0].grade
+        group = cls[0].group_name
+        setSelectedGrade(grade)
+        setSelectedGroup(group)
+      }
+
+      const params = { grade, group, days }
+      const [pd, td] = await Promise.all([
         teacher.pedagogy(params),
-        teacher.trends({ grade: selectedGrade, days }),
-        classes.length === 0 ? teacher.classes() : Promise.resolve(classes),
-      ]);
-      setPedagogy(pd);
-      setTrends(td);
-      if (classes.length === 0) setClasses(cls);
+        teacher.trends({ grade, group, days }),
+      ])
+      setPedagogy(pd)
+      setTrends(td)
     } catch {}
-    setLoading(false);
-    setRefreshing(false);
-  };
+    setLoading(false)
+    setRefreshing(false)
+  }
 
   const runAnalysis = async () => {
-    setAnalyzing(true);
-    setAnalyzeMsg(null);
+    setAnalyzing(true)
+    setAnalyzeMsg(null)
+    const grade = selectedGrade ?? classes[0]?.grade
+    const group = selectedGroup ?? classes[0]?.group_name
     try {
-      const result = await teacher.refreshPedagogy({ grade: selectedGrade, group: selectedGroup, days });
+      const result = await teacher.refreshPedagogy({ grade, group, days })
       if (result.message) {
-        setAnalyzeMsg(result.message);
+        setAnalyzeMsg(result.message)
       } else {
-        const pd = await teacher.pedagogy({ grade: selectedGrade, group: selectedGroup, days });
-        setPedagogy(pd);
+        const pd = await teacher.pedagogy({ grade, group, days })
+        setPedagogy(pd)
       }
     } catch {
-      setAnalyzeMsg('Error al generar análisis. Verifica la conexión.');
+      setAnalyzeMsg('Error al generar análisis. Verifica la conexión.')
     }
-    setAnalyzing(false);
-  };
+    setAnalyzing(false)
+  }
 
-  useEffect(() => { load(); }, [days, selectedGrade, selectedGroup]);
+  useEffect(() => { load() }, [days, selectedGrade, selectedGroup])
 
-  const analysis = pedagogy?.analysis;
-  const clusters = analysis?.concept_clusters ?? [];
-  const prereqs = analysis?.prereq_gaps ?? [];
-  const atRisk = pedagogy?.at_risk ?? [];
-  const gaps = pedagogy?.coverage_gaps ?? [];
-  const totalPrompts = trends?.agentStats.reduce((s, r) => s + r.count, 0) ?? 0;
+  const clusters = pedagogy?.friction_clusters ?? []
+  const atRisk = pedagogy?.at_risk ?? []
+  const gaps = pedagogy?.coverage_gaps ?? []
+  const totalPrompts = trends?.agentStats.reduce((s, r) => s + r.count, 0) ?? 0
+  const hasClusters = clusters.length > 0
+  const highCount = clusters.filter(c => c.severity === 'high').length
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -154,50 +222,64 @@ export default function Tendencias() {
       >
         {/* ── Header ── */}
         <View style={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 4 }}>
-          <Text style={[typography.screenTitle, { marginBottom: 2 }]}>Tendencias</Text>
-          <Text style={[typography.caption, { marginBottom: 14 }]}>
-            {totalPrompts} consultas · últimos {days} días
-          </Text>
-
-          {/* Day range pills */}
-          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
-            {DAYS_OPTIONS.map((d) => {
-              const active = days === d;
-              return (
-                <TouchableOpacity key={d} onPress={() => setDays(d)}
-                  style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8, backgroundColor: active ? colors.accent : colors.bgCardElevated, borderWidth: 1, borderColor: active ? colors.accent : colors.border }}>
-                  <Text style={{ color: active ? '#fff' : colors.textSecondary, fontWeight: '700', fontSize: 13 }}>{d}d</Text>
-                </TouchableOpacity>
-              );
-            })}
+          {/* Title row with days filter on the right */}
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 10 }}>
+            <View>
+              <Text style={[typography.screenTitle, { marginBottom: 2 }]}>Tendencias</Text>
+              <Text style={[typography.caption]}>
+                {totalPrompts} consultas · últimos {days} días
+              </Text>
+            </View>
+            {/* Day range pills */}
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              {DAYS_OPTIONS.map(d => {
+                const active = days === d
+                return (
+                  <TouchableOpacity
+                    key={d} onPress={() => setDays(d)}
+                    style={{
+                      paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8,
+                      backgroundColor: active ? colors.accent : colors.bgCardElevated,
+                      borderWidth: 1, borderColor: active ? colors.accent : colors.border,
+                    }}
+                  >
+                    <Text style={{ color: active ? '#fff' : colors.textSecondary, fontWeight: '700', fontSize: 12 }}>{d}d</Text>
+                  </TouchableOpacity>
+                )
+              })}
+            </View>
           </View>
 
-          {/* Grade filter */}
+          {/* Grade filter — no "Todos" button */}
           {availableGrades.length > 1 && (
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
-              <TouchableOpacity onPress={() => { setSelectedGrade(undefined); setSelectedGroup(undefined); }}
-                style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: !selectedGrade ? colors.accentBg : colors.bgCardElevated, borderWidth: 1, borderColor: !selectedGrade ? colors.accent : colors.border }}>
-                <Text style={{ color: !selectedGrade ? colors.accent : colors.textSecondary, fontWeight: '700', fontSize: 13 }}>Todos</Text>
-              </TouchableOpacity>
-              {availableGrades.map((g) => (
-                <TouchableOpacity key={g} onPress={() => { setSelectedGrade(g); setSelectedGroup(undefined); }}
-                  style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: selectedGrade === g ? colors.accentBg : colors.bgCardElevated, borderWidth: 1, borderColor: selectedGrade === g ? colors.accent : colors.border }}>
+              {availableGrades.map(g => (
+                <TouchableOpacity
+                  key={g} onPress={() => { setSelectedGrade(g); setSelectedGroup(undefined) }}
+                  style={{
+                    paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8,
+                    backgroundColor: selectedGrade === g ? colors.accentBg : colors.bgCardElevated,
+                    borderWidth: 1, borderColor: selectedGrade === g ? colors.accent : colors.border,
+                  }}
+                >
                   <Text style={{ color: selectedGrade === g ? colors.accent : colors.textSecondary, fontWeight: '700', fontSize: 13 }}>{g}°</Text>
                 </TouchableOpacity>
               ))}
             </View>
           )}
 
-          {/* Group filter (shown when grade is selected and has multiple groups) */}
+          {/* Group filter — no "Todos los grupos" button */}
           {groupsForGrade.length > 1 && (
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
-              <TouchableOpacity onPress={() => setSelectedGroup(undefined)}
-                style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: !selectedGroup ? colors.accentBg : colors.bgCardElevated, borderWidth: 1, borderColor: !selectedGroup ? colors.accent : colors.border }}>
-                <Text style={{ color: !selectedGroup ? colors.accent : colors.textSecondary, fontWeight: '700', fontSize: 12 }}>Todos los grupos</Text>
-              </TouchableOpacity>
-              {groupsForGrade.map((g) => (
-                <TouchableOpacity key={g} onPress={() => setSelectedGroup(g)}
-                  style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: selectedGroup === g ? colors.accentBg : colors.bgCardElevated, borderWidth: 1, borderColor: selectedGroup === g ? colors.accent : colors.border }}>
+              {groupsForGrade.map(g => (
+                <TouchableOpacity
+                  key={g} onPress={() => setSelectedGroup(g)}
+                  style={{
+                    paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8,
+                    backgroundColor: selectedGroup === g ? colors.accentBg : colors.bgCardElevated,
+                    borderWidth: 1, borderColor: selectedGroup === g ? colors.accent : colors.border,
+                  }}
+                >
                   <Text style={{ color: selectedGroup === g ? colors.accent : colors.textSecondary, fontWeight: '700', fontSize: 12 }}>Grupo {g}</Text>
                 </TouchableOpacity>
               ))}
@@ -205,88 +287,126 @@ export default function Tendencias() {
           )}
         </View>
 
+        {/* ── Per-class weekly usage summary ── */}
+        {classes.length > 0 && (
+          <View style={{ paddingHorizontal: 20, paddingBottom: 4, gap: 8 }}>
+            {classes
+              .filter(cls =>
+                (selectedGrade === undefined || cls.grade === selectedGrade) &&
+                (selectedGroup === undefined || cls.group_name === selectedGroup)
+              )
+              .map(cls => (
+                <View key={cls.id} style={{
+                  flexDirection: 'row', alignItems: 'center', gap: 12,
+                  backgroundColor: colors.bgCardElevated, borderRadius: 12, padding: 14,
+                  borderWidth: 1, borderColor: colors.border,
+                }}>
+                  <View style={{
+                    width: 40, height: 40, borderRadius: 10, backgroundColor: colors.accentBg,
+                    alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.accent,
+                  }}>
+                    <Text style={{ color: colors.accent, fontWeight: '900', fontSize: 13, lineHeight: 15 }}>{cls.grade}°</Text>
+                    <Text style={{ color: colors.accent, fontWeight: '700', fontSize: 11 }}>{cls.group_name}</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: colors.textPrimary }}>
+                      {cls.grade}°{cls.group_name} usó la app{' '}
+                      <Text style={{ color: colors.accent }}>{cls.prompts_week ?? 0} veces</Text>
+                      {' '}esta semana
+                    </Text>
+                    <Text style={[{ fontSize: 11, marginTop: 2, color: colors.textMuted }]}>
+                      {cls.subject} · {cls.active_week ?? 0}/{cls.student_count} alumnos activos
+                    </Text>
+                  </View>
+                </View>
+              ))}
+          </View>
+        )}
+
         {loading ? (
           <ActivityIndicator color={colors.accent} style={{ marginTop: 60 }} />
         ) : (
           <View style={{ paddingHorizontal: 20, paddingTop: 12, gap: 24 }}>
 
-            {/* ── 1. Señales pedagógicas ─────────────────────────────────────────── */}
+            {/* ── 1. Fricción conceptual (L3 + L4 + L6) ────────────────────────── */}
             <View>
               <SectionLabel
-                title="¿Qué no entendieron esta semana?"
-                sub="Conceptos con mayor confusión detectada en las consultas"
+                title="Fricción conceptual"
+                sub="Conceptos donde los alumnos vuelven a preguntar — señal de confusión no resuelta"
               />
 
-              {/* Analysis status banner */}
-              {pedagogy?.analysis_pending && !analysis && (
-                <View style={{ backgroundColor: colors.bgCardElevated, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: 14, marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              {/* Pending banner */}
+              {pedagogy?.analysis_pending && !hasClusters && (
+                <View style={{
+                  backgroundColor: colors.bgCardElevated, borderRadius: 12,
+                  borderWidth: 1, borderColor: colors.border,
+                  padding: 14, marginBottom: 10,
+                  flexDirection: 'row', alignItems: 'center', gap: 10,
+                }}>
                   <Info size={16} color={colors.textMuted} strokeWidth={2} />
                   <Text style={[typography.caption, { flex: 1, fontSize: 12 }]}>
-                    Todavía no hay análisis IA para este período. Toca "Generar análisis" para detectar patrones de confusión.
+                    Todavía no hay análisis para este período. Toca "Generar análisis" para detectar patrones de confusión con datos precisos.
                   </Text>
                 </View>
               )}
 
-              {analysis && (pedagogy?.analysis_age_hours ?? 0) > 0 && (
+              {/* Stale banner */}
+              {hasClusters && pedagogy?.analysis_pending && (
                 <Text style={[typography.caption, { fontSize: 11, marginBottom: 8, color: colors.textMuted }]}>
-                  Análisis generado hace {pedagogy?.analysis_age_hours}h
-                  {pedagogy?.analysis_pending ? ' · desactualizado' : ''}
+                  Análisis de hace {pedagogy.analysis_age_hours}h · desactualizado
                 </Text>
               )}
 
-              {/* All cards in one row */}
-              {(clusters.length > 0 || prereqs.length > 0) ? (
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  {clusters.map((cl, i) => (
-                    <InsightCard
-                      key={i}
-                      compact
-                      color={C.neutral}
-                      icon={<AlertTriangle size={12} color={colors.textMuted} strokeWidth={2} />}
-                      title={`${cl.concept} · ${cl.student_count}a, ${cl.prompt_count}c`}
-                      body={cl.confusion}
-                      action={cl.suggestion}
-                    />
-                  ))}
-                  {prereqs.map((p, i) => (
-                    <InsightCard
-                      key={`prereq-${i}`}
-                      compact
-                      color={C.neutral}
-                      icon={<AlertTriangle size={12} color={colors.textMuted} strokeWidth={2} />}
-                      title={`Vacío: "${p.missing_concept}" bloquea "${p.needed_for}"`}
-                      body={`${p.student_count} alumnos. Ejemplo: "${p.example}"`}
-                      action={`Repasa "${p.missing_concept}" antes de continuar.`}
-                    />
-                  ))}
-                </View>
-              ) : analysis ? (
-                <View style={{ backgroundColor: colors.bgCardElevated, borderRadius: 10, borderWidth: 1, borderColor: colors.border, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              {hasClusters ? (
+                <>
+                  {/* Summary stat */}
+                  {highCount > 0 && (
+                    <View style={{
+                      flexDirection: 'row', alignItems: 'center', gap: 8,
+                      backgroundColor: '#fef2f2', borderRadius: 10,
+                      borderWidth: 1, borderColor: '#ef4444',
+                      padding: 10, marginBottom: 10,
+                    }}>
+                      <AlertTriangle size={14} color="#dc2626" strokeWidth={2} />
+                      <Text style={{ fontSize: 12, color: '#dc2626', fontWeight: '700' }}>
+                        {highCount} concepto{highCount !== 1 ? 's' : ''} con confusión alta — más de la mitad de consultas son re-preguntas
+                      </Text>
+                    </View>
+                  )}
+                  <View style={{ gap: 10 }}>
+                    {clusters.map((cl, i) => <FrictionClusterCard key={i} cluster={cl} />)}
+                  </View>
+                </>
+              ) : !pedagogy?.analysis_pending ? (
+                <View style={{
+                  backgroundColor: colors.bgCardElevated, borderRadius: 10,
+                  borderWidth: 1, borderColor: colors.border,
+                  padding: 12, flexDirection: 'row', alignItems: 'center', gap: 8,
+                }}>
                   <CheckCircle size={14} color={colors.accent} strokeWidth={2} />
                   <View style={{ flex: 1 }}>
-                    <Text style={[typography.bodyBold, { fontSize: 12, color: colors.accent }]}>Sin confusiones detectadas</Text>
-                    <Text style={[typography.caption, { fontSize: 11, marginTop: 2 }]}>No se encontraron patrones de confusión en este período.</Text>
+                    <Text style={[typography.bodyBold, { fontSize: 12, color: colors.accent }]}>Sin fricción detectada</Text>
+                    <Text style={[typography.caption, { fontSize: 11, marginTop: 2 }]}>No se encontraron conceptos con re-preguntas significativas.</Text>
                   </View>
                 </View>
               ) : null}
 
-              {/* Generate / Refresh analysis button */}
+              {/* Generate / refresh button */}
               <TouchableOpacity
                 onPress={runAnalysis}
                 disabled={analyzing}
                 style={{
-                  marginTop: 10,
-                  flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
-                  height: 40, borderRadius: 10,
-                  backgroundColor: analysis ? colors.bgCardElevated : colors.accent,
-                  borderWidth: 1, borderColor: analysis ? colors.border : colors.accent,
+                  marginTop: 10, flexDirection: 'row', alignItems: 'center',
+                  justifyContent: 'center', gap: 6, height: 40, borderRadius: 10,
+                  backgroundColor: hasClusters ? colors.bgCardElevated : colors.accent,
+                  borderWidth: 1, borderColor: hasClusters ? colors.border : colors.accent,
                 }}
               >
                 {analyzing
-                  ? <ActivityIndicator size="small" color={analysis ? colors.textMuted : '#fff'} />
-                  : <RefreshCw size={14} color={analysis ? colors.textMuted : '#fff'} strokeWidth={2} />}
-                <Text style={{ fontSize: 13, fontWeight: '700', color: analysis ? colors.textMuted : '#fff' }}>
-                  {analyzing ? 'Analizando…' : analysis ? 'Actualizar análisis IA' : 'Generar análisis IA'}
+                  ? <ActivityIndicator size="small" color={hasClusters ? colors.textMuted : '#fff'} />
+                  : <RefreshCw size={14} color={hasClusters ? colors.textMuted : '#fff'} strokeWidth={2} />}
+                <Text style={{ fontSize: 13, fontWeight: '700', color: hasClusters ? colors.textMuted : '#fff' }}>
+                  {analyzing ? 'Analizando…' : hasClusters ? 'Actualizar análisis' : 'Generar análisis IA'}
                 </Text>
               </TouchableOpacity>
               {analyzeMsg ? (
@@ -296,36 +416,30 @@ export default function Tendencias() {
               ) : null}
             </View>
 
-            {/* ── 2. Para abrir el lunes ─────────────────────────────────────────── */}
-            {analysis?.monday_opener ? (
+            {/* ── 2. Para abrir el lunes (L6 monday opener) ──────────────────── */}
+            {pedagogy?.monday_opener ? (
               <View>
-                <SectionLabel
-                  title="¿Con qué abrir el lunes?"
-                  sub="Sugerencia basada en las dudas de esta semana"
-                />
+                <SectionLabel title="¿Con qué abrir el lunes?" sub="Sugerencia basada en las dudas detectadas" />
                 <View style={{
-                  backgroundColor: C.teal.bg, borderRadius: 10,
-                  borderWidth: 1, borderColor: C.teal.border, borderLeftWidth: 3,
-                  padding: 12,
+                  backgroundColor: colors.accentBg, borderRadius: 10,
+                  borderWidth: 1, borderColor: colors.accent, borderLeftWidth: 3, padding: 12,
                 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 6 }}>
-                    <BookOpen size={13} color={C.teal.text} strokeWidth={2} />
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: C.teal.text }}>Apertura sugerida</Text>
+                    <BookOpen size={13} color={colors.accent} strokeWidth={2} />
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: colors.accent }}>Apertura sugerida</Text>
                   </View>
                   <Text style={{ fontSize: 13, color: colors.textPrimary, lineHeight: 19, fontStyle: 'italic' }}>
-                    "{analysis.monday_opener}"
+                    "{pedagogy.monday_opener}"
                   </Text>
                 </View>
-
-                {/* Top keywords as compact chips */}
+                {/* Top keywords as chips */}
                 {(trends?.keywords.length ?? 0) > 0 && (
-                  <View style={{ marginTop: 8 }}>
+                  <View style={{ marginTop: 10 }}>
                     <Text style={[typography.caption, { fontSize: 10, marginBottom: 6 }]}>Temas más consultados</Text>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                       {trends!.keywords.slice(0, 8).map((k, i) => (
                         <View key={k.word} style={{
-                          paddingHorizontal: 10, paddingVertical: 5,
-                          borderRadius: 20,
+                          paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20,
                           backgroundColor: i < 3 ? colors.accentBg : colors.bgCardElevated,
                           borderWidth: 1, borderColor: i < 3 ? colors.accent : colors.border,
                           flexDirection: 'row', alignItems: 'center', gap: 4,
@@ -342,36 +456,44 @@ export default function Tendencias() {
               </View>
             ) : null}
 
-            {/* ── 3. Alumnos a revisar ───────────────────────────────────────────── */}
+            {/* ── 3. Alumnos a revisar ────────────────────────────────────────── */}
             <View>
               <SectionLabel
                 title="¿A quién revisar individualmente?"
-                sub="Alumnos que necesitan atención directa del docente"
+                sub="Alumnos con confusión repetida en un concepto o sin actividad reciente"
               />
               {atRisk.length === 0 ? (
-                <View style={{ backgroundColor: colors.bgCardElevated, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: 14 }}>
+                <View style={{
+                  backgroundColor: colors.bgCardElevated, borderRadius: 12,
+                  borderWidth: 1, borderColor: colors.border, padding: 14,
+                }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <CheckCircle size={14} color={colors.accent} strokeWidth={2} />
                     <Text style={[typography.bodyBold, { fontSize: 13, color: colors.accent }]}>Sin alertas individuales</Text>
                   </View>
                   <Text style={[typography.caption, { marginTop: 6, fontSize: 12 }]}>
-                    Ningún alumno muestra señales de rezago o confusión repetida en este período.
+                    {hasClusters
+                      ? 'Ningún alumno muestra confusión repetida en un mismo concepto ni desenganche reciente.'
+                      : 'Genera el análisis para identificar alumnos con confusión conceptual repetida.'}
                   </Text>
                 </View>
               ) : (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  {atRisk.map((s) => {
-                    const isRephrase = s.reason === 'rephrase';
+                  {atRisk.map(s => {
+                    const isRephrase = s.reason === 'rephrase'
                     return (
-                      <View key={`${s.id}-${s.subject ?? 'silent'}`} style={{
-                        flex: 1, minWidth: '45%',
-                        backgroundColor: C.neutral.bg, borderRadius: 10,
-                        borderWidth: 1, borderColor: C.neutral.border, borderLeftWidth: 3,
-                        padding: 10, gap: 4,
-                      }}>
+                      <View
+                        key={`${s.id}-${s.concept ?? s.subject ?? 'silent'}`}
+                        style={{
+                          flex: 1, minWidth: '45%',
+                          backgroundColor: colors.bgCardElevated, borderRadius: 10,
+                          borderWidth: 1, borderColor: colors.border, borderLeftWidth: 3,
+                          padding: 10, gap: 4,
+                        }}
+                      >
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                           {isRephrase
-                            ? <User size={12} color={colors.textMuted} strokeWidth={2} />
+                            ? <AlertTriangle size={12} color={colors.textMuted} strokeWidth={2} />
                             : <UserX size={12} color={colors.textMuted} strokeWidth={2} />}
                           <Text style={{ fontSize: 12, fontWeight: '800', color: colors.textPrimary, flex: 1 }} numberOfLines={1}>
                             {s.nombre} {s.apellido}
@@ -379,8 +501,10 @@ export default function Tendencias() {
                         </View>
                         <Text style={[typography.caption, { fontSize: 10, color: colors.textMuted }]}>{s.grade}° {s.group_name}</Text>
                         {isRephrase ? (
-                          <Text style={[typography.caption, { fontSize: 11, marginTop: 2 }]} numberOfLines={3}>
-                            {s.rephrase_count} consultas sobre <Text style={{ fontWeight: '700' }}>{s.subject}</Text>. Necesita explicación directa.
+                          <Text style={[typography.caption, { fontSize: 11, marginTop: 2 }]} numberOfLines={4}>
+                            {s.rephrase_count} consultas sobre{' '}
+                            <Text style={{ fontWeight: '700' }}>"{s.concept ?? s.subject}"</Text>.{' '}
+                            Necesita explicación directa.
                           </Text>
                         ) : (
                           <Text style={[typography.caption, { fontSize: 11, marginTop: 2 }]} numberOfLines={3}>
@@ -388,23 +512,26 @@ export default function Tendencias() {
                           </Text>
                         )}
                       </View>
-                    );
+                    )
                   })}
                 </View>
               )}
             </View>
 
-            {/* ── 4. Cobertura del programa ──────────────────────────────────────── */}
+            {/* ── 4. Cobertura del programa (L2) ─────────────────────────────── */}
             <View>
               <SectionLabel
                 title="¿Dónde va el programa rezagado?"
                 sub="Materias asignadas sin actividad de alumnos en el período"
               />
               {gaps.length === 0 ? (
-                <View style={{ backgroundColor: C.teal.bg, borderRadius: 12, borderWidth: 1, borderColor: C.teal.border, borderLeftWidth: 4, padding: 14 }}>
+                <View style={{
+                  backgroundColor: colors.accentBg, borderRadius: 12,
+                  borderWidth: 1, borderColor: colors.accent, borderLeftWidth: 4, padding: 14,
+                }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <CheckCircle size={14} color={C.teal.text} strokeWidth={2} />
-                    <Text style={[typography.bodyBold, { fontSize: 13, color: C.teal.text }]}>Todas las materias con actividad</Text>
+                    <CheckCircle size={14} color={colors.accent} strokeWidth={2} />
+                    <Text style={[typography.bodyBold, { fontSize: 13, color: colors.accent }]}>Todas las materias con actividad</Text>
                   </View>
                   <Text style={[typography.caption, { marginTop: 6, fontSize: 12 }]}>
                     Los alumnos han consultado todas las materias asignadas en este período.
@@ -413,23 +540,35 @@ export default function Tendencias() {
               ) : (
                 <View style={{ gap: 8 }}>
                   {gaps.map((g, i) => (
-                    <InsightCard
-                      key={i}
-                      color={C.neutral}
-                      icon={<BookOpen size={14} color={colors.textMuted} strokeWidth={2} />}
-                      title={`${g.subject} — Grado ${g.grade}° Grupo ${g.group_name}`}
-                      body={`Ningún alumno consultó esta materia en los últimos ${days} días. Puede indicar que el tema aún no se ha impartido, o que los alumnos no están usando ArcadIA para ella.`}
-                      action="Verifica si la unidad está programada para este período. Si ya la enseñaste, integra ArcadIA en la siguiente clase de esta materia."
-                    />
+                    <View key={i} style={{
+                      backgroundColor: colors.bgCardElevated, borderRadius: 10,
+                      borderWidth: 1, borderColor: colors.border, borderLeftWidth: 3, padding: 12, gap: 6,
+                    }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <BookOpen size={13} color={colors.textMuted} strokeWidth={2} />
+                        <Text style={{ fontWeight: '700', fontSize: 13, color: colors.textPrimary, flex: 1 }}>
+                          {g.subject} — Grado {g.grade}° Grupo {g.group_name}
+                        </Text>
+                      </View>
+                      <Text style={[typography.caption, { fontSize: 12 }]}>
+                        Ningún alumno consultó esta materia en los últimos {days} días.
+                      </Text>
+                      <View style={{ flexDirection: 'row', gap: 6 }}>
+                        <Text style={{ fontSize: 11, color: colors.accent, marginTop: 1 }}>→</Text>
+                        <Text style={{ fontSize: 12, color: colors.textPrimary, fontWeight: '600', flex: 1, lineHeight: 17 }}>
+                          Verifica si la unidad está programada. Si ya la enseñaste, integra ArcadIA en la siguiente clase.
+                        </Text>
+                      </View>
+                    </View>
                   ))}
                 </View>
               )}
             </View>
 
-            {/* ── 5. Estadísticas de uso (collapsible) ─────────────────────────── */}
+            {/* ── 5. Estadísticas de uso (L1, collapsible) ────────────────────── */}
             <View>
               <TouchableOpacity
-                onPress={() => setStatsExpanded((v) => !v)}
+                onPress={() => setStatsExpanded(v => !v)}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: statsExpanded ? 10 : 0 }}
               >
                 <Text style={[typography.captionBold, { fontSize: 11, letterSpacing: 0.5, textTransform: 'uppercase', flex: 1 }]}>
@@ -441,21 +580,33 @@ export default function Tendencias() {
               </TouchableOpacity>
 
               {statsExpanded && trends && (() => {
-                const ALL_AGENTS = ['explica', 'resumia', 'destaca', 'planifica', 'busca'];
+                const ALL_AGENTS = ['explica', 'resumia', 'destaca', 'planifica', 'busca']
                 const agentStatsFull = ALL_AGENTS.map(a => ({
                   agent: a,
                   count: trends.agentStats.find(s => s.agent === a)?.count ?? 0,
-                }));
+                }))
+                // Prefer normalized subjects (L2 fix), fall back to raw
+                const displaySubjects = (trends.subjectStatsNormalized?.length ?? 0) > 0
+                  ? trends.subjectStatsNormalized
+                  : trends.subjectStats
+
                 return (
-                <View style={{ gap: 10 }}>
-                  {/* Agent + Subject side by side */}
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <View style={{ flex: 1, backgroundColor: colors.bgCardElevated, borderRadius: 10, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' }}>
+                  <View style={{ gap: 10 }}>
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      {/* Agent usage */}
+                      <View style={{
+                        flex: 1, backgroundColor: colors.bgCardElevated,
+                        borderRadius: 10, borderWidth: 1, borderColor: colors.border, overflow: 'hidden',
+                      }}>
                         <Text style={[typography.captionBold, { fontSize: 10, padding: 8, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: colors.border }]}>Agentes</Text>
                         {agentStatsFull.map((r, i) => {
-                          const pct = totalPrompts > 0 ? Math.round((r.count / totalPrompts) * 100) : 0;
+                          const pct = totalPrompts > 0 ? Math.round((r.count / totalPrompts) * 100) : 0
                           return (
-                            <View key={r.agent} style={{ paddingHorizontal: 8, paddingVertical: 7, borderBottomWidth: i < agentStatsFull.length - 1 ? 1 : 0, borderBottomColor: colors.border }}>
+                            <View key={r.agent} style={{
+                              paddingHorizontal: 8, paddingVertical: 7,
+                              borderBottomWidth: i < agentStatsFull.length - 1 ? 1 : 0,
+                              borderBottomColor: colors.border,
+                            }}>
                               <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
                                 <Text style={[typography.captionBold, { fontSize: 11 }]}>{r.agent}</Text>
                                 <Text style={[typography.caption, { fontSize: 10 }]}>{pct}%</Text>
@@ -464,54 +615,92 @@ export default function Tendencias() {
                                 <View style={{ height: 3, width: `${pct}%`, backgroundColor: colors.accent, borderRadius: 2 }} />
                               </View>
                             </View>
-                          );
+                          )
                         })}
                       </View>
-                    {trends.subjectStats.length > 0 && (
-                      <View style={{ flex: 1, backgroundColor: colors.bgCardElevated, borderRadius: 10, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' }}>
-                        <Text style={[typography.captionBold, { fontSize: 10, padding: 8, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: colors.border }]}>Materias</Text>
-                        {trends.subjectStats.slice(0, 6).map((s, i) => {
-                          const max = trends.subjectStats[0].count;
-                          const share = totalPrompts > 0 ? Math.round((s.count / totalPrompts) * 100) : 0;
-                          return (
-                            <View key={s.subject} style={{ paddingHorizontal: 8, paddingVertical: 7, borderBottomWidth: i < Math.min(trends.subjectStats.length, 6) - 1 ? 1 : 0, borderBottomColor: colors.border }}>
-                              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
-                                <Text style={[typography.captionBold, { fontSize: 11, flex: 1, marginRight: 4 }]} numberOfLines={1}>{s.subject || 'Sin materia'}</Text>
-                                <Text style={[typography.caption, { fontSize: 10 }]}>{share}%</Text>
-                              </View>
-                              <View style={{ height: 3, backgroundColor: colors.border, borderRadius: 2 }}>
-                                <View style={{ height: 3, width: `${(s.count / max) * 100}%`, backgroundColor: colors.accent, borderRadius: 2 }} />
-                              </View>
+
+                      {/* Unit/concept breakdown — priority: TOC units > friction concepts > hidden */}
+                      {(() => {
+                        const unitData = trends.unitStats ?? []
+                        // Derive concept stats from friction clusters as fallback
+                        const conceptRows = clusters.map(c => ({
+                          name: c.concept.charAt(0).toUpperCase() + c.concept.slice(1),
+                          count: c.prompt_count,
+                        })).sort((a, b) => b.count - a.count)
+
+                        const hasUnits = unitData.length > 0
+                        const hasConcepts = conceptRows.length > 0
+
+                        if (!hasUnits && !hasConcepts) return null
+
+                        const rows: Array<{ name: string; count: number }> = hasUnits
+                          ? unitData.map(u => ({ name: u.unit_name, count: u.count }))
+                          : conceptRows.slice(0, 6)
+
+                        const label = hasUnits ? 'Unidades del libro' : 'Temas detectados'
+                        const totalCount = rows.reduce((s, r) => s + r.count, 0)
+                        const maxCount = rows[0]?.count ?? 0
+
+                        return (
+                          <View style={{
+                            flex: 1, backgroundColor: colors.bgCardElevated,
+                            borderRadius: 10, borderWidth: 1, borderColor: colors.border, overflow: 'hidden',
+                          }}>
+                            <Text style={[typography.captionBold, { fontSize: 10, padding: 8, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: colors.border }]}>
+                              {label}
+                            </Text>
+                            {rows.map((r, i) => {
+                              const pct = totalCount > 0 ? Math.round((r.count / totalCount) * 100) : 0
+                              const barPct = maxCount > 0 ? (r.count / maxCount) * 100 : 0
+                              return (
+                                <View key={r.name} style={{
+                                  paddingHorizontal: 8, paddingVertical: 7,
+                                  borderBottomWidth: i < rows.length - 1 ? 1 : 0,
+                                  borderBottomColor: colors.border,
+                                }}>
+                                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+                                    <Text style={[typography.captionBold, { fontSize: 11, flex: 1, marginRight: 4 }]} numberOfLines={1}>
+                                      {r.name}
+                                    </Text>
+                                    <Text style={[typography.caption, { fontSize: 10 }]}>{pct}%</Text>
+                                  </View>
+                                  <View style={{ height: 3, backgroundColor: colors.border, borderRadius: 2 }}>
+                                    <View style={{ height: 3, width: `${barPct}%`, backgroundColor: colors.accent, borderRadius: 2 }} />
+                                  </View>
+                                </View>
+                              )
+                            })}
+                          </View>
+                        )
+                      })()}
+                    </View>
+
+                    {/* Keywords */}
+                    {trends.keywords.length > 0 && (
+                      <View style={{
+                        backgroundColor: colors.bgCardElevated, borderRadius: 10,
+                        borderWidth: 1, borderColor: colors.border, padding: 10,
+                      }}>
+                        <Text style={[typography.captionBold, { fontSize: 10, marginBottom: 8 }]}>Temas consultados</Text>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+                          {trends.keywords.slice(0, 15).map((k, i) => (
+                            <View key={k.word} style={{
+                              paddingHorizontal: 8, paddingVertical: 4, borderRadius: 16,
+                              backgroundColor: i < 3 ? colors.accentBg : colors.bg,
+                              borderWidth: 1, borderColor: i < 3 ? colors.accent : colors.border,
+                              flexDirection: 'row', alignItems: 'center', gap: 3,
+                            }}>
+                              <Text style={{ fontSize: 11, color: i < 3 ? colors.accent : colors.textSecondary, fontWeight: i < 3 ? '700' : '400' }}>
+                                {k.word}
+                              </Text>
+                              <Text style={{ fontSize: 9, color: colors.textMuted }}>·{k.count}</Text>
                             </View>
-                          );
-                        })}
+                          ))}
+                        </View>
                       </View>
                     )}
                   </View>
-
-                  {/* Keywords as chips */}
-                  {trends.keywords.length > 0 && (
-                    <View style={{ backgroundColor: colors.bgCardElevated, borderRadius: 10, borderWidth: 1, borderColor: colors.border, padding: 10 }}>
-                      <Text style={[typography.captionBold, { fontSize: 10, marginBottom: 8 }]}>Temas consultados</Text>
-                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
-                        {trends.keywords.slice(0, 15).map((k, i) => (
-                          <View key={k.word} style={{
-                            paddingHorizontal: 8, paddingVertical: 4, borderRadius: 16,
-                            backgroundColor: i < 3 ? colors.accentBg : colors.bg,
-                            borderWidth: 1, borderColor: i < 3 ? colors.accent : colors.border,
-                            flexDirection: 'row', alignItems: 'center', gap: 3,
-                          }}>
-                            <Text style={{ fontSize: 11, color: i < 3 ? colors.accent : colors.textSecondary, fontWeight: i < 3 ? '700' : '400' }}>
-                              {k.word}
-                            </Text>
-                            <Text style={{ fontSize: 9, color: colors.textMuted }}>·{k.count}</Text>
-                          </View>
-                        ))}
-                      </View>
-                    </View>
-                  )}
-                </View>
-              );
+                )
               })()}
             </View>
 
@@ -519,5 +708,5 @@ export default function Tendencias() {
         )}
       </ScrollView>
     </SafeAreaView>
-  );
+  )
 }

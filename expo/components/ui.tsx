@@ -374,3 +374,4 @@ export function AgentIcon({ icon, size = 40 }: { icon?: string; size?: number })
     </View>
   );
 }
+
