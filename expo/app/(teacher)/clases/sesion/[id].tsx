@@ -5,6 +5,8 @@ import { TopBar } from '@/components/TopBar';
 import { SectionHeader, StatusDot } from '@/components/ui';
 import { colors, typography } from '@/constants/theme';
 import { teacher, type StudentStat, type MonitorRow } from '@/lib/api';
+import { useLang } from '@/providers/LanguageProvider';
+import { gradeFullSecundariaLine } from '@/constants/spanishText';
 
 function timeStr(): string {
   return new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
@@ -22,6 +24,7 @@ const AGENT_LABELS: Record<string, string> = {
 };
 
 export default function Sesion() {
+  const { t: lt } = useLang();
   const params = useLocalSearchParams<{ id: string; grade: string; group: string; subject: string }>();
   const [now, setNow] = useState(timeStr());
   const [students, setStudents] = useState<StudentStat[]>([]);
@@ -50,7 +53,9 @@ export default function Sesion() {
   const subject = params.subject ? decodeURIComponent(params.subject) : '';
   const grade = params.grade ?? '';
   const group = params.group ? decodeURIComponent(params.group) : '';
-  const title = grade && group ? `${grade}° ${group}${subject ? ` · ${subject}` : ''}` : 'Sesión en vivo';
+  const title = grade && group
+    ? `${gradeFullSecundariaLine(Number(grade), lt)} · ${group}${subject ? ` · ${subject}` : ''}`
+    : 'Sesión en vivo';
 
   const todayStart = Math.floor(new Date().setHours(0, 0, 0, 0) / 1000);
   const todayActivity = activity.filter((p) => p.created_at >= todayStart);

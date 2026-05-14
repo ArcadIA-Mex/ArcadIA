@@ -3,10 +3,13 @@ import { ActivityIndicator, ScrollView, Switch, Text, TextInput, TouchableOpacit
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, input, typography } from '@/constants/theme';
 import { teacher, type SetLimitsData } from '@/lib/api';
+import { useLang } from '@/providers/LanguageProvider';
+import { gradeFullSecundariaLine } from '@/constants/spanishText';
 
 const GRADES = [6, 7, 8] as const;
 
 export default function Limites() {
+  const { t: lt } = useLang();
   const [grade, setGrade] = useState<6 | 7 | 8>(7);
   const [groupName, setGroupName] = useState('');
   const [dailyLimit, setDailyLimit] = useState(10);
@@ -68,11 +71,12 @@ export default function Limites() {
         <View style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
           {GRADES.map(g => (
             <TouchableOpacity key={g} onPress={() => setGrade(g)} style={{
-              flex: 1, padding: 12, borderRadius: 10, alignItems: 'center',
+              flex: 1, paddingVertical: 10, paddingHorizontal: 6, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
               backgroundColor: grade === g ? colors.accent + '22' : colors.bgCard,
               borderWidth: 1, borderColor: grade === g ? colors.accent : colors.border,
+              minHeight: 56,
             }}>
-              <Text style={{ color: grade === g ? colors.accent : colors.textMuted, fontWeight: '800' }}>{g}°</Text>
+              <Text style={{ color: grade === g ? colors.accent : colors.textMuted, fontWeight: '800', fontSize: 10, textAlign: 'center' }} numberOfLines={3}>{gradeFullSecundariaLine(g, lt)}</Text>
             </TouchableOpacity>
           ))}
         </View>

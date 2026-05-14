@@ -4,6 +4,8 @@ import { TopBar } from '@/components/TopBar';
 import { ErrorCard, PrimaryButton } from '@/components/ui';
 import { colors, input, typography } from '@/constants/theme';
 import { admin, type InviteCode, type AdminUser } from '@/lib/api';
+import { useLang } from '@/providers/LanguageProvider';
+import { gradeFullSecundariaLine } from '@/constants/spanishText';
 
 type Tab = 'users' | 'codes';
 const GRADES = [6, 7, 8] as const;
@@ -14,6 +16,7 @@ function formatDate(ts: number) {
 }
 
 export default function AdminEscuelas() {
+  const { t: lt } = useLang();
   const [tab, setTab] = useState<Tab>('users');
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [codes, setCodes] = useState<InviteCode[]>([]);
@@ -99,7 +102,9 @@ export default function AdminEscuelas() {
                       </View>
                       {u.grade ? (
                         <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.bgCardElevated }}>
-                          <Text style={{ fontSize: 10, color: colors.textMuted }}>{u.grade}°{u.group_name ? ` ${u.group_name}` : ''}</Text>
+                          <Text style={{ fontSize: 9, color: colors.textMuted }} numberOfLines={2}>
+                            {gradeFullSecundariaLine(u.grade, lt)}{u.group_name ? ` · ${u.group_name}` : ''}
+                          </Text>
                         </View>
                       ) : null}
                     </View>
@@ -142,11 +147,13 @@ export default function AdminEscuelas() {
                 <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
                   {GRADES.map(g => (
                     <TouchableOpacity key={g} onPress={() => setCodeGrade(g)} style={{
-                      flex: 1, padding: 8, borderRadius: 8, alignItems: 'center',
+                      flex: 1, paddingVertical: 10, paddingHorizontal: 6, borderRadius: 8, alignItems: 'center',
                       backgroundColor: codeGrade === g ? colors.accent + '22' : colors.bgCardElevated,
                       borderWidth: 1, borderColor: codeGrade === g ? colors.accent : colors.border,
                     }}>
-                      <Text style={{ color: codeGrade === g ? colors.accent : colors.textMuted, fontWeight: '700' }}>{g}°</Text>
+                      <Text style={{ color: codeGrade === g ? colors.accent : colors.textMuted, fontWeight: '700', fontSize: 10, textAlign: 'center' }} numberOfLines={3}>
+                        {gradeFullSecundariaLine(g, lt)}
+                      </Text>
                     </TouchableOpacity>
                   ))}
                 </View>
@@ -188,7 +195,7 @@ export default function AdminEscuelas() {
                 <View>
                   <Text style={[typography.bodyBold, { fontSize: 15, letterSpacing: 1 }]}>{c.code}</Text>
                   <Text style={[typography.caption, { fontSize: 11 }]}>
-                    {c.role}{c.grade ? ` · ${c.grade}°` : ''}{c.group_name ? ` ${c.group_name}` : ''} · expira {formatDate(c.expires_at)}
+                    {c.role}{c.grade ? ` · ${gradeFullSecundariaLine(c.grade, lt)}` : ''}{c.group_name ? ` · ${c.group_name}` : ''} · expira {formatDate(c.expires_at)}
                   </Text>
                 </View>
                 <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: c.used_by ? colors.border : '#10B981' + '22', borderWidth: 1, borderColor: c.used_by ? colors.border : '#10B981' }}>

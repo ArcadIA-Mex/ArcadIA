@@ -7,6 +7,15 @@ import { useRouter } from 'expo-router';
 import { colors, typography } from '@/constants/theme';
 import { teacher, type ClassRow, type ClassStats, type StudentStat } from '@/lib/api';
 import { useAuth } from '@/providers/AuthProvider';
+import { useLang } from '@/providers/LanguageProvider';
+import { gradeFullSecundariaLine } from '@/constants/spanishText';
+
+/** Matches teacher perfil weekly calendar legend */
+const GRADE_COLOR: Record<number, string> = {
+  6: '#F59E0B',
+  7: '#10B981',
+  8: '#6366F1',
+};
 
 function timeAgo(ts: number): string {
   const diff = Math.floor(Date.now() / 1000) - ts;
@@ -24,6 +33,7 @@ const AGENT_LABEL: Record<string, string> = {
 export default function TeacherHome() {
   const router = useRouter();
   const { user } = useAuth();
+  const { t: lt } = useLang();
   const last = user?.apellido ?? user?.nombre ?? 'Docente';
 
   const [classes, setClasses] = useState<ClassRow[]>([]);
@@ -60,6 +70,8 @@ export default function TeacherHome() {
 
   const grades = [...new Set(classes.map((c) => c.grade))].sort();
   const groupsForGrade = classes.filter((c) => c.grade === selectedGrade).map((c) => c.group_name);
+  const misClasesClasses =
+    selectedGrade != null ? classes.filter((c) => c.grade === selectedGrade) : classes;
 
   const fetchStats = async (grade: number, group: string) => {
     setStatsLoading(true);
@@ -72,6 +84,9 @@ export default function TeacherHome() {
     setSelectedGrade(grade);
     setSelectedGroup(null);
     setStats(null);
+    setOpenClassId(null);
+    setStudents([]);
+    setExpandedStudentId(null);
     const groups = classes.filter((c) => c.grade === grade).map((c) => c.group_name);
     if (groups.length === 1) { setSelectedGroup(groups[0]); fetchStats(grade, groups[0]); }
   };
@@ -157,12 +172,13 @@ export default function TeacherHome() {
                   const active = selectedGrade === g;
                   return (
                     <TouchableOpacity key={g} onPress={() => handleGradeSelect(g)} style={{
-                      paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8,
+                      paddingHorizontal: 12, paddingVertical: 10, borderRadius: 8,
                       backgroundColor: active ? colors.accent : colors.bgCardElevated,
                       borderWidth: 1, borderColor: active ? colors.accent : colors.border,
+                      minWidth: 100,
                     }}>
-                      <Text style={{ color: active ? '#fff' : colors.textSecondary, fontWeight: '700', fontSize: 13 }}>
-                        {g}° Grado
+                      <Text style={{ color: active ? '#fff' : colors.textSecondary, fontWeight: '700', fontSize: 10, textAlign: 'center' }} numberOfLines={3}>
+                        {gradeFullSecundariaLine(g, lt)}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -226,45 +242,61 @@ export default function TeacherHome() {
               ) : null}
             </View>
 
-            {/* ── My classes ── */}
+            {/* ── My classes (same grade as Actividad de hoy filter) ── */}
             <View style={{ paddingHorizontal: 20, marginTop: 24 }}>
               <Text style={[typography.captionBold, { marginBottom: 10, letterSpacing: 0.5, textTransform: 'uppercase', fontSize: 11 }]}>
                 Mis clases
               </Text>
 
-              <View style={{ gap: 8 }}>
-                {classes.map((cls) => {
+              {misClasesClasses.length === 0 ? (
+                <Text style={[typography.caption, { paddingVertical: 8 }]}>
+                  No hay clases para este grado.
+                </Text>
+              ) : null}
+
+              <View style={{ gap: 10 }}>
+                {misClasesClasses.map((cls) => {
                   const isOpen = openClassId === cls.id;
+                  const gColor = GRADE_COLOR[cls.grade] ?? colors.accent;
                   return (
                     <View key={cls.id} style={{
                       backgroundColor: colors.bgCard,
-                      borderRadius: 12,
+                      borderRadius: 14,
                       borderWidth: 1,
                       borderColor: isOpen ? colors.accent : colors.border,
                       overflow: 'hidden',
+                      shadowColor: '#000',
+                      shadowOffset: { width: 0, height: 1 },
+                      shadowOpacity: 0.04,
+                      shadowRadius: 4,
+                      elevation: 1,
                     }}>
-                      {/* Class row */}
+                      {/* Class row — section letter tile + subject (no cramped duplicate grade in badge) */}
                       <TouchableOpacity onPress={() => handleClassTap(cls)}
-                        style={{ flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14 }}>
-                        {/* Grade badge */}
+                        style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingHorizontal: 14, gap: 14 }}>
                         <View style={{
-                          width: 44, height: 44, borderRadius: 10,
-                          backgroundColor: isOpen ? colors.accentBg : colors.bgCardElevated,
+                          width: 50, height: 50, borderRadius: 14,
+                          backgroundColor: isOpen ? colors.accentBg : gColor + '22',
                           alignItems: 'center', justifyContent: 'center',
-                          borderWidth: 1, borderColor: isOpen ? colors.accent : colors.border,
+                          borderWidth: 1.5,
+                          borderColor: isOpen ? colors.accent : gColor + '66',
                         }}>
-                          <Text style={{ color: isOpen ? colors.accent : colors.textSecondary, fontWeight: '900', fontSize: 14, lineHeight: 16 }}>{cls.grade}°</Text>
-                          <Text style={{ color: isOpen ? colors.accent : colors.textMuted, fontWeight: '700', fontSize: 11 }}>{cls.group_name}</Text>
-                        </View>
-
-                        <View style={{ flex: 1 }}>
-                          <Text style={[typography.bodyBold, { fontSize: 13 }]}>{cls.subject}</Text>
-                          <Text style={[typography.caption, { marginTop: 2 }]}>
-                            {cls.grade}° · Sección {cls.group_name} · {cls.student_count} alumnos
+                          <Text style={{ fontSize: 22, fontWeight: '900', color: isOpen ? colors.accent : gColor, letterSpacing: -0.5 }}>
+                            {cls.group_name}
                           </Text>
                         </View>
 
-                        <ChevronDown size={16} strokeWidth={2} color={colors.textMuted}
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text style={[typography.bodyBold, { fontSize: 15, lineHeight: 20 }]} numberOfLines={2}>
+                            {cls.subject}
+                          </Text>
+                          <Text style={[typography.caption, { marginTop: 4, fontSize: 13, lineHeight: 18 }]}>
+                            {gradeFullSecundariaLine(cls.grade, lt)} · {cls.student_count}{' '}
+                            {cls.student_count === 1 ? 'alumno' : 'alumnos'}
+                          </Text>
+                        </View>
+
+                        <ChevronDown size={18} strokeWidth={2} color={colors.textMuted}
                           style={{ transform: [{ rotate: isOpen ? '180deg' : '0deg' }] }} />
                       </TouchableOpacity>
 

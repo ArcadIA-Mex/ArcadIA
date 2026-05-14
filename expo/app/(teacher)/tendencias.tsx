@@ -10,6 +10,8 @@ import {
 } from 'lucide-react-native';
 import { colors, typography } from '@/constants/theme';
 import { teacher, type PedagogyData, type TrendsData, type ClassRow } from '@/lib/api';
+import { useLang } from '@/providers/LanguageProvider';
+import { gradeFullSecundariaLine } from '@/constants/spanishText';
 
 // ─── Color palette for the 4 sections ─────────────────────────────────────────
 
@@ -84,6 +86,7 @@ function InsightCard({
 const DAYS_OPTIONS = [7, 14, 30] as const;
 
 export default function Tendencias() {
+  const { t: lt } = useLang();
   const [days, setDays] = useState<7 | 14 | 30>(7);
   const [selectedGrade, setSelectedGrade] = useState<number | undefined>();
   const [selectedGroup, setSelectedGroup] = useState<string | undefined>();
@@ -181,8 +184,10 @@ export default function Tendencias() {
               </TouchableOpacity>
               {availableGrades.map((g) => (
                 <TouchableOpacity key={g} onPress={() => { setSelectedGrade(g); setSelectedGroup(undefined); }}
-                  style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: selectedGrade === g ? colors.accentBg : colors.bgCardElevated, borderWidth: 1, borderColor: selectedGrade === g ? colors.accent : colors.border }}>
-                  <Text style={{ color: selectedGrade === g ? colors.accent : colors.textSecondary, fontWeight: '700', fontSize: 13 }}>{g}°</Text>
+                  style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, backgroundColor: selectedGrade === g ? colors.accentBg : colors.bgCardElevated, borderWidth: 1, borderColor: selectedGrade === g ? colors.accent : colors.border, maxWidth: 200 }}>
+                  <Text style={{ color: selectedGrade === g ? colors.accent : colors.textSecondary, fontWeight: '700', fontSize: 10 }} numberOfLines={3}>
+                    {gradeFullSecundariaLine(g, lt)}
+                  </Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -377,7 +382,9 @@ export default function Tendencias() {
                             {s.nombre} {s.apellido}
                           </Text>
                         </View>
-                        <Text style={[typography.caption, { fontSize: 10, color: colors.textMuted }]}>{s.grade}° {s.group_name}</Text>
+                        <Text style={[typography.caption, { fontSize: 10, color: colors.textMuted }]} numberOfLines={2}>
+                          {gradeFullSecundariaLine(s.grade, lt)} · {s.group_name}
+                        </Text>
                         {isRephrase ? (
                           <Text style={[typography.caption, { fontSize: 11, marginTop: 2 }]} numberOfLines={3}>
                             {s.rephrase_count} consultas sobre <Text style={{ fontWeight: '700' }}>{s.subject}</Text>. Necesita explicación directa.
@@ -417,7 +424,7 @@ export default function Tendencias() {
                       key={i}
                       color={C.neutral}
                       icon={<BookOpen size={14} color={colors.textMuted} strokeWidth={2} />}
-                      title={`${g.subject} — Grado ${g.grade}° Grupo ${g.group_name}`}
+                      title={`${g.subject} — ${gradeFullSecundariaLine(g.grade, lt)} · Grupo ${g.group_name}`}
                       body={`Ningún alumno consultó esta materia en los últimos ${days} días. Puede indicar que el tema aún no se ha impartido, o que los alumnos no están usando ArcadIA para ella.`}
                       action="Verifica si la unidad está programada para este período. Si ya la enseñaste, integra ArcadIA en la siguiente clase de esta materia."
                     />

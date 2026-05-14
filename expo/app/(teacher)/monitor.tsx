@@ -4,6 +4,8 @@ import { ActivityIndicator, RefreshControl, ScrollView, Text, TouchableOpacity, 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, typography } from '@/constants/theme';
 import { teacher, type ClassRow, type MonitorRow } from '@/lib/api';
+import { useLang } from '@/providers/LanguageProvider';
+import { gradeFullSecundariaLine } from '@/constants/spanishText';
 
 const AGENTS = ['explica', 'resumia', 'destaca', 'planifica', 'busca'] as const;
 
@@ -67,6 +69,7 @@ function buildGradeHierarchy(classes: ClassRow[], rows: MonitorRow[]): GradeGrou
 }
 
 export default function Monitor() {
+  const { t: lt } = useLang();
   const [rows, setRows] = useState<MonitorRow[]>([]);
   const [classes, setClasses] = useState<ClassRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -166,16 +169,10 @@ export default function Monitor() {
                       backgroundColor: isExpanded ? colors.accentBg : colors.bgCardElevated,
                     }}
                   >
-                    <View style={{
-                      width: 36, height: 36, borderRadius: 18,
-                      backgroundColor: isExpanded ? colors.accent + '33' : colors.bgCard,
-                      alignItems: 'center', justifyContent: 'center',
-                      borderWidth: 1.5, borderColor: isExpanded ? colors.accent : colors.border,
-                    }}>
-                      <Text style={{ color: isExpanded ? colors.accent : colors.textMuted, fontWeight: '900', fontSize: 13 }}>{gradeGroup.grade}°</Text>
-                    </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={[typography.bodyBold, { fontSize: 16 }]}>Grado {gradeGroup.grade}°</Text>
+                      <Text style={[typography.bodyBold, { fontSize: 15 }]} numberOfLines={2}>
+                        {gradeFullSecundariaLine(gradeGroup.grade, lt)}
+                      </Text>
                       <Text style={[typography.caption, { fontSize: 11, marginTop: 1 }]}>
                         {!hasClasses
                           ? 'Sin clases asignadas'
