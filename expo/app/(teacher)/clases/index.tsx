@@ -5,9 +5,12 @@ import { useRouter } from 'expo-router';
 import { TopBar } from '@/components/TopBar';
 import { colors, typography } from '@/constants/theme';
 import { teacher, type ClassRow } from '@/lib/api';
+import { useLang } from '@/providers/LanguageProvider';
+import { gradeFullSecundariaLine } from '@/constants/spanishText';
 
 export default function ClaseList() {
   const router = useRouter();
+  const { t: lt } = useLang();
   const [classes, setClasses] = useState<ClassRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
@@ -79,19 +82,15 @@ export default function ClaseList() {
                 borderBottomColor: colors.border,
               }}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <View style={{
-                  width: 32, height: 32, borderRadius: 16,
-                  backgroundColor: colors.accentBg,
-                  alignItems: 'center', justifyContent: 'center',
-                  borderWidth: 1, borderColor: colors.accent,
-                }}>
-                  <Text style={{ color: colors.accent, fontWeight: '800', fontSize: 13 }}>{section.grade}°</Text>
+              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[typography.bodyBold, { fontSize: 15 }]} numberOfLines={2}>
+                    {gradeFullSecundariaLine(section.grade, lt)}
+                  </Text>
+                  <Text style={[typography.caption, { marginTop: 2 }]}>
+                    {byGrade[section.grade].length} {byGrade[section.grade].length === 1 ? 'sección' : 'secciones'}
+                  </Text>
                 </View>
-                <Text style={[typography.bodyBold, { fontSize: 16 }]}>Grado {section.grade}°</Text>
-                <Text style={typography.caption}>
-                  · {byGrade[section.grade].length} {byGrade[section.grade].length === 1 ? 'sección' : 'secciones'}
-                </Text>
               </View>
               <Ionicons
                 name={expanded.has(section.grade) ? 'chevron-up' : 'chevron-down'}

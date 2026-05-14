@@ -12,11 +12,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { TopBar } from '@/components/TopBar';
 import { colors, input, typography } from '@/constants/theme';
 import { teacher, type QuizResponse } from '@/lib/api';
+import { useLang } from '@/providers/LanguageProvider';
+import { gradeFullSecundariaLine } from '@/constants/spanishText';
 
 const GRADES = [6, 7, 8] as const;
 const QUESTION_COUNTS = [3, 5, 8, 10] as const;
 
 export default function QuizGenerator() {
+  const { t: lt } = useLang();
   const [grade, setGrade] = useState<6 | 7 | 8>(7);
   const [topic, setTopic] = useState('');
   const [questionCount, setQuestionCount] = useState<3 | 5 | 8 | 10>(5);
@@ -67,21 +70,27 @@ export default function QuizGenerator() {
                   onPress={() => setGrade(g)}
                   style={{
                     flex: 1,
-                    padding: 12,
+                    paddingVertical: 10,
+                    paddingHorizontal: 6,
                     borderRadius: 10,
                     alignItems: 'center',
+                    justifyContent: 'center',
                     backgroundColor: grade === g ? colors.accent + '22' : colors.bgCard,
                     borderWidth: 1,
                     borderColor: grade === g ? colors.accent : colors.border,
+                    minHeight: 56,
                   }}
                 >
                   <Text
                     style={{
                       color: grade === g ? colors.accent : colors.textMuted,
                       fontWeight: '800',
+                      fontSize: 10,
+                      textAlign: 'center',
                     }}
+                    numberOfLines={3}
                   >
-                    {g}°
+                    {gradeFullSecundariaLine(g, lt)}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -216,7 +225,7 @@ export default function QuizGenerator() {
                   {quiz.topic}
                 </Text>
                 <Text style={typography.caption}>
-                  {quiz.grade}° grado · {quiz.questions.length} preguntas
+                  {gradeFullSecundariaLine(quiz.grade, lt)} · {quiz.questions.length} preguntas
                 </Text>
               </View>
             </View>

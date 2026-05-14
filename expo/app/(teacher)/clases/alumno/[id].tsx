@@ -5,8 +5,11 @@ import { TopBar } from '@/components/TopBar';
 import { ProgressBar, PrimaryButton, SecondaryButton, SectionHeader } from '@/components/ui';
 import { colors, typography } from '@/constants/theme';
 import { teacher, type StudentDetailResponse } from '@/lib/api';
+import { useLang } from '@/providers/LanguageProvider';
+import { gradeFullSecundariaLine } from '@/constants/spanishText';
 
 export default function AlumnoDetail() {
+  const { t: lt } = useLang();
   const params = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const [data, setData] = useState<StudentDetailResponse | null>(null);
@@ -45,7 +48,7 @@ export default function AlumnoDetail() {
             <View>
               <Text style={typography.agentName}>{fullName}</Text>
               {data ? (
-                <Text style={typography.caption}>{data.grade}° {data.group_name}</Text>
+                <Text style={typography.caption}>{gradeFullSecundariaLine(data.grade, lt)} · {data.group_name}</Text>
               ) : null}
             </View>
           </View>
