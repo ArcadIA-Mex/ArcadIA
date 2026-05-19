@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
 import { Ionicons } from '@expo/vector-icons';
+import { Platform } from 'react-native';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { LevelThemeProvider } from '@/providers/LevelThemeProvider';
 import { LanguageProvider } from '@/providers/LanguageProvider';
@@ -63,11 +64,14 @@ function RootLayoutNav() {
 }
 
 export default function RootLayout() {
-  // Preload the Ionicons font so the icons render on web builds (Cloudflare Pages).
-  // On native this load is automatic, but on web Expo serves the .ttf separately
-  // and the first render can race with the font fetch — producing blank "tofu" boxes.
-  // useFonts blocks rendering until the font is ready, which fixes the empty-circle issue.
-  const [fontsLoaded] = useFonts(Ionicons.font);
+  // On web, Rork's SPA catch-all intercepts the hashed .ttf URL and returns index.html,
+  // which Chrome's OTS rejects ("invalid sfntVersion: 0x3C3F786D" = HTML bytes, not a font).
+  // Load from CDN on web so Chrome always receives a valid font file.
+  // On native the font is bundled automatically, so no change there.
+  const fontSource = Platform.OS === 'web'
+    ? { Ionicons: 'https://cdn.jsdelivr.net/npm/@expo/vector-icons@15/build/vendor/react-native-vector-icons/Fonts/Ionicons.ttf' }
+    : Ionicons.font;
+  const [fontsLoaded] = useFonts(fontSource);
 
   useEffect(() => {
     if (fontsLoaded) SplashScreen.hideAsync().catch(() => {});
