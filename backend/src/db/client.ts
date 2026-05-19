@@ -1,6 +1,7 @@
 import { Database } from 'bun:sqlite'
 import { mkdirSync, unlinkSync, existsSync } from 'fs'
 import { join } from 'path'
+import { renumberAllPublishedAssignments } from '../services/publishedAssignments'
 
 const DATA_DIR = process.env.DATA_DIR ?? join(import.meta.dir, '../../../data')
 mkdirSync(DATA_DIR, { recursive: true })
@@ -182,4 +183,73 @@ export function initDB() {
   db.run(`CREATE INDEX IF NOT EXISTS idx_users_school ON users(school_id, role)`)
   db.run(`CREATE INDEX IF NOT EXISTS idx_pdf_chunks_grade ON pdf_chunks(grade, subject)`)
   db.run(`CREATE INDEX IF NOT EXISTS idx_toc_items ON toc_items(grade, subject)`)
+
+  db.run(`CREATE TABLE IF NOT EXISTS published_quizzes (
+    id TEXT PRIMARY KEY,
+    teacher_id TEXT NOT NULL REFERENCES users(id),
+    school_id TEXT NOT NULL REFERENCES schools(id),
+    class_id TEXT NOT NULL REFERENCES classes(id),
+    grade INTEGER NOT NULL,
+    group_name TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    title TEXT NOT NULL,
+    questions TEXT NOT NULL,
+    quiz_number INTEGER NOT NULL,
+    created_at INTEGER DEFAULT (unixepoch())
+  )`)
+
+  db.run(`CREATE TABLE IF NOT EXISTS quiz_attempts (
+    id TEXT PRIMARY KEY,
+    quiz_id TEXT NOT NULL REFERENCES published_quizzes(id),
+    student_id TEXT NOT NULL REFERENCES users(id),
+    answers TEXT NOT NULL,
+    score INTEGER NOT NULL,
+    total INTEGER NOT NULL,
+    submitted_at INTEGER DEFAULT (unixepoch()),
+    UNIQUE(quiz_id, student_id)
+  )`)
+
+  db.run(`CREATE TABLE IF NOT EXISTS published_assignments (
+    id TEXT PRIMARY KEY,
+    teacher_id TEXT NOT NULL REFERENCES users(id),
+    school_id TEXT NOT NULL REFERENCES schools(id),
+    class_id TEXT NOT NULL REFERENCES classes(id),
+    grade INTEGER NOT NULL,
+    group_name TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    title TEXT NOT NULL,
+    instructions TEXT NOT NULL,
+    due_at INTEGER,
+    created_at INTEGER DEFAULT (unixepoch())
+  )`)
+
+  db.run(`CREATE TABLE IF NOT EXISTS assignment_submissions (
+    id TEXT PRIMARY KEY,
+    assignment_id TEXT NOT NULL REFERENCES published_assignments(id),
+    student_id TEXT NOT NULL REFERENCES users(id),
+    content TEXT NOT NULL,
+    score INTEGER,
+    feedback TEXT,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','graded')),
+    submitted_at INTEGER DEFAULT (unixepoch()),
+    graded_at INTEGER,
+    UNIQUE(assignment_id, student_id)
+  )`)
+
+  db.run(`CREATE INDEX IF NOT EXISTS idx_published_quizzes_class ON published_quizzes(school_id, grade, group_name, subject)`)
+  db.run(`CREATE INDEX IF NOT EXISTS idx_published_assignments_class ON published_assignments(school_id, grade, group_name, subject)`)
+
+  for (const col of [
+    `ALTER TABLE published_assignments ADD COLUMN assignment_type TEXT NOT NULL DEFAULT 'comprehension'`,
+    `ALTER TABLE published_assignments ADD COLUMN questions TEXT`,
+    `ALTER TABLE published_assignments ADD COLUMN max_score INTEGER NOT NULL DEFAULT 100`,
+    `ALTER TABLE published_assignments ADD COLUMN rubric TEXT`,
+    `ALTER TABLE assignment_submissions ADD COLUMN ai_score INTEGER`,
+    `ALTER TABLE assignment_submissions ADD COLUMN ai_feedback TEXT`,
+    `ALTER TABLE assignment_submissions ADD COLUMN grading_method TEXT`,
+    `ALTER TABLE assignment_submissions ADD COLUMN released INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE published_assignments ADD COLUMN assignment_number INTEGER NOT NULL DEFAULT 1`,
+  ]) { try { db.run(col) } catch {} }
+
+  renumberAllPublishedAssignments()
 }

@@ -9,7 +9,9 @@ import {
   Info, RefreshCw, UserX,
 } from 'lucide-react-native';
 import { colors, typography } from '@/constants/theme';
+import { gradeFullSecundariaLine } from '@/constants/spanishText';
 import { teacher, type FrictionCluster, type PedagogyData, type TrendsData, type ClassRow } from '@/lib/api';
+import { useLang } from '@/providers/LanguageProvider';
 
 // ─── Severity palette ──────────────────────────────────────────────────────────
 const SEV = {
@@ -136,6 +138,7 @@ function FrictionClusterCard({ cluster }: { cluster: FrictionCluster }) {
 const DAYS_OPTIONS = [7, 14, 30] as const
 
 export default function Tendencias() {
+  const { t: lt } = useLang()
   const [days, setDays] = useState<7 | 14 | 30>(7)
   const [selectedGrade, setSelectedGrade] = useState<number | undefined>()
   const [selectedGroup, setSelectedGroup] = useState<string | undefined>()
@@ -252,19 +255,28 @@ export default function Tendencias() {
 
           {/* Grade filter — no "Todos" button */}
           {availableGrades.length > 1 && (
-            <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
-              {availableGrades.map(g => (
-                <TouchableOpacity
-                  key={g} onPress={() => { setSelectedGrade(g); setSelectedGroup(undefined) }}
-                  style={{
-                    paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8,
-                    backgroundColor: selectedGrade === g ? colors.accentBg : colors.bgCardElevated,
-                    borderWidth: 1, borderColor: selectedGrade === g ? colors.accent : colors.border,
-                  }}
-                >
-                  <Text style={{ color: selectedGrade === g ? colors.accent : colors.textSecondary, fontWeight: '700', fontSize: 13 }}>{g}°</Text>
-                </TouchableOpacity>
-              ))}
+            <View style={{ marginBottom: 6 }}>
+              <Text style={[typography.captionBold, { marginBottom: 8 }]}>Grado</Text>
+              <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                {availableGrades.map(g => {
+                  const active = selectedGrade === g
+                  return (
+                    <TouchableOpacity
+                      key={g} onPress={() => { setSelectedGrade(g); setSelectedGroup(undefined) }}
+                      style={{
+                        paddingHorizontal: 12, paddingVertical: 10, borderRadius: 8,
+                        backgroundColor: active ? colors.accentBg : colors.bgCardElevated,
+                        borderWidth: 1, borderColor: active ? colors.accent : colors.border,
+                        minWidth: 100,
+                      }}
+                    >
+                      <Text style={{ color: active ? colors.accent : colors.textSecondary, fontWeight: '700', fontSize: 11, textAlign: 'center' }} numberOfLines={3}>
+                        {gradeFullSecundariaLine(g, lt)}
+                      </Text>
+                    </TouchableOpacity>
+                  )
+                })}
+              </View>
             </View>
           )}
 
@@ -305,12 +317,11 @@ export default function Tendencias() {
                     width: 40, height: 40, borderRadius: 10, backgroundColor: colors.accentBg,
                     alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.accent,
                   }}>
-                    <Text style={{ color: colors.accent, fontWeight: '900', fontSize: 13, lineHeight: 15 }}>{cls.grade}°</Text>
-                    <Text style={{ color: colors.accent, fontWeight: '700', fontSize: 11 }}>{cls.group_name}</Text>
+                    <Text style={{ color: colors.accent, fontWeight: '900', fontSize: 18, lineHeight: 20 }}>{cls.group_name}</Text>
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontSize: 13, fontWeight: '700', color: colors.textPrimary }}>
-                      {cls.grade}°{cls.group_name} usó la app{' '}
+                      {gradeFullSecundariaLine(cls.grade, lt)} · Grupo {cls.group_name} usó la app{' '}
                       <Text style={{ color: colors.accent }}>{cls.prompts_week ?? 0} veces</Text>
                       {' '}esta semana
                     </Text>
@@ -499,7 +510,7 @@ export default function Tendencias() {
                             {s.nombre} {s.apellido}
                           </Text>
                         </View>
-                        <Text style={[typography.caption, { fontSize: 10, color: colors.textMuted }]}>{s.grade}° {s.group_name}</Text>
+                        <Text style={[typography.caption, { fontSize: 10, color: colors.textMuted }]}>{gradeFullSecundariaLine(s.grade, lt)} · {s.group_name}</Text>
                         {isRephrase ? (
                           <Text style={[typography.caption, { fontSize: 11, marginTop: 2 }]} numberOfLines={4}>
                             {s.rephrase_count} consultas sobre{' '}
@@ -547,7 +558,7 @@ export default function Tendencias() {
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                         <BookOpen size={13} color={colors.textMuted} strokeWidth={2} />
                         <Text style={{ fontWeight: '700', fontSize: 13, color: colors.textPrimary, flex: 1 }}>
-                          {g.subject} — Grado {g.grade}° Grupo {g.group_name}
+                          {g.subject} — {gradeFullSecundariaLine(g.grade, lt)} · Grupo {g.group_name}
                         </Text>
                       </View>
                       <Text style={[typography.caption, { fontSize: 12 }]}>

@@ -1,7 +1,7 @@
 import { Tabs } from 'expo-router';
 import React from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Home, Bot, Compass, User } from 'lucide-react-native';
+import { Home, Bot, Compass, User, ClipboardList } from 'lucide-react-native';
 import { colors } from '@/constants/theme';
 import { LevelThemeProvider } from '@/providers/LevelThemeProvider';
 import { useLang } from '@/providers/LanguageProvider';
@@ -34,6 +34,7 @@ export default function StudentLayout() {
         <Tabs.Screen name="home" options={{ title: t('tabs.home'), tabBarIcon: ({ color, size }) => <TabIcon Icon={Home} color={color} size={size} /> }} />
         <Tabs.Screen name="agentes" options={{ title: t('tabs.agents'), tabBarIcon: ({ color, size }) => <TabIcon Icon={Bot} color={color} size={size} /> }} />
         <Tabs.Screen name="explorar" options={{ title: t('tabs.explore'), tabBarIcon: ({ color, size }) => <TabIcon Icon={Compass} color={color} size={size} /> }} />
+        <Tabs.Screen name="trabajo" options={{ title: t('tabs.work'), tabBarIcon: ({ color, size }) => <TabIcon Icon={ClipboardList} color={color} size={size} /> }} />
         <Tabs.Screen name="progreso" options={{ href: null }} />
         <Tabs.Screen name="perfil" options={{ title: t('tabs.profile'), tabBarIcon: ({ color, size }) => <TabIcon Icon={User} color={color} size={size} /> }} />
         <Tabs.Screen name="search" options={{ href: null }} />
