@@ -1,5 +1,5 @@
 import { db } from '../db/client'
-import { expandQuery, normalizeText } from './queryExpander'
+import { expandQuery, expandQuizTopic, normalizeText } from './queryExpander'
 
 export interface RagChunk {
   id: string
@@ -25,17 +25,21 @@ function toFtsQuery(terms: string[]): string {
 }
 
 // Strategy 1: FTS with provided terms (exact prefix match)
-function ftsSearch(terms: string[], grade: number, limit: number): RagChunk[] {
+function ftsSearch(terms: string[], grade: number, limit: number, subject?: string): RagChunk[] {
   if (terms.length === 0) return []
   try {
+    const subjectClause = subject ? ' AND p.subject = ?' : ''
+    const params: unknown[] = [toFtsQuery(terms), grade]
+    if (subject) params.push(subject)
+    params.push(limit)
     const rows = db.query(`
       SELECT p.id, p.grade, p.subject, p.book_title, p.content, p.page_approx
       FROM pdf_chunks_fts fts
       JOIN pdf_chunks p ON p.rowid = fts.rowid
-      WHERE pdf_chunks_fts MATCH ? AND p.grade = ?
+      WHERE pdf_chunks_fts MATCH ? AND p.grade = ?${subjectClause}
       ORDER BY rank
       LIMIT ?
-    `).all(toFtsQuery(terms), grade, limit) as any[]
+    `).all(...params) as any[]
 
     return rows.map(r => ({
       id: r.id, grade: r.grade, subject: r.subject,
@@ -47,24 +51,27 @@ function ftsSearch(terms: string[], grade: number, limit: number): RagChunk[] {
 }
 
 // Strategy 2: FTS with accent-stripped normalized terms
-function ftsNormalizedSearch(terms: string[], grade: number, limit: number): RagChunk[] {
+function ftsNormalizedSearch(terms: string[], grade: number, limit: number, subject?: string): RagChunk[] {
   const normalized = terms.map(t => normalizeText(t)).filter(t => t.length > 2)
   if (normalized.length === 0) return []
-  return ftsSearch(normalized, grade, limit)
+  return ftsSearch(normalized, grade, limit, subject)
 }
 
 // Strategy 3: LIKE search per term against content (accent-insensitive via LOWER)
-function likeSearch(terms: string[], grade: number, limit: number): RagChunk[] {
+function likeSearch(terms: string[], grade: number, limit: number, subject?: string): RagChunk[] {
   if (terms.length === 0) return []
   try {
     const conditions = terms.slice(0, 4).map(() => 'LOWER(content) LIKE ?').join(' OR ')
-    const params: any[] = terms.slice(0, 4).map(t => `%${normalizeText(t)}%`)
-    params.push(grade, limit)
+    const params: unknown[] = terms.slice(0, 4).map(t => `%${normalizeText(t)}%`)
+    const subjectClause = subject ? ' AND subject = ?' : ''
+    params.push(grade)
+    if (subject) params.push(subject)
+    params.push(limit)
 
     const rows = db.query(`
       SELECT id, grade, subject, book_title, content, page_approx
       FROM pdf_chunks
-      WHERE (${conditions}) AND grade = ?
+      WHERE (${conditions}) AND grade = ?${subjectClause}
       LIMIT ?
     `).all(...params) as any[]
 
@@ -93,8 +100,7 @@ function mergeResults(strategyResults: RagChunk[][], limit: number): RagChunk[] 
   return merged
 }
 
-// Main search — signature unchanged, existing callers (explica, resumia, etc.) unaffected
-export function searchChunks(query: string, grade: number, limit = 5): RagChunk[] {
+function runSearch(query: string, grade: number, limit: number, subject?: string): RagChunk[] {
   if (!query.trim()) return []
 
   const rawTerms = query.trim().split(/\s+/).map(w => w.replace(/^[¿¡"'(]+|[?!.,;:"')]+$/g, ''))
@@ -103,17 +109,85 @@ export function searchChunks(query: string, grade: number, limit = 5): RagChunk[
   const searchTerms = terms.length > 0 ? terms : fallbackTerms
   if (searchTerms.length === 0) return []
 
-  // S1: FTS with original terms
-  const s1 = ftsSearch(searchTerms, grade, limit)
+  const s1 = ftsSearch(searchTerms, grade, limit, subject)
   if (s1.length >= limit) return s1
 
-  // S2: FTS with accent-normalized terms
-  const s2 = ftsNormalizedSearch(searchTerms, grade, limit)
-
-  // S3: LIKE fallback
-  const s3 = likeSearch(searchTerms, grade, limit)
+  const s2 = ftsNormalizedSearch(searchTerms, grade, limit, subject)
+  const s3 = likeSearch(searchTerms, grade, limit, subject)
 
   return mergeResults([s1, s2, s3], limit)
+}
+
+// Main search — signature unchanged, existing callers (explica, resumia, etc.) unaffected
+export function searchChunks(query: string, grade: number, limit = 5): RagChunk[] {
+  return runSearch(query, grade, limit)
+}
+
+/** Book-grounded search for a specific subject (teacher quizzes, etc.). */
+export function searchChunksForSubject(query: string, grade: number, subject: string, limit = 8): RagChunk[] {
+  return runSearch(query, grade, limit, subject)
+}
+
+function searchChunksViaToc(query: string, grade: number, subject: string, limit: number): RagChunk[] {
+  const norm = normalizeText(query)
+  const needles = norm.split(' ').filter((w) => w.length > 3)
+  if (needles.length === 0 && norm.length > 2) needles.push(norm)
+
+  const tocMatches: { unit_name: string }[] = []
+  for (const needle of needles.slice(0, 4)) {
+    const rows = db.query(`
+      SELECT DISTINCT unit_name FROM toc_items
+      WHERE grade = ? AND subject = ? AND LOWER(unit_name) LIKE ?
+      LIMIT 5
+    `).all(grade, subject, `%${needle}%`) as { unit_name: string }[]
+    tocMatches.push(...rows)
+  }
+
+  if (tocMatches.length === 0) return []
+
+  const unitTerms = [...new Set(
+    tocMatches.flatMap((r) =>
+      normalizeText(r.unit_name).split(' ').filter((w) => w.length > 3),
+    ),
+  )].slice(0, 8)
+
+  if (unitTerms.length === 0) return []
+  return runSearch(unitTerms.join(' '), grade, limit, subject)
+}
+
+/** Quiz generation: topic search with translation, expansion, and TOC fallback. */
+export async function searchChunksForSubjectQuiz(
+  query: string,
+  grade: number,
+  subject: string,
+  limit = 10,
+): Promise<RagChunk[]> {
+  let chunks = runSearch(query, grade, limit, subject)
+  if (chunks.length >= 4) return chunks
+
+  const expanded = await expandQuizTopic(query)
+  if (expanded.length > 0) {
+    const fromExpanded = runSearch(expanded.join(' '), grade, limit, subject)
+    chunks = mergeResults([chunks, fromExpanded], limit)
+    if (chunks.length >= 4) return chunks
+
+    for (const term of expanded.slice(0, 6)) {
+      const partial = likeSearch([term], grade, limit, subject)
+      chunks = mergeResults([chunks, partial], limit)
+      if (chunks.length >= 4) return chunks
+    }
+  }
+
+  const fromToc = searchChunksViaToc(query, grade, subject, limit)
+  chunks = mergeResults([chunks, fromToc], limit)
+  if (chunks.length > 0) return chunks
+
+  if (expanded.length > 0) {
+    const fromTocExpanded = searchChunksViaToc(expanded.join(' '), grade, subject, limit)
+    chunks = mergeResults([chunks, fromTocExpanded], limit)
+  }
+
+  return chunks
 }
 
 // Quick search — used by busca agent; runs AI expansion for short/typo queries
@@ -150,4 +224,19 @@ export function buildContext(chunks: RagChunk[]): string {
 export function getGradeChunkCount(grade: number): number {
   const row = db.query('SELECT COUNT(*) as cnt FROM pdf_chunks WHERE grade = ?').get(grade) as any
   return row?.cnt ?? 0
+}
+
+export function getSubjectChunkCount(grade: number, subject: string): number {
+  const row = db.query('SELECT COUNT(*) as cnt FROM pdf_chunks WHERE grade = ? AND subject = ?')
+    .get(grade, subject) as { cnt: number } | null
+  return row?.cnt ?? 0
+}
+
+export function getSubjectBooks(grade: number, subject: string): string[] {
+  const rows = db.query(`
+    SELECT DISTINCT book_title FROM pdf_chunks
+    WHERE grade = ? AND subject = ?
+    ORDER BY book_title
+  `).all(grade, subject) as { book_title: string }[]
+  return rows.map((r) => r.book_title)
 }

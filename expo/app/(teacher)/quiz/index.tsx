@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
+  Platform,
   ScrollView,
   Text,
   TextInput,
@@ -8,102 +10,277 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { TopBar } from '@/components/TopBar';
 import { colors, input, typography } from '@/constants/theme';
-import { teacher, type QuizResponse } from '@/lib/api';
+import {
+  ApiError,
+  teacher,
+  type BookContextResponse,
+  type ClassRow,
+  type QuizLanguage,
+  type QuizQuestion,
+  type QuizResponse,
+} from '@/lib/api';
+import { EditableQuizPreview } from '@/components/teacher/EditableQuizPreview';
 import { useLang } from '@/providers/LanguageProvider';
 import { gradeFullSecundariaLine } from '@/constants/spanishText';
+import { ClassHierarchyPicker } from '@/components/ClassHierarchyPicker';
+import { TeacherCreateHistoryToggle, type TeacherWorkMode } from '@/components/TeacherCreateHistoryToggle';
+import { QuizHistoryPanel } from '@/components/teacher/QuizHistoryPanel';
 
-const GRADES = [6, 7, 8] as const;
 const QUESTION_COUNTS = [3, 5, 8, 10] as const;
 
+function showMessage(title: string, message: string) {
+  if (Platform.OS === 'web') {
+    window.alert(`${title}\n\n${message}`);
+  } else {
+    Alert.alert(title, message);
+  }
+}
+
 export default function QuizGenerator() {
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
   const { t: lt } = useLang();
-  const [grade, setGrade] = useState<6 | 7 | 8>(7);
+  const [mode, setMode] = useState<TeacherWorkMode>(tab === 'history' ? 'history' : 'create');
+  const [classes, setClasses] = useState<ClassRow[]>([]);
+  const [classId, setClassId] = useState<string | null>(null);
   const [topic, setTopic] = useState('');
   const [questionCount, setQuestionCount] = useState<3 | 5 | 8 | 10>(5);
+  const [questionLang, setQuestionLang] = useState<QuizLanguage>('en');
   const [quiz, setQuiz] = useState<QuizResponse | null>(null);
+  const [draftQuestions, setDraftQuestions] = useState<QuizQuestion[]>([]);
+  const [bookContext, setBookContext] = useState<BookContextResponse | null>(null);
+  const [bookLoading, setBookLoading] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
+  const [publishing, setPublishing] = useState(false);
+  const [publishTarget, setPublishTarget] = useState<ClassRow | null>(null);
+  const scrollRef = useRef<ScrollView>(null);
+
+  const selectedClass = classes.find((c) => c.id === classId);
+  const targetClass = publishTarget ?? selectedClass;
+  const grade = (selectedClass?.grade ?? 7) as 6 | 7 | 8;
+
+  useEffect(() => {
+    teacher.classes()
+      .then((cls) => setClasses(cls))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!selectedClass) {
+      setBookContext(null);
+      return;
+    }
+    setBookLoading(true);
+    teacher.bookContext(selectedClass.grade, selectedClass.subject)
+      .then(setBookContext)
+      .catch(() => setBookContext(null))
+      .finally(() => setBookLoading(false));
+  }, [selectedClass?.id, selectedClass?.grade, selectedClass?.subject]);
 
   const generate = async () => {
-    if (!topic.trim()) return;
+    if (!topic.trim()) {
+      showMessage('Tema requerido', 'Escribe un tema antes de generar.');
+      return;
+    }
+    if (!selectedClass) {
+      showMessage('Clase requerida', 'Selecciona año, sección y materia antes de generar.');
+      return;
+    }
+    if (!bookContext?.chunkCount) {
+      showMessage(
+        'Sin libro',
+        `No hay contenido del libro para ${selectedClass.subject} en este grado. El administrador debe ingresar el PDF.`,
+      );
+      return;
+    }
     setLoading(true);
     setQuiz(null);
-    setExpandedIndex(null);
+    setDraftQuestions([]);
+    setPublishTarget(null);
     try {
-      const result = await teacher.quiz(topic.trim(), grade, questionCount);
-      setQuiz(result);
-    } catch {}
+      const result = await teacher.quiz(
+        topic.trim(),
+        grade,
+        selectedClass.subject,
+        questionCount,
+        questionLang,
+      );
+      const valid = result.questions?.filter((q) => q.pregunta && q.opciones?.length >= 2) ?? [];
+      if (valid.length === 0) {
+        showMessage('Sin preguntas', 'No se encontró suficiente contenido en el libro para ese tema. Prueba con otro tema o palabras del libro.');
+        setLoading(false);
+        return;
+      }
+      setPublishTarget(selectedClass);
+      setDraftQuestions(valid);
+      setQuiz({ ...result, questions: valid });
+      setTimeout(() => scrollRef.current?.scrollTo({ y: 0, animated: true }), 100);
+    } catch (e: unknown) {
+      const msg = e instanceof ApiError ? e.message : 'No se pudo generar el quiz.';
+      showMessage('Error', msg);
+    }
     setLoading(false);
+  };
+
+  const publish = async () => {
+    if (!quiz) return;
+    if (!targetClass) {
+      showMessage(
+        'Clase no seleccionada',
+        'Vuelve atrás (Nuevo), elige año → sección → materia, genera de nuevo y luego publica.',
+      );
+      return;
+    }
+    setPublishing(true);
+    try {
+      const toPublish = draftQuestions.filter(
+        (q) => q.pregunta.trim() && q.opciones.filter((o) => o.trim()).length >= 2 && q.respuesta.trim(),
+      );
+      if (toPublish.length === 0) {
+        showMessage('Quiz incompleto', 'Cada pregunta necesita texto, al menos 2 opciones y una respuesta correcta.');
+        setPublishing(false);
+        return;
+      }
+      const meta = await teacher.publishQuiz({
+        classId: targetClass.id,
+        questions: toPublish.map((q) => ({
+          ...q,
+          opciones: q.opciones.map((o) => o.trim()).filter(Boolean).slice(0, 4),
+        })),
+      });
+      setPublishing(false);
+      reset();
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
+      showMessage(
+        'Quiz publicado',
+        `${gradeFullSecundariaLine(meta.grade, lt)} · ${meta.subject} · Grupo ${meta.group_name} · Quiz ${meta.quiz_number}\n\nTus alumnos lo verán en la pestaña Trabajo.`,
+      );
+    } catch (e: unknown) {
+      setPublishing(false);
+      const msg = e instanceof ApiError
+        ? e.message
+        : e instanceof Error
+          ? e.message
+          : 'No se pudo publicar. ¿Está el servidor en marcha (puerto 3001)?';
+      showMessage('Error al publicar', msg);
+    }
   };
 
   const reset = () => {
     setQuiz(null);
+    setDraftQuestions([]);
     setTopic('');
-    setExpandedIndex(null);
+    setPublishTarget(null);
   };
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
       <TopBar
-        title="Crear Quiz / Tarea"
+        title="Quizzes"
         showBack
-        rightLabel={quiz ? 'Nuevo' : undefined}
-        rightAction={quiz ? reset : undefined}
+        rightLabel={mode === 'create' && quiz ? 'Nuevo' : undefined}
+        rightAction={mode === 'create' && quiz ? reset : undefined}
       />
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+      <TeacherCreateHistoryToggle
+        mode={mode}
+        onChange={setMode}
+        createLabel="Crear quiz"
+        historyLabel="Historial"
+      />
+      {mode === 'history' ? (
+        <View style={{ flex: 1 }}>
+          <QuizHistoryPanel lt={lt} active />
+        </View>
+      ) : (
+      <ScrollView
+        ref={scrollRef}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ padding: 16, paddingBottom: 48, flexGrow: 1 }}
+      >
         {!quiz ? (
           <>
             <Text style={[typography.caption, { marginBottom: 20 }]}>
-              Genera preguntas de opción múltiple con IA para evaluar a tus alumnos sobre
-              cualquier tema del programa.
+              Escribe un tema: las preguntas se generan a partir del libro de la materia, no de forma aleatoria.
             </Text>
 
-            {/* Grade selector */}
-            <Text style={[typography.captionBold, { marginBottom: 8 }]}>Grado</Text>
-            <View style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
-              {GRADES.map((g) => (
-                <TouchableOpacity
-                  key={g}
-                  onPress={() => setGrade(g)}
-                  style={{
-                    flex: 1,
-                    paddingVertical: 10,
-                    paddingHorizontal: 6,
-                    borderRadius: 10,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: grade === g ? colors.accent + '22' : colors.bgCard,
-                    borderWidth: 1,
-                    borderColor: grade === g ? colors.accent : colors.border,
-                    minHeight: 56,
-                  }}
-                >
-                  <Text
-                    style={{
-                      color: grade === g ? colors.accent : colors.textMuted,
-                      fontWeight: '800',
-                      fontSize: 10,
-                      textAlign: 'center',
-                    }}
-                    numberOfLines={3}
-                  >
-                    {gradeFullSecundariaLine(g, lt)}
+            <ClassHierarchyPicker
+              classes={classes}
+              classId={classId}
+              onSelectClass={setClassId}
+              lt={lt}
+              yearLabel="Año"
+              sectionLabel="Sección"
+              subjectLabel="Materia"
+            />
+
+            {selectedClass ? (
+              bookLoading ? (
+                <ActivityIndicator color={colors.accent} style={{ marginBottom: 12 }} />
+              ) : bookContext && bookContext.chunkCount > 0 ? (
+                <View style={{
+                  marginBottom: 16, padding: 12, borderRadius: 10,
+                  backgroundColor: colors.accentBg, borderWidth: 1, borderColor: colors.accent,
+                }}>
+                  <Text style={[typography.captionBold, { color: colors.accent, fontSize: 11 }]}>
+                    Libro de la materia
                   </Text>
-                </TouchableOpacity>
-              ))}
+                  <Text style={[typography.caption, { marginTop: 4 }]}>
+                    {bookContext.books.join(' · ') || selectedClass.subject}
+                  </Text>
+                </View>
+              ) : (
+                <View style={{
+                  marginBottom: 16, padding: 12, borderRadius: 10,
+                  backgroundColor: '#fef2f2', borderWidth: 1, borderColor: '#ef4444',
+                }}>
+                  <Text style={{ fontSize: 12, color: '#dc2626' }}>
+                    No hay libro cargado para {selectedClass.subject}. Contacta al administrador.
+                  </Text>
+                </View>
+              )
+            ) : null}
+
+            <Text style={[typography.captionBold, { marginBottom: 8 }]}>
+              Question language
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 16 }}>
+              {([
+                { id: 'en' as const, label: 'English' },
+                { id: 'es' as const, label: 'Español' },
+              ]).map(({ id, label }) => {
+                const active = questionLang === id;
+                return (
+                  <TouchableOpacity
+                    key={id}
+                    onPress={() => setQuestionLang(id)}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 10,
+                      borderRadius: 10,
+                      alignItems: 'center',
+                      backgroundColor: active ? colors.accent : colors.bgCard,
+                      borderWidth: 1,
+                      borderColor: active ? colors.accent : colors.border,
+                    }}
+                  >
+                    <Text style={{ fontWeight: '700', color: active ? '#000' : colors.textSecondary }}>
+                      {label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
 
-            {/* Topic input */}
             <Text style={[typography.captionBold, { marginBottom: 6 }]}>
-              Tema o concepto
+              Topic (book content is in Spanish; questions use the language above)
             </Text>
             <TextInput
               value={topic}
               onChangeText={setTopic}
-              placeholder="Ej. La Revolución Mexicana, Ecuaciones cuadráticas"
+              placeholder={questionLang === 'en' ? 'e.g. reading comprehension, text commentary' : 'Ej. comprensión lectora, comentario de textos'}
               placeholderTextColor={colors.textMuted}
               style={[
                 input,
@@ -149,7 +326,7 @@ export default function QuizGenerator() {
             {/* Generate button */}
             <TouchableOpacity
               onPress={generate}
-              disabled={loading || !topic.trim()}
+              disabled={loading || !topic.trim() || !classId || !bookContext?.chunkCount}
               style={{
                 padding: 16,
                 borderRadius: 12,
@@ -190,8 +367,33 @@ export default function QuizGenerator() {
               )}
             </TouchableOpacity>
           </>
+        ) : quiz.questions.length === 0 ? (
+          <Text style={typography.caption}>No hay preguntas para mostrar.</Text>
         ) : (
           <>
+            {targetClass ? (
+              <View style={{
+                marginBottom: 12, padding: 12, borderRadius: 10,
+                backgroundColor: colors.accentBg, borderWidth: 1, borderColor: colors.accent,
+              }}>
+                <Text style={[typography.captionBold, { color: colors.accent, fontSize: 11 }]}>
+                  Publicar para
+                </Text>
+                <Text style={[typography.bodyBold, { marginTop: 4, fontSize: 13 }]}>
+                  {gradeFullSecundariaLine(targetClass.grade, lt)} · {targetClass.subject} · Sección {targetClass.group_name}
+                </Text>
+              </View>
+            ) : (
+              <View style={{
+                marginBottom: 12, padding: 12, borderRadius: 10,
+                backgroundColor: '#fef2f2', borderWidth: 1, borderColor: '#ef4444',
+              }}>
+                <Text style={{ fontSize: 12, color: '#dc2626', fontWeight: '600' }}>
+                  No hay clase seleccionada. Pulsa «Nuevo», elige materia y genera de nuevo.
+                </Text>
+              </View>
+            )}
+
             {/* Quiz header */}
             <View
               style={{
@@ -225,197 +427,44 @@ export default function QuizGenerator() {
                   {quiz.topic}
                 </Text>
                 <Text style={typography.caption}>
-                  {gradeFullSecundariaLine(quiz.grade, lt)} · {quiz.questions.length} preguntas
+                  {gradeFullSecundariaLine(quiz.grade, lt)}
+                  {quiz.books?.length ? ` · ${quiz.books[0]}` : ''}
+                  {' · '}{draftQuestions.length} preguntas
                 </Text>
               </View>
             </View>
 
-            <Text style={[typography.caption, { marginBottom: 14, fontStyle: 'italic' }]}>
-              Toca una pregunta para ver las opciones y la respuesta correcta.
-            </Text>
+            <EditableQuizPreview
+              questions={draftQuestions}
+              onChange={setDraftQuestions}
+              language={quiz.language ?? questionLang}
+            />
 
-            {quiz.questions.map((q, i) => (
-              <TouchableOpacity
-                key={i}
-                onPress={() =>
-                  setExpandedIndex(expandedIndex === i ? null : i)
-                }
-                activeOpacity={0.85}
-                style={{
-                  backgroundColor: colors.bgCard,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor:
-                    expandedIndex === i ? colors.accent : colors.border,
-                  marginBottom: 10,
-                  overflow: 'hidden',
-                }}
-              >
-                <View
-                  style={{
-                    padding: 14,
-                    flexDirection: 'row',
-                    justifyContent: 'space-between',
-                    alignItems: 'flex-start',
-                    gap: 10,
-                  }}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text
-                      style={{
-                        color: colors.accent,
-                        fontSize: 10,
-                        fontWeight: '800',
-                        marginBottom: 5,
-                        letterSpacing: 0.5,
-                      }}
-                    >
-                      PREGUNTA {i + 1}
-                    </Text>
-                    <Text style={typography.bodyBold}>{q.pregunta}</Text>
-                  </View>
-                  <Ionicons
-                    name={expandedIndex === i ? 'chevron-up' : 'chevron-down'}
-                    size={18}
-                    color={colors.textMuted}
-                  />
-                </View>
-
-                {expandedIndex === i && (
-                  <View style={{ paddingHorizontal: 14, paddingBottom: 14 }}>
-                    <View
-                      style={{
-                        height: 1,
-                        backgroundColor: colors.border,
-                        marginBottom: 12,
-                      }}
-                    />
-                    {q.opciones.map((opt, j) => {
-                      const isAnswer = opt === q.respuesta;
-                      return (
-                        <View
-                          key={j}
-                          style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            gap: 10,
-                            padding: 10,
-                            borderRadius: 8,
-                            marginBottom: 6,
-                            backgroundColor: isAnswer
-                              ? '#10B98115'
-                              : colors.bgCardElevated,
-                            borderWidth: 1,
-                            borderColor: isAnswer ? '#10B981' : colors.border,
-                          }}
-                        >
-                          <View
-                            style={{
-                              width: 24,
-                              height: 24,
-                              borderRadius: 12,
-                              backgroundColor: isAnswer
-                                ? '#10B981'
-                                : colors.bgCard,
-                              borderWidth: 1,
-                              borderColor: isAnswer
-                                ? '#10B981'
-                                : colors.border,
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              flexShrink: 0,
-                            }}
-                          >
-                            {isAnswer ? (
-                              <Ionicons
-                                name="checkmark"
-                                size={14}
-                                color="#000"
-                              />
-                            ) : (
-                              <Text
-                                style={{
-                                  color: colors.textMuted,
-                                  fontSize: 11,
-                                  fontWeight: '700',
-                                }}
-                              >
-                                {String.fromCharCode(65 + j)}
-                              </Text>
-                            )}
-                          </View>
-                          <Text
-                            style={{
-                              color: isAnswer
-                                ? '#10B981'
-                                : colors.textSecondary,
-                              fontSize: 14,
-                              flex: 1,
-                              fontWeight: isAnswer ? '600' : '400',
-                            }}
-                          >
-                            {opt}
-                          </Text>
-                        </View>
-                      );
-                    })}
-
-                    {q.explicacion ? (
-                      <View
-                        style={{
-                          marginTop: 8,
-                          padding: 10,
-                          backgroundColor: colors.bgCardElevated,
-                          borderRadius: 8,
-                          borderLeftWidth: 3,
-                          borderLeftColor: colors.accent,
-                        }}
-                      >
-                        <View
-                          style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            gap: 6,
-                            marginBottom: 4,
-                          }}
-                        >
-                          <Ionicons
-                            name="information-circle"
-                            size={14}
-                            color={colors.accent}
-                          />
-                          <Text
-                            style={[
-                              typography.caption,
-                              {
-                                color: colors.accent,
-                                fontWeight: '700',
-                                fontSize: 10,
-                              },
-                            ]}
-                          >
-                            EXPLICACIÓN
-                          </Text>
-                        </View>
-                        <Text
-                          style={[
-                            typography.caption,
-                            { fontStyle: 'italic', lineHeight: 18 },
-                          ]}
-                        >
-                          {q.explicacion}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
-                )}
-              </TouchableOpacity>
-            ))}
+            <TouchableOpacity
+              onPress={publish}
+              disabled={publishing || !targetClass}
+              style={{
+                marginTop: 8,
+                padding: 16,
+                borderRadius: 12,
+                alignItems: 'center',
+                backgroundColor: targetClass ? colors.accent : colors.bgCardElevated,
+                opacity: publishing ? 0.7 : 1,
+              }}
+            >
+              {publishing ? (
+                <ActivityIndicator color="#000" size="small" />
+              ) : (
+                <Text style={{ color: '#000', fontWeight: '800', fontSize: 15 }}>
+                  Publicar para alumnos
+                </Text>
+              )}
+            </TouchableOpacity>
 
             <TouchableOpacity
               onPress={reset}
               style={{
-                marginTop: 8,
+                marginTop: 10,
                 padding: 16,
                 borderRadius: 12,
                 alignItems: 'center',
@@ -424,19 +473,14 @@ export default function QuizGenerator() {
                 borderColor: colors.border,
               }}
             >
-              <Text
-                style={{
-                  color: colors.textPrimary,
-                  fontWeight: '700',
-                  fontSize: 15,
-                }}
-              >
+              <Text style={{ color: colors.textPrimary, fontWeight: '700', fontSize: 15 }}>
                 Crear otro quiz
               </Text>
             </TouchableOpacity>
           </>
         )}
       </ScrollView>
+      )}
     </SafeAreaView>
   );
 }

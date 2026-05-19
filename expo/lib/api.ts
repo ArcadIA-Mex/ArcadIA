@@ -82,6 +82,18 @@ export const student = {
   history: () => get<PromptLog[]>('/api/student/history'),
   toc: (subject: string) =>
     get<TocItem[]>(`/api/student/toc/${encodeURIComponent(subject)}`),
+  work: () => get<StudentWork>('/api/student/work'),
+  quizHistory: (subject?: string) =>
+    get<StudentQuizHistoryItem[]>(
+      `/api/student/quiz-history${subject ? `?subject=${encodeURIComponent(subject)}` : ''}`,
+    ),
+  schedule: () => get<ScheduleClassRow[]>('/api/student/schedule'),
+  quiz: (id: string) => get<StudentQuizDetail>(`/api/student/quizzes/${id}`),
+  submitQuiz: (id: string, answers: string[]) =>
+    post<QuizSubmitResult>(`/api/student/quizzes/${id}/submit`, { answers }),
+  assignment: (id: string) => get<StudentAssignmentDetail>(`/api/student/assignments/${id}`),
+  submitAssignment: (id: string, data: { content?: string; answers?: string[] }) =>
+    post<{ id: string; status: string }>(`/api/student/assignments/${id}/submit`, data),
 };
 
 // Teacher endpoints
@@ -104,8 +116,40 @@ export const teacher = {
   setLimits: (data: SetLimitsData) => put('/api/teacher/limits', data),
   concepts: () => get<KeyConcept[]>('/api/teacher/concepts'),
   setConcepts: (data: SetConceptsData) => put('/api/teacher/concepts', data),
-  quiz: (topic: string, grade: number, questions?: number) =>
-    post<QuizResponse>('/api/teacher/quiz', { topic, grade, questions }),
+  bookContext: (grade: number, subject: string) =>
+    get<BookContextResponse>(
+      `/api/teacher/book-context?grade=${grade}&subject=${encodeURIComponent(subject)}`,
+    ),
+  quiz: (
+    topic: string,
+    grade: number,
+    subject: string,
+    questions?: number,
+    language?: 'en' | 'es',
+  ) =>
+    post<QuizResponse>('/api/teacher/quiz', { topic, grade, subject, questions, language }),
+  publishQuiz: (data: PublishQuizData) =>
+    post<PublishedQuizMeta>('/api/teacher/quizzes/publish', data),
+  publishedQuizzes: () => get<PublishedQuizListItem[]>('/api/teacher/quizzes'),
+  quizHistory: (params?: TeacherQuizHistoryParams) =>
+    get<TeacherQuizHistoryResponse>(`/api/teacher/quiz-history${toQuery(params as Record<string, unknown>)}`),
+  deletePublishedQuiz: (id: string) => del(`/api/teacher/quizzes/${id}`),
+  deleteQuizAttempt: (attemptId: string) => del(`/api/teacher/quiz-attempts/${attemptId}`),
+  createAssignment: (data: CreateAssignmentData) =>
+    post<PublishedAssignmentMeta>('/api/teacher/assignments', data),
+  assignments: () => get<TeacherAssignmentListItem[]>('/api/teacher/assignments'),
+  assignmentSubmissions: (id: string) =>
+    get<AssignmentSubmissionsResponse>(`/api/teacher/assignments/${id}/submissions`),
+  aiGradeAssignment: (assignmentId: string, rubric: string, maxScore?: number) =>
+    post<AIGradeAssignmentResult>(`/api/teacher/assignments/${assignmentId}/ai-grade`, { rubric, maxScore }),
+  confirmSubmissionGrade: (submissionId: string, score?: number, feedback?: string) =>
+    post<{ ok: boolean; score: number; feedback: string | null; released: boolean }>(
+      `/api/teacher/assignments/submissions/${submissionId}/confirm`,
+      { score, feedback },
+    ),
+  gradeSubmission: (submissionId: string, score: number, feedback?: string, release = true) =>
+    patch(`/api/teacher/assignments/submissions/${submissionId}`, { score, feedback, release }),
+  deletePublishedAssignment: (id: string) => del(`/api/teacher/assignments/${id}`),
   students: (grade: number, group: string) =>
     get<StudentStat[]>(`/api/teacher/students/${grade}/${group}`),
   classStats: (grade: number, group: string) =>
@@ -323,15 +367,279 @@ export interface SetConceptsData {
   concepts: string[];
 }
 
+export interface QuizQuestion {
+  pregunta: string;
+  opciones: string[];
+  respuesta: string;
+  explicacion: string;
+}
+
+export interface BookTocItem {
+  unit_name: string;
+  page_number: number | null;
+  book_title: string;
+  item_order: number;
+}
+
+export interface BookContextResponse {
+  chunkCount: number;
+  books: string[];
+  toc: BookTocItem[];
+}
+
+export type QuizLanguage = 'en' | 'es';
+
 export interface QuizResponse {
+  questions: QuizQuestion[];
+  topic: string;
+  grade: number;
+  subject?: string;
+  books?: string[];
+  chunkCount?: number;
+  language?: QuizLanguage;
+}
+
+export interface PublishQuizData {
+  classId: string;
+  questions: QuizQuestion[];
+  /** Optional topic label for teacher preview only; stored title is always Quiz N. */
+  topic?: string;
+}
+
+export interface PublishedQuizMeta {
+  id: string;
+  quiz_number: number;
+  grade: number;
+  group_name: string;
+  subject: string;
+}
+
+export interface PublishedQuizListItem {
+  id: string;
+  grade: number;
+  group_name: string;
+  subject: string;
+  title: string;
+  quiz_number: number;
+  created_at: number;
+  attempt_count: number;
+}
+
+export interface TeacherQuizHistoryParams {
+  grade?: number;
+  group?: string;
+  subject?: string;
+  studentId?: string;
+  quizId?: string;
+}
+
+export interface TeacherQuizHistoryQuiz {
+  id: string;
+  title: string;
+  grade: number;
+  group_name: string;
+  subject: string;
+  quiz_number: number;
+  created_at: number;
+  attempt_count: number;
+}
+
+export interface TeacherQuizHistoryAttempt {
+  id: string;
+  quiz_id: string;
+  student_id: string;
+  score: number;
+  total: number;
+  submitted_at: number;
+  student_nombre: string;
+  student_apellido: string;
+  quiz_title: string;
+  subject: string;
+  grade: number;
+  group_name: string;
+  quiz_number: number;
+}
+
+export interface TeacherQuizHistoryResponse {
+  quizzes: TeacherQuizHistoryQuiz[];
+  attempts: TeacherQuizHistoryAttempt[];
+}
+
+export interface StudentQuizHistoryItem {
+  id: string;
+  title: string;
+  grade: number;
+  subject: string;
+  quiz_number: number;
+  score: number;
+  total: number;
+  submitted_at: number;
+  teacher_nombre: string;
+  teacher_apellido: string;
+}
+
+export type AssignmentType = 'comprehension' | 'qa';
+
+export interface AssignmentQuestion {
+  text: string;
+}
+
+export interface CreateAssignmentData {
+  classId: string;
+  title?: string;
+  instructions: string;
+  dueAt?: number;
+  assignmentType?: AssignmentType;
+  questions?: AssignmentQuestion[];
+  maxScore?: number;
+}
+
+export interface PublishedAssignmentMeta {
+  id: string;
+  grade: number;
+  group_name: string;
+  subject: string;
+  assignment_number?: number;
+}
+
+export interface TeacherAssignmentListItem {
+  id: string;
+  grade: number;
+  group_name: string;
+  subject: string;
+  title: string;
+  instructions: string;
+  due_at: number | null;
+  created_at: number;
+  assignment_type?: AssignmentType;
+  max_score?: number;
+  assignment_number?: number;
+  submission_count: number;
+  pending_count: number;
+}
+
+export interface AIGradeAssignmentResult {
+  graded: number;
+  results: Array<{ submissionId: string; ai_score: number; ai_feedback: string }>;
+}
+
+export interface AssignmentSubmissionsResponse {
+  assignment: {
+    id: string;
+    title: string;
+    subject: string;
+    grade: number;
+    group_name: string;
+    instructions: string;
+    assignment_type: AssignmentType;
+    assignment_number?: number;
+    questions: AssignmentQuestion[];
+    max_score: number;
+    rubric: string | null;
+  };
+  submissions: Array<{
+    id: string;
+    content: string;
+    score: number | null;
+    feedback: string | null;
+    status: 'pending' | 'graded';
+    submitted_at: number;
+    graded_at: number | null;
+    ai_score: number | null;
+    ai_feedback: string | null;
+    grading_method: 'manual' | 'ai' | null;
+    released: number;
+    nombre: string;
+    apellido: string;
+    student_id: string;
+  }>;
+}
+
+export interface StudentWorkQuiz {
+  id: string;
+  title: string;
+  grade: number;
+  subject: string;
+  quiz_number: number;
+  created_at: number;
+  teacher_nombre: string;
+  teacher_apellido: string;
+  score: number | null;
+  total: number | null;
+  submitted_at: number | null;
+}
+
+export interface StudentWorkAssignment {
+  id: string;
+  title: string;
+  subject: string;
+  grade: number;
+  instructions: string;
+  due_at: number | null;
+  created_at: number;
+  assignment_type?: AssignmentType;
+  max_score?: number;
+  assignment_number?: number;
+  teacher_nombre: string;
+  teacher_apellido: string;
+  submission_id: string | null;
+  status: string | null;
+  score: number | null;
+  submitted_at: number | null;
+}
+
+export interface ScheduleClassRow extends ClassRow {
+  teacher_nombre?: string;
+  teacher_apellido?: string;
+}
+
+export interface StudentWork {
+  quizzes: StudentWorkQuiz[];
+  assignments: StudentWorkAssignment[];
+}
+
+export interface StudentQuizDetail {
+  id: string;
+  title: string;
+  grade: number;
+  subject: string;
+  quiz_number: number;
   questions: Array<{
     pregunta: string;
     opciones: string[];
-    respuesta: string;
-    explicacion: string;
+    respuesta?: string;
+    explicacion?: string;
+    student_answer?: string;
   }>;
-  topic: string;
+  attempt: { score: number; total: number; submitted_at: number; answers?: string[] } | null;
+}
+
+export interface QuizSubmitResult {
+  score: number;
+  total: number;
+  percent: number;
+}
+
+export interface StudentAssignmentDetail {
+  id: string;
+  title: string;
+  subject: string;
   grade: number;
+  instructions: string;
+  due_at: number | null;
+  created_at: number;
+  assignment_type: AssignmentType;
+  questions: AssignmentQuestion[];
+  max_score: number;
+  teacher_nombre: string;
+  teacher_apellido: string;
+  submission_id: string | null;
+  content: string | null;
+  status: string | null;
+  score: number | null;
+  feedback: string | null;
+  submitted_at: number | null;
+  grade_pending?: boolean;
 }
 
 export interface StudentStat {

@@ -7,7 +7,7 @@ import { AgentBadge } from '@/components/AgentBadge';
 import { User, Settings } from 'lucide-react-native';
 import { colors, typography } from '@/constants/theme';
 import { AGENTS, SEP_CURRICULUM, getSubjectImage, localizeCatalogText, type AgentKey } from '@/constants/catalog';
-import { studentPersonaGradeLine } from '@/constants/spanishText';
+import { studentPersonaGradeAndSectionLine } from '@/constants/spanishText';
 import { student } from '@/lib/api';
 import { useAuth } from '@/providers/AuthProvider';
 import { useLevelTheme } from '@/providers/LevelThemeProvider';
@@ -45,9 +45,11 @@ export default function StudentHome() {
     router.push(`/(student)/agentes/${key}` as never);
   };
 
-  if (isGrade6) return <Grade1Home name={name} greeting={greetings[new Date().getDate() % greetings.length]} promptsLeft={promptsLeft} streak={streak} sessions={sessions} grado={grado} accent={accent} personaGrade={grade ?? 6} openAgent={openAgent} router={router} t={t} lang={lang} />;
-  if (isGrade8) return <Grade3Home name={name} user={user} promptsLeft={promptsLeft} streak={streak} sessions={sessions} grado={grado} accent={accent} personaGrade={grade ?? 8} openAgent={openAgent} router={router} t={t} lang={lang} />;
-  return <Grade2Home name={name} streak={streak} sessions={sessions} promptsLeft={promptsLeft} grado={grado} accent={accent} personaGrade={grade ?? 7} openAgent={openAgent} router={router} t={t} lang={lang} />;
+  const groupName = user?.groupName;
+  const schoolName = user?.schoolName;
+  if (isGrade6) return <Grade1Home name={name} greeting={greetings[new Date().getDate() % greetings.length]} promptsLeft={promptsLeft} streak={streak} sessions={sessions} grado={grado} accent={accent} personaGrade={grade ?? 6} groupName={groupName} openAgent={openAgent} router={router} t={t} lang={lang} />;
+  if (isGrade8) return <Grade3Home name={name} groupName={groupName} schoolName={schoolName} promptsLeft={promptsLeft} streak={streak} sessions={sessions} grado={grado} accent={accent} personaGrade={grade ?? 8} openAgent={openAgent} router={router} t={t} lang={lang} />;
+  return <Grade2Home name={name} streak={streak} sessions={sessions} promptsLeft={promptsLeft} grado={grado} accent={accent} personaGrade={grade ?? 7} groupName={groupName} openAgent={openAgent} router={router} t={t} lang={lang} />;
 }
 
 type TFn = (key: string) => string
@@ -58,7 +60,7 @@ const SUBJECT_COLORS = [
   '#EC4899', '#F97316', '#7C3AED', '#059669',
 ];
 
-function Grade1Home({ name, greeting, promptsLeft, streak, sessions, grado, accent, personaGrade, openAgent, router, t, lang }: { name: string; greeting: string; promptsLeft: number; streak: number; sessions: number; grado: typeof SEP_CURRICULUM.grados[0]; accent: string; personaGrade: number; openAgent: (k: AgentKey) => void; router: ReturnType<typeof useRouter>; t: TFn; lang: 'es' | 'en' }) {
+function Grade1Home({ name, greeting, promptsLeft, streak, sessions, grado, accent, personaGrade, groupName, openAgent, router, t, lang }: { name: string; greeting: string; promptsLeft: number; streak: number; sessions: number; grado: typeof SEP_CURRICULUM.grados[0]; accent: string; personaGrade: number; groupName?: string; openAgent: (k: AgentKey) => void; router: ReturnType<typeof useRouter>; t: TFn; lang: 'es' | 'en' }) {
   const primariaAgentTile = (a: (typeof AGENTS)[number]) => (
     <View key={a.key} style={{ flex: 1, minWidth: 0 }}>
       <TouchableOpacity onPress={() => openAgent(a.key as AgentKey)} activeOpacity={0.85}
@@ -100,7 +102,7 @@ function Grade1Home({ name, greeting, promptsLeft, streak, sessions, grado, acce
             </View>
             <View>
               <Text style={{ fontSize: 14, fontWeight: '700', color: colors.textPrimary }}>{name}</Text>
-              <Text style={{ fontSize: 11, color: colors.textMuted }}>{studentPersonaGradeLine(personaGrade, t)}</Text>
+              <Text style={{ fontSize: 11, color: colors.textMuted }}>{studentPersonaGradeAndSectionLine(personaGrade, groupName, t)}</Text>
             </View>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -191,7 +193,7 @@ function Grade1Home({ name, greeting, promptsLeft, streak, sessions, grado, acce
   );
 }
 
-function Grade2Home({ name, streak, sessions, promptsLeft, grado, accent, personaGrade, openAgent, router, t, lang }: { name: string; streak: number; sessions: number; promptsLeft: number; grado: typeof SEP_CURRICULUM.grados[0]; accent: string; personaGrade: number; openAgent: (k: AgentKey) => void; router: ReturnType<typeof useRouter>; t: TFn; lang: 'es' | 'en' }) {
+function Grade2Home({ name, streak, sessions, promptsLeft, grado, accent, personaGrade, groupName, openAgent, router, t, lang }: { name: string; streak: number; sessions: number; promptsLeft: number; grado: typeof SEP_CURRICULUM.grados[0]; accent: string; personaGrade: number; groupName?: string; openAgent: (k: AgentKey) => void; router: ReturnType<typeof useRouter>; t: TFn; lang: 'es' | 'en' }) {
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
@@ -203,7 +205,7 @@ function Grade2Home({ name, streak, sessions, promptsLeft, grado, accent, person
             </View>
             <View>
               <Text style={{ fontSize: 13, fontWeight: '700', color: colors.textPrimary }}>{name}</Text>
-              <Text style={{ fontSize: 10, color: colors.textMuted }}>{studentPersonaGradeLine(personaGrade, t)}</Text>
+              <Text style={{ fontSize: 10, color: colors.textMuted }}>{studentPersonaGradeAndSectionLine(personaGrade, groupName, t)}</Text>
             </View>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
@@ -311,7 +313,7 @@ function Grade2Home({ name, streak, sessions, promptsLeft, grado, accent, person
   );
 }
 
-function Grade3Home({ name, user, promptsLeft, streak, sessions, grado, accent, personaGrade, openAgent, router, t, lang }: { name: string; user: ReturnType<typeof useAuth>['user']; promptsLeft: number; streak: number; sessions: number; grado: typeof SEP_CURRICULUM.grados[0]; accent: string; personaGrade: number; openAgent: (k: AgentKey) => void; router: ReturnType<typeof useRouter>; t: TFn; lang: 'es' | 'en' }) {
+function Grade3Home({ name, groupName, schoolName, promptsLeft, streak, sessions, grado, accent, personaGrade, openAgent, router, t, lang }: { name: string; groupName?: string; schoolName?: string; promptsLeft: number; streak: number; sessions: number; grado: typeof SEP_CURRICULUM.grados[0]; accent: string; personaGrade: number; openAgent: (k: AgentKey) => void; router: ReturnType<typeof useRouter>; t: TFn; lang: 'es' | 'en' }) {
   const firstMateria = grado.materias[2];
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -321,7 +323,7 @@ function Grade3Home({ name, user, promptsLeft, streak, sessions, grado, accent, 
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 14, fontWeight: '700', color: colors.textPrimary }}>{name}</Text>
             <Text style={{ fontSize: 10, color: colors.textMuted }}>
-              {[studentPersonaGradeLine(personaGrade, t), user?.schoolName].filter(Boolean).join(' · ')}
+              {[studentPersonaGradeAndSectionLine(personaGrade, groupName, t), schoolName].filter(Boolean).join(' · ')}
             </Text>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>

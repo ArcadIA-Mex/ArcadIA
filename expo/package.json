@@ -5,6 +5,7 @@
   "scripts": {
     "start": "bunx rork start -p i8j4tt76ahp95xeev2dr3 --tunnel",
     "start-web": "bunx rork start -p i8j4tt76ahp95xeev2dr3 --web --tunnel",
+    "start-web-local": "bunx rork start -p i8j4tt76ahp95xeev2dr3 --web",
     "start-web-dev": "DEBUG=expo* bunx rork start -p i8j4tt76ahp95xeev2dr3 --web --tunnel",
     "lint": "expo lint"
   },

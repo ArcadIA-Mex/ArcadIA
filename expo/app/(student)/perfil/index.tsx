@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LogOut } from 'lucide-react-native';
 import { TopBar } from '@/components/TopBar';
 import { ProgressBar } from '@/components/ui';
 import { localizeCatalogText } from '@/constants/catalog';
-import { studentPersonaGradeLine } from '@/constants/spanishText';
+import { studentPersonaGradeAndSectionLine } from '@/constants/spanishText';
 import { colors, typography } from '@/constants/theme';
 import { student, type StudentStats } from '@/lib/api';
+import { WeeklyScheduleCalendar } from '@/components/WeeklyScheduleCalendar';
+import type { ScheduleClassRow } from '@/lib/api';
 import { useAuth } from '@/providers/AuthProvider';
 import { useLang } from '@/providers/LanguageProvider';
 
@@ -19,9 +21,15 @@ export default function Perfil() {
   const { user, logout } = useAuth();
   const { lang, t } = useLang();
   const [stats, setStats] = useState<StudentStats | null>(null);
+  const [schedule, setSchedule] = useState<ScheduleClassRow[]>([]);
+  const [loadingSchedule, setLoadingSchedule] = useState(true);
 
   useEffect(() => {
     student.stats().then(setStats).catch(() => {});
+    student.schedule()
+      .then(setSchedule)
+      .catch(() => setSchedule([]))
+      .finally(() => setLoadingSchedule(false));
   }, []);
 
   const streak = stats?.streak ?? 0;
@@ -89,7 +97,7 @@ export default function Perfil() {
           </View>
           <Text style={[typography.agentName, { marginTop: 14, fontSize: 22 }]}>{fullName}</Text>
           <Text style={[typography.caption, { marginTop: 6, fontSize: 13 }]}>
-            {studentPersonaGradeLine(user?.grade, t)} · {user?.schoolName ?? 'Colegio'}
+            {studentPersonaGradeAndSectionLine(user?.grade, user?.groupName, t)} · {user?.schoolName ?? 'Colegio'}
           </Text>
         </View>
 
@@ -136,6 +144,21 @@ export default function Perfil() {
             </View>
           </View>
         )}
+
+        {/* Weekly schedule — subjects for this student's grade + section */}
+        <View style={{ paddingHorizontal: 16, marginBottom: 8 }}>
+          <Text style={[typography.sectionHead, { marginBottom: 10 }]}>Horario semanal</Text>
+          {loadingSchedule ? (
+            <ActivityIndicator color={colors.accent} />
+          ) : (
+            <WeeklyScheduleCalendar
+              classes={schedule}
+              lt={t}
+              forStudent
+              emptyHint="Tu horario aparecerá cuando el administrador asigne días y horas a las clases de tu sección."
+            />
+          )}
+        </View>
 
         {/* Logros / Achievements */}
         <View style={{ paddingHorizontal: 16, marginBottom: 8 }}>
