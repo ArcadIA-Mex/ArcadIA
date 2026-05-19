@@ -53,6 +53,7 @@ export const spanishTranslations = {
     home: 'Inicio',
     agents: 'Agentes',
     explore: 'Explorar',
+    work: 'Trabajo',
     progress: 'Mi progreso',
     profile: 'Perfil',
     dashboard: 'Panel',
@@ -306,6 +307,36 @@ export function studentPersonaGradeLine(grade: number | undefined, t: (key: stri
   if (g === 7) return t('student.gradePersonaLine7');
   if (g === 8) return t('student.gradePersonaLine8');
   return t('student.gradeInfo').replace('{grade}', String(g));
+}
+
+/** Grade + section line for student profile and headers. */
+export function studentPersonaGradeAndSectionLine(
+  grade: number | undefined,
+  groupName: string | undefined,
+  t: (key: string) => string,
+): string {
+  const gradeLine = studentPersonaGradeLine(grade, t);
+  const section = groupName?.trim();
+  if (section) return `${gradeLine} · Sección ${section}`;
+  return gradeLine;
+}
+
+/** Published quiz label (number only, not topic). */
+export function quizNumberLabel(quizNumber: number): string {
+  return `Quiz ${quizNumber}`;
+}
+
+/** Prefix for numbered assignments by type. */
+export function assignmentTypePrefix(type: 'comprehension' | 'qa' | undefined): string {
+  return type === 'qa' ? 'Preguntas y respuestas' : 'Text Analysis';
+}
+
+/** Published assignment sequence label (e.g. Text Analysis 1, Text Analysis 2). */
+export function assignmentNumberLabel(
+  assignmentNumber: number,
+  type?: 'comprehension' | 'qa',
+): string {
+  return `${assignmentTypePrefix(type)} ${assignmentNumber}`;
 }
 
 /** Full grade label for admin/teacher (6–8 secundaria). */

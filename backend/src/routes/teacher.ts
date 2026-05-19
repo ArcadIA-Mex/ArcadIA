@@ -3,6 +3,15 @@ import { db } from '../db/client'
 import { authMiddleware, requireRole, type AppEnv } from '../middleware/auth'
 import { newId } from '../utils/id'
 import { callAI } from '../services/openai'
+import { normalizeText } from '../services/queryExpander'
+import { renumberPublishedQuizzes } from '../services/publishedQuizzes'
+import { renumberPublishedAssignments } from '../services/publishedAssignments'
+import {
+  defaultAssignmentType,
+  gradeSubmissionWithAI,
+  parseQuestions,
+  type AssignmentType,
+} from '../services/assignmentGrading'
 
 export const teacherRoutes = new Hono<AppEnv>()
 teacherRoutes.use('*', authMiddleware)
@@ -692,35 +701,636 @@ teacherRoutes.put('/concepts', async (c) => {
   return c.json({ ok: true })
 })
 
-// Quiz generation
+/** Parse pipe-delimited MCQ lines from AI; fixes "PREGUNTA 1" shifted into opciones. */
+function parseQuizLines(raw: string) {
+  const results: Array<{
+    pregunta: string
+    opciones: string[]
+    respuesta: string
+    explicacion: string
+  }> = []
+
+  for (const line of raw.split('\n')) {
+    if (!line.includes('|')) continue
+    const parts = line.split('|').map((p) => p.trim()).filter((p) => p.length > 0)
+    if (parts.length < 6) continue
+
+    const first = parts[0]
+    const labelOnly = /^(pregunta|question)\s*\d*[.:)]*$/i.test(first) || /^\d+[.:)]?$/.test(first)
+
+    let pregunta: string
+    let opciones: string[]
+    let respuesta: string
+    let explicacion: string
+
+    if (labelOnly && parts.length >= 7) {
+      pregunta = parts[1]
+      opciones = parts.slice(2, 6)
+      respuesta = parts[6] ?? ''
+      explicacion = parts.slice(7).join(' | ') || ''
+    } else {
+      pregunta = first.replace(/^(?:pregunta|question)\s*\d+[.:)\s]*/i, '').trim() || first
+      opciones = parts.slice(1, 5)
+      respuesta = parts[5] ?? ''
+      explicacion = parts.slice(6).join(' | ') || ''
+    }
+
+    opciones = opciones
+      .map((o) => o.replace(/^[A-Da-d][.)]\s*/, '').trim())
+      .filter((o) => o.length > 0)
+
+    // Drop options that repeat the question text
+    const qNorm = pregunta.toLowerCase()
+    opciones = opciones.filter((o) => {
+      const oNorm = o.toLowerCase()
+      if (oNorm === qNorm) return false
+      if (oNorm.length > 10 && (qNorm.includes(oNorm) || oNorm.includes(qNorm))) return false
+      return true
+    })
+
+    const letter = respuesta.replace(/^[A-Da-d][.)]\s*/, '').trim()
+    if (/^[A-D]$/i.test(letter)) {
+      const idx = letter.toUpperCase().charCodeAt(0) - 65
+      if (opciones[idx]) respuesta = opciones[idx]
+    } else if (/^[A-D]$/i.test(respuesta.trim())) {
+      const idx = respuesta.trim().toUpperCase().charCodeAt(0) - 65
+      if (opciones[idx]) respuesta = opciones[idx]
+    }
+
+    while (opciones.length < 4) opciones.push('Opción ' + String.fromCharCode(65 + opciones.length))
+    opciones = opciones.slice(0, 4)
+
+    if (!respuesta && opciones[0]) respuesta = opciones[0]
+    if (pregunta.length > 5 && opciones.every((o) => o.length > 0)) {
+      results.push({ pregunta, opciones, respuesta, explicacion })
+    }
+  }
+  return results
+}
+
+function isTopicAsQuestion(pregunta: string, topic: string): boolean {
+  const p = normalizeText(pregunta)
+  const t = normalizeText(topic)
+  if (!p || !t) return false
+  if (p === t) return true
+  if (p.length <= t.length + 3 && (p.includes(t) || t.includes(p))) return true
+  const topicWords = t.split(' ').filter((w) => w.length > 3)
+  if (topicWords.length > 0 && topicWords.every((w) => p.includes(w)) && !/[?]/.test(pregunta) && p.split(' ').length <= topicWords.length + 1) {
+    return true
+  }
+  return false
+}
+
+type QuizLang = 'es' | 'en'
+
+function looksLikeRealQuestion(pregunta: string, lang: QuizLang): boolean {
+  const t = pregunta.trim()
+  if (t.length < 12) return false
+  if (/^(pregunta|question)\s*\d/i.test(t)) return false
+  if (/[¿?]/.test(t)) return true
+  if (lang === 'en') {
+    if (/^(what|which|who|whom|whose|how|why|when|where|according|does|do|did|is|are|was|were|can|could|should|would|true or false|in the textbook)/i.test(t)) {
+      return true
+    }
+    return t.split(/\s+/).length >= 5
+  }
+  if (/^(qué|que|cuál|cual|cómo|como|por qué|por que|quién|quien|en qué|para qué|cuánto|cuanto|dónde|donde|cuándo|cuando|verdadero|falso|según|de acuerdo)/i.test(t)) {
+    return true
+  }
+  return t.split(/\s+/).length >= 6
+}
+
+function buildQuizSystemPrompt(
+  numQ: number,
+  topic: string,
+  subject: string,
+  grade: number,
+  context: string,
+  lang: QuizLang,
+): string {
+  if (lang === 'en') {
+    return `You create multiple-choice quizzes for Mexican secondary school (grades 6-8).
+The SOURCE below is in Spanish from the official textbook. Generate exactly ${numQ} questions in ENGLISH only.
+
+RULES:
+- Use ONLY facts from the Spanish SOURCE (translate faithfully; do not invent).
+- The topic "${topic}" is a hint only — NEVER use the topic alone as the question text.
+- Each question must be a complete English interrogative sentence ending with ?
+- One line per question, fields separated by |
+- Column 1: question text in English
+- Columns 2-5: four distinct English options
+- Column 6: exact text of the correct option (copied from columns 2-5)
+- Column 7: brief English explanation citing the book
+
+Valid example line:
+What is reading comprehension according to the textbook?|Only reading aloud|Memorizing without understanding|Interpreting ideas using prior knowledge|Ignoring context|Interpreting ideas using prior knowledge|The textbook defines it as interpreting the text using ideas from the text and the reader.
+
+Format: question|optionA|optionB|optionC|optionD|correct_answer|explanation
+
+SPANISH TEXTBOOK SOURCE (${subject}, grade ${grade}):
+${context}`
+  }
+
+  return `Eres un generador de exámenes para secundaria en México.
+Genera exactamente ${numQ} preguntas de opción múltiple en español.
+
+REGLAS OBLIGATORIAS:
+- Usa ÚNICAMENTE información del CONTEXTO del libro (no inventes datos ajenos al texto).
+- El tema "${topic}" es solo referencia: NUNCA lo pongas como pregunta. Cada pregunta debe ser una oración interrogativa completa en español (ej. ¿Qué es la comprensión lectora según el texto?).
+- Una línea por pregunta, campos separados por |
+- Columna 1: enunciado de la pregunta (con signos ¿? o forma interrogativa clara)
+- Columnas 2-5: cuatro opciones DISTINTAS y plausibles
+- Columna 6: texto EXACTO de la opción correcta (copiado de columnas 2-5)
+- Columna 7: explicación breve en español según el libro
+
+Formato: pregunta|opciónA|opciónB|opciónC|opciónD|respuesta_correcta|explicación
+
+CONTEXTO DEL LIBRO (${subject}, grado ${grade}):
+${context}`
+}
+
+function fixCorrectAnswer(q: {
+  pregunta: string
+  opciones: string[]
+  respuesta: string
+  explicacion: string
+}) {
+  const respNorm = q.respuesta.trim().toLowerCase()
+  const idx = q.opciones.findIndex((o) => o.trim().toLowerCase() === respNorm)
+  if (idx >= 0) return q
+
+  const expl = q.explicacion.toLowerCase()
+  let best = -1
+  let bestLen = 0
+  for (let i = 0; i < q.opciones.length; i++) {
+    const opt = q.opciones[i].trim().toLowerCase()
+    if (opt.length < 8) continue
+    if (expl.includes(opt) && opt.length > bestLen) {
+      best = i
+      bestLen = opt.length
+    }
+  }
+  if (best >= 0) return { ...q, respuesta: q.opciones[best] }
+  return q
+}
+
+function sanitizeQuizQuestions(
+  questions: Array<{ pregunta: string; opciones: string[]; respuesta: string; explicacion: string }>,
+  topic: string,
+  lang: QuizLang,
+) {
+  return questions
+    .filter((q) => !isTopicAsQuestion(q.pregunta, topic))
+    .filter((q) => looksLikeRealQuestion(q.pregunta, lang))
+    .map(fixCorrectAnswer)
+    .filter((q) => q.opciones.some((o) => o.trim().toLowerCase() === q.respuesta.trim().toLowerCase()))
+}
+
+teacherRoutes.get('/book-context', async (c) => {
+  const grade = Number(c.req.query('grade'))
+  const subject = c.req.query('subject')
+  if (!grade || !subject) {
+    return c.json({ error: 'Grado y materia requeridos' }, 400)
+  }
+  const { getSubjectChunkCount, getSubjectBooks } = await import('../services/rag')
+  const chunkCount = getSubjectChunkCount(grade, subject)
+  const books = getSubjectBooks(grade, subject)
+  const toc = db.query(`
+    SELECT unit_name, page_number, book_title, item_order
+    FROM toc_items
+    WHERE grade = ? AND subject = ?
+    ORDER BY item_order ASC
+  `).all(grade, subject) as Array<{ unit_name: string; page_number: number | null; book_title: string; item_order: number }>
+
+  return c.json({ chunkCount, books, toc })
+})
+
+// Quiz generation — grounded in ingested textbook for grade + subject
 teacherRoutes.post('/quiz', async (c) => {
   const body = await c.req.json().catch(() => null)
-  if (!body?.topic || !body?.grade) {
-    return c.json({ error: 'Tema y grado requeridos' }, 400)
+  if (!body?.topic || !body?.grade || !body?.subject) {
+    return c.json({ error: 'Tema, grado y materia son requeridos' }, 400)
   }
-  const { searchChunks, buildContext } = await import('../services/rag')
-  const chunks = searchChunks(String(body.topic), Number(body.grade), 5)
+  const topic = String(body.topic).trim()
+  const grade = Number(body.grade)
+  const subject = String(body.subject).trim()
+  const { searchChunksForSubjectQuiz, buildContext, getSubjectChunkCount } = await import('../services/rag')
+
+  const chunkCount = getSubjectChunkCount(grade, subject)
+  if (chunkCount === 0) {
+    return c.json({
+      error: `No hay contenido del libro para ${subject} en este grado. Pide al administrador que ingrese los PDF de la materia.`,
+    }, 400)
+  }
+
+  const chunks = await searchChunksForSubjectQuiz(topic, grade, subject, 10)
+  if (chunks.length === 0) {
+    return c.json({
+      error: 'No se encontró contenido del libro para ese tema. Prueba en español (ej. «comprensión lectora») o palabras del libro.',
+    }, 400)
+  }
+
   const context = buildContext(chunks)
+  const books = [...new Set(chunks.map((ch) => ch.bookTitle))]
   const numQ = Math.min(Math.max(Number(body.questions ?? 5), 3), 10)
+  const lang: QuizLang = body.language === 'en' ? 'en' : 'es'
 
   const result = await callAI({
-    systemPrompt: `Eres un generador de exámenes para secundaria en México. Genera exactamente ${numQ} preguntas de opción múltiple (4 opciones: A, B, C, D) sobre el tema solicitado, basándote en el contexto del libro. SIEMPRE en español. Formato: PREGUNTA|OPCIÓN A|OPCIÓN B|OPCIÓN C|OPCIÓN D|RESPUESTA_CORRECTA|EXPLICACIÓN — una por línea.${context ? `\n\nCONTEXTO:\n${context}` : ''}`,
-    userMessage: `Tema: ${String(body.topic).trim()}, Grado: ${body.grade}°`,
-    maxTokens: 1000,
-    temperature: 0.5,
+    systemPrompt: buildQuizSystemPrompt(numQ, topic, subject, grade, context, lang),
+    userMessage: lang === 'en'
+      ? `Book topic / unit: ${topic}`
+      : `Tema o unidad del libro: ${topic}`,
+    maxTokens: 1600,
+    temperature: 0.35,
   })
 
-  const questions = result.text.split('\n').filter(l => l.includes('|')).map(line => {
-    const parts = line.split('|')
-    return {
-      pregunta: parts[0]?.trim(),
-      opciones: [parts[1]?.trim(), parts[2]?.trim(), parts[3]?.trim(), parts[4]?.trim()],
-      respuesta: parts[5]?.trim(),
-      explicacion: parts[6]?.trim(),
+  let questions = sanitizeQuizQuestions(parseQuizLines(result.text), topic, lang)
+
+  if (questions.length < numQ) {
+    const retryLang = lang === 'en' ? 'English' : 'español'
+    const retry = await callAI({
+      systemPrompt: `${buildQuizSystemPrompt(numQ, topic, subject, grade, context, lang)}
+
+Generate ${numQ} distinct questions. Output language: ${retryLang} only.`,
+      userMessage: lang === 'en'
+        ? `Generate ${numQ} questions about: ${topic}`
+        : `Genera ${numQ} preguntas sobre: ${topic}`,
+      maxTokens: 1600,
+      temperature: 0.3,
+    })
+    questions = sanitizeQuizQuestions(parseQuizLines(retry.text), topic, lang)
+  }
+
+  if (questions.length === 0) {
+    return c.json({
+      error: lang === 'en'
+        ? 'Could not generate valid questions from the book. Try another topic or regenerate.'
+        : 'No se pudieron generar preguntas válidas desde el libro. Prueba otro tema o regenera.',
+    }, 422)
+  }
+
+  return c.json({
+    questions,
+    topic,
+    grade,
+    subject,
+    books,
+    chunkCount: chunks.length,
+    language: lang,
+  })
+})
+
+function getTeacherClass(teacherId: string, classId: string) {
+  return db.query(`
+    SELECT id, grade, group_name, subject, school_id FROM classes
+    WHERE id = ? AND teacher_id = ? AND is_active = 1
+  `).get(classId, teacherId) as { id: string; grade: number; group_name: string; subject: string; school_id: string } | null
+}
+
+// Publish quiz to a class (students in that grade + group see it)
+teacherRoutes.post('/quizzes/publish', async (c) => {
+  const user = c.get('user')
+  const body = await c.req.json().catch(() => null)
+  if (!body?.classId || !Array.isArray(body?.questions) || body.questions.length === 0) {
+    return c.json({ error: 'Clase y preguntas son requeridos' }, 400)
+  }
+  const cls = getTeacherClass(user.sub, String(body.classId))
+  if (!cls) return c.json({ error: 'Clase no encontrada' }, 404)
+
+  renumberPublishedQuizzes(user.sub, cls.grade, cls.group_name, cls.subject)
+
+  const numRow = db.query(`
+    SELECT COALESCE(MAX(quiz_number), 0) as n FROM published_quizzes
+    WHERE teacher_id = ? AND grade = ? AND group_name = ? AND subject = ?
+  `).get(user.sub, cls.grade, cls.group_name, cls.subject) as { n: number }
+  const quizNumber = (numRow?.n ?? 0) + 1
+  const title = `Quiz ${quizNumber}`
+  const id = newId()
+  try {
+    db.run(`
+      INSERT INTO published_quizzes (id, teacher_id, school_id, class_id, grade, group_name, subject, title, questions, quiz_number)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `, [id, user.sub, cls.school_id, cls.id, cls.grade, cls.group_name, cls.subject,
+        title, JSON.stringify(body.questions), quizNumber])
+  } catch (err) {
+    console.error('[quizzes/publish]', err)
+    return c.json({ error: 'No se pudo guardar el quiz. Reinicia el servidor backend para aplicar migraciones.' }, 500)
+  }
+  return c.json({ id, quiz_number: quizNumber, grade: cls.grade, group_name: cls.group_name, subject: cls.subject }, 201)
+})
+
+teacherRoutes.get('/quizzes', async (c) => {
+  const user = c.get('user')
+  const rows = db.query(`
+    SELECT id, grade, group_name, subject, title, quiz_number, created_at,
+           (SELECT COUNT(*) FROM quiz_attempts qa WHERE qa.quiz_id = published_quizzes.id) as attempt_count
+    FROM published_quizzes WHERE teacher_id = ?
+    ORDER BY created_at DESC
+  `).all(user.sub) as any[]
+  return c.json(rows)
+})
+
+teacherRoutes.get('/quiz-history', async (c) => {
+  const user = c.get('user')
+  const grade = c.req.query('grade')
+  const group = c.req.query('group')
+  const subject = c.req.query('subject')
+  const studentId = c.req.query('studentId')
+  const quizId = c.req.query('quizId')
+
+  if (grade && group && subject) {
+    renumberPublishedQuizzes(user.sub, Number(grade), group, subject)
+  }
+
+  const quizConds = ['pq.teacher_id = ?']
+  const quizParams: unknown[] = [user.sub]
+  if (grade) { quizConds.push('pq.grade = ?'); quizParams.push(Number(grade)) }
+  if (group) { quizConds.push('pq.group_name = ?'); quizParams.push(group) }
+  if (subject) { quizConds.push('pq.subject = ?'); quizParams.push(subject) }
+  if (quizId) { quizConds.push('pq.id = ?'); quizParams.push(quizId) }
+
+  const quizzes = db.query(`
+    SELECT pq.id, pq.title, pq.grade, pq.group_name, pq.subject, pq.quiz_number, pq.created_at,
+           COUNT(qa.id) as attempt_count
+    FROM published_quizzes pq
+    LEFT JOIN quiz_attempts qa ON qa.quiz_id = pq.id
+    WHERE ${quizConds.join(' AND ')}
+    GROUP BY pq.id
+    ORDER BY pq.created_at DESC
+  `).all(...quizParams) as any[]
+
+  const attemptConds = ['pq.teacher_id = ?']
+  const attemptParams: unknown[] = [user.sub]
+  if (grade) { attemptConds.push('pq.grade = ?'); attemptParams.push(Number(grade)) }
+  if (group) { attemptConds.push('pq.group_name = ?'); attemptParams.push(group) }
+  if (subject) { attemptConds.push('pq.subject = ?'); attemptParams.push(subject) }
+  if (studentId) { attemptConds.push('qa.student_id = ?'); attemptParams.push(studentId) }
+  if (quizId) { attemptConds.push('pq.id = ?'); attemptParams.push(quizId) }
+
+  const attempts = db.query(`
+    SELECT qa.id, qa.quiz_id, qa.student_id, qa.score, qa.total, qa.submitted_at,
+           u.nombre as student_nombre, u.apellido as student_apellido,
+           pq.title as quiz_title, pq.subject, pq.grade, pq.group_name, pq.quiz_number
+    FROM quiz_attempts qa
+    JOIN published_quizzes pq ON pq.id = qa.quiz_id
+    JOIN users u ON u.id = qa.student_id
+    WHERE ${attemptConds.join(' AND ')}
+    ORDER BY qa.submitted_at DESC
+  `).all(...attemptParams) as any[]
+
+  return c.json({ quizzes, attempts })
+})
+
+teacherRoutes.delete('/quizzes/:id', async (c) => {
+  const user = c.get('user')
+  const quizId = c.req.param('id')
+  const row = db.query(`
+    SELECT id, grade, group_name, subject FROM published_quizzes
+    WHERE id = ? AND teacher_id = ?
+  `).get(quizId, user.sub) as { id: string; grade: number; group_name: string; subject: string } | null
+  if (!row) return c.json({ error: 'Quiz no encontrado' }, 404)
+  db.run('DELETE FROM quiz_attempts WHERE quiz_id = ?', [quizId])
+  db.run('DELETE FROM published_quizzes WHERE id = ?', [quizId])
+  renumberPublishedQuizzes(user.sub, row.grade, row.group_name, row.subject)
+  return c.json({ ok: true })
+})
+
+teacherRoutes.delete('/quiz-attempts/:id', async (c) => {
+  const user = c.get('user')
+  const attemptId = c.req.param('id')
+  const row = db.query(`
+    SELECT qa.id FROM quiz_attempts qa
+    JOIN published_quizzes pq ON pq.id = qa.quiz_id
+    WHERE qa.id = ? AND pq.teacher_id = ?
+  `).get(attemptId, user.sub)
+  if (!row) return c.json({ error: 'Intento no encontrado' }, 404)
+  db.run('DELETE FROM quiz_attempts WHERE id = ?', [attemptId])
+  return c.json({ ok: true })
+})
+
+// Create assignment (comprehension = free text, qa = structured questions)
+teacherRoutes.post('/assignments', async (c) => {
+  const user = c.get('user')
+  const body = await c.req.json().catch(() => null)
+  if (!body?.classId || !body?.instructions) {
+    return c.json({ error: 'Clase e instrucciones son requeridos' }, 400)
+  }
+  const cls = getTeacherClass(user.sub, String(body.classId))
+  if (!cls) return c.json({ error: 'Clase no encontrada' }, 404)
+
+  const assignmentType: AssignmentType =
+    body.assignmentType === 'qa' ? 'qa'
+    : body.assignmentType === 'comprehension' ? 'comprehension'
+    : defaultAssignmentType(cls.subject)
+
+  let questionsJson: string | null = null
+  if (assignmentType === 'qa') {
+    const questions = Array.isArray(body.questions)
+      ? body.questions.map((q: unknown) => ({ text: String((q as any)?.text ?? q ?? '').trim() })).filter((q: { text: string }) => q.text)
+      : []
+    if (questions.length === 0) {
+      return c.json({ error: 'Agrega al menos una pregunta para tareas de preguntas y respuestas' }, 400)
     }
-  })
+    questionsJson = JSON.stringify(questions)
+  }
 
-  return c.json({ questions, topic: body.topic, grade: body.grade })
+  const maxScore = Math.min(100, Math.max(1, Number(body.maxScore) || 100))
+
+  renumberPublishedAssignments(user.sub, cls.grade, cls.group_name, cls.subject)
+  const numRow = db.query(`
+    SELECT COALESCE(MAX(assignment_number), 0) as n FROM published_assignments
+    WHERE teacher_id = ? AND grade = ? AND group_name = ? AND subject = ?
+  `).get(user.sub, cls.grade, cls.group_name, cls.subject) as { n: number }
+  const assignmentNumber = (numRow?.n ?? 0) + 1
+  const numberedTitle = assignmentType === 'qa'
+    ? `Preguntas y respuestas ${assignmentNumber}`
+    : `Text Analysis ${assignmentNumber}`
+  const customTitle = body?.title ? String(body.title).trim() : ''
+  const instructions = String(body.instructions).trim()
+  const finalInstructions = customTitle ? `${customTitle}\n\n${instructions}` : instructions
+
+  const id = newId()
+  db.run(`
+    INSERT INTO published_assignments (
+      id, teacher_id, school_id, class_id, grade, group_name, subject,
+      title, instructions, due_at, assignment_type, questions, max_score, assignment_number
+    )
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `, [id, user.sub, cls.school_id, cls.id, cls.grade, cls.group_name, cls.subject,
+      numberedTitle, finalInstructions,
+      body.dueAt ?? null, assignmentType, questionsJson, maxScore, assignmentNumber])
+  return c.json({
+    id, assignment_number: assignmentNumber,
+    grade: cls.grade, group_name: cls.group_name, subject: cls.subject,
+    assignment_type: assignmentType,
+  }, 201)
+})
+
+teacherRoutes.delete('/assignments/:id', async (c) => {
+  const user = c.get('user')
+  const assignmentId = c.req.param('id')
+  const row = db.query(`
+    SELECT id, grade, group_name, subject FROM published_assignments
+    WHERE id = ? AND teacher_id = ?
+  `).get(assignmentId, user.sub) as { id: string; grade: number; group_name: string; subject: string } | null
+  if (!row) return c.json({ error: 'Tarea no encontrada' }, 404)
+
+  db.run('DELETE FROM assignment_submissions WHERE assignment_id = ?', [assignmentId])
+  db.run('DELETE FROM published_assignments WHERE id = ?', [assignmentId])
+  renumberPublishedAssignments(user.sub, row.grade, row.group_name, row.subject)
+  return c.json({ ok: true })
+})
+
+teacherRoutes.get('/assignments', async (c) => {
+  const user = c.get('user')
+  const rows = db.query(`
+    SELECT pa.id, pa.grade, pa.group_name, pa.subject, pa.title, pa.instructions, pa.due_at, pa.created_at,
+           pa.assignment_type, pa.max_score, pa.assignment_number,
+           (SELECT COUNT(*) FROM assignment_submissions s WHERE s.assignment_id = pa.id) as submission_count,
+           (SELECT COUNT(*) FROM assignment_submissions s WHERE s.assignment_id = pa.id AND s.status = 'pending') as pending_count
+    FROM published_assignments pa WHERE pa.teacher_id = ?
+    ORDER BY pa.created_at DESC
+  `).all(user.sub) as any[]
+  return c.json(rows)
+})
+
+teacherRoutes.get('/assignments/:id/submissions', async (c) => {
+  const user = c.get('user')
+  const assignmentId = c.req.param('id')
+  const assignment = db.query(`
+    SELECT id, title, subject, grade, group_name, instructions, assignment_type, questions, max_score, rubric, assignment_number
+    FROM published_assignments
+    WHERE id = ? AND teacher_id = ?
+  `).get(assignmentId, user.sub) as any
+  if (!assignment) return c.json({ error: 'Tarea no encontrada' }, 404)
+
+  const submissions = db.query(`
+    SELECT s.id, s.content, s.score, s.feedback, s.status, s.submitted_at, s.graded_at,
+           s.ai_score, s.ai_feedback, s.grading_method, s.released,
+           u.nombre, u.apellido, u.id as student_id
+    FROM assignment_submissions s
+    JOIN users u ON u.id = s.student_id
+    WHERE s.assignment_id = ?
+    ORDER BY s.submitted_at DESC
+  `).all(assignmentId) as any[]
+
+  return c.json({
+    assignment: {
+      ...assignment,
+      questions: parseQuestions(assignment.questions),
+    },
+    submissions,
+  })
+})
+
+// AI grade all pending submissions for an assignment
+teacherRoutes.post('/assignments/:id/ai-grade', async (c) => {
+  const user = c.get('user')
+  const assignmentId = c.req.param('id')
+  const body = await c.req.json().catch(() => null)
+  const rubric = body?.rubric ? String(body.rubric).trim() : ''
+  if (!rubric) return c.json({ error: 'La rúbrica es requerida para calificar con IA' }, 400)
+
+  const assignment = db.query(`
+    SELECT id, title, subject, instructions, assignment_type, questions, max_score
+    FROM published_assignments WHERE id = ? AND teacher_id = ?
+  `).get(assignmentId, user.sub) as any
+  if (!assignment) return c.json({ error: 'Tarea no encontrada' }, 404)
+
+  const maxScore = Math.min(100, Math.max(1, Number(body.maxScore) || assignment.max_score || 100))
+  db.run('UPDATE published_assignments SET rubric = ?, max_score = ? WHERE id = ?', [rubric, maxScore, assignmentId])
+
+  const questions = parseQuestions(assignment.questions)
+  const pending = db.query(`
+    SELECT s.id, s.content, u.nombre, u.apellido
+    FROM assignment_submissions s
+    JOIN users u ON u.id = s.student_id
+    WHERE s.assignment_id = ? AND s.status = 'pending'
+  `).all(assignmentId) as any[]
+
+  const results: Array<{ submissionId: string; ai_score: number; ai_feedback: string }> = []
+  for (const sub of pending) {
+    const graded = await gradeSubmissionWithAI({
+      assignmentType: assignment.assignment_type,
+      instructions: assignment.instructions,
+      questions,
+      rubric,
+      maxScore,
+      submissionContent: sub.content,
+      subject: assignment.subject,
+      studentName: `${sub.nombre} ${sub.apellido}`,
+    })
+    db.run(`
+      UPDATE assignment_submissions
+      SET ai_score = ?, ai_feedback = ?, grading_method = 'ai'
+      WHERE id = ?
+    `, [graded.score, graded.feedback, sub.id])
+    results.push({ submissionId: sub.id, ai_score: graded.score, ai_feedback: graded.feedback })
+  }
+
+  return c.json({ graded: results.length, results })
+})
+
+// Confirm AI draft (or manual) grade and release to student
+teacherRoutes.post('/assignments/submissions/:id/confirm', async (c) => {
+  const user = c.get('user')
+  const submissionId = c.req.param('id')
+  const body = await c.req.json().catch(() => null)
+
+  const sub = db.query(`
+    SELECT s.id, s.ai_score, s.ai_feedback, s.score, pa.max_score, pa.teacher_id
+    FROM assignment_submissions s
+    JOIN published_assignments pa ON pa.id = s.assignment_id
+    WHERE s.id = ? AND pa.teacher_id = ?
+  `).get(submissionId, user.sub) as any
+  if (!sub) return c.json({ error: 'Entrega no encontrada' }, 404)
+
+  const maxScore = sub.max_score ?? 100
+  let score = body?.score !== undefined ? Number(body.score) : (sub.ai_score ?? sub.score)
+  let feedback = body?.feedback !== undefined ? String(body.feedback) : (sub.ai_feedback ?? null)
+  if (Number.isNaN(score) || score < 0 || score > maxScore) {
+    return c.json({ error: `Calificación inválida (0-${maxScore})` }, 400)
+  }
+  score = Math.round(score)
+  feedback = feedback ? String(feedback).trim() : null
+
+  db.run(`
+    UPDATE assignment_submissions
+    SET score = ?, feedback = ?, status = 'graded', graded_at = unixepoch(), released = 1
+    WHERE id = ?
+  `, [score, feedback, submissionId])
+  return c.json({ ok: true, score, feedback, released: true })
+})
+
+teacherRoutes.patch('/assignments/submissions/:id', async (c) => {
+  const user = c.get('user')
+  const submissionId = c.req.param('id')
+  const body = await c.req.json().catch(() => null)
+  if (body?.score === undefined || body?.score === null) {
+    return c.json({ error: 'Calificación requerida' }, 400)
+  }
+
+  const row = db.query(`
+    SELECT s.id, pa.max_score FROM assignment_submissions s
+    JOIN published_assignments pa ON pa.id = s.assignment_id
+    WHERE s.id = ? AND pa.teacher_id = ?
+  `).get(submissionId, user.sub) as any
+  if (!row) return c.json({ error: 'Entrega no encontrada' }, 404)
+
+  const maxScore = row.max_score ?? 100
+  const score = Math.round(Number(body.score))
+  if (Number.isNaN(score) || score < 0 || score > maxScore) {
+    return c.json({ error: `Calificación inválida (0-${maxScore})` }, 400)
+  }
+
+  const release = body.release !== false
+  db.run(`
+    UPDATE assignment_submissions
+    SET score = ?, feedback = ?, status = 'graded', graded_at = unixepoch(),
+        grading_method = 'manual', released = ?, ai_score = NULL, ai_feedback = NULL
+    WHERE id = ?
+  `, [score, body.feedback ? String(body.feedback) : null, release ? 1 : 0, submissionId])
+  return c.json({ ok: true, released: release })
 })
 
 // ── Pedagogy endpoints ──────────────────────────────────────────────────────

@@ -98,3 +98,46 @@ Si la consulta no tiene sentido educativo, devuelve las palabras más cercanas p
     return baseTerms
   }
 }
+
+/** Translate / expand teacher quiz topics (incl. English) → Spanish book keywords. */
+export async function expandQuizTopic(rawQuery: string): Promise<string[]> {
+  const normalized = normalizeText(rawQuery)
+  const words = normalized.split(' ').filter((w) => w.length > 1)
+  if (words.length === 0) return []
+
+  const cacheKey = 'quiz:' + createHash('md5').update(normalized).digest('hex')
+  const cached = getCached(cacheKey)
+  if (cached) return cached
+
+  const baseTerms = words.filter((w) => w.length > 2)
+
+  try {
+    const result = await callAI({
+      systemPrompt: `Eres un asistente para maestros de secundaria en México que generan quizzes desde libros SEP en español.
+
+El maestro escribe un tema (puede estar en inglés o español, con errores).
+
+Tu tarea:
+1. Si está en inglés, tradúcelo al término que usaría el libro en español (ej. "reading comprehension" → comprensión, lectora, lectura).
+2. Devuelve 4 a 8 palabras clave en español que aparecerían en el texto o índice del libro.
+3. Sin artículos ni frases completas; solo sustantivos o conceptos separados por comas.
+
+Responde SOLO con palabras separadas por comas.`,
+      userMessage: rawQuery.slice(0, 120),
+      maxTokens: 80,
+      temperature: 0.15,
+    })
+
+    const aiTerms = result.text
+      .split(',')
+      .map((t) => normalizeText(t.trim()))
+      .filter((t) => t.length > 2)
+
+    const merged = [...new Set([...aiTerms, ...baseTerms])]
+    setCached(cacheKey, merged)
+    return merged
+  } catch {
+    setCached(cacheKey, baseTerms)
+    return baseTerms
+  }
+}
