@@ -12,7 +12,8 @@ import { useAuth } from '@/providers/AuthProvider';
 import { teacher, type ClassRow } from '@/lib/api';
 import { useLang } from '@/providers/LanguageProvider';
 import { gradeFullSecundariaLine } from '@/constants/spanishText';
-import { WeeklyScheduleCalendar } from '@/components/WeeklyScheduleCalendar';
+import { WeeklyScheduleCalendar, type ScheduleClassRow } from '@/components/WeeklyScheduleCalendar';
+import { ClassNotesModal } from '@/components/ClassNotesModal';
 
 
 // ── Main screen ───────────────────────────────────────────────────────────
@@ -23,6 +24,8 @@ export default function TeacherPerfil() {
   const router = useRouter();
   const [classes, setClasses] = useState<ClassRow[]>([]);
   const [loadingStats, setLoadingStats] = useState(true);
+  const [notesCls, setNotesCls] = useState<ScheduleClassRow | null>(null);
+  const [notesDate, setNotesDate] = useState<Date>(new Date());
 
   useEffect(() => {
     (async () => {
@@ -87,14 +90,19 @@ export default function TeacherPerfil() {
         {loadingStats ? (
           <ActivityIndicator color={colors.accent} style={{ marginBottom: 20 }} />
         ) : (
-          <WeeklyScheduleCalendar classes={classes} lt={lt} />
+          <WeeklyScheduleCalendar
+          classes={classes}
+          lt={lt}
+          onClassPress={(cls, date) => { setNotesCls(cls); setNotesDate(date); }}
+        />
         )}
 
         {/* Quick actions */}
         <Text style={[typography.captionBold, { marginBottom: 10, fontSize: 13 }]}>Acceso rápido</Text>
         {[
           { icon: 'help-circle-outline' as const, label: 'Crear Quiz', desc: 'Genera y publica un examen de opción múltiple para tu clase', color: colors.info, route: '/(teacher)/quiz' },
-          { icon: 'create-outline' as const, label: 'Crear Tarea', desc: 'Asigna trabajo teórico calificado manualmente', color: colors.warning, route: '/(teacher)/tareas/nueva' },
+          { icon: 'create-outline' as const, label: 'Crear Tarea', desc: 'Describe qué quieres y la IA genera preguntas e instrucciones', color: colors.warning, route: '/(teacher)/tareas/nueva' },
+          { icon: 'ribbon-outline' as const, label: 'Calificar Trabajo', desc: 'Evalúa entregas con IA, publica notas y exporta el reporte en CSV', color: colors.success, route: '/(teacher)/calificar' },
         ].map(a => (
           <TouchableOpacity key={a.label} onPress={() => router.push(a.route as never)} style={{
             backgroundColor: colors.bgCard, borderRadius: 12, padding: 14,
@@ -140,6 +148,15 @@ export default function TeacherPerfil() {
 
         </View>{/* end content column */}
       </ScrollView>
+
+      {notesCls && (
+        <ClassNotesModal
+          visible={!!notesCls}
+          onClose={() => setNotesCls(null)}
+          cls={notesCls}
+          initialDate={notesDate}
+        />
+      )}
     </View>
   );
 }

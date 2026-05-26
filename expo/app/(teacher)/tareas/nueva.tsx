@@ -1,41 +1,53 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { TopBar } from '@/components/TopBar';
 import { PrimaryButton } from '@/components/ui';
 import { TeacherCreateHistoryToggle, type TeacherWorkMode } from '@/components/TeacherCreateHistoryToggle';
 import { AssignmentHistoryPanel } from '@/components/teacher/AssignmentHistoryPanel';
-import { colors, input, typography } from '@/constants/theme';
-import { teacher, type AssignmentType, type ClassRow } from '@/lib/api';
+import { colors, input, radius, typography } from '@/constants/theme';
+import { teacher, type AssignmentType, type ClassRow, type GeneratedQuestion } from '@/lib/api';
 import { useLang } from '@/providers/LanguageProvider';
 import { ClassHierarchyPicker } from '@/components/ClassHierarchyPicker';
 
-const QUESTION_COUNTS = [3, 5, 8, 10] as const;
-
-function isLanguageSubject(subject: string): boolean {
-  const s = subject.toLowerCase();
-  return /ingl[eé]s|english|espa[nñ]ol|spanish|lengua|language|lectura|comprensi[oó]n/.test(s);
-}
-
-function defaultType(subject: string): AssignmentType {
-  return isLanguageSubject(subject) ? 'comprehension' : 'qa';
-}
+const QUICK_PROMPTS = [
+  '4 preguntas MCQ',
+  '5 preguntas abiertas',
+  'Comprensión lectora',
+  'Completa los espacios',
+  '3 preguntas de análisis',
+  '6 preguntas verdadero/falso',
+];
 
 export default function TareasScreen() {
   const router = useRouter();
   const { tab } = useLocalSearchParams<{ tab?: string }>();
   const { t: lt } = useLang();
   const [mode, setMode] = useState<TeacherWorkMode>(tab === 'history' ? 'history' : 'create');
-  const [title, setTitle] = useState('');
-  const [desc, setDesc] = useState('');
+
   const [classes, setClasses] = useState<ClassRow[]>([]);
   const [classId, setClassId] = useState<string | null>(null);
-  const [assignmentType, setAssignmentType] = useState<AssignmentType>('comprehension');
-  const [questionCount, setQuestionCount] = useState<3 | 5 | 8 | 10>(5);
-  const [questions, setQuestions] = useState<string[]>(['', '', '', '', '']);
-  const [maxScore, setMaxScore] = useState('100');
   const [loading, setLoading] = useState(true);
+
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [generating, setGenerating] = useState(false);
+  const [generated, setGenerated] = useState(false);
+
+  const [assignmentType, setAssignmentType] = useState<AssignmentType>('qa');
+  const [questions, setQuestions] = useState<GeneratedQuestion[]>([]);
+  const [maxScore, setMaxScore] = useState('100');
+  const [title, setTitle] = useState('');
+  const [desc, setDesc] = useState('');
   const [saving, setSaving] = useState(false);
 
   const selected = classes.find((c) => c.id === classId);
@@ -47,43 +59,83 @@ export default function TareasScreen() {
       .finally(() => setLoading(false));
   }, []);
 
-  useEffect(() => {
-    if (selected) setAssignmentType(defaultType(selected.subject));
-  }, [selected?.id, selected?.subject]);
+  const appendToPrompt = (chip: string) => {
+    setAiPrompt((prev) => {
+      if (!prev.trim()) return chip;
+      if (prev.trim().endsWith(',') || prev.trim().endsWith('.')) return `${prev} ${chip}`;
+      return `${prev}, ${chip.toLowerCase()}`;
+    });
+  };
 
-  useEffect(() => {
+  const generate = async () => {
+    if (!aiPrompt.trim()) {
+      Alert.alert('Describe la tarea', 'Escribe qué tipo de tarea quieres crear para los alumnos.');
+      return;
+    }
+    setGenerating(true);
+    try {
+      const result = await teacher.generateAssignment({
+        prompt: aiPrompt.trim(),
+        subject: selected?.subject,
+        grade: selected?.grade,
+      });
+      setAssignmentType(result.assignmentType);
+      setQuestions(result.questions);
+      setMaxScore(String(result.suggestedMaxScore));
+      setDesc(result.instructions);
+      if (result.title) setTitle(result.title);
+      setGenerated(true);
+    } catch (e: unknown) {
+      Alert.alert('Error al generar', e instanceof Error ? e.message : 'No se pudo generar la tarea. Intenta con una descripción más específica.');
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const updateQuestion = (index: number, text: string) => {
     setQuestions((prev) => {
       const next = [...prev];
-      while (next.length < questionCount) next.push('');
-      return next.slice(0, questionCount);
+      next[index] = { ...next[index], text };
+      return next;
     });
-  }, [questionCount]);
+  };
 
-  const typeHint = useMemo(() => {
-    if (!selected) return '';
-    if (isLanguageSubject(selected.subject)) {
-      return 'Materia de lenguaje: se sugiere comprensión lectora (respuesta abierta).';
+  const updatePoints = (index: number, pts: string) => {
+    const n = Number(pts);
+    if (!Number.isNaN(n) && n > 0) {
+      setQuestions((prev) => {
+        const next = [...prev];
+        next[index] = { ...next[index], points: n };
+        return next;
+      });
     }
-    return 'Materia de contenido: se sugiere preguntas y respuestas.';
-  }, [selected?.subject]);
+  };
+
+  const removeQuestion = (index: number) => {
+    setQuestions((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const addQuestion = () => {
+    setQuestions((prev) => [...prev, { text: '', points: 5 }]);
+  };
 
   const save = async () => {
-    if (!desc.trim()) {
-      Alert.alert('Campos requeridos', 'Escribe las instrucciones.');
-      return;
-    }
     if (!classId) {
-      Alert.alert('Sin clase', 'Necesitas una clase asignada para publicar la tarea.');
+      Alert.alert('Sin clase', 'Selecciona una clase para publicar la tarea.');
       return;
     }
-    const qaQuestions = questions.slice(0, questionCount).map((t) => t.trim()).filter(Boolean);
-    if (assignmentType === 'qa' && qaQuestions.length === 0) {
-      Alert.alert('Preguntas', 'Escribe al menos una pregunta.');
+    if (!desc.trim()) {
+      Alert.alert('Instrucciones requeridas', 'Las instrucciones no pueden estar vacías.');
+      return;
+    }
+    const validQuestions = questions.filter((q) => q.text.trim().length > 0);
+    if (assignmentType === 'qa' && validQuestions.length === 0) {
+      Alert.alert('Sin preguntas', 'Genera o escribe al menos una pregunta.');
       return;
     }
     const ms = Number(maxScore);
     if (Number.isNaN(ms) || ms < 1 || ms > 100) {
-      Alert.alert('Puntaje', 'El máximo debe ser entre 1 y 100.');
+      Alert.alert('Puntaje inválido', 'El puntaje máximo debe ser entre 1 y 100.');
       return;
     }
 
@@ -94,12 +146,12 @@ export default function TareasScreen() {
         title: title.trim() || undefined,
         instructions: desc.trim(),
         assignmentType,
-        questions: assignmentType === 'qa' ? qaQuestions.map((text) => ({ text })) : undefined,
+        questions: assignmentType === 'qa' ? validQuestions.map((q) => ({ text: q.text.trim() })) : undefined,
         maxScore: ms,
       });
       router.push(`/(teacher)/tareas/${result.id}` as never);
     } catch (e: unknown) {
-      Alert.alert('Error', e instanceof Error ? e.message : 'No se pudo crear la tarea.');
+      Alert.alert('Error', e instanceof Error ? e.message : 'No se pudo publicar la tarea.');
     } finally {
       setSaving(false);
     }
@@ -119,16 +171,14 @@ export default function TareasScreen() {
         createLabel="Crear tarea"
         historyLabel="Historial"
       />
+
       {mode === 'history' ? (
         <View style={{ flex: 1 }}>
           <AssignmentHistoryPanel lt={lt} active />
         </View>
       ) : (
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-          <Text style={[typography.caption, { marginBottom: 16 }]}>
-            Los alumnos verán la tarea en Trabajo. Después de entregar, podrás calificar manualmente o con IA según una rúbrica.
-          </Text>
-
+        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
+          {/* Class picker */}
           {loading ? (
             <ActivityIndicator color={colors.accent} size="small" style={{ marginBottom: 16 }} />
           ) : (
@@ -142,115 +192,228 @@ export default function TareasScreen() {
               subjectLabel="Materia"
             />
           )}
-
           {selected ? (
-            <Text style={[typography.caption, { marginBottom: 12, color: colors.accent }]}>
+            <Text style={[typography.caption, { marginBottom: 16, color: colors.accent }]}>
               Publicarás para: {selected.subject} · Sección {selected.group_name}
             </Text>
           ) : null}
 
-          {typeHint ? <Text style={[typography.caption, { marginBottom: 12 }]}>{typeHint}</Text> : null}
+          {/* AI prompt section */}
+          <View style={{
+            backgroundColor: colors.accentBg,
+            borderRadius: radius.lg,
+            padding: 16,
+            marginBottom: 16,
+            borderWidth: 1,
+            borderColor: `${colors.accent}33`,
+          }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 6 }}>
+              <Ionicons name="sparkles" size={16} color={colors.accent} />
+              <Text style={[typography.captionBold, { color: colors.accent, fontSize: 13 }]}>
+                Describe la tarea con IA
+              </Text>
+            </View>
+            <Text style={[typography.caption, { marginBottom: 10, lineHeight: 17 }]}>
+              Escribe qué quieres crear y la IA generará las preguntas, instrucciones y puntajes automáticamente.
+            </Text>
 
-          <Text style={[typography.captionBold, { marginBottom: 8 }]}>Tipo de tarea</Text>
-          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 16 }}>
-            {([
-              ['comprehension', 'Comprensión lectora'],
-              ['qa', 'Preguntas y respuestas'],
-            ] as const).map(([value, label]) => (
-              <TouchableOpacity
-                key={value}
-                onPress={() => setAssignmentType(value)}
-                style={{
-                  flex: 1,
-                  padding: 12,
-                  borderRadius: 10,
-                  borderWidth: 1,
-                  borderColor: assignmentType === value ? colors.accent : colors.border,
-                  backgroundColor: assignmentType === value ? `${colors.accent}22` : colors.bgCard,
-                }}
-              >
-                <Text style={[typography.captionBold, { textAlign: 'center', fontSize: 12 }]}>{label}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+            <TextInput
+              value={aiPrompt}
+              onChangeText={setAiPrompt}
+              placeholder={'Ej: Crea 4 preguntas de opción múltiple sobre fotosíntesis, 5 puntos cada una'}
+              placeholderTextColor={colors.textMuted}
+              multiline
+              numberOfLines={3}
+              style={[input, {
+                height: 88,
+                textAlignVertical: 'top',
+                paddingTop: 10,
+                marginBottom: 10,
+                backgroundColor: colors.bg,
+              }]}
+            />
 
-          {assignmentType === 'qa' ? (
-            <>
-              <Text style={[typography.captionBold, { marginBottom: 8 }]}>Número de preguntas</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
-                {QUESTION_COUNTS.map((n) => (
+            {/* Quick chips */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {QUICK_PROMPTS.map((chip) => (
                   <TouchableOpacity
-                    key={n}
-                    onPress={() => setQuestionCount(n)}
+                    key={chip}
+                    onPress={() => appendToPrompt(chip)}
                     style={{
-                      paddingHorizontal: 14,
-                      paddingVertical: 8,
-                      borderRadius: 8,
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: radius.full,
                       borderWidth: 1,
-                      borderColor: questionCount === n ? colors.accent : colors.border,
-                      backgroundColor: questionCount === n ? colors.accent : colors.bgCard,
+                      borderColor: colors.accent,
+                      backgroundColor: colors.bg,
                     }}
                   >
-                    <Text style={{ fontWeight: '700', color: questionCount === n ? '#000' : colors.text }}>
-                      {n}
+                    <Text style={{ fontSize: 11, fontWeight: '600', color: colors.accent }}>
+                      {chip}
                     </Text>
                   </TouchableOpacity>
                 ))}
               </View>
-              {questions.slice(0, questionCount).map((q, i) => (
-                <View key={i} style={{ marginBottom: 10 }}>
-                  <Text style={[typography.captionBold, { marginBottom: 4 }]}>Pregunta {i + 1}</Text>
+            </ScrollView>
+
+            <TouchableOpacity
+              onPress={generate}
+              disabled={generating}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                backgroundColor: generating ? colors.accentSoft : colors.accent,
+                borderRadius: radius.md,
+                paddingVertical: 11,
+              }}
+            >
+              {generating ? (
+                <ActivityIndicator size="small" color={colors.bg} />
+              ) : (
+                <Ionicons name="sparkles" size={16} color={colors.bg} />
+              )}
+              <Text style={{ color: colors.bg, fontWeight: '700', fontSize: 14 }}>
+                {generating ? 'Generando tarea…' : 'Generar con IA'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Generated questions preview + edit */}
+          {generated && questions.length > 0 ? (
+            <View style={{ marginBottom: 16 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                <Text style={[typography.captionBold, { fontSize: 13 }]}>
+                  Preguntas generadas ({questions.length})
+                </Text>
+                <TouchableOpacity onPress={addQuestion} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                  <Ionicons name="add-circle-outline" size={15} color={colors.accent} />
+                  <Text style={[typography.link, { fontSize: 12 }]}>Agregar</Text>
+                </TouchableOpacity>
+              </View>
+
+              {questions.map((q, i) => (
+                <View
+                  key={i}
+                  style={{
+                    backgroundColor: colors.bgCardElevated,
+                    borderRadius: radius.md,
+                    padding: 12,
+                    marginBottom: 8,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                    <Text style={[typography.captionBold, { color: colors.accent }]}>Pregunta {i + 1}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <Ionicons name="star-outline" size={12} color={colors.textMuted} />
+                        <TextInput
+                          value={String(q.points)}
+                          onChangeText={(v) => updatePoints(i, v)}
+                          keyboardType="numeric"
+                          style={{
+                            fontSize: 12,
+                            fontWeight: '600',
+                            color: colors.textSecondary,
+                            borderBottomWidth: 1,
+                            borderColor: colors.border,
+                            minWidth: 28,
+                            textAlign: 'center',
+                            paddingVertical: 0,
+                          }}
+                        />
+                        <Text style={[typography.caption, { fontSize: 11 }]}>pts</Text>
+                      </View>
+                      <TouchableOpacity onPress={() => removeQuestion(i)}>
+                        <Ionicons name="close-circle-outline" size={18} color={colors.textMuted} />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
                   <TextInput
-                    value={q}
-                    onChangeText={(v) => {
-                      setQuestions((prev) => {
-                        const next = [...prev];
-                        next[i] = v;
-                        return next;
-                      });
-                    }}
-                    placeholder={`Escribe la pregunta ${i + 1}...`}
+                    value={q.text}
+                    onChangeText={(v) => updateQuestion(i, v)}
+                    multiline
+                    style={[input, {
+                      minHeight: 60,
+                      textAlignVertical: 'top',
+                      paddingTop: 8,
+                      fontSize: 13,
+                      backgroundColor: colors.bg,
+                    }]}
                     placeholderTextColor={colors.textMuted}
-                    style={input}
+                    placeholder="Escribe la pregunta..."
                   />
                 </View>
               ))}
-            </>
+            </View>
+          ) : generated && assignmentType === 'comprehension' ? (
+            <View style={{
+              backgroundColor: colors.bgCardElevated,
+              borderRadius: radius.md,
+              padding: 12,
+              marginBottom: 16,
+              borderWidth: 1,
+              borderColor: colors.border,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+            }}>
+              <Ionicons name="document-text-outline" size={20} color={colors.accent} />
+              <Text style={[typography.caption, { flex: 1 }]}>
+                Tarea de comprensión generada. Los alumnos responderán en texto libre.
+              </Text>
+            </View>
           ) : null}
 
-          <Text style={[typography.captionBold, { marginTop: 8, marginBottom: 6 }]}>Puntaje máximo</Text>
-          <TextInput
-            value={maxScore}
-            onChangeText={setMaxScore}
-            keyboardType="numeric"
-            placeholder="100"
-            placeholderTextColor={colors.textMuted}
-            style={[input, { marginBottom: 16 }]}
-          />
+          {/* Fields shown after generation (or always for manual edits) */}
+          {generated ? (
+            <>
+              <Text style={[typography.captionBold, { marginBottom: 6 }]}>Puntaje máximo</Text>
+              <TextInput
+                value={maxScore}
+                onChangeText={setMaxScore}
+                keyboardType="numeric"
+                placeholder="100"
+                placeholderTextColor={colors.textMuted}
+                style={[input, { marginBottom: 16 }]}
+              />
 
-          <Text style={[typography.captionBold, { marginBottom: 6 }]}>Tema (opcional)</Text>
-          <Text style={[typography.caption, { marginBottom: 6, color: colors.textMuted }]}>
-            Se publicará como {assignmentType === 'qa' ? 'Preguntas y respuestas N' : 'Text Analysis N'} (1, 2, 3…).
-          </Text>
-          <TextInput value={title} onChangeText={setTitle} placeholder="Ej: Capítulo 3 · El diario de Ana" placeholderTextColor={colors.textMuted} style={input} />
+              <Text style={[typography.captionBold, { marginBottom: 6 }]}>Tema (opcional)</Text>
+              <TextInput
+                value={title}
+                onChangeText={setTitle}
+                placeholder="Ej: Capítulo 3 · El diario de Ana"
+                placeholderTextColor={colors.textMuted}
+                style={[input, { marginBottom: 16 }]}
+              />
 
-          <Text style={[typography.captionBold, { marginTop: 16, marginBottom: 6 }]}>Instrucciones</Text>
-          <TextInput
-            value={desc}
-            onChangeText={setDesc}
-            placeholder={
-              assignmentType === 'qa'
-                ? 'Indicaciones generales para las respuestas...'
-                : 'Describe el texto o trabajo de comprensión que deben entregar...'
-            }
-            placeholderTextColor={colors.textMuted}
-            multiline
-            numberOfLines={6}
-            style={[input, { height: 140, textAlignVertical: 'top', paddingTop: 12 }]}
-          />
+              <Text style={[typography.captionBold, { marginBottom: 6 }]}>Instrucciones</Text>
+              <TextInput
+                value={desc}
+                onChangeText={setDesc}
+                placeholder="Instrucciones para los alumnos…"
+                placeholderTextColor={colors.textMuted}
+                multiline
+                numberOfLines={5}
+                style={[input, { height: 120, textAlignVertical: 'top', paddingTop: 12, marginBottom: 20 }]}
+              />
 
-          <View style={{ height: 28 }} />
-          <PrimaryButton label={saving ? 'Publicando…' : 'Publicar tarea'} icon="add-circle" onPress={save} disabled={saving} />
+              <PrimaryButton
+                label={saving ? 'Publicando…' : 'Publicar tarea'}
+                icon="add-circle"
+                onPress={save}
+                disabled={saving}
+              />
+            </>
+          ) : (
+            <Text style={[typography.caption, { textAlign: 'center', color: colors.textMuted, marginTop: 8 }]}>
+              Genera la tarea con IA para continuar
+            </Text>
+          )}
         </ScrollView>
       )}
     </SafeAreaView>

@@ -1,9 +1,10 @@
 import { Trash2, Plus, Clock, ChevronDown, ChevronUp, Calendar } from 'lucide-react-native';
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, Modal, Platform, ScrollView, Text,
+  ActivityIndicator, Modal, Platform, ScrollView, Text,
   TextInput, TouchableOpacity, View,
 } from 'react-native';
+import { confirmAction } from '@/lib/alert';
 import { TopBar } from '@/components/TopBar';
 import { ErrorCard } from '@/components/ui';
 import { colors, input, typography } from '@/constants/theme';
@@ -430,17 +431,18 @@ export default function AdminClases() {
     setSaving(false);
   };
 
-  const handleRemove = (cls: AdminClass) => {
-    Alert.alert('Eliminar clase', `¿Quitar ${cls.subject} (${gradeFullSecundariaLine(cls.grade, lt)} · Sección ${cls.group_name})?`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Eliminar', style: 'destructive',
-        onPress: async () => {
-          try { await admin.removeClass(cls.id); await load(); }
-          catch { setError('No se pudo eliminar la clase.'); }
-        },
-      },
-    ]);
+  const handleRemove = async (cls: AdminClass) => {
+    const ok = await confirmAction(
+      'Eliminar clase',
+      `¿Quitar ${cls.subject} (${gradeFullSecundariaLine(cls.grade, lt)} · Sección ${cls.group_name})?`,
+    );
+    if (!ok) return;
+    try {
+      await admin.removeClass(cls.id);
+      await load();
+    } catch {
+      setError('No se pudo eliminar la clase.');
+    }
   };
 
   const initials = (n: string, a: string) => `${n[0] ?? ''}${a[0] ?? ''}`.toUpperCase();
