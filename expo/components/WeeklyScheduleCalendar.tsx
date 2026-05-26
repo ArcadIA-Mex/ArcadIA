@@ -1,5 +1,5 @@
 ﻿import React, { useState } from 'react';
-import { ScrollView, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { ScrollView, Text, TouchableOpacity, View, useWindowDimensions, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, typography } from '@/constants/theme';
 import { gradeFullSecundariaLine } from '@/constants/spanishText';
@@ -59,12 +59,13 @@ function getWeekDates(offset = 0): Date[] {
 // ── Calendar component ────────────────────────────────────────────────────
 
 function CalendarView({
-  classes, lt, forStudent = false, emptyHint,
+  classes, lt, forStudent = false, emptyHint, onClassPress,
 }: {
   classes: ScheduleClassRow[];
   lt: (key: string) => string;
   forStudent?: boolean;
   emptyHint?: string;
+  onClassPress?: (cls: ScheduleClassRow, date: Date) => void;
 }) {
   const { width: screenW } = useWindowDimensions();
   const [weekOffset, setWeekOffset] = useState(0);
@@ -333,25 +334,25 @@ function CalendarView({
                     const top = ((startMin - minHour * 60) / 60) * PPH + 2;
                     const height = Math.max(24, ((endMin - startMin) / 60) * PPH - 4);
                     const color = GRADE_COLOR[cls.grade] ?? colors.accent;
-
-                    return (
-                      <View key={cls.id} style={{
-                        position: 'absolute',
-                        top, left: 3, right: 3, height,
-                        backgroundColor: color + '18',
-                        borderRadius: 7,
-                        borderLeftWidth: 3,
-                        borderLeftColor: color,
-                        borderTopColor: color + '30',
-                        borderTopWidth: 1,
-                        borderRightColor: color + '20',
-                        borderRightWidth: 1,
-                        borderBottomColor: color + '20',
-                        borderBottomWidth: 1,
-                        paddingHorizontal: 5,
-                        paddingTop: 4,
-                        overflow: 'hidden',
-                      }}>
+                    const cardStyle = {
+                      position: 'absolute' as const,
+                      top, left: 3, right: 3, height,
+                      backgroundColor: color + '18',
+                      borderRadius: 7,
+                      borderLeftWidth: 3,
+                      borderLeftColor: color,
+                      borderTopColor: color + '30',
+                      borderTopWidth: 1,
+                      borderRightColor: color + '20',
+                      borderRightWidth: 1,
+                      borderBottomColor: color + '20',
+                      borderBottomWidth: 1,
+                      paddingHorizontal: 5,
+                      paddingTop: 4,
+                      overflow: 'hidden' as const,
+                    };
+                    const cardContent = (
+                      <>
                         <Text style={{
                           fontSize: 10, fontWeight: '800',
                           color, lineHeight: 14,
@@ -377,6 +378,31 @@ function CalendarView({
                             {fmt12(cls.start_time)}{cls.end_time ? `–${fmt12(cls.end_time)}` : ''}
                           </Text>
                         )}
+                        {onClassPress && height > 30 && (
+                          <View style={{
+                            position: 'absolute', bottom: 3, right: 4,
+                            width: 12, height: 12, borderRadius: 6,
+                            backgroundColor: color + '40',
+                            alignItems: 'center', justifyContent: 'center',
+                          }}>
+                            <Text style={{ fontSize: 8, color, fontWeight: '900' }}>+</Text>
+                          </View>
+                        )}
+                      </>
+                    );
+
+                    return onClassPress ? (
+                      <TouchableOpacity
+                        key={cls.id}
+                        style={cardStyle}
+                        onPress={() => onClassPress(cls, date)}
+                        activeOpacity={0.75}
+                      >
+                        {cardContent}
+                      </TouchableOpacity>
+                    ) : (
+                      <View key={cls.id} style={cardStyle}>
+                        {cardContent}
                       </View>
                     );
                   })}
@@ -416,12 +442,13 @@ function CalendarView({
 
 
 export function WeeklyScheduleCalendar({
-  classes, lt, forStudent = false, emptyHint,
+  classes, lt, forStudent = false, emptyHint, onClassPress,
 }: {
   classes: ScheduleClassRow[];
   lt: (key: string) => string;
   forStudent?: boolean;
   emptyHint?: string;
+  onClassPress?: (cls: ScheduleClassRow, date: Date) => void;
 }) {
-  return <CalendarView classes={classes} lt={lt} forStudent={forStudent} emptyHint={emptyHint} />;
+  return <CalendarView classes={classes} lt={lt} forStudent={forStudent} emptyHint={emptyHint} onClassPress={onClassPress} />;
 }

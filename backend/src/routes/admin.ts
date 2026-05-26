@@ -220,9 +220,9 @@ adminRoutes.post('/classes', async (c) => {
   if (!teacherExists) return c.json({ error: 'Docente no encontrado' }, 404)
 
   const duplicate = db.query(
-    `SELECT id FROM classes WHERE teacher_id = ? AND grade = ? AND group_name = ? AND is_active = 1`
-  ).get(body.teacher_id, Number(body.grade), String(body.group_name).trim().toUpperCase())
-  if (duplicate) return c.json({ error: 'Este docente ya tiene asignada esa clase' }, 409)
+    `SELECT id FROM classes WHERE teacher_id = ? AND grade = ? AND group_name = ? AND subject = ? AND is_active = 1`
+  ).get(body.teacher_id, Number(body.grade), String(body.group_name).trim().toUpperCase(), String(body.subject).trim())
+  if (duplicate) return c.json({ error: 'Este docente ya tiene asignada esa materia para ese grado y sección' }, 409)
 
   const id = newId()
   db.run(
