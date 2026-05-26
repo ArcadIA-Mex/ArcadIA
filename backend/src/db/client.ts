@@ -155,6 +155,29 @@ export function initDB() {
     'ALTER TABLE classes ADD COLUMN end_time TEXT',
   ]) { try { db.run(col) } catch {} }
 
+  db.run(`CREATE TABLE IF NOT EXISTS class_notes (
+    id TEXT PRIMARY KEY,
+    class_id TEXT NOT NULL,
+    teacher_id TEXT NOT NULL,
+    note_date TEXT NOT NULL,
+    content TEXT DEFAULT '',
+    created_at INTEGER DEFAULT (unixepoch()),
+    updated_at INTEGER DEFAULT (unixepoch()),
+    UNIQUE(class_id, teacher_id, note_date)
+  )`)
+
+  db.run(`CREATE TABLE IF NOT EXISTS class_note_files (
+    id TEXT PRIMARY KEY,
+    note_id TEXT NOT NULL REFERENCES class_notes(id) ON DELETE CASCADE,
+    class_id TEXT NOT NULL,
+    teacher_id TEXT NOT NULL,
+    filename TEXT NOT NULL,
+    mime_type TEXT,
+    file_size INTEGER,
+    file_data TEXT NOT NULL,
+    created_at INTEGER DEFAULT (unixepoch())
+  )`)
+
   db.run(`CREATE TABLE IF NOT EXISTS toc_items (
     id TEXT PRIMARY KEY,
     grade INTEGER NOT NULL,

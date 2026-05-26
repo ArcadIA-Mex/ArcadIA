@@ -886,6 +886,119 @@ function sanitizeQuizQuestions(
     .filter((q) => q.opciones.some((o) => o.trim().toLowerCase() === q.respuesta.trim().toLowerCase()))
 }
 
+// ── Class notes & materials ───────────────────────────────────────────────
+
+// GET /api/teacher/class-notes/:classId?date=YYYY-MM-DD
+teacherRoutes.get('/class-notes/:classId', async (c) => {
+  const user = c.get('user')
+  const classId = c.req.param('classId')
+  const dateFilter = c.req.query('date')
+
+  const cls = db.query(`SELECT id FROM classes WHERE id = ? AND teacher_id = ? AND is_active = 1`).get(classId, user.sub) as any
+  if (!cls) return c.json({ error: 'Clase no encontrada' }, 404)
+
+  const whereClause = dateFilter
+    ? `n.class_id = ? AND n.teacher_id = ? AND n.note_date = ?`
+    : `n.class_id = ? AND n.teacher_id = ?`
+  const params: any[] = dateFilter ? [classId, user.sub, dateFilter] : [classId, user.sub]
+
+  const rows = db.query(`
+    SELECT n.id, n.class_id, n.note_date, n.content, n.created_at, n.updated_at
+    FROM class_notes n
+    WHERE ${whereClause}
+    ORDER BY n.note_date DESC
+  `).all(...params) as any[]
+
+  const notes = rows.map((n) => {
+    const files = db.query(`
+      SELECT id, note_id, filename, mime_type, file_size, created_at
+      FROM class_note_files WHERE note_id = ? ORDER BY created_at ASC
+    `).all(n.id) as any[]
+    return { ...n, files }
+  })
+
+  return c.json(notes)
+})
+
+// PUT /api/teacher/class-notes/:classId — upsert note text for a date
+teacherRoutes.put('/class-notes/:classId', async (c) => {
+  const user = c.get('user')
+  const classId = c.req.param('classId')
+  const body = await c.req.json().catch(() => null)
+  if (!body?.note_date) return c.json({ error: 'note_date requerido' }, 400)
+
+  const cls = db.query(`SELECT id FROM classes WHERE id = ? AND teacher_id = ? AND is_active = 1`).get(classId, user.sub) as any
+  if (!cls) return c.json({ error: 'Clase no encontrada' }, 404)
+
+  const existing = db.query(`SELECT id FROM class_notes WHERE class_id = ? AND teacher_id = ? AND note_date = ?`)
+    .get(classId, user.sub, body.note_date) as any
+
+  if (existing) {
+    db.run(`UPDATE class_notes SET content = ?, updated_at = unixepoch() WHERE id = ?`, [body.content ?? '', existing.id])
+    return c.json({ id: existing.id, updated: true })
+  }
+
+  const id = newId()
+  db.run(`INSERT INTO class_notes (id, class_id, teacher_id, note_date, content) VALUES (?, ?, ?, ?, ?)`,
+    [id, classId, user.sub, body.note_date, body.content ?? ''])
+  return c.json({ id, updated: false }, 201)
+})
+
+// POST /api/teacher/class-notes/:classId/files — attach a file (base64) to a note
+teacherRoutes.post('/class-notes/:classId/files', async (c) => {
+  const user = c.get('user')
+  const classId = c.req.param('classId')
+  const body = await c.req.json().catch(() => null)
+  if (!body?.note_date || !body?.filename || !body?.file_data) {
+    return c.json({ error: 'note_date, filename y file_data son requeridos' }, 400)
+  }
+  if (body.file_data.length > 14_000_000) { // ~10 MB in base64
+    return c.json({ error: 'Archivo demasiado grande (máx 10 MB)' }, 413)
+  }
+
+  const cls = db.query(`SELECT id FROM classes WHERE id = ? AND teacher_id = ? AND is_active = 1`).get(classId, user.sub) as any
+  if (!cls) return c.json({ error: 'Clase no encontrada' }, 404)
+
+  let noteId: string
+  const existing = db.query(`SELECT id FROM class_notes WHERE class_id = ? AND teacher_id = ? AND note_date = ?`)
+    .get(classId, user.sub, body.note_date) as any
+  if (existing) {
+    noteId = existing.id
+  } else {
+    noteId = newId()
+    db.run(`INSERT INTO class_notes (id, class_id, teacher_id, note_date, content) VALUES (?, ?, ?, ?, '')`,
+      [noteId, classId, user.sub, body.note_date])
+  }
+
+  const fileId = newId()
+  const approxSize = Math.round(body.file_data.length * 0.75)
+  db.run(`INSERT INTO class_note_files (id, note_id, class_id, teacher_id, filename, mime_type, file_size, file_data)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [fileId, noteId, classId, user.sub, body.filename, body.mime_type ?? null, approxSize, body.file_data])
+
+  return c.json({ id: fileId, note_id: noteId, filename: body.filename, mime_type: body.mime_type ?? null, file_size: approxSize }, 201)
+})
+
+// GET /api/teacher/class-note-files/:fileId — fetch file data for viewing/download
+teacherRoutes.get('/class-note-files/:fileId', async (c) => {
+  const user = c.get('user')
+  const fileId = c.req.param('fileId')
+  const file = db.query(`SELECT id, filename, mime_type, file_data FROM class_note_files WHERE id = ? AND teacher_id = ?`)
+    .get(fileId, user.sub) as any
+  if (!file) return c.json({ error: 'Archivo no encontrado' }, 404)
+  return c.json(file)
+})
+
+// DELETE /api/teacher/class-note-files/:fileId — remove a file attachment
+teacherRoutes.delete('/class-note-files/:fileId', async (c) => {
+  const user = c.get('user')
+  const fileId = c.req.param('fileId')
+  const file = db.query(`SELECT id FROM class_note_files WHERE id = ? AND teacher_id = ?`).get(fileId, user.sub) as any
+  if (!file) return c.json({ error: 'Archivo no encontrado' }, 404)
+  db.run('DELETE FROM class_note_files WHERE id = ?', [fileId])
+  return c.json({ ok: true })
+})
+
 teacherRoutes.get('/book-context', async (c) => {
   const grade = Number(c.req.query('grade'))
   const subject = c.req.query('subject')
@@ -1106,6 +1219,71 @@ teacherRoutes.delete('/quiz-attempts/:id', async (c) => {
   if (!row) return c.json({ error: 'Intento no encontrado' }, 404)
   db.run('DELETE FROM quiz_attempts WHERE id = ?', [attemptId])
   return c.json({ ok: true })
+})
+
+// Generate assignment structure from a natural language teacher prompt
+teacherRoutes.post('/assignments/generate', async (c) => {
+  const body = await c.req.json().catch(() => null)
+  if (!body?.prompt) {
+    return c.json({ error: 'Se requiere un prompt descriptivo.' }, 400)
+  }
+  const prompt = String(body.prompt).trim()
+  const subject = body.subject ? String(body.subject).trim() : ''
+  const grade = body.grade ? Number(body.grade) : null
+
+  const systemPrompt = `You are an expert teacher assistant that generates structured school assignments.
+The teacher will describe in natural language what kind of assignment they want.
+You must return a JSON object (and nothing else) with this structure:
+{
+  "assignmentType": "qa" | "comprehension",
+  "title": "short descriptive title (optional, can be empty string)",
+  "instructions": "clear instructions for students in Spanish",
+  "suggestedMaxScore": number (1-100, based on number of questions × points each),
+  "questions": [
+    { "text": "question text in Spanish", "points": number }
+  ]
+}
+
+Rules:
+- Use "qa" for structured questions (MCQ, open-ended, fill-in, short answer, analysis).
+- Use "comprehension" for reading comprehension or essay-style assignments (questions array can be empty).
+- Write all content in Spanish unless the subject is English/Inglés.
+- For MCQ questions, include the 4 options in the question text like: "¿Cuál es...? A) ... B) ... C) ... D) ..."
+- Make questions age-appropriate for the grade level${grade ? ` (grade ${grade})` : ''}.
+${subject ? `- Subject: ${subject}.` : ''}
+- Points per question should reflect difficulty (default 5 each if not specified).
+- suggestedMaxScore = sum of all question points.
+- Return ONLY valid JSON. No markdown, no explanation.`
+
+  const result = await callAI({
+    systemPrompt,
+    userMessage: prompt,
+    maxTokens: 1800,
+    temperature: 0.4,
+  })
+
+  let parsed: any
+  try {
+    const cleaned = result.text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim()
+    parsed = JSON.parse(cleaned)
+  } catch {
+    return c.json({ error: 'La IA no pudo generar una tarea válida. Intenta con una descripción más específica.' }, 422)
+  }
+
+  if (!parsed.questions || !Array.isArray(parsed.questions)) {
+    return c.json({ error: 'La respuesta generada no tiene el formato esperado.' }, 422)
+  }
+
+  return c.json({
+    assignmentType: parsed.assignmentType === 'comprehension' ? 'comprehension' : 'qa',
+    title: parsed.title ?? '',
+    instructions: parsed.instructions ?? '',
+    suggestedMaxScore: Math.min(100, Math.max(1, Number(parsed.suggestedMaxScore) || 100)),
+    questions: (parsed.questions as any[]).map((q) => ({
+      text: String(q.text ?? '').trim(),
+      points: Number(q.points) || 5,
+    })).filter((q) => q.text.length > 0),
+  })
 })
 
 // Create assignment (comprehension = free text, qa = structured questions)
@@ -1331,6 +1509,89 @@ teacherRoutes.patch('/assignments/submissions/:id', async (c) => {
     WHERE id = ?
   `, [score, body.feedback ? String(body.feedback) : null, release ? 1 : 0, submissionId])
   return c.json({ ok: true, released: release })
+})
+
+// Bulk publish all AI-drafted (or any scored) submissions for an assignment
+teacherRoutes.post('/assignments/:id/publish-all', async (c) => {
+  const user = c.get('user')
+  const assignmentId = c.req.param('id')
+  const body = await c.req.json().catch(() => ({}))
+
+  const assignment = db.query(`
+    SELECT id, max_score FROM published_assignments WHERE id = ? AND teacher_id = ?
+  `).get(assignmentId, user.sub) as any
+  if (!assignment) return c.json({ error: 'Tarea no encontrada' }, 404)
+
+  const maxScore = assignment.max_score ?? 100
+  const overrides: Record<string, { score?: number; feedback?: string }> = body?.overrides ?? {}
+
+  const candidates = db.query(`
+    SELECT id, ai_score, ai_feedback, score, feedback
+    FROM assignment_submissions
+    WHERE assignment_id = ? AND (ai_score IS NOT NULL OR (status = 'graded' AND released = 0))
+  `).all(assignmentId) as any[]
+
+  let published = 0
+  for (const sub of candidates) {
+    const ov = overrides[sub.id]
+    const rawScore = ov?.score !== undefined ? Number(ov.score) : (sub.ai_score ?? sub.score)
+    const score = Math.round(Number(rawScore))
+    if (Number.isNaN(score) || score < 0 || score > maxScore) continue
+    const feedback = ov?.feedback ?? sub.ai_feedback ?? sub.feedback ?? null
+    db.run(`
+      UPDATE assignment_submissions
+      SET score = ?, feedback = ?, status = 'graded', graded_at = unixepoch(), released = 1, grading_method = 'ai'
+      WHERE id = ?
+    `, [score, feedback, sub.id])
+    published++
+  }
+
+  return c.json({ ok: true, published })
+})
+
+// Export assignment grades as CSV data
+teacherRoutes.get('/assignments/:id/csv', async (c) => {
+  const user = c.get('user')
+  const assignmentId = c.req.param('id')
+
+  const assignment = db.query(`
+    SELECT id, title, subject, grade, group_name, max_score, assignment_number
+    FROM published_assignments WHERE id = ? AND teacher_id = ?
+  `).get(assignmentId, user.sub) as any
+  if (!assignment) return c.json({ error: 'Tarea no encontrada' }, 404)
+
+  const submissions = db.query(`
+    SELECT u.nombre, u.apellido, s.score, s.feedback, s.status, s.released
+    FROM assignment_submissions s
+    JOIN users u ON u.id = s.student_id
+    WHERE s.assignment_id = ?
+    ORDER BY u.apellido, u.nombre
+  `).all(assignmentId) as any[]
+
+  const esc = (v: string) => `"${String(v ?? '').replace(/"/g, '""')}"`
+  const today = new Date().toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' })
+
+  const header = [
+    `Clase:,${esc(`${assignment.grade}° de secundaria - Sección ${assignment.group_name}`)}`,
+    `Materia:,${esc(assignment.subject)}`,
+    `Tarea:,${esc(assignment.title)}`,
+    `Puntaje máximo:,${assignment.max_score}`,
+    `Fecha de exportación:,${today}`,
+    '',
+    'Alumno,Calificación,Puntaje máximo,Porcentaje,Estado,Observaciones',
+  ]
+
+  const rows = submissions.map((s: any) => {
+    const name = esc(`${s.apellido}, ${s.nombre}`)
+    const score = s.score !== null ? s.score : ''
+    const pct = s.score !== null ? `${Math.round((s.score / assignment.max_score) * 100)}%` : ''
+    const status = s.released === 1 ? 'Publicado' : s.status === 'graded' ? 'Calificado (sin publicar)' : 'Pendiente'
+    const fb = s.feedback ? esc(s.feedback) : ''
+    return `${name},${score},${assignment.max_score},${pct},${esc(status)},${fb}`
+  })
+
+  const filename = `calificaciones_${assignment.subject.replace(/\s+/g, '_')}_${assignment.group_name}_${assignment.grade}grado.csv`
+  return c.json({ csv: [...header, ...rows].join('\n'), filename })
 })
 
 // ── Pedagogy endpoints ──────────────────────────────────────────────────────

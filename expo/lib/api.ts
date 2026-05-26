@@ -135,6 +135,8 @@ export const teacher = {
     get<TeacherQuizHistoryResponse>(`/api/teacher/quiz-history${toQuery(params as Record<string, unknown>)}`),
   deletePublishedQuiz: (id: string) => del(`/api/teacher/quizzes/${id}`),
   deleteQuizAttempt: (attemptId: string) => del(`/api/teacher/quiz-attempts/${attemptId}`),
+  generateAssignment: (data: GenerateAssignmentData) =>
+    post<GenerateAssignmentResult>('/api/teacher/assignments/generate', data),
   createAssignment: (data: CreateAssignmentData) =>
     post<PublishedAssignmentMeta>('/api/teacher/assignments', data),
   assignments: () => get<TeacherAssignmentListItem[]>('/api/teacher/assignments'),
@@ -149,7 +151,21 @@ export const teacher = {
     ),
   gradeSubmission: (submissionId: string, score: number, feedback?: string, release = true) =>
     patch(`/api/teacher/assignments/submissions/${submissionId}`, { score, feedback, release }),
+  publishAllGrades: (id: string, overrides?: Record<string, { score?: number; feedback?: string }>) =>
+    post<{ ok: boolean; published: number }>(`/api/teacher/assignments/${id}/publish-all`, { overrides }),
+  assignmentCsv: (id: string) =>
+    get<{ csv: string; filename: string }>(`/api/teacher/assignments/${id}/csv`),
   deletePublishedAssignment: (id: string) => del(`/api/teacher/assignments/${id}`),
+  classNotes: (classId: string, date?: string) =>
+    get<ClassNote[]>(`/api/teacher/class-notes/${classId}${date ? `?date=${date}` : ''}`),
+  saveClassNote: (classId: string, noteDate: string, content: string) =>
+    put<{ id: string; updated: boolean }>(`/api/teacher/class-notes/${classId}`, { note_date: noteDate, content }),
+  uploadClassFile: (classId: string, noteDate: string, filename: string, mimeType: string, fileData: string) =>
+    post<ClassNoteFile>(`/api/teacher/class-notes/${classId}/files`, { note_date: noteDate, filename, mime_type: mimeType, file_data: fileData }),
+  getClassFile: (fileId: string) =>
+    get<{ id: string; filename: string; mime_type: string | null; file_data: string }>(`/api/teacher/class-note-files/${fileId}`),
+  deleteClassFile: (fileId: string) =>
+    del(`/api/teacher/class-note-files/${fileId}`),
   students: (grade: number, group: string) =>
     get<StudentStat[]>(`/api/teacher/students/${grade}/${group}`),
   classStats: (grade: number, group: string) =>
@@ -482,6 +498,44 @@ export type AssignmentType = 'comprehension' | 'qa';
 
 export interface AssignmentQuestion {
   text: string;
+}
+
+export interface GenerateAssignmentData {
+  prompt: string;
+  subject?: string;
+  grade?: number;
+}
+
+export interface GeneratedQuestion {
+  text: string;
+  points: number;
+}
+
+export interface GenerateAssignmentResult {
+  assignmentType: AssignmentType;
+  title: string;
+  instructions: string;
+  suggestedMaxScore: number;
+  questions: GeneratedQuestion[];
+}
+
+export interface ClassNoteFile {
+  id: string;
+  note_id: string;
+  filename: string;
+  mime_type: string | null;
+  file_size: number | null;
+  created_at: number;
+}
+
+export interface ClassNote {
+  id: string;
+  class_id: string;
+  note_date: string;
+  content: string;
+  files: ClassNoteFile[];
+  created_at: number;
+  updated_at: number;
 }
 
 export interface CreateAssignmentData {
