@@ -54,7 +54,8 @@
     "typescript": "~5.9.2"
   },
   "overrides": {
-    "axios": "1.13.2"
+    "axios": "1.13.2",
+    "ws": "^8"
   },
   "private": true
 }

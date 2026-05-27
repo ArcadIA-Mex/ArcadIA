@@ -9,9 +9,11 @@
     "seed": "bun run src/scripts/seed.ts"
   },
   "dependencies": {
+    "@types/adm-zip": "^0.5.8",
+    "adm-zip": "^0.5.17",
+    "bcryptjs": "^2.4.3",
     "hono": "^4.6.0",
     "jose": "^5.9.0",
-    "bcryptjs": "^2.4.3",
     "openai": "^4.68.0",
     "pdf-parse": "^1.1.1"
   },

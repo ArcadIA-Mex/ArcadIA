@@ -64,8 +64,41 @@ export default function CalificarIndex() {
       <TopBar title="Calificar trabajo" showBack />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
 
+        {/* ── Bulk grading feature card ── */}
+        <TouchableOpacity
+          onPress={() => router.push('/(teacher)/calificar/bulk' as never)}
+          style={{
+            backgroundColor: `${colors.accent}10`,
+            borderRadius: radius.lg,
+            padding: 16,
+            marginBottom: 20,
+            borderWidth: 1.5,
+            borderColor: `${colors.accent}40`,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 14,
+          }}
+        >
+          <View style={{
+            width: 48, height: 48, borderRadius: 14,
+            backgroundColor: colors.accent,
+            alignItems: 'center', justifyContent: 'center',
+          }}>
+            <Ionicons name="sparkles" size={24} color={colors.bg} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[typography.bodyBold, { fontSize: 15, color: colors.accent }]}>
+              Calificación masiva con IA
+            </Text>
+            <Text style={[typography.caption, { marginTop: 3, lineHeight: 17 }]}>
+              Sube PDFs, Word o texto de tus alumnos y califica todo en un clic. Descarga resultados en CSV.
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.accent} />
+        </TouchableOpacity>
+
         <Text style={[typography.caption, { marginBottom: 16, lineHeight: 18 }]}>
-          Elige una clase para ver las tareas entregadas, calificar con IA y publicar notas.
+          O elige una clase para ver las tareas entregadas en Arcadia, calificar con IA y publicar notas.
         </Text>
 
         {loadingClasses ? (

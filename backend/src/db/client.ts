@@ -274,5 +274,43 @@ export function initDB() {
     `ALTER TABLE published_assignments ADD COLUMN assignment_number INTEGER NOT NULL DEFAULT 1`,
   ]) { try { db.run(col) } catch {} }
 
+  // ── Bulk grading tables ──────────────────────────────────────────────────────
+  db.run(`CREATE TABLE IF NOT EXISTS bulk_grading_sessions (
+    id TEXT PRIMARY KEY,
+    teacher_id TEXT NOT NULL REFERENCES users(id),
+    assignment_id TEXT REFERENCES published_assignments(id),
+    title TEXT NOT NULL,
+    rubric TEXT NOT NULL,
+    max_score INTEGER NOT NULL DEFAULT 100,
+    status TEXT NOT NULL DEFAULT 'pending'
+      CHECK(status IN ('pending','processing','completed','error')),
+    total_docs INTEGER NOT NULL DEFAULT 0,
+    graded_docs INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER DEFAULT (unixepoch()),
+    completed_at INTEGER
+  )`)
+
+  db.run(`CREATE TABLE IF NOT EXISTS bulk_grading_documents (
+    id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL REFERENCES bulk_grading_sessions(id) ON DELETE CASCADE,
+    filename TEXT NOT NULL,
+    student_name TEXT,
+    content_text TEXT NOT NULL,
+    ai_score REAL,
+    ai_feedback TEXT,
+    per_question_scores TEXT,
+    percentage REAL,
+    status TEXT NOT NULL DEFAULT 'pending'
+      CHECK(status IN ('pending','grading','graded','error')),
+    error_message TEXT,
+    graded_at INTEGER,
+    created_at INTEGER DEFAULT (unixepoch())
+  )`)
+
+  db.run(`CREATE INDEX IF NOT EXISTS idx_bulk_sessions_teacher
+    ON bulk_grading_sessions(teacher_id, created_at DESC)`)
+  db.run(`CREATE INDEX IF NOT EXISTS idx_bulk_docs_session
+    ON bulk_grading_documents(session_id, status)`)
+
   renumberAllPublishedAssignments()
 }
