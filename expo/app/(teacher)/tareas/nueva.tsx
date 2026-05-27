@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Platform,
   ScrollView,
   Text,
   TextInput,
@@ -19,6 +20,8 @@ import { colors, input, radius, typography } from '@/constants/theme';
 import { teacher, type AssignmentType, type ClassRow, type GeneratedQuestion } from '@/lib/api';
 import { useLang } from '@/providers/LanguageProvider';
 import { ClassHierarchyPicker } from '@/components/ClassHierarchyPicker';
+import { useAuth } from '@/providers/AuthProvider';
+import { openExamPrintWindow, assignmentQuestionsToPdf, todayMX } from '@/lib/exportPdf';
 
 const QUICK_PROMPTS = [
   '4 preguntas MCQ',
@@ -33,6 +36,7 @@ export default function TareasScreen() {
   const router = useRouter();
   const { tab } = useLocalSearchParams<{ tab?: string }>();
   const { t: lt } = useLang();
+  const { user } = useAuth();
   const [mode, setMode] = useState<TeacherWorkMode>(tab === 'history' ? 'history' : 'create');
 
   const [classes, setClasses] = useState<ClassRow[]>([]);
@@ -408,6 +412,59 @@ export default function TareasScreen() {
                 onPress={save}
                 disabled={saving}
               />
+
+              {/* ── Export as PDF ── */}
+              {(assignmentType === 'qa' ? questions.filter(q => q.text.trim()).length > 0 : true) && (
+                <TouchableOpacity
+                  onPress={() => {
+                    const pdfQs = assignmentType === 'qa'
+                      ? assignmentQuestionsToPdf(
+                          questions.filter(q => q.text.trim()),
+                          4,
+                        )
+                      : [];
+                    if (assignmentType !== 'qa' || pdfQs.length === 0) {
+                      Alert.alert(
+                        'Sin preguntas',
+                        'Genera al menos una pregunta antes de exportar como PDF.',
+                      );
+                      return;
+                    }
+                    const teacherName = [user?.nombre, user?.apellido].filter(Boolean).join(' ');
+                    openExamPrintWindow({
+                      docType: 'TAREA',
+                      schoolName: user?.schoolName || '',
+                      teacherName,
+                      subject: selected?.subject || '',
+                      grade: selected?.grade ? `${selected.grade}°` : '',
+                      group: selected?.group_name ? `Sección ${selected.group_name}` : '',
+                      date: todayMX(),
+                      title: title.trim(),
+                      instructions: desc.trim(),
+                      questions: pdfQs,
+                      showAnswerKey: false,
+                      showPoints: true,
+                    });
+                  }}
+                  style={{
+                    marginTop: 10,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 7,
+                    paddingVertical: 13,
+                    borderRadius: radius.md,
+                    borderWidth: 1.5,
+                    borderColor: colors.accent,
+                    backgroundColor: `${colors.accent}10`,
+                  }}
+                >
+                  <Ionicons name="print-outline" size={18} color={colors.accent} />
+                  <Text style={{ fontWeight: '700', fontSize: 14, color: colors.accent }}>
+                    {Platform.OS === 'web' ? 'Exportar / Imprimir PDF' : 'Exportar como PDF (web)'}
+                  </Text>
+                </TouchableOpacity>
+              )}
             </>
           ) : (
             <Text style={[typography.caption, { textAlign: 'center', color: colors.textMuted, marginTop: 8 }]}>
