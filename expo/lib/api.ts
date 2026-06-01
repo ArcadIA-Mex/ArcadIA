@@ -156,6 +156,25 @@ export const teacher = {
   assignmentCsv: (id: string) =>
     get<{ csv: string; filename: string }>(`/api/teacher/assignments/${id}/csv`),
   deletePublishedAssignment: (id: string) => del(`/api/teacher/assignments/${id}`),
+
+  // ── Bulk grading ──────────────────────────────────────────────────────────
+  bulkGradeSessions: () =>
+    get<BulkGradeSession[]>('/api/teacher/bulk-grade/sessions'),
+  createBulkGradeSession: (data: CreateBulkSessionData) =>
+    post<{ id: string }>('/api/teacher/bulk-grade/sessions', data),
+  getBulkGradeSession: (id: string) =>
+    get<BulkGradeSessionDetail>(`/api/teacher/bulk-grade/sessions/${id}`),
+  uploadBulkDocuments: (sessionId: string, documents: BulkDocumentUpload[]) =>
+    post<BulkUploadResult>(`/api/teacher/bulk-grade/sessions/${sessionId}/documents`, { documents }),
+  gradeBulkSession: (sessionId: string) =>
+    post<BulkGradeResult>(`/api/teacher/bulk-grade/sessions/${sessionId}/grade`, {}),
+  bulkGradeCsv: (sessionId: string) =>
+    get<{ csv: string; filename: string }>(`/api/teacher/bulk-grade/sessions/${sessionId}/csv`),
+  deleteBulkDocument: (docId: string) => del(`/api/teacher/bulk-grade/documents/${docId}`),
+  updateBulkDocument: (docId: string, data: { student_name?: string }) =>
+    patch(`/api/teacher/bulk-grade/documents/${docId}`, data),
+  deleteBulkSession: (sessionId: string) => del(`/api/teacher/bulk-grade/sessions/${sessionId}`),
+
   classNotes: (classId: string, date?: string) =>
     get<ClassNote[]>(`/api/teacher/class-notes/${classId}${date ? `?date=${date}` : ''}`),
   saveClassNote: (classId: string, noteDate: string, content: string) =>
@@ -870,4 +889,86 @@ export interface AssignClassData {
   grade: number;
   group_name: string;
   subject: string;
+}
+
+// ── Bulk grading types ────────────────────────────────────────────────────────
+
+export interface BulkGradeSession {
+  id: string;
+  assignment_id: string | null;
+  title: string;
+  rubric: string;
+  max_score: number;
+  status: 'pending' | 'processing' | 'completed' | 'error';
+  total_docs: number;
+  graded_docs: number;
+  created_at: number;
+  completed_at: number | null;
+  assignment_title?: string | null;
+  subject?: string | null;
+  grade?: number | null;
+  group_name?: string | null;
+}
+
+export interface BulkGradeDocumentResult {
+  id: string;
+  filename: string;
+  student_name: string | null;
+  ai_score: number | null;
+  ai_feedback: string | null;
+  per_question_scores: QuestionScore[] | null;
+  percentage: number | null;
+  status: 'pending' | 'grading' | 'graded' | 'error';
+  error_message: string | null;
+  graded_at: number | null;
+  created_at: number;
+}
+
+export interface QuestionScore {
+  question: string;
+  score: number;
+  maxPoints: number;
+  feedback: string;
+}
+
+export interface BulkGradeSessionDetail {
+  session: BulkGradeSession & {
+    assignment_instructions?: string;
+    assignment_type?: string;
+    questions?: string;
+  };
+  documents: BulkGradeDocumentResult[];
+}
+
+export interface CreateBulkSessionData {
+  title: string;
+  rubric: string;
+  maxScore?: number;
+  assignmentId?: string | null;
+}
+
+export interface BulkDocumentUpload {
+  filename: string;
+  mime_type: string;
+  file_data: string; // base64
+  student_name?: string;
+}
+
+export interface BulkUploadResult {
+  uploaded: Array<{
+    id: string;
+    filename: string;
+    status: string;
+    error?: string;
+  }>;
+  total_docs: number;
+  gradable_docs: number;
+}
+
+export interface BulkGradeResult {
+  ok: boolean;
+  graded: number;
+  errors: number;
+  total: number;
+  results: Array<{ docId: string; score: number; status: string }>;
 }

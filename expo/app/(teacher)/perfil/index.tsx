@@ -103,6 +103,7 @@ export default function TeacherPerfil() {
           { icon: 'help-circle-outline' as const, label: 'Crear Quiz', desc: 'Genera y publica un examen de opción múltiple para tu clase', color: colors.info, route: '/(teacher)/quiz' },
           { icon: 'create-outline' as const, label: 'Crear Tarea', desc: 'Describe qué quieres y la IA genera preguntas e instrucciones', color: colors.warning, route: '/(teacher)/tareas/nueva' },
           { icon: 'ribbon-outline' as const, label: 'Calificar Trabajo', desc: 'Evalúa entregas con IA, publica notas y exporta el reporte en CSV', color: colors.success, route: '/(teacher)/calificar' },
+          { icon: 'print-outline' as const, label: 'Generar examen PDF', desc: 'Crea y descarga exámenes, tareas o quizzes imprimibles sin publicarlos en Arcadia', color: '#7C3AED', route: '/(teacher)/exportar' },
         ].map(a => (
           <TouchableOpacity key={a.label} onPress={() => router.push(a.route as never)} style={{
             backgroundColor: colors.bgCard, borderRadius: 12, padding: 14,

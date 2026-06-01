@@ -29,6 +29,8 @@ import { gradeFullSecundariaLine } from '@/constants/spanishText';
 import { ClassHierarchyPicker } from '@/components/ClassHierarchyPicker';
 import { TeacherCreateHistoryToggle, type TeacherWorkMode } from '@/components/TeacherCreateHistoryToggle';
 import { QuizHistoryPanel } from '@/components/teacher/QuizHistoryPanel';
+import { useAuth } from '@/providers/AuthProvider';
+import { openExamPrintWindow, quizQuestionsToPdf, todayMX } from '@/lib/exportPdf';
 
 const QUESTION_COUNTS = [3, 5, 8, 10] as const;
 
@@ -43,6 +45,7 @@ function showMessage(title: string, message: string) {
 export default function QuizGenerator() {
   const { tab } = useLocalSearchParams<{ tab?: string }>();
   const { t: lt } = useLang();
+  const { user } = useAuth();
   const [mode, setMode] = useState<TeacherWorkMode>(tab === 'history' ? 'history' : 'create');
   const [classes, setClasses] = useState<ClassRow[]>([]);
   const [classId, setClassId] = useState<string | null>(null);
@@ -459,6 +462,51 @@ export default function QuizGenerator() {
                   Publicar para alumnos
                 </Text>
               )}
+            </TouchableOpacity>
+
+            {/* ── Export quiz as PDF ── */}
+            <TouchableOpacity
+              onPress={() => {
+                if (!quiz || draftQuestions.length === 0) {
+                  Alert.alert('Sin preguntas', 'No hay preguntas para exportar.');
+                  return;
+                }
+                const pointsEach = draftQuestions.length > 0
+                  ? Math.round(100 / draftQuestions.length)
+                  : 10;
+                const teacherName = [user?.nombre, user?.apellido].filter(Boolean).join(' ');
+                openExamPrintWindow({
+                  docType: 'QUIZ',
+                  schoolName: user?.schoolName || '',
+                  teacherName,
+                  subject: targetClass?.subject || '',
+                  grade: targetClass?.grade ? `${targetClass.grade}°` : quiz.grade ? `${quiz.grade}°` : '',
+                  group: targetClass?.group_name ? `Sección ${targetClass.group_name}` : '',
+                  date: todayMX(),
+                  title: quiz.topic || '',
+                  instructions: 'Lee cada pregunta con atención y elige la opción correcta.',
+                  questions: quizQuestionsToPdf(draftQuestions, pointsEach),
+                  showAnswerKey: false,
+                  showPoints: true,
+                });
+              }}
+              style={{
+                marginTop: 10,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 7,
+                padding: 14,
+                borderRadius: 12,
+                borderWidth: 1.5,
+                borderColor: colors.accent,
+                backgroundColor: `${colors.accent}10`,
+              }}
+            >
+              <Ionicons name="print-outline" size={18} color={colors.accent} />
+              <Text style={{ fontWeight: '700', fontSize: 14, color: colors.accent }}>
+                {Platform.OS === 'web' ? 'Exportar / Imprimir PDF' : 'Exportar como PDF (web)'}
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
