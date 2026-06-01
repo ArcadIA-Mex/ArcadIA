@@ -27,8 +27,6 @@ import { colors, input, radius, typography } from '@/constants/theme';
 import {
   teacher,
   type ClassRow,
-  type GeneratedQuestion,
-  type QuizQuestion,
   ApiError,
 } from '@/lib/api';
 import { useAuth } from '@/providers/AuthProvider';
@@ -44,6 +42,7 @@ import {
 } from '@/lib/exportPdf';
 import { ClassHierarchyPicker } from '@/components/ClassHierarchyPicker';
 import { useLang } from '@/providers/LanguageProvider';
+import { gradeFullSecundariaLine } from '@/constants/spanishText';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -340,7 +339,7 @@ export default function ExportarScreen() {
   useEffect(() => {
     if (selectedClass) {
       setSubject(selectedClass.subject);
-      setGrade(`${selectedClass.grade}°`);
+      setGrade(gradeFullSecundariaLine(selectedClass.grade, lt));
       setGroup(selectedClass.group_name);
     }
   }, [selectedClass?.id]);
@@ -587,19 +586,60 @@ export default function ExportarScreen() {
         {sectionCard(<>
           <SectionTitle icon="school-outline" label="Información del encabezado" />
 
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <View style={{ flex: 1 }}>
-              <FieldRow label="Nombre de la escuela">
-                <TextInput
-                  value={schoolName}
-                  onChangeText={setSchoolName}
-                  placeholder="Ej: Escuela Secundaria Técnica No. 45"
-                  placeholderTextColor={colors.textMuted}
-                  style={[input]}
-                />
-              </FieldRow>
+          {/* Class picker — auto-fills subject, grade, group */}
+          <Text style={[typography.captionBold, { marginBottom: 6 }]}>
+            Selecciona tu clase
+          </Text>
+          <Text style={[typography.caption, { marginBottom: 10, lineHeight: 16 }]}>
+            Elige año, sección y materia para rellenar los campos automáticamente.
+          </Text>
+          {loadingClasses
+            ? <ActivityIndicator color={colors.accent} style={{ marginBottom: 12 }} />
+            : <ClassHierarchyPicker
+                classes={classes}
+                classId={classId}
+                onSelectClass={setClassId}
+                lt={lt}
+                yearLabel="Año"
+                sectionLabel="Sección"
+                subjectLabel="Materia"
+              />
+          }
+
+          {/* Auto-filled class summary */}
+          {selectedClass ? (
+            <View style={{
+              flexDirection: 'row', alignItems: 'center', gap: 8,
+              backgroundColor: `${colors.success}12`,
+              borderRadius: radius.md, borderWidth: 1, borderColor: `${colors.success}33`,
+              padding: 10, marginBottom: 12,
+            }}>
+              <Ionicons name="checkmark-circle" size={16} color={colors.success} />
+              <View style={{ flex: 1 }}>
+                <Text style={[typography.captionBold, { color: colors.success, fontSize: 12 }]}>
+                  Clase seleccionada
+                </Text>
+                <Text style={[typography.caption, { fontSize: 11, marginTop: 1 }]}>
+                  {selectedClass.subject} · {gradeFullSecundariaLine(selectedClass.grade, lt)} · Sección {selectedClass.group_name}
+                </Text>
+              </View>
+              <TouchableOpacity onPress={() => { setClassId(null); setSubject(''); setGrade(''); setGroup(''); }}>
+                <Ionicons name="close-circle-outline" size={18} color={colors.textMuted} />
+              </TouchableOpacity>
             </View>
-          </View>
+          ) : null}
+
+          <View style={{ height: 1, backgroundColor: colors.border, marginBottom: 12 }} />
+
+          <FieldRow label="Nombre de la escuela">
+            <TextInput
+              value={schoolName}
+              onChangeText={setSchoolName}
+              placeholder="Ej: Escuela Secundaria Técnica No. 45"
+              placeholderTextColor={colors.textMuted}
+              style={[input]}
+            />
+          </FieldRow>
 
           <FieldRow label="Nombre del docente">
             <TextInput
@@ -610,42 +650,6 @@ export default function ExportarScreen() {
               style={[input]}
             />
           </FieldRow>
-
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <View style={{ flex: 2 }}>
-              <FieldRow label="Materia">
-                <TextInput
-                  value={subject}
-                  onChangeText={setSubject}
-                  placeholder="Historia, Ciencias..."
-                  placeholderTextColor={colors.textMuted}
-                  style={[input]}
-                />
-              </FieldRow>
-            </View>
-            <View style={{ flex: 1 }}>
-              <FieldRow label="Grado">
-                <TextInput
-                  value={grade}
-                  onChangeText={setGrade}
-                  placeholder="7°"
-                  placeholderTextColor={colors.textMuted}
-                  style={[input]}
-                />
-              </FieldRow>
-            </View>
-            <View style={{ flex: 1 }}>
-              <FieldRow label="Grupo">
-                <TextInput
-                  value={group}
-                  onChangeText={setGroup}
-                  placeholder="A"
-                  placeholderTextColor={colors.textMuted}
-                  style={[input]}
-                />
-              </FieldRow>
-            </View>
-          </View>
 
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <View style={{ flex: 1 }}>
@@ -748,21 +752,34 @@ export default function ExportarScreen() {
             /* MCQ: class + topic */
             <>
               <Text style={[typography.caption, { marginBottom: 10, lineHeight: 17 }]}>
-                Las preguntas se generan desde el libro de la materia. Selecciona clase y escribe el tema.
+                Las preguntas se generan desde el libro de la materia. Selecciona tu clase en la sección de encabezado arriba.
               </Text>
 
-              {loadingClasses
-                ? <ActivityIndicator color={colors.accent} style={{ marginBottom: 12 }} />
-                : <ClassHierarchyPicker
-                    classes={classes}
-                    classId={classId}
-                    onSelectClass={setClassId}
-                    lt={lt}
-                    yearLabel="Año"
-                    sectionLabel="Sección"
-                    subjectLabel="Materia"
-                  />
-              }
+              {selectedClass ? (
+                <View style={{
+                  flexDirection: 'row', alignItems: 'center', gap: 8,
+                  backgroundColor: `${colors.accent}10`,
+                  borderRadius: radius.md, borderWidth: 1, borderColor: `${colors.accent}33`,
+                  padding: 10, marginBottom: 12,
+                }}>
+                  <Ionicons name="school-outline" size={16} color={colors.accent} />
+                  <Text style={[typography.captionBold, { flex: 1, fontSize: 12, color: colors.accent }]}>
+                    {selectedClass.subject} · {gradeFullSecundariaLine(selectedClass.grade, lt)} · Sección {selectedClass.group_name}
+                  </Text>
+                </View>
+              ) : (
+                <View style={{
+                  flexDirection: 'row', alignItems: 'center', gap: 8,
+                  backgroundColor: `${colors.warning}10`,
+                  borderRadius: radius.md, borderWidth: 1, borderColor: `${colors.warning}33`,
+                  padding: 10, marginBottom: 12,
+                }}>
+                  <Ionicons name="alert-circle-outline" size={16} color={colors.warning} />
+                  <Text style={[typography.caption, { flex: 1, fontSize: 12 }]}>
+                    Selecciona una clase en «Información del encabezado» para continuar.
+                  </Text>
+                </View>
+              )}
 
               <FieldRow label="Tema">
                 <TextInput
