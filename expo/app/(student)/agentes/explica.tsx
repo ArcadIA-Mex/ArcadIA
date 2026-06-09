@@ -8,6 +8,7 @@ import { SciMathRenderer, isSciMathSubject } from '@/components/SciMathRenderer'
 import { localizeCatalogText } from '@/constants/catalog';
 import { colors, input, typography } from '@/constants/theme';
 import { useAuth } from '@/providers/AuthProvider';
+import { gradeBadgeLabel } from '@/constants/spanishText';
 import { student } from '@/lib/api';
 import { useLang } from '@/providers/LanguageProvider';
 
@@ -63,7 +64,8 @@ export default function Explica() {
   const { lang, t } = useLang();
   const gradeNum = user?.grade ?? 7;
   const presets = PRESETS_BY_GRADE[gradeNum] ?? PRESETS_BY_GRADE[7];
-  const introText = t('student.explicaIntro').replace('{grade}', t('student.gradeBadge').replace('{grade}', String(gradeNum)));
+  const gradeDisplay = gradeBadgeLabel(gradeNum);
+  const introText = t('student.explicaIntro').replace('{grade}', gradeDisplay);
   const [messages, setMessages] = useState<Msg[]>([
     { role: 'agent', text: introText },
   ]);
@@ -94,7 +96,7 @@ export default function Explica() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar title={localizeCatalogText('Explica', lang)} subtitle={t('student.gradeBadge').replace('{grade}', String(user?.grade ?? 7))} showBack />
+      <TopBar title={localizeCatalogText('Explica', lang)} subtitle={gradeBadgeLabel(user?.grade)} showBack />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView ref={scrollRef} contentContainerStyle={{ padding: 16, paddingBottom: 12 }}>
           {error ? <ErrorCard message={error} /> : null}

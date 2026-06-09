@@ -6,8 +6,8 @@ import * as Haptics from 'expo-haptics';
 import { AgentBadge } from '@/components/AgentBadge';
 import { User, Settings } from 'lucide-react-native';
 import { colors, typography } from '@/constants/theme';
-import { AGENTS, SEP_CURRICULUM, getSubjectImage, localizeCatalogText, type AgentKey } from '@/constants/catalog';
-import { studentPersonaGradeAndSectionLine } from '@/constants/spanishText';
+import { AGENTS, SEP_CURRICULUM, getSubjectImage, localizeCatalogText, gradeIdByNumber, gradeById, type AgentKey } from '@/constants/catalog';
+import { studentPersonaGradeAndSectionLine, gradeBadgeLabel } from '@/constants/spanishText';
 import { student } from '@/lib/api';
 import { useAuth } from '@/providers/AuthProvider';
 import { useLevelTheme } from '@/providers/LevelThemeProvider';
@@ -17,12 +17,11 @@ import { translations } from '@/constants/i18n';
 export default function StudentHome() {
   const router = useRouter();
   const { user } = useAuth();
-  const { isGrade6, isGrade8, theme, grade } = useLevelTheme();
+  const { isGrade6, isGrade8, isPrepa, theme, grade } = useLevelTheme();
   const { lang, t } = useLang();
   const name = user?.nombre ?? 'estudiante';
 
-  const gradeIndex = Math.max(0, (grade ?? 7) - 1);
-  const grado = SEP_CURRICULUM.grados[gradeIndex] ?? SEP_CURRICULUM.grados[1];
+  const grado = gradeById(gradeIdByNumber(grade ?? 7));
   const greetings = translations[lang].student.greetings as readonly string[];
   const accent = theme?.accent ?? '#0B9E8A';
 
@@ -48,7 +47,7 @@ export default function StudentHome() {
   const groupName = user?.groupName;
   const schoolName = user?.schoolName;
   if (isGrade6) return <Grade1Home name={name} greeting={greetings[new Date().getDate() % greetings.length]} promptsLeft={promptsLeft} streak={streak} sessions={sessions} grado={grado} accent={accent} personaGrade={grade ?? 6} groupName={groupName} openAgent={openAgent} router={router} t={t} lang={lang} />;
-  if (isGrade8) return <Grade3Home name={name} groupName={groupName} schoolName={schoolName} promptsLeft={promptsLeft} streak={streak} sessions={sessions} grado={grado} accent={accent} personaGrade={grade ?? 8} openAgent={openAgent} router={router} t={t} lang={lang} />;
+  if (isGrade8 || isPrepa) return <Grade3Home name={name} groupName={groupName} schoolName={schoolName} promptsLeft={promptsLeft} streak={streak} sessions={sessions} grado={grado} accent={accent} personaGrade={grade ?? 8} openAgent={openAgent} router={router} t={t} lang={lang} />;
   return <Grade2Home name={name} streak={streak} sessions={sessions} promptsLeft={promptsLeft} grado={grado} accent={accent} personaGrade={grade ?? 7} groupName={groupName} openAgent={openAgent} router={router} t={t} lang={lang} />;
 }
 

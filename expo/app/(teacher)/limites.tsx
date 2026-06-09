@@ -6,11 +6,11 @@ import { teacher, type SetLimitsData } from '@/lib/api';
 import { useLang } from '@/providers/LanguageProvider';
 import { gradeFullSecundariaLine } from '@/constants/spanishText';
 
-const GRADES = [6, 7, 8] as const;
+const GRADES = [6, 7, 8, 10, 11, 12] as const;
 
 export default function Limites() {
   const { t: lt } = useLang();
-  const [grade, setGrade] = useState<6 | 7 | 8>(7);
+  const [grade, setGrade] = useState<number>(7);
   const [groupName, setGroupName] = useState('');
   const [dailyLimit, setDailyLimit] = useState(10);
   const [buscaLimit, setBuscaLimit] = useState(3);
