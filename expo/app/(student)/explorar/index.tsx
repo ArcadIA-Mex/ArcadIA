@@ -2,18 +2,10 @@ import { useRouter } from 'expo-router';
 import React, { useMemo } from 'react';
 import { Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { TopBar } from '@/components/TopBar';
-import { SUBJECTS_BY_LEVEL, localizeCatalogText, type Subject } from '@/constants/catalog';
+import { getSubjectImage, gradeById, gradeIdByNumber, localizeCatalogText, type SepMateria } from '@/constants/catalog';
 import { colors, typography } from '@/constants/theme';
 import { useAuth } from '@/providers/AuthProvider';
 import { useLang } from '@/providers/LanguageProvider';
-
-type Level = 'Primaria' | 'Secundaria' | 'Prepa';
-
-const GRADE_TO_LEVEL: Record<number, Level> = {
-  6: 'Primaria',
-  7: 'Secundaria',
-  8: 'Prepa',
-};
 
 const SUBJECT_COLOR_PALETTE = [
   { bg: '#EDE9FE', border: '#7C3AED' },
@@ -36,31 +28,41 @@ export default function Explorar() {
   const router = useRouter();
   const { user } = useAuth();
   const { lang, t } = useLang();
-  const level: Level = GRADE_TO_LEVEL[user?.grade ?? 7] ?? 'Secundaria';
-  const subjects = SUBJECTS_BY_LEVEL[level];
+
+  const grade = user?.grade ?? 7;
+  const grado = gradeById(gradeIdByNumber(grade));
+  // Filter out teacher-guide subjects that students don't need
+  const materials = grado.materias.filter(
+    m => !['Un Libro sin Recetas para el Maestro', 'Libro Para el Maestro'].includes(m.nombre)
+  );
+
   const catalogTitle = t('student.coursesTitle');
   const unitsLabel = t('student.unitsLabel');
   const resourcesLabel = t('student.resourcesLabel');
 
   const rows = useMemo(() => {
-    const cells: (Subject | null)[] = [...subjects];
+    const cells: (SepMateria | null)[] = [...materials];
     const rem = cells.length % COURSE_COLS;
     if (rem !== 0) {
       for (let k = 0; k < COURSE_COLS - rem; k += 1) cells.push(null);
     }
-    const out: (Subject | null)[][] = [];
+    const out: (SepMateria | null)[][] = [];
     for (let i = 0; i < cells.length; i += COURSE_COLS) {
       out.push(cells.slice(i, i + COURSE_COLS));
     }
     return out;
-  }, [subjects]);
+  }, [materials]);
 
-  const courseCard = (item: Subject, paletteIndex: number) => {
-    const palette = SUBJECT_COLOR_PALETTE[paletteIndex % SUBJECT_COLOR_PALETTE.length];
-    const displayName = localizeCatalogText(item.name, lang);
+  const courseCard = (item: SepMateria, idx: number) => {
+    const palette = SUBJECT_COLOR_PALETTE[idx % SUBJECT_COLOR_PALETTE.length];
+    const displayName = localizeCatalogText(item.nombre, lang);
+    const image = getSubjectImage(item.nombre);
+    const unitCount = item.unidades.length;
+    const resourceCount = unitCount * 4;
+
     return (
       <TouchableOpacity
-        onPress={() => router.push(`/(student)/explorar/${encodeURIComponent(item.name)}`)}
+        onPress={() => router.push(`/(student)/explorar/${encodeURIComponent(item.nombre)}`)}
         style={{
           width: '100%',
           backgroundColor: '#FFFFFF',
@@ -77,7 +79,7 @@ export default function Explorar() {
       >
         <View style={{ height: 96, backgroundColor: palette.bg }}>
           <Image
-            source={{ uri: item.image }}
+            source={{ uri: image }}
             style={{ width: '100%', height: '100%' }}
             resizeMode="cover"
           />
@@ -85,9 +87,9 @@ export default function Explorar() {
         </View>
         <View style={{ padding: 12, gap: 6 }}>
           <Text style={[typography.bodyBold, { fontSize: 13, color: colors.textPrimary }]} numberOfLines={2}>{displayName}</Text>
-          <Text style={[typography.caption, { color: colors.textMuted, fontSize: 11 }]}>SEP · {item.units} {unitsLabel}</Text>
+          <Text style={[typography.caption, { color: colors.textMuted, fontSize: 11 }]}>SEP · {unitCount} {unitsLabel}</Text>
           <View style={{ alignSelf: 'flex-start', backgroundColor: palette.border + '22', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
-            <Text style={{ fontSize: 10, color: palette.border, fontWeight: '700' }}>{item.resources} {resourcesLabel}</Text>
+            <Text style={{ fontSize: 10, color: palette.border, fontWeight: '700' }}>{resourceCount} {resourcesLabel}</Text>
           </View>
         </View>
       </TouchableOpacity>
@@ -111,9 +113,9 @@ export default function Explorar() {
           >
             {row.map((item, ci) => {
               if (!item) return emptySlot(`course-spacer-${ri}-${ci}`);
-              const idx = subjects.indexOf(item);
+              const idx = materials.indexOf(item);
               return (
-                <View key={item.name} style={{ flex: 1, minWidth: 0 }}>
+                <View key={item.id} style={{ flex: 1, minWidth: 0 }}>
                   {courseCard(item, idx >= 0 ? idx : ri * COURSE_COLS + ci)}
                 </View>
               );
