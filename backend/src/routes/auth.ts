@@ -48,6 +48,7 @@ authRoutes.post('/login', loginRateLimit(), async (c) => {
       groupName: user.group_name,
       schoolId: user.school_id,
       schoolName: user.school_name,
+      schoolType: user.school_type ?? (user.grade >= 10 ? 'preparatoria' : 'secundaria'),
     },
   })
 })
@@ -107,6 +108,7 @@ authRoutes.post('/register', loginRateLimit(), async (c) => {
       groupName: invite.group_name,
       schoolId: invite.school_id,
       schoolName: school?.name,
+      schoolType: invite.grade >= 10 ? 'preparatoria' : 'secundaria',
     },
   }, 201)
 })
@@ -132,6 +134,7 @@ authRoutes.get('/me', authMiddleware, async (c) => {
     groupName: user.group_name,
     schoolId: user.school_id,
     schoolName: user.school_name,
+    schoolType: user.school_type ?? (user.grade >= 10 ? 'preparatoria' : 'secundaria'),
   })
 })
 

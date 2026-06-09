@@ -10,12 +10,16 @@ import { readdirSync, readFileSync, existsSync } from 'fs'
 import { join, basename } from 'path'
 
 const INDEX_PATHS: Record<number, string> = {
-  6: '/Users/harinisaravanan/Documents/arcadia/six_grade_indices',
-  7: '/Users/harinisaravanan/Documents/arcadia/seven_grade_indices',
-  8: '/Users/harinisaravanan/Documents/arcadia/eight_grade_indices',
+  6:  '/Users/harinisaravanan/Documents/arcadia/six_grade_indices',
+  7:  '/Users/harinisaravanan/Documents/arcadia/seven_grade_indices',
+  8:  '/Users/harinisaravanan/Documents/arcadia/eight_grade_indices',
+  10: '/Users/harinisaravanan/Documents/arcadia/data-hs/cuarto_de_prepa_indices',
+  11: '/Users/harinisaravanan/Documents/arcadia/data-hs/quinto_de_prepa_indices',
+  12: '/Users/harinisaravanan/Documents/arcadia/data-hs/sexto_de_prepa_indices',
 }
 
 const SUBJECT_PATTERNS: Array<{ pattern: RegExp; subject: string }> = [
+  // ── Middle school ────────────────────────────────────────────────────────────
   { pattern: /recetas|LPM/i, subject: 'Libro Para el Maestro' },
   { pattern: /SEC\d-Multiples|Multiples-lenguajes|múltiples.lenguajes/i, subject: 'Múltiples Lenguajes' },
   { pattern: /Projects.and.Readings|Readings/i, subject: 'Projects and Readings' },
@@ -24,6 +28,27 @@ const SUBJECT_PATTERNS: Array<{ pattern: RegExp; subject: string }> = [
   { pattern: /ética|naturaleza|sociedades|etica|-ETA-/i, subject: 'Ética, Naturaleza y Sociedades' },
   { pattern: /proyectos/i, subject: 'Nuestro Libro de Proyectos' },
   { pattern: /humano|comunitario|HUA/i, subject: 'De lo Humano y lo Comunitario' },
+  // ── High school (preparatoria) ───────────────────────────────────────────────
+  { pattern: /Etica-y-Valores|Etica-y-valores|Ética.y.Valores/i, subject: 'Filosofía y Ética' },
+  { pattern: /Fisica|Física/i, subject: 'Física' },
+  { pattern: /Matematicas|Matemáticas/i, subject: 'Matemáticas' },
+  { pattern: /Quimica|Química/i, subject: 'Química' },
+  { pattern: /Biologia|Biología/i, subject: 'Biología' },
+  { pattern: /Literatura/i, subject: 'Literatura' },
+  { pattern: /Historia.de.Mexico|Historia-de-Mexico/i, subject: 'Historia de México' },
+  { pattern: /Historia.Universal/i, subject: 'Historia Universal' },
+  { pattern: /Introduccion.a.las.Ciencias.Sociales|introduccion_a_las_ciencias/i, subject: 'Ciencias Sociales' },
+  { pattern: /Taller.de.Lectura|Lectura.y.Redaccion|Lectura-y-Redaccion/i, subject: 'Taller de Lectura y Redacción' },
+  { pattern: /Lengua.Adicional|LAE/i, subject: 'Inglés' },
+  { pattern: /Metodologia/i, subject: 'Metodología de la Investigación' },
+  { pattern: /Desarrollo.Comunitario/i, subject: 'Desarrollo Comunitario' },
+  { pattern: /Ciencias.de.la.Comunicacion/i, subject: 'Ciencias de la Comunicación' },
+  { pattern: /Ciencias.de.la.Salud/i, subject: 'Ciencias de la Salud' },
+  { pattern: /Derecho/i, subject: 'Derecho' },
+  { pattern: /Filosofia|Filosofía/i, subject: 'Filosofía y Ética' },
+  { pattern: /Geografia|Geografía/i, subject: 'Geografía' },
+  { pattern: /Estructura.socioecon|Economia|Economía/i, subject: 'Economía' },
+  { pattern: /Ecologia|Ecología/i, subject: 'Ecología' },
 ]
 
 function detectSubject(filename: string): string {
@@ -72,15 +97,17 @@ function importIndexFile(filePath: string, grade: number): number {
   const entries = extractEntries(json)
   if (entries.length === 0) return 0
 
+  const schoolType = grade >= 10 ? 'preparatoria' : 'secundaria'
+
   db.run('DELETE FROM toc_items WHERE grade = ? AND subject = ? AND book_title = ?', [grade, subject, bookTitle])
 
   const insert = db.prepare(`
-    INSERT INTO toc_items (id, grade, book_title, file_name, subject, unit_name, page_number, item_order)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO toc_items (id, grade, book_title, file_name, subject, unit_name, page_number, item_order, school_type)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
 
   for (let i = 0; i < entries.length; i++) {
-    insert.run(newId(), grade, bookTitle, filename, subject, entries[i].title, entries[i].page ?? null, i)
+    insert.run(newId(), grade, bookTitle, filename, subject, entries[i].title, entries[i].page ?? null, i, schoolType)
   }
 
   return entries.length
@@ -90,8 +117,11 @@ async function main() {
   console.log('🔧 Inicializando base de datos...')
   initDB()
 
-  // Wipe all existing TOC data to remove any stale OCR-extracted entries
-  db.run('DELETE FROM toc_items')
+  // Wipe only the grades we're about to re-import (preserves other grades)
+  const gradesToImport = Object.keys(INDEX_PATHS).map(Number).filter(g => existsSync(INDEX_PATHS[g]))
+  for (const g of gradesToImport) {
+    db.run('DELETE FROM toc_items WHERE grade = ?', [g])
+  }
 
   let totalImported = 0
 
@@ -105,7 +135,8 @@ async function main() {
     const files = readdirSync(indexPath).filter(f => f.endsWith('.json'))
     if (files.length === 0) { console.log(`⏭️  Grado ${grade}: sin JSON`); continue }
 
-    console.log(`\n📂 Grado ${grade}`)
+    const label = grade === 10 ? 'Cuarto Prepa' : grade === 11 ? 'Quinto Prepa' : grade === 12 ? 'Sexto Prepa' : `Grado ${grade}`
+    console.log(`\n📂 ${label}`)
     for (const file of files) {
       try {
         const count = importIndexFile(join(indexPath, file), grade)

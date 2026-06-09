@@ -11,6 +11,7 @@ import { Platform } from 'react-native';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { LevelThemeProvider } from '@/providers/LevelThemeProvider';
 import { LanguageProvider } from '@/providers/LanguageProvider';
+import { SchoolTypeProvider, useSchoolType } from '@/providers/SchoolTypeProvider';
 import { colors } from '@/constants/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -21,15 +22,27 @@ const queryClient = new QueryClient({
 
 function AuthGate() {
   const { user, isLoading } = useAuth();
+  const { schoolType, isLoaded: schoolTypeLoaded } = useSchoolType();
   const router = useRouter();
   const segments = useSegments();
 
   useEffect(() => {
-    if (isLoading) return;
+    if (isLoading || !schoolTypeLoaded) return;
     const first = segments[0] as string | undefined;
     const inAuth = first === '(auth)';
     if (!user && !inAuth) {
-      router.replace('/(auth)/welcome');
+      if (!schoolType) {
+        router.replace('/(auth)/school-select');
+      } else {
+        router.replace('/(auth)/welcome');
+      }
+      return;
+    }
+    if (!user && inAuth) {
+      const page = segments[1] as string | undefined;
+      if (!schoolType && page !== 'school-select') {
+        router.replace('/(auth)/school-select');
+      }
       return;
     }
     if (user) {
@@ -38,7 +51,7 @@ function AuthGate() {
         router.replace(`/${roleGroup}/home` as never);
       }
     }
-  }, [user, isLoading, segments, router]);
+  }, [user, isLoading, schoolType, schoolTypeLoaded, segments, router]);
 
   return null;
 }
@@ -84,12 +97,14 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
           <LanguageProvider>
+            <SchoolTypeProvider>
             <AuthProvider>
               <LevelThemeProvider>
                 <StatusBar style="dark" />
                 <RootLayoutNav />
               </LevelThemeProvider>
             </AuthProvider>
+            </SchoolTypeProvider>
           </LanguageProvider>
         </GestureHandlerRootView>
       </SafeAreaProvider>

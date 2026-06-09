@@ -9,7 +9,7 @@ export interface Subject {
   levels: Array<'Primaria' | 'Secundaria' | 'Prepa'>;
 }
 
-export type GradeId = 'sec1' | 'sec2' | 'sec3';
+export type GradeId = 'sec1' | 'sec2' | 'sec3' | 'prep1' | 'prep2' | 'prep3';
 
 export interface SepMateria {
   id: string;
@@ -1189,11 +1189,209 @@ export const SEP_CURRICULUM: { nivel: string; fase: string; cicloEscolar: string
         },
       ],
     },
+    // ── Preparatoria ──────────────────────────────────────────────────────────
+    {
+      id: 'prep1',
+      nombre: 'Cuarto Semestre',
+      gradeLabel: 'Cuarto Semestre',
+      ageRange: '15-16 años',
+      coleccion: 'Bachillerato General',
+      accentColor: '#4F46E5',
+      borderRadius: 8,
+      fontSize: 15,
+      materias: [
+        {
+          id: 'prep1_matematicas',
+          nombre: 'Matemáticas',
+          emoji: '📐',
+          asignaturas: ['Álgebra', 'Geometría y Trigonometría'],
+          unidades: [
+            'Álgebra: productos notables y factorización',
+            'Funciones algebraicas',
+            'Ecuaciones cuadráticas',
+            'Geometría analítica: recta y circunferencia',
+            'Trigonometría: funciones y razones',
+            'Identidades trigonométricas',
+            'Sistemas de ecuaciones',
+            'Inecuaciones',
+            'Logaritmos y exponenciales',
+            'Progresiones aritméticas y geométricas',
+          ],
+        },
+        {
+          id: 'prep1_ciencias',
+          nombre: 'Ciencias',
+          emoji: '🔬',
+          asignaturas: ['Física', 'Química', 'Biología'],
+          unidades: [
+            'Movimiento: cinemática',
+            'Dinámica y leyes de Newton',
+            'Trabajo, energía y potencia',
+            'Ondas y sonido',
+            'Estructura atómica',
+            'Tabla periódica y propiedades',
+            'Enlace químico',
+            'Reacciones químicas',
+            'La célula: estructura y función',
+            'Metabolismo celular: fotosíntesis y respiración',
+            'Genética: leyes de Mendel',
+            'División celular: mitosis y meiosis',
+          ],
+        },
+        {
+          id: 'prep1_humanidades',
+          nombre: 'Humanidades',
+          emoji: '📚',
+          asignaturas: ['Taller de Lectura y Redacción', 'Historia Universal', 'Inglés'],
+          unidades: [
+            'El texto y sus propiedades',
+            'Tipos de textos académicos',
+            'Argumentación y ensayo',
+            'Técnicas de investigación documental',
+            'El mundo antiguo',
+            'Edad Media y Renacimiento',
+            'Ilustración y Revolución Industrial',
+            'Revoluciones del siglo XVIII-XIX',
+            'Reading comprehension strategies',
+            'Academic vocabulary in context',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'prep2',
+      nombre: 'Quinto Semestre',
+      gradeLabel: 'Quinto Semestre',
+      ageRange: '16-17 años',
+      coleccion: 'Bachillerato General',
+      accentColor: '#0369A1',
+      borderRadius: 8,
+      fontSize: 15,
+      materias: [
+        {
+          id: 'prep2_matematicas',
+          nombre: 'Matemáticas',
+          emoji: '📐',
+          asignaturas: ['Cálculo', 'Estadística y Probabilidad'],
+          unidades: [
+            'Límites y continuidad',
+            'Derivada: definición y reglas',
+            'Aplicaciones de la derivada',
+            'Integrales indefinidas',
+            'Integrales definidas y área',
+            'Estadística descriptiva',
+            'Distribuciones de probabilidad',
+            'Inferencia estadística básica',
+          ],
+        },
+        {
+          id: 'prep2_ciencias',
+          nombre: 'Ciencias',
+          emoji: '⚗️',
+          asignaturas: ['Química', 'Física'],
+          unidades: [
+            'Estequiometría y reacciones',
+            'Termodinámica química',
+            'Ácidos, bases y pH',
+            'Electroquímica',
+            'Química orgánica: hidrocarburos',
+            'Grupos funcionales',
+            'Electricidad y magnetismo',
+            'Electromagnetismo',
+            'Óptica geométrica',
+            'Física moderna: cuántica y relatividad',
+          ],
+        },
+        {
+          id: 'prep2_humanidades',
+          nombre: 'Humanidades',
+          emoji: '📖',
+          asignaturas: ['Literatura', 'Historia de México', 'Filosofía'],
+          unidades: [
+            'Literatura universal: narrativa',
+            'Poesía y drama',
+            'Literatura mexicana contemporánea',
+            'México prehispánico',
+            'Conquista y Virreinato',
+            'Independencia y Reforma',
+            'Revolución Mexicana',
+            'México contemporáneo',
+            'Introducción a la filosofía',
+            'Lógica y argumentación',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'prep3',
+      nombre: 'Sexto Semestre',
+      gradeLabel: 'Sexto Semestre',
+      ageRange: '17-18 años',
+      coleccion: 'Bachillerato General',
+      accentColor: '#0F766E',
+      borderRadius: 8,
+      fontSize: 15,
+      materias: [
+        {
+          id: 'prep3_matematicas',
+          nombre: 'Matemáticas',
+          emoji: '📐',
+          asignaturas: ['Cálculo avanzado', 'Matemáticas aplicadas'],
+          unidades: [
+            'Cálculo vectorial',
+            'Ecuaciones diferenciales ordinarias',
+            'Matrices y determinantes',
+            'Álgebra lineal',
+            'Matemáticas financieras',
+            'Modelación matemática',
+          ],
+        },
+        {
+          id: 'prep3_ciencias',
+          nombre: 'Ciencias',
+          emoji: '🌿',
+          asignaturas: ['Ecología', 'Biología avanzada'],
+          unidades: [
+            'Ecosistemas y biodiversidad',
+            'Ciclos biogeoquímicos',
+            'Cambio climático y sustentabilidad',
+            'Evolución: teoría y evidencias',
+            'Biotecnología y genómica',
+            'Salud y enfermedad en el siglo XXI',
+          ],
+        },
+        {
+          id: 'prep3_humanidades',
+          nombre: 'Humanidades',
+          emoji: '🏛️',
+          asignaturas: ['Filosofía', 'Ciencias Sociales', 'Ética'],
+          unidades: [
+            'Filosofía política',
+            'Ética y valores',
+            'Estructura social y globalización',
+            'Economía: conceptos básicos',
+            'Derecho y ciudadanía',
+            'Derechos humanos en el siglo XXI',
+            'El individuo y la sociedad',
+            'Proyecto de vida y vocación',
+          ],
+        },
+      ],
+    },
   ],
 };
 
 export function gradeById(id: GradeId | undefined | null): SepGrado {
   return SEP_CURRICULUM.grados.find((g) => g.id === id) ?? SEP_CURRICULUM.grados[2];
+}
+
+export function gradeIdByNumber(grade: number): GradeId {
+  const map: Record<number, GradeId> = { 6: 'sec1', 7: 'sec2', 8: 'sec3', 10: 'prep1', 11: 'prep2', 12: 'prep3' };
+  return map[grade] ?? 'sec2';
+}
+
+export function isHighSchoolGrade(grade: number): boolean {
+  return grade >= 10;
 }
 
 export function localizeCatalogText(text: string, _lang: Lang = 'es'): string {
@@ -1255,6 +1453,17 @@ const SECONDARY_SUBJECT_IMAGES: Record<string, string> = {
   'Nuestro Libro de Proyectos':       'https://images.unsplash.com/photo-1481627834876-b7833e8f5570?w=600',
   'Projects and Readings':            'https://images.unsplash.com/photo-1455390582262-044cdead277a?w=600',
   'Un Libro sin Recetas para el Maestro': 'https://images.unsplash.com/photo-1509062522246-3755977927d7?w=600',
+  // High school
+  'Matemáticas':   'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=600',
+  'Ciencias':      'https://images.unsplash.com/photo-1532187863486-abf9dbad1b69?w=600',
+  'Humanidades':   'https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?w=600',
+  'Cálculo':       'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=600',
+  'Física':        'https://images.unsplash.com/photo-1507413245164-6160d8298b31?w=600',
+  'Química':       'https://images.unsplash.com/photo-1554475901-4538ddfbccc2?w=600',
+  'Biología':      'https://images.unsplash.com/photo-1576086213369-97a306d36557?w=600',
+  'Literatura':    'https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?w=600',
+  'Filosofía y Ética': 'https://images.unsplash.com/photo-1507842217343-583bb7270b66?w=600',
+  'Ciencias Sociales': 'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=600',
 };
 
 export function getSubjectImage(subjectName: string): string {
@@ -1282,16 +1491,27 @@ export const SUBJECTS_BY_LEVEL: Record<'Primaria' | 'Secundaria' | 'Prepa', Subj
       resources: m.unidades.length * 4,
       levels: ['Secundaria'] as Array<'Primaria' | 'Secundaria' | 'Prepa'>,
     })),
-  Prepa: SEP_CURRICULUM.grados[2].materias
-    .filter(m => m.nombre !== 'Múltiples Lenguajes')
-    .map((m) => ({
-      name: m.nombre,
-      emoji: m.emoji,
-      image: getSubjectImage(m.nombre),
-      units: m.unidades.length,
-      resources: m.unidades.length * 4,
-      levels: ['Prepa'] as Array<'Primaria' | 'Secundaria' | 'Prepa'>,
-    })),
+  // For Prepa, aggregate subjects across all 3 prep semesters (deduped by nombre)
+  Prepa: (() => {
+    const seen = new Set<string>();
+    const out: Subject[] = [];
+    for (const grado of SEP_CURRICULUM.grados.filter(g => g.id.startsWith('prep'))) {
+      for (const m of grado.materias) {
+        if (!seen.has(m.nombre)) {
+          seen.add(m.nombre);
+          out.push({
+            name: m.nombre,
+            emoji: m.emoji,
+            image: getSubjectImage(m.nombre),
+            units: m.unidades.length,
+            resources: m.unidades.length * 4,
+            levels: ['Prepa'] as Array<'Primaria' | 'Secundaria' | 'Prepa'>,
+          });
+        }
+      }
+    }
+    return out;
+  })(),
 };
 
 export const AGENTS = [

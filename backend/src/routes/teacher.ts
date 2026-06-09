@@ -65,8 +65,8 @@ teacherRoutes.post('/classes', async (c) => {
   if (!body?.grade || !body?.group_name || !body?.subject) {
     return c.json({ error: 'Grado, grupo y materia son requeridos' }, 400)
   }
-  if (![6, 7, 8].includes(Number(body.grade))) {
-    return c.json({ error: 'Grado debe ser 6, 7 u 8' }, 400)
+  if (![6, 7, 8, 10, 11, 12].includes(Number(body.grade))) {
+    return c.json({ error: 'Grado inválido' }, 400)
   }
   const id = newId()
   db.run(`
