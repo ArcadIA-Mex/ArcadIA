@@ -29,7 +29,7 @@ const SUBJECT_PATTERNS: Array<{ pattern: RegExp; subject: string }> = [
   { pattern: /proyectos/i, subject: 'Nuestro Libro de Proyectos' },
   { pattern: /humano|comunitario|HUA/i, subject: 'De lo Humano y lo Comunitario' },
   // ── High school (preparatoria) ───────────────────────────────────────────────
-  { pattern: /Etica-y-Valores|Etica-y-valores|Ética.y.Valores/i, subject: 'Filosofía y Ética' },
+  { pattern: /Etica-y-Valores|Etica-y-valores|Ética.y.Valores/i, subject: 'Ética, Naturaleza y Sociedades' },
   { pattern: /Fisica|Física/i, subject: 'Física' },
   { pattern: /Matematicas|Matemáticas/i, subject: 'Matemáticas' },
   { pattern: /Quimica|Química/i, subject: 'Química' },
@@ -49,6 +49,7 @@ const SUBJECT_PATTERNS: Array<{ pattern: RegExp; subject: string }> = [
   { pattern: /Geografia|Geografía/i, subject: 'Geografía' },
   { pattern: /Estructura.socioecon|Economia|Economía/i, subject: 'Economía' },
   { pattern: /Ecologia|Ecología/i, subject: 'Ecología' },
+  { pattern: /probabilidad|estadistica|estadística/i, subject: 'Probabilidad y Estadística' },
 ]
 
 function detectSubject(filename: string): string {
@@ -69,10 +70,20 @@ function extractEntries(json: any): TocEntry[] {
     if (!Array.isArray(subject.units)) continue
     for (const unit of subject.units) {
       if (!unit.title) continue
-      results.push({ title: unit.title.trim(), page: unit.page ?? null })
-      if (Array.isArray(unit.sections)) {
+      const hasSections = Array.isArray(unit.sections) && unit.sections.length > 0
+      // Skip pure container units (no page number + has sections) — they're just grouping
+      // wrappers that shouldn't appear as numbered entries (e.g. "General", "Bloque 0")
+      const isContainer = unit.page == null && hasSections
+      if (!isContainer) {
+        results.push({ title: unit.title.trim(), page: unit.page ?? null })
+      }
+      if (hasSections) {
         for (const s of unit.sections) {
-          if (s.title) results.push({ title: `  ${s.title.trim()}`, page: s.page ?? null })
+          if (!s.title) continue
+          // Sections under a real unit get a leading-space prefix to indicate sub-level
+          // Sections promoted from a container go in without indent (they ARE the main entries)
+          const prefix = isContainer ? '' : '  '
+          results.push({ title: `${prefix}${s.title.trim()}`, page: s.page ?? null })
         }
       }
     }
@@ -92,7 +103,9 @@ function importIndexFile(filePath: string, grade: number): number {
 
   const filename = basename(filePath)
   const subject = detectSubject(filename)
-  const bookTitle = filename.replace(/\.json$/i, '').replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim()
+  // Prefer the display name from the JSON (has proper accents), fall back to filename
+  const rawFileTitle = filename.replace(/\.json$/i, '').replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim()
+  const bookTitle = (json.book?.subjects?.[0]?.name as string | undefined)?.trim() || rawFileTitle
 
   const entries = extractEntries(json)
   if (entries.length === 0) return 0

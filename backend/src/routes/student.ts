@@ -144,6 +144,34 @@ studentRoutes.get('/limits', async (c) => {
   })
 })
 
+studentRoutes.get('/books', async (c) => {
+  const user = c.get('user')
+  const grade = user.grade ?? 7
+  const books = db.query(`
+    SELECT book_title, file_name, subject,
+           COUNT(*) as unit_count,
+           MAX(page_number) as max_page
+    FROM toc_items
+    WHERE grade = ?
+    GROUP BY book_title
+    ORDER BY subject, book_title
+  `).all(grade) as any[]
+  return c.json(books)
+})
+
+studentRoutes.get('/toc-book/:bookTitle', async (c) => {
+  const user = c.get('user')
+  const grade = user.grade ?? 7
+  const bookTitle = decodeURIComponent(c.req.param('bookTitle'))
+  const items = db.query(`
+    SELECT unit_name, page_number, book_title, subject, item_order
+    FROM toc_items
+    WHERE grade = ? AND book_title = ?
+    ORDER BY item_order ASC
+  `).all(grade, bookTitle) as any[]
+  return c.json(items)
+})
+
 studentRoutes.get('/toc/:subject', async (c) => {
   const user = c.get('user')
   const grade = user.grade ?? 7

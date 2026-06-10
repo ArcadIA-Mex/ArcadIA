@@ -1247,7 +1247,7 @@ export const SEP_CURRICULUM: { nivel: string; fase: string; cicloEscolar: string
         { id: 'prep3_com',  nombre: 'Ciencias de la Comunicación',     emoji: '📡', asignaturas: ['Ciencias de la Comunicación I', 'II'],         unidades: Array(32).fill('') },
         { id: 'prep3_sal',  nombre: 'Ciencias de la Salud',            emoji: '🏥', asignaturas: ['Ciencias de la Salud'],                       unidades: Array(19).fill('') },
         { id: 'prep3_eco',  nombre: 'Economía',                        emoji: '💹', asignaturas: ['Estructura Socioeconómica de México'],         unidades: Array(16).fill('') },
-        { id: 'prep3_est',  nombre: 'General',                         emoji: '📊', asignaturas: ['Probabilidad y Estadística I', 'II'],          unidades: Array(21).fill('') },
+        { id: 'prep3_est',  nombre: 'Probabilidad y Estadística',       emoji: '📊', asignaturas: ['Probabilidad y Estadística I', 'II'],          unidades: Array(21).fill('') },
         { id: 'prep3_met',  nombre: 'Metodología de la Investigación', emoji: '🔬', asignaturas: ['Metodología de la Investigación'],             unidades: Array(19).fill('') },
         { id: 'prep3_hum',  nombre: 'De lo Humano y lo Comunitario',   emoji: '🤲', asignaturas: ['Desarrollo Comunitario'],                     unidades: Array(22).fill('') },
       ],
@@ -1345,6 +1345,7 @@ const SECONDARY_SUBJECT_IMAGES: Record<string, string> = {
   'Ciencias de la Salud':            'https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=600',
   'Economía':                        'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=600',
   'General':                         'https://images.unsplash.com/photo-1509228627152-72ae9ae6848d?w=600',
+  'Probabilidad y Estadística':      'https://images.unsplash.com/photo-1509228627152-72ae9ae6848d?w=600',
 };
 
 export function getSubjectImage(subjectName: string): string {
