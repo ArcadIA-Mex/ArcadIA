@@ -33,14 +33,6 @@ export default function SubjectDetail() {
       .finally(() => setTocLoading(false));
   }, [subjectName, isBookMode]);
 
-  const subject = useMemo(() => {
-    for (const levelKey of Object.keys(SUBJECTS_BY_LEVEL) as (keyof typeof SUBJECTS_BY_LEVEL)[]) {
-      const found = SUBJECTS_BY_LEVEL[levelKey].find((s) => s.name === subjectName);
-      if (found) return found;
-    }
-    return null;
-  }, [subjectName]);
-
   const materia = useMemo(() => {
     const ownGrado = gradeById(gradeIdByNumber(grade));
     const ordered = [ownGrado, ...SEP_CURRICULUM.grados.filter(g => g.id !== ownGrado.id)];
@@ -90,7 +82,7 @@ export default function SubjectDetail() {
           colors={[colors.accentBg, colors.bgCard]}
           style={{ margin: 16, borderRadius: 20, padding: 22, alignItems: 'center', borderWidth: 1, borderColor: colors.border }}
         >
-          <Text style={{ fontSize: 52 }}>{materia?.emoji ?? '📘'}</Text>
+          <Text style={{ fontSize: 52 }}>{materia?.emoji ?? (isBookMode ? '📚' : '📘')}</Text>
           <Text style={[typography.screenTitle, { marginTop: 8, textAlign: 'center' }]}>{localizedSubjectName}</Text>
           {(bookSubject || materia?.asignaturas) ? (
             <Text style={[typography.caption, { marginTop: 4, textAlign: 'center' }]}>

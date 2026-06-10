@@ -52,6 +52,45 @@ const SUBJECT_PATTERNS: Array<{ pattern: RegExp; subject: string }> = [
   { pattern: /probabilidad|estadistica|estadística/i, subject: 'Probabilidad y Estadística' },
 ]
 
+const NO_CAP = new Set(['y', 'de', 'del', 'la', 'las', 'lo', 'los', 'el', 'al', 'a', 'e', 'o'])
+
+function toTitleCase(s: string): string {
+  return s.split(' ').map((w, i) =>
+    (i > 0 && NO_CAP.has(w.toLowerCase())) ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1)
+  ).join(' ')
+}
+
+function restoreAccents(s: string): string {
+  const NUM_TO_ROM: Record<string, string> = { '1': 'I', '2': 'II', '3': 'III', '4': 'IV', '5': 'V', '6': 'VI' }
+  return s
+    // Expand known abbreviations first
+    .replace(/\bLAE\b/gi,              'Lengua Adicional al Español')
+    // Restore accents
+    .replace(/\bEtica\b/gi,            'Ética')
+    .replace(/\bFisica\b/gi,           'Física')
+    .replace(/\bMatematicas\b/gi,      'Matemáticas')
+    .replace(/\bQuimica\b/gi,          'Química')
+    .replace(/\bBiologia\b/gi,         'Biología')
+    .replace(/\bFilosofia\b/gi,        'Filosofía')
+    .replace(/\bGeografia\b/gi,        'Geografía')
+    .replace(/\bEcologia\b/gi,         'Ecología')
+    .replace(/\bCalculo\b/gi,          'Cálculo')
+    .replace(/\bRedaccion\b/gi,        'Redacción')
+    .replace(/\bInvestigacion\b/gi,    'Investigación')
+    .replace(/\bComunicacion\b/gi,     'Comunicación')
+    .replace(/\bEconomia\b/gi,         'Economía')
+    .replace(/\bEstadistica\b/gi,      'Estadística')
+    .replace(/\bProbabilidad\b/gi,     'Probabilidad')
+    .replace(/\bEspanol\b/gi,          'Español')
+    .replace(/\bMetodologia\b/gi,      'Metodología')
+    .replace(/\bIntroduccion\b/gi,     'Introducción')
+    .replace(/\bComunicacion\b/gi,     'Comunicación')
+    .replace(/\bSocioecon\w+/gi,       'Socioeconómica')
+    .replace(/\bDerecho\b/gi,          'Derecho')
+    // Convert trailing digits to Roman numerals
+    .replace(/(\s)(\d+)$/,             (_, sp, n) => sp + (NUM_TO_ROM[n] ?? n))
+}
+
 function detectSubject(filename: string): string {
   for (const { pattern, subject } of SUBJECT_PATTERNS) {
     if (pattern.test(filename)) return subject
@@ -103,16 +142,30 @@ function importIndexFile(filePath: string, grade: number): number {
 
   const filename = basename(filePath)
   const subject = detectSubject(filename)
-  // Prefer the display name from the JSON (has proper accents), fall back to filename
   const rawFileTitle = filename.replace(/\.json$/i, '').replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim()
-  const bookTitle = (json.book?.subjects?.[0]?.name as string | undefined)?.trim() || rawFileTitle
+  const jsonTitle = (json.book?.subjects?.[0]?.name as string | undefined)?.trim()
+
+  let bookTitle: string
+  if (grade >= 10) {
+    // HS: always derive from filename — JSON metadata can have wrong titles (e.g. Ética y Valores I
+    // JSON says "II"). Strip folder-level suffixes and apply accent/numeral restoration.
+    bookTitle = toTitleCase(
+      restoreAccents(rawFileTitle)
+        .replace(/\s+(cuarto|quinto|sexto)\s+de\s+prepa\w*/gi, '')
+        .trim()
+    )
+  } else {
+    // MS: SEP filenames are long codes → prefer the cleaner JSON display name
+    bookTitle = jsonTitle || rawFileTitle
+  }
 
   const entries = extractEntries(json)
   if (entries.length === 0) return 0
 
   const schoolType = grade >= 10 ? 'preparatoria' : 'secundaria'
 
-  db.run('DELETE FROM toc_items WHERE grade = ? AND subject = ? AND book_title = ?', [grade, subject, bookTitle])
+  // Delete only this file's existing entries — avoids overwriting other books that share a subject
+  db.run('DELETE FROM toc_items WHERE grade = ? AND file_name = ?', [grade, filename])
 
   const insert = db.prepare(`
     INSERT INTO toc_items (id, grade, book_title, file_name, subject, unit_name, page_number, item_order, school_type)
