@@ -1,5 +1,5 @@
 import { callAI } from '../openai'
-import { searchChunks, buildContext } from '../rag'
+import { searchChunks, searchChunksForSubject, buildContext } from '../rag'
 import { sanitizePrompt } from '../../utils/crypto'
 
 const STEM_SUBJECTS = /matemat|quimica|química|fisica|física|biolog|calculo|cálculo|algebra|álgebra|trigon|estadist|ecolog/i
@@ -10,7 +10,9 @@ export async function runExplica(params: {
   subject?: string
 }) {
   const clean = sanitizePrompt(params.prompt)
-  const chunks = searchChunks(clean, params.grade, 5)
+  const chunks = params.subject
+    ? searchChunksForSubject(clean, params.grade, params.subject, 5)
+    : searchChunks(clean, params.grade, 5)
   const context = buildContext(chunks)
 
   const hasContext = context.length > 0

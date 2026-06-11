@@ -306,9 +306,9 @@ export function studentPersonaGradeLine(grade: number | undefined, t: (key: stri
   if (g === 6)  return t('student.gradePersonaLine6');
   if (g === 7)  return t('student.gradePersonaLine7');
   if (g === 8)  return t('student.gradePersonaLine8');
-  if (g === 10) return 'Cuarto Semestre · Preparatoria';
-  if (g === 11) return 'Quinto Semestre · Preparatoria';
-  if (g === 12) return 'Sexto Semestre · Preparatoria';
+  if (g === 10) return 'Cuarto Grado · Preparatoria';
+  if (g === 11) return 'Quinto Grado · Preparatoria';
+  if (g === 12) return 'Sexto Grado · Preparatoria';
   return t('student.gradeInfo').replace('{grade}', String(g));
 }
 
@@ -348,9 +348,9 @@ export function gradeFullSecundariaLine(grade: number | undefined, t: (key: stri
   if (g === 6)  return t('grades.fullLine6');
   if (g === 7)  return t('grades.fullLine7');
   if (g === 8)  return t('grades.fullLine8');
-  if (g === 10) return 'Cuarto Semestre';
-  if (g === 11) return 'Quinto Semestre';
-  if (g === 12) return 'Sexto Semestre';
+  if (g === 10) return 'Cuarto Grado';
+  if (g === 11) return 'Quinto Grado';
+  if (g === 12) return 'Sexto Grado';
   return `${g}° grado`;
 }
 

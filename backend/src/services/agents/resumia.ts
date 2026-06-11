@@ -1,5 +1,5 @@
 import { callAI } from '../openai'
-import { searchChunks, buildContext } from '../rag'
+import { searchChunks, searchChunksForSubject, buildContext } from '../rag'
 import { sanitizePrompt } from '../../utils/crypto'
 
 export async function runResumia(params: {
@@ -10,7 +10,9 @@ export async function runResumia(params: {
 }) {
   const clean = sanitizePrompt(params.prompt)
   const searchQuery = clean
-  const chunks = searchChunks(searchQuery, params.grade, 6)
+  const chunks = params.subject
+    ? searchChunksForSubject(searchQuery, params.grade, params.subject, 6)
+    : searchChunks(searchQuery, params.grade, 6)
   const context = buildContext(chunks)
 
   const tipoInstruccion = {

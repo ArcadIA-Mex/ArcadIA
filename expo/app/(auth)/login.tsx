@@ -7,11 +7,13 @@ import { ErrorCard, PrimaryButton } from '@/components/ui';
 import { colors, input, typography } from '@/constants/theme';
 import { useAuth } from '@/providers/AuthProvider';
 import { useLang } from '@/providers/LanguageProvider';
+import { useSchoolType } from '@/providers/SchoolTypeProvider';
 
 export default function Login() {
   const router = useRouter();
-  const { login, loginStatus } = useAuth();
+  const { login, loginStatus, logout } = useAuth();
   const { t } = useLang();
+  const { schoolType } = useSchoolType();
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [showPw, setShowPw] = useState<boolean>(false);
@@ -25,6 +27,16 @@ export default function Login() {
     }
     try {
       const u = await login({ email: email.trim(), password });
+      // Students must access via their matching site — derive from grade, not DB school_type
+      // (school_type defaults to 'secundaria' in DB, so we trust grade instead)
+      if (u.role === 'estudiante' && schoolType) {
+        const accountLevel = (u.grade ?? 0) >= 10 ? 'preparatoria' : 'secundaria';
+        if (accountLevel !== schoolType) {
+          await logout();
+          setError(`Esta cuenta es de ${accountLevel}. Por favor accede desde el sitio de ${accountLevel}.`);
+          return;
+        }
+      }
       if (u.role === 'docente') router.replace('/(teacher)/home');
       else if (u.role === 'admin') router.replace('/(admin)/home');
       else router.replace('/(student)/home');
