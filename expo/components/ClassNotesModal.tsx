@@ -181,6 +181,46 @@ function buildParentMessage(
   return lines.join('\n');
 }
 
+function buildAutoNotes(pd: PedagogyData, subject: string): string {
+  const lines: string[] = [];
+
+  if (pd.monday_opener) {
+    lines.push('📌 Apertura sugerida');
+    lines.push(pd.monday_opener);
+    lines.push('');
+  }
+
+  const actionable = pd.friction_clusters.filter(c => c.severity === 'high' || c.severity === 'medium');
+  if (actionable.length > 0) {
+    lines.push('📚 Conceptos a reforzar');
+    for (const c of actionable.slice(0, 3)) {
+      const hint = c.suggestion ?? c.misconception ?? '';
+      lines.push(`• ${c.concept}${hint ? ' — ' + hint : ''}`);
+    }
+    lines.push('');
+  }
+
+  const highClusters = pd.friction_clusters.filter(c => c.severity === 'high');
+  if (highClusters.length > 0 && highClusters[0].prescription) {
+    lines.push('📋 Plan de intervención (8-10 min)');
+    // Strip **bold** markers for plain text notes
+    lines.push(highClusters[0].prescription.replace(/\*\*/g, ''));
+    lines.push('');
+  }
+
+  if (pd.at_risk.length > 0) {
+    lines.push('👤 Seguimiento individual');
+    for (const s of pd.at_risk.slice(0, 3)) {
+      const why = s.reason === 'rephrase'
+        ? `repreguntó ${s.rephrase_count ?? ''}x sobre ${s.concept ?? s.subject ?? 'el tema'}`
+        : 'sin actividad reciente';
+      lines.push(`• ${s.nombre} ${s.apellido}: ${why}`);
+    }
+  }
+
+  return lines.join('\n').trim();
+}
+
 function copyToClipboard(text: string): boolean {
   if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
     navigator.clipboard.writeText(text).catch(() => {});
@@ -335,49 +375,50 @@ export function ClassNotesModal({ visible, onClose, cls, initialDate }: Props) {
   const latestContent = useRef(content);
   latestContent.current = content;
 
-  // Load note whenever class or date changes
-  const loadNote = useCallback(async () => {
+  const loadAll = useCallback(async () => {
     setLoadingNote(true);
     try {
       const notes = await teacher.classNotes(cls.id, isoDate(date));
       const note = notes[0] ?? null;
+      const existingContent = note?.content ?? '';
       setNoteId(note?.id ?? null);
-      setContent(note?.content ?? '');
+      setContent(existingContent);
       setFiles(note?.files ?? []);
+      setSaveState('idle');
+
+      if (isHS) {
+        setPedagogyLoading(true);
+        try {
+          const key = todoStorageKey(cls.id, date);
+          const stored = await AsyncStorage.getItem(key);
+          const pd = await teacher.pedagogy({ grade: cls.grade, group: cls.group_name });
+          setPedagogy(pd);
+          if (stored) {
+            setTodos(JSON.parse(stored) as TodoItem[]);
+          } else {
+            const generated = generateTodosFromPedagogy(pd);
+            if (generated.length > 0) {
+              setTodos(generated);
+              await AsyncStorage.setItem(key, JSON.stringify(generated));
+            }
+          }
+          // Auto-populate notes if empty and pedagogy has content
+          if (!existingContent.trim() && (pd.friction_clusters.length > 0 || pd.monday_opener)) {
+            const autoNotes = buildAutoNotes(pd, cls.subject);
+            setContent(autoNotes);
+            latestContent.current = autoNotes;
+            const res = await teacher.saveClassNote(cls.id, isoDate(date), autoNotes);
+            setNoteId(res.id);
+          }
+        } catch {}
+        setPedagogyLoading(false);
+      }
     } catch {
       setContent('');
       setFiles([]);
     }
     setLoadingNote(false);
-    setSaveState('idle');
-  }, [cls.id, date]);
-
-  // Load HS data (todos + pedagogy) for HS classes
-  const loadHsData = useCallback(async () => {
-    if (!isHS) return;
-    setPedagogyLoading(true);
-    try {
-      // Load stored todos
-      const key = todoStorageKey(cls.id, date);
-      const stored = await AsyncStorage.getItem(key);
-      if (stored) {
-        setTodos(JSON.parse(stored) as TodoItem[]);
-        // Still fetch pedagogy so parent message can use it
-        const pd = await teacher.pedagogy({ grade: cls.grade, group: cls.group_name });
-        setPedagogy(pd);
-      } else {
-        // No stored todos: fetch pedagogy and auto-generate
-        const pd = await teacher.pedagogy({ grade: cls.grade, group: cls.group_name });
-        setPedagogy(pd);
-        const generated = generateTodosFromPedagogy(pd);
-        if (generated.length > 0) {
-          setTodos(generated);
-          await AsyncStorage.setItem(key, JSON.stringify(generated));
-        }
-      }
-    } catch {}
-    setPedagogyLoading(false);
-  }, [cls.id, cls.grade, cls.group_name, date, isHS]);
+  }, [cls.id, cls.grade, cls.group_name, cls.subject, date, isHS]);
 
   const saveTodos = useCallback(async (updated: TodoItem[]) => {
     const key = todoStorageKey(cls.id, date);
@@ -392,15 +433,14 @@ export function ClassNotesModal({ visible, onClose, cls, initialDate }: Props) {
 
   useEffect(() => {
     if (visible) {
-      loadNote();
       setPedagogy(null);
       setTodos([]);
       setParentMsg('');
       setShowParentMsg(false);
       setMsgCopied(false);
-      loadHsData();
+      loadAll();
     }
-  }, [visible, loadNote, loadHsData]);
+  }, [visible, loadAll]);
 
   // Auto-save note text with 1.5s debounce
   const handleContentChange = (text: string) => {

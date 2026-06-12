@@ -22,6 +22,37 @@ const SEV = {
 
 const HS_ACCENT = '#7C3AED'
 
+// ─── Prescription renderer helpers ───────────────────────────────────────────
+
+/** Split "**1. Label:** body **2. Label:** body" into structured steps */
+function parsePrescriptionSteps(raw: string): Array<{ label: string; body: string }> {
+  const re = /\*\*(\d+\.[^*]+)\*\*/g
+  const steps: Array<{ label: string; body: string }> = []
+  let last = 0
+  let match: RegExpExecArray | null
+  while ((match = re.exec(raw)) !== null) {
+    if (steps.length > 0) steps[steps.length - 1].body = raw.slice(last, match.index).trim()
+    steps.push({ label: match[1].replace(/^\d+\.\s*/, '').replace(/:$/, '').trim(), body: '' })
+    last = match.index + match[0].length
+  }
+  if (steps.length > 0) steps[steps.length - 1].body = raw.slice(last).trim()
+  return steps.length > 0 ? steps : [{ label: '', body: raw }]
+}
+
+/** Render a string that may contain **bold** spans */
+function InlineBold({ text, color }: { text: string; color: string }) {
+  const parts = text.split(/\*\*(.*?)\*\*/g)
+  if (parts.length === 1) return <Text style={{ fontSize: 12, color, lineHeight: 18 }}>{text}</Text>
+  return (
+    <Text style={{ fontSize: 12, color, lineHeight: 18 }}>
+      {parts.map((p, i) => i % 2 === 1
+        ? <Text key={i} style={{ fontWeight: '800' }}>{p}</Text>
+        : p
+      )}
+    </Text>
+  )
+}
+
 // ─── HS catch-up plan generator ───────────────────────────────────────────────
 function generateCatchup(s: { reason: string; concept?: string; subject?: string }): string[] {
   if (s.reason === 'rephrase') {
@@ -143,9 +174,30 @@ function FrictionClusterCard({ cluster }: { cluster: FrictionCluster }) {
               : <ChevronDown size={12} color={pal.text} strokeWidth={2} />}
           </TouchableOpacity>
           {showPrescription ? (
-            <Text style={{ fontSize: 12, color: colors.textPrimary, lineHeight: 19 }}>
-              {cluster.prescription}
-            </Text>
+            <View style={{ gap: 10 }}>
+              {parsePrescriptionSteps(cluster.prescription).map((step, i) => (
+                <View key={i} style={{ flexDirection: 'row', gap: 9, alignItems: 'flex-start' }}>
+                  {step.label ? (
+                    <View style={{
+                      width: 20, height: 20, borderRadius: 10,
+                      backgroundColor: pal.border + '30',
+                      alignItems: 'center', justifyContent: 'center',
+                      flexShrink: 0, marginTop: 1,
+                    }}>
+                      <Text style={{ fontSize: 10, fontWeight: '800', color: pal.text }}>{i + 1}</Text>
+                    </View>
+                  ) : null}
+                  <View style={{ flex: 1, gap: 2 }}>
+                    {step.label ? (
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: pal.text, lineHeight: 16 }}>
+                        {step.label}
+                      </Text>
+                    ) : null}
+                    <InlineBold text={step.body} color={colors.textPrimary} />
+                  </View>
+                </View>
+              ))}
+            </View>
           ) : null}
         </>
       ) : null}
