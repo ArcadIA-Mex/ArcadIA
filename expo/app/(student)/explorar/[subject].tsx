@@ -50,6 +50,17 @@ export default function SubjectDetail() {
   const hasToc = tocItems.length > 0;
   const fallbackUnits = materia?.unidades ?? [];
 
+  // When TOC spans multiple book_titles (e.g., Física I + Física II), group them
+  const multiBookToc = useMemo(() => {
+    if (!hasToc) return null;
+    const titles = [...new Set(tocItems.map(t => t.book_title).filter(Boolean))];
+    if (titles.length <= 1) return null;
+    return titles.map(title => ({
+      bookTitle: title,
+      items: tocItems.filter(t => t.book_title === title),
+    }));
+  }, [hasToc, tocItems]);
+
   // Pre-compute global index for each unit across all groups (for grouped books)
   const groupedUnits = useMemo(() => {
     if (!materia?.grupos) return null;
@@ -101,7 +112,9 @@ export default function SubjectDetail() {
             </Text>
             <Text style={typography.caption}>
               {hasToc
-                ? `${tocItems.length} ${t('student.entriesLabel')}`
+                ? multiBookToc
+                  ? `${multiBookToc.length} libros · ${tocItems.length} ${t('student.entriesLabel')}`
+                  : `${tocItems.length} ${t('student.entriesLabel')}`
                 : groupedUnits
                   ? `${fallbackUnits.length} ${t('student.topicsLabel')}`
                   : fallbackUnits.length > 0
@@ -116,6 +129,67 @@ export default function SubjectDetail() {
               <Text style={[typography.caption, { marginTop: 8 }]}>{t('student.loadingIndex')}</Text>
             </View>
           ) : hasToc ? (
+            multiBookToc ? (
+              // Multiple books under same subject — show each book as a section
+              <View style={{ gap: 4 }}>
+                {multiBookToc.map((group) => {
+                  let num = 0;
+                  return (
+                    <View key={group.bookTitle} style={{ marginBottom: 10 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 4, marginBottom: 6 }}>
+                        <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
+                        <Text style={{ color: colors.accent, fontSize: 11, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase' }}>
+                          {group.bookTitle}
+                        </Text>
+                        <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
+                      </View>
+                      <View style={{ gap: 6 }}>
+                        {group.items.map((item, i) => {
+                          const isSection = item.unit_name.startsWith('  ');
+                          const title = item.unit_name.trim();
+                          if (!isSection) num++;
+                          const unitNum = isSection ? null : num;
+                          if (isSection) {
+                            return (
+                              <TouchableOpacity
+                                key={i}
+                                onPress={() => router.push(`/(student)/explorar/recurso/${i + 1}?subject=${encodeURIComponent(subjectName)}&unit=${encodeURIComponent(title)}&page=${item.page_number ?? ''}${recursoFromSuffix}` as never)}
+                                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 58, paddingRight: 14, paddingVertical: 8, backgroundColor: colors.bgCardElevated, borderRadius: 8, borderWidth: 1, borderColor: colors.border + '80' }}
+                              >
+                                <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: colors.accent + '80', flexShrink: 0 }} />
+                                <Text style={{ flex: 1, fontSize: 12, color: colors.textSecondary, lineHeight: 17 }} numberOfLines={2}>{title}</Text>
+                                {item.page_number != null && <Text style={{ color: colors.accent, fontWeight: '700', fontSize: 12 }}>p. {item.page_number}</Text>}
+                              </TouchableOpacity>
+                            );
+                          }
+                          return (
+                            <TouchableOpacity
+                              key={i}
+                              onPress={() => router.push(`/(student)/explorar/recurso/${unitNum}?subject=${encodeURIComponent(subjectName)}&unit=${encodeURIComponent(title)}&page=${item.page_number ?? ''}${recursoFromSuffix}` as never)}
+                              style={{ backgroundColor: colors.bgCard, borderRadius: 12, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: colors.border }}
+                            >
+                              <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: colors.accentBg, alignItems: 'center', justifyContent: 'center', flexShrink: 0, borderWidth: 1, borderColor: colors.accent }}>
+                                <Text style={{ color: colors.accent, fontWeight: '900', fontSize: 12 }}>{unitNum}</Text>
+                              </View>
+                              <View style={{ flex: 1 }}>
+                                <Text style={[typography.bodyBold, { fontSize: 13 }]} numberOfLines={2}>{title}</Text>
+                              </View>
+                              {item.page_number != null && (
+                                <View style={{ alignItems: 'flex-end' }}>
+                                  <Text style={[typography.caption, { fontSize: 11 }]}>p.</Text>
+                                  <Text style={{ color: colors.accent, fontWeight: '800', fontSize: 15, lineHeight: 18 }}>{item.page_number}</Text>
+                                </View>
+                              )}
+                              <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            ) : (
             // Real TOC from indexed book — sections (leading spaces) shown as indented sub-items
             (() => {
               let mainNum = 0;
@@ -191,6 +265,7 @@ export default function SubjectDetail() {
                 </View>
               );
             })()
+            )
           ) : groupedUnits ? (
             // Grouped units with subject section headers
             <View style={{ gap: 4 }}>

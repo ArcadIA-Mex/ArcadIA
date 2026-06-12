@@ -32,16 +32,19 @@ function AuthGate() {
     const inAuth = first === '(auth)';
     if (!user && !inAuth) {
       if (!schoolType) {
-        router.replace('/(auth)/school-select');
-      } else {
         router.replace('/(auth)/welcome');
+      } else if (schoolType === 'preparatoria') {
+        router.replace('/(auth)/highschoollogin');
+      } else {
+        router.replace('/(auth)/middleschoollogin');
       }
       return;
     }
     if (!user && inAuth) {
       const page = segments[1] as string | undefined;
-      if (!schoolType && page !== 'school-select') {
-        router.replace('/(auth)/school-select');
+      const loginPages = ['welcome', 'highschoollogin', 'middleschoollogin'];
+      if (!schoolType && !loginPages.includes(page ?? '')) {
+        router.replace('/(auth)/welcome');
       }
       return;
     }
