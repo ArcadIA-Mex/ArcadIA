@@ -42,15 +42,18 @@ export default function Explorar() {
       .finally(() => setLoading(false));
   }, [user?.grade]);
 
-  // Catalog subjects for this grade — used as fallback when no DB books exist
+  // Catalog subjects for this grade — used as fallback when no DB books exist.
+  // Expanded to individual asignaturas (books) so count matches what DB would show.
   const catalogSubjects = useMemo(() => {
     const grado = gradeById(gradeIdByNumber(grade));
-    return grado.materias.map((m) => ({
-      nombre: m.nombre,
-      localName: localizeCatalogText(m.nombre, lang),
-      emoji: m.emoji,
-      unitCount: m.unidades?.length ?? 0,
-    }));
+    return grado.materias.flatMap((m) =>
+      m.asignaturas.map((asig) => ({
+        nombre: asig,
+        localName: localizeCatalogText(asig, lang),
+        emoji: m.emoji,
+        unitCount: 0,
+      }))
+    );
   }, [grade, lang]);
 
   const catalogTitle = t('student.coursesTitle');
@@ -110,7 +113,7 @@ export default function Explorar() {
     return (
       <TouchableOpacity
         onPress={() =>
-          router.push(`/(student)/explorar/${encodeURIComponent(item.nombre)}` as never)
+          router.push(`/(student)/explorar/${encodeURIComponent(item.nombre)}?mode=book` as never)
         }
         style={{
           width: '100%', backgroundColor: '#FFFFFF', borderRadius: 16, overflow: 'hidden',
@@ -129,13 +132,11 @@ export default function Explorar() {
           <Text style={[typography.bodyBold, { fontSize: 12, color: colors.textPrimary }]} numberOfLines={2}>
             {item.localName}
           </Text>
-          {item.unitCount > 0 && (
-            <View style={{ alignSelf: 'flex-start', backgroundColor: palette.border + '22', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
-              <Text style={{ fontSize: 10, color: palette.border, fontWeight: '700' }}>
-                {item.unitCount} {unitsLabel}
-              </Text>
-            </View>
-          )}
+          <View style={{ alignSelf: 'flex-start', backgroundColor: palette.border + '22', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
+            <Text style={{ fontSize: 10, color: palette.border, fontWeight: '700' }}>
+              {item.unitCount > 0 ? `${item.unitCount} ${unitsLabel}` : 'Ver índice →'}
+            </Text>
+          </View>
         </View>
       </TouchableOpacity>
     );
