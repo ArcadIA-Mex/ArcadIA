@@ -2,7 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { ArrowRight } from 'lucide-react-native';
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSchoolType } from '@/providers/SchoolTypeProvider';
 
@@ -165,7 +165,8 @@ export default function SchoolSelect() {
   const brand   = useFadeSlide(0);
   const head    = useFadeSlide(130);
   const pills   = useFadeSlide(260);
-  const elige   = useFadeSlide(360);
+  const photo   = useFadeSlide(310);
+  const elige   = useFadeSlide(420);
 
   const go = async (type: 'secundaria' | 'preparatoria') => {
     await setSchoolType(type);
@@ -211,10 +212,22 @@ export default function SchoolSelect() {
 
             </View>
           </SafeAreaView>
+
+          {/* Hero photo */}
+          <Animated.View style={[photo, { marginHorizontal: 20, marginTop: 24, marginBottom: -24, borderRadius: 16, height: 180, overflow: 'hidden' }]}>
+            <Image
+              // eslint-disable-next-line @typescript-eslint/no-require-imports
+              source={require('../../assets/images/StudentTeacher.jpg')}
+              style={{ width: '100%', height: '100%' }}
+              resizeMode="cover"
+            />
+            <View style={{ ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(4,47,30,0.18)' }} />
+          </Animated.View>
+
         </LinearGradient>
 
         {/* ── Cards panel ── */}
-        <View style={{ backgroundColor: '#F8FAFC', borderTopLeftRadius: 28, borderTopRightRadius: 28, marginTop: -28, paddingHorizontal: 20, paddingTop: 34, paddingBottom: 48, flex: 1 }}>
+        <View style={{ backgroundColor: '#F8FAFC', borderTopLeftRadius: 28, borderTopRightRadius: 28, marginTop: -28, paddingHorizontal: 20, paddingTop: 50, paddingBottom: 48, flex: 1 }}>
 
           <Animated.Text style={[elige, { fontSize: 10, fontWeight: '700', color: '#CBD5E1', textAlign: 'center', letterSpacing: 3.5, marginBottom: 24, fontFamily: FONT }]}>
             ELIGE TU NIVEL
