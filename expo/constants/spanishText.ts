@@ -104,7 +104,7 @@ export const spanishTranslations = {
     entriesLabel: 'entradas',
     topicsLabel: 'temas',
     loadingIndex: 'Cargando índice...',
-    noUnitsAvailable: 'Sin unidades disponibles',
+    noUnitsAvailable: 'El índice de este libro estará disponible muy pronto.\nMientras tanto, puedes usar los Agentes IA para hacer preguntas sobre este tema.',
     loadingBookContent: 'Cargando contenido...',
     unitContentTitle: 'Contenido de la unidad',
     sourceLabel: 'Fuente',
