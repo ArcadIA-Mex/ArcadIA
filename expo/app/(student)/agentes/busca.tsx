@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { TopBar } from '@/components/TopBar';
 import { ErrorCard } from '@/components/ui';
 import { MarkdownText } from '@/components/MarkdownText';
+import { SciMathRenderer, isSciMathSubject } from '@/components/SciMathRenderer';
 import { localizeCatalogText } from '@/constants/catalog';
 import { colors, input, typography } from '@/constants/theme';
 import { student } from '@/lib/api';
@@ -29,6 +30,25 @@ const SUGERENCIAS_BY_GRADE: Record<number, string[]> = {
     '¿Cuándo fue la Primera Guerra Mundial?',
     '¿Qué es el teorema de Pitágoras?',
     '¿Qué diferencia hay entre ácidos y bases?',
+  ],
+  // Preparatoria
+  10: [
+    '¿Qué es una ecuación cuadrática?',
+    '¿Cuáles son los tipos de enlace químico?',
+    '¿Qué es la mitosis?',
+    '¿Qué es el movimiento rectilíneo uniforme?',
+  ],
+  11: [
+    '¿Qué es un límite matemático?',
+    '¿Qué es la estequiometría?',
+    '¿Cómo se calcula una derivada?',
+    '¿Qué es el magnetismo?',
+  ],
+  12: [
+    '¿Qué es una ecuación diferencial?',
+    '¿Qué son los organismos genéticamente modificados?',
+    '¿Qué es la biodiversidad y por qué importa?',
+    '¿Qué es la ética kantiana?',
   ],
 };
 
@@ -99,7 +119,10 @@ export default function Busca() {
 
           {result ? (
             <View style={{ backgroundColor: colors.bgCard, borderRadius: 12, padding: 16, borderWidth: 1, borderColor: colors.accent + '40', marginBottom: 16 }}>
-              <MarkdownText content={result} fontSize={14} />
+              {isSciMathSubject(fuente?.materia)
+                ? <SciMathRenderer content={result} fontSize={14} />
+                : <MarkdownText content={result} fontSize={14} />
+              }
               {fuente && (
                 <Text style={[typography.caption, { marginTop: 10, fontSize: 11 }]}>
                   {t('student.sourceLabel')}: {fuente.libro}

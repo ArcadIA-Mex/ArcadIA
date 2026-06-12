@@ -12,8 +12,8 @@ import { admin, type AdminClass, type AdminUser } from '@/lib/api';
 import { useLang } from '@/providers/LanguageProvider';
 import { gradeFullSecundariaLine } from '@/constants/spanishText';
 
-const GRADES = [6, 7, 8];
-const SUBJECTS = [
+const GRADES = [6, 7, 8, 10, 11, 12];
+const SUBJECTS_SEC = [
   'Saberes y Pensamiento Científico',
   'Lenguajes',
   'Múltiples Lenguajes',
@@ -25,14 +25,25 @@ const SUBJECTS = [
   'Historia',
   'Geografía',
 ];
+const SUBJECTS_PREP = [
+  'Matemáticas', 'Física', 'Química', 'Biología', 'Ecología',
+  'Taller de Lectura y Redacción', 'Literatura', 'Inglés',
+  'Historia de México', 'Historia Universal', 'Ciencias Sociales',
+  'Filosofía y Ética', 'Economía', 'Derecho', 'Informática',
+  'Metodología de la Investigación', 'Ciencias de la Salud',
+  'Cálculo', 'Estadística y Probabilidad', 'Desarrollo Comunitario',
+];
 
 const DAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie'];
 const DAY_NAMES = ['', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie'];
 
 const GRADE_COLORS: Record<number, { bg: string; border: string; text: string; accent: string }> = {
-  6: { bg: '#DBEAFE', border: '#3B82F6', text: '#1D4ED8', accent: '#F59E0B' },
-  7: { bg: '#DCFCE7', border: '#10B981', text: '#065F46', accent: '#10B981' },
-  8: { bg: '#EDE9FE', border: '#7C3AED', text: '#5B21B6', accent: '#6366F1' },
+  6:  { bg: '#DBEAFE', border: '#3B82F6', text: '#1D4ED8', accent: '#F59E0B' },
+  7:  { bg: '#DCFCE7', border: '#10B981', text: '#065F46', accent: '#10B981' },
+  8:  { bg: '#EDE9FE', border: '#7C3AED', text: '#5B21B6', accent: '#6366F1' },
+  10: { bg: '#EEF2FF', border: '#4F46E5', text: '#3730A3', accent: '#4F46E5' },
+  11: { bg: '#E0F2FE', border: '#0369A1', text: '#075985', accent: '#0369A1' },
+  12: { bg: '#CCFBF1', border: '#0F766E', text: '#0F5F58', accent: '#0F766E' },
 };
 
 // ── Drum-roll wheel picker ──────────────────────────────────────────────────
@@ -529,16 +540,18 @@ export default function AdminClases() {
                 backgroundColor: colors.bgCardElevated, borderRadius: 10,
                 borderWidth: 1, borderColor: colors.border, marginBottom: 14, overflow: 'hidden',
               }}>
-                {SUBJECTS.map((s, i) => (
+                {(selectedGrade && selectedGrade >= 10 ? SUBJECTS_PREP : SUBJECTS_SEC).map((s, i) => {
+                  const list = selectedGrade && selectedGrade >= 10 ? SUBJECTS_PREP : SUBJECTS_SEC;
+                  return (
                   <TouchableOpacity key={s} onPress={() => { setSelectedSubject(s); setShowSubjects(false); }}
                     style={{
-                      padding: 12, borderBottomWidth: i < SUBJECTS.length - 1 ? 1 : 0,
+                      padding: 12, borderBottomWidth: i < list.length - 1 ? 1 : 0,
                       borderBottomColor: colors.border,
                       backgroundColor: selectedSubject === s ? colors.accentBg : 'transparent',
                     }}>
                     <Text style={{ color: selectedSubject === s ? colors.accent : colors.textPrimary, fontSize: 13, fontWeight: selectedSubject === s ? '700' : '400' }}>{s}</Text>
                   </TouchableOpacity>
-                ))}
+                )})}
               </View>
             )}
             <TouchableOpacity onPress={handleAssign} disabled={saving}

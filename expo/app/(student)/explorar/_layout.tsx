@@ -1,18 +1,35 @@
+import { CommonActions } from '@react-navigation/native';
+import { useFocusEffect } from '@react-navigation/native';
 import { Stack, useNavigation } from 'expo-router';
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import { colors } from '@/constants/theme';
 
 export default function ExplorarLayout() {
   const navigation = useNavigation();
 
+  // When this tab gains focus, reset to index if the top of the stack isn't already index.
+  // This handles the case where home navigated directly into explorar/[subject], which
+  // initializes the explorar stack without index at the bottom so canGoBack() is false.
+  useFocusEffect(
+    useCallback(() => {
+      const state = navigation.getState() as any;
+      const topRoute = state?.routes?.[state?.index ?? 0];
+      if (topRoute?.name && topRoute.name !== 'index') {
+        navigation.dispatch(
+          CommonActions.reset({ index: 0, routes: [{ name: 'index' }] })
+        );
+      }
+    }, [navigation])
+  );
+
+  // Also reset on explicit tab press (for when user double-taps the tab)
   useEffect(() => {
-    // When the Explore tab button is pressed, pop back to catalog index
     const parent = navigation.getParent();
     if (!parent) return;
     const unsubscribe = parent.addListener('tabPress' as any, () => {
-      if (navigation.canGoBack()) {
-        navigation.popToTop();
-      }
+      navigation.dispatch(
+        CommonActions.reset({ index: 0, routes: [{ name: 'index' }] })
+      );
     });
     return unsubscribe;
   }, [navigation]);

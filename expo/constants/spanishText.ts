@@ -300,12 +300,15 @@ export const spanishTranslations = {
   },
 } as const;
 
-/** Subtitle under student name (home header & perfil) for grades 6–8. */
+/** Subtitle under student name (home header & perfil). */
 export function studentPersonaGradeLine(grade: number | undefined, t: (key: string) => string): string {
   const g = grade ?? 7;
-  if (g === 6) return t('student.gradePersonaLine6');
-  if (g === 7) return t('student.gradePersonaLine7');
-  if (g === 8) return t('student.gradePersonaLine8');
+  if (g === 6)  return t('student.gradePersonaLine6');
+  if (g === 7)  return t('student.gradePersonaLine7');
+  if (g === 8)  return t('student.gradePersonaLine8');
+  if (g === 10) return 'Cuarto Grado · Preparatoria';
+  if (g === 11) return 'Quinto Grado · Preparatoria';
+  if (g === 12) return 'Sexto Grado · Preparatoria';
   return t('student.gradeInfo').replace('{grade}', String(g));
 }
 
@@ -339,11 +342,26 @@ export function assignmentNumberLabel(
   return `${assignmentTypePrefix(type)} ${assignmentNumber}`;
 }
 
-/** Full grade label for admin/teacher (6–8 secundaria). */
+/** Full grade label for any level (6–8 secundaria, 10–12 preparatoria). */
 export function gradeFullSecundariaLine(grade: number | undefined, t: (key: string) => string): string {
   const g = grade ?? 7;
-  if (g === 6) return t('grades.fullLine6');
-  if (g === 7) return t('grades.fullLine7');
-  if (g === 8) return t('grades.fullLine8');
+  if (g === 6)  return t('grades.fullLine6');
+  if (g === 7)  return t('grades.fullLine7');
+  if (g === 8)  return t('grades.fullLine8');
+  if (g === 10) return 'Cuarto Grado';
+  if (g === 11) return 'Quinto Grado';
+  if (g === 12) return 'Sexto Grado';
   return `${g}° grado`;
+}
+
+/** Short grade badge shown on student screens. */
+export function gradeBadgeLabel(grade: number | undefined): string {
+  const g = grade ?? 7;
+  if (g === 6)  return '1° Secundaria';
+  if (g === 7)  return '2° Secundaria';
+  if (g === 8)  return '3° Secundaria';
+  if (g === 10) return 'Cuarto Sem.';
+  if (g === 11) return 'Quinto Sem.';
+  if (g === 12) return 'Sexto Sem.';
+  return `${g}° Grado`;
 }

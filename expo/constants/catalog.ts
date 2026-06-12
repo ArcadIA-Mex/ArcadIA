@@ -9,7 +9,7 @@ export interface Subject {
   levels: Array<'Primaria' | 'Secundaria' | 'Prepa'>;
 }
 
-export type GradeId = 'sec1' | 'sec2' | 'sec3';
+export type GradeId = 'sec1' | 'sec2' | 'sec3' | 'prep1' | 'prep2' | 'prep3';
 
 export interface SepMateria {
   id: string;
@@ -1189,11 +1189,83 @@ export const SEP_CURRICULUM: { nivel: string; fase: string; cicloEscolar: string
         },
       ],
     },
+    // ── Preparatoria ─────────────────────────────────────────────────────────
+    // nombre values MUST match toc_items.subject exactly (from import-indices)
+    {
+      id: 'prep1',
+      nombre: 'Cuarto Semestre',
+      gradeLabel: 'Cuarto Semestre',
+      ageRange: '15-16 años',
+      coleccion: 'Bachillerato General',
+      accentColor: '#4F46E5',
+      borderRadius: 8,
+      fontSize: 15,
+      materias: [
+        { id: 'prep1_mat',    nombre: 'Matemáticas',                   emoji: '📐', asignaturas: ['Matemáticas I', 'Matemáticas II'],           unidades: Array(45).fill('') },
+        { id: 'prep1_fis',    nombre: 'Física',                        emoji: '⚡', asignaturas: ['Física I', 'Física II'],                      unidades: Array(25).fill('') },
+        { id: 'prep1_etica',  nombre: 'Ética, Naturaleza y Sociedades',emoji: '⚖️', asignaturas: ['Ética y Valores I', 'Ética y Valores II'],    unidades: Array(27).fill('') },
+        { id: 'prep1_taller', nombre: 'Taller de Lectura y Redacción', emoji: '✏️', asignaturas: ['Taller de Lectura I', 'Taller de Lectura II'], unidades: Array(45).fill('') },
+        { id: 'prep1_cs',     nombre: 'Ciencias Sociales',             emoji: '🌍', asignaturas: ['Introducción a las Ciencias Sociales'],        unidades: Array(20).fill('') },
+        { id: 'prep1_met',    nombre: 'Metodología de la Investigación',emoji: '🔬', asignaturas: ['Metodología'],                               unidades: Array(19).fill('') },
+        { id: 'prep1_ing',    nombre: 'Inglés',                        emoji: '🌐', asignaturas: ['Lengua Adicional al Español I', 'LAE II'],     unidades: Array(30).fill('') },
+      ],
+    },
+    {
+      id: 'prep2',
+      nombre: 'Quinto Semestre',
+      gradeLabel: 'Quinto Semestre',
+      ageRange: '16-17 años',
+      coleccion: 'Bachillerato General',
+      accentColor: '#0369A1',
+      borderRadius: 8,
+      fontSize: 15,
+      materias: [
+        { id: 'prep2_mat',  nombre: 'Matemáticas',             emoji: '📐', asignaturas: ['Matemáticas IV (Cálculo)'],                         unidades: Array(22).fill('') },
+        { id: 'prep2_bio',  nombre: 'Biología',                emoji: '🔬', asignaturas: ['Biología I', 'Biología II'],                         unidades: Array(37).fill('') },
+        { id: 'prep2_qui',  nombre: 'Química',                 emoji: '⚗️', asignaturas: ['Química I', 'Química II'],                           unidades: Array(34).fill('') },
+        { id: 'prep2_his',  nombre: 'Historia de México',      emoji: '🏛️', asignaturas: ['Historia de México I', 'Historia de México II'],     unidades: Array(39).fill('') },
+        { id: 'prep2_lit',  nombre: 'Literatura',              emoji: '📖', asignaturas: ['Literatura I', 'Literatura II'],                     unidades: Array(36).fill('') },
+        { id: 'prep2_ing',  nombre: 'Inglés',                  emoji: '🌐', asignaturas: ['LAE III', 'LAE IV'],                                unidades: Array(29).fill('') },
+        { id: 'prep2_hum',  nombre: 'De lo Humano y lo Comunitario', emoji: '🤲', asignaturas: ['Desarrollo Comunitario I'],                   unidades: Array(14).fill('') },
+      ],
+    },
+    {
+      id: 'prep3',
+      nombre: 'Sexto Semestre',
+      gradeLabel: 'Sexto Semestre',
+      ageRange: '17-18 años',
+      coleccion: 'Bachillerato General',
+      accentColor: '#0F766E',
+      borderRadius: 8,
+      fontSize: 15,
+      materias: [
+        { id: 'prep3_mat',  nombre: 'Matemáticas',                     emoji: '📐', asignaturas: ['Matemáticas III'],                            unidades: Array(22).fill('') },
+        { id: 'prep3_fil',  nombre: 'Filosofía y Ética',               emoji: '🏛️', asignaturas: ['Filosofía'],                                 unidades: Array(17).fill('') },
+        { id: 'prep3_geo',  nombre: 'Geografía',                       emoji: '🌍', asignaturas: ['Geografía'],                                  unidades: Array(22).fill('') },
+        { id: 'prep3_hus',  nombre: 'Historia Universal',              emoji: '📜', asignaturas: ['Historia Universal Contemporánea'],            unidades: Array(16).fill('') },
+        { id: 'prep3_der',  nombre: 'Derecho',                         emoji: '⚖️', asignaturas: ['Derecho I', 'Derecho II'],                    unidades: Array(35).fill('') },
+        { id: 'prep3_com',  nombre: 'Ciencias de la Comunicación',     emoji: '📡', asignaturas: ['Ciencias de la Comunicación I', 'II'],         unidades: Array(32).fill('') },
+        { id: 'prep3_sal',  nombre: 'Ciencias de la Salud',            emoji: '🏥', asignaturas: ['Ciencias de la Salud'],                       unidades: Array(19).fill('') },
+        { id: 'prep3_eco',  nombre: 'Economía',                        emoji: '💹', asignaturas: ['Estructura Socioeconómica de México'],         unidades: Array(16).fill('') },
+        { id: 'prep3_est',  nombre: 'Probabilidad y Estadística',       emoji: '📊', asignaturas: ['Probabilidad y Estadística I', 'II'],          unidades: Array(21).fill('') },
+        { id: 'prep3_met',  nombre: 'Metodología de la Investigación', emoji: '🔬', asignaturas: ['Metodología de la Investigación'],             unidades: Array(19).fill('') },
+        { id: 'prep3_hum',  nombre: 'De lo Humano y lo Comunitario',   emoji: '🤲', asignaturas: ['Desarrollo Comunitario'],                     unidades: Array(22).fill('') },
+      ],
+    },
   ],
 };
 
 export function gradeById(id: GradeId | undefined | null): SepGrado {
   return SEP_CURRICULUM.grados.find((g) => g.id === id) ?? SEP_CURRICULUM.grados[2];
+}
+
+export function gradeIdByNumber(grade: number): GradeId {
+  const map: Record<number, GradeId> = { 6: 'sec1', 7: 'sec2', 8: 'sec3', 10: 'prep1', 11: 'prep2', 12: 'prep3' };
+  return map[grade] ?? 'sec2';
+}
+
+export function isHighSchoolGrade(grade: number): boolean {
+  return grade >= 10;
 }
 
 export function localizeCatalogText(text: string, _lang: Lang = 'es'): string {
@@ -1255,6 +1327,25 @@ const SECONDARY_SUBJECT_IMAGES: Record<string, string> = {
   'Nuestro Libro de Proyectos':       'https://images.unsplash.com/photo-1481627834876-b7833e8f5570?w=600',
   'Projects and Readings':            'https://images.unsplash.com/photo-1455390582262-044cdead277a?w=600',
   'Un Libro sin Recetas para el Maestro': 'https://images.unsplash.com/photo-1509062522246-3755977927d7?w=600',
+  // High school — subject names match toc_items.subject exactly
+  'Matemáticas':                     'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=600',
+  'Física':                          'https://images.unsplash.com/photo-1507413245164-6160d8298b31?w=600',
+  'Química':                         'https://images.unsplash.com/photo-1554475901-4538ddfbccc2?w=600',
+  'Biología':                        'https://images.unsplash.com/photo-1576086213369-97a306d36557?w=600',
+  'Taller de Lectura y Redacción':   'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=600',
+  'Ciencias Sociales':               'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=600',
+  'Metodología de la Investigación': 'https://images.unsplash.com/photo-1532094349884-543559ce0c2b?w=600',
+  'Inglés':                          'https://images.unsplash.com/photo-1455390582262-044cdead277a?w=600',
+  'Historia de México':              'https://images.unsplash.com/photo-1518659526054-190340b32735?w=600',
+  'Literatura':                      'https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?w=600',
+  'Filosofía y Ética':               'https://images.unsplash.com/photo-1507842217343-583bb7270b66?w=600',
+  'Historia Universal':              'https://images.unsplash.com/photo-1461360370896-922624d12aa1?w=600',
+  'Derecho':                         'https://images.unsplash.com/photo-1589994965851-a8f479c573a9?w=600',
+  'Ciencias de la Comunicación':     'https://images.unsplash.com/photo-1504711434969-e33886168f5c?w=600',
+  'Ciencias de la Salud':            'https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=600',
+  'Economía':                        'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=600',
+  'General':                         'https://images.unsplash.com/photo-1509228627152-72ae9ae6848d?w=600',
+  'Probabilidad y Estadística':      'https://images.unsplash.com/photo-1509228627152-72ae9ae6848d?w=600',
 };
 
 export function getSubjectImage(subjectName: string): string {
@@ -1282,16 +1373,27 @@ export const SUBJECTS_BY_LEVEL: Record<'Primaria' | 'Secundaria' | 'Prepa', Subj
       resources: m.unidades.length * 4,
       levels: ['Secundaria'] as Array<'Primaria' | 'Secundaria' | 'Prepa'>,
     })),
-  Prepa: SEP_CURRICULUM.grados[2].materias
-    .filter(m => m.nombre !== 'Múltiples Lenguajes')
-    .map((m) => ({
-      name: m.nombre,
-      emoji: m.emoji,
-      image: getSubjectImage(m.nombre),
-      units: m.unidades.length,
-      resources: m.unidades.length * 4,
-      levels: ['Prepa'] as Array<'Primaria' | 'Secundaria' | 'Prepa'>,
-    })),
+  // For Prepa, aggregate subjects across all 3 prep semesters (deduped by nombre)
+  Prepa: (() => {
+    const seen = new Set<string>();
+    const out: Subject[] = [];
+    for (const grado of SEP_CURRICULUM.grados.filter(g => g.id.startsWith('prep'))) {
+      for (const m of grado.materias) {
+        if (!seen.has(m.nombre)) {
+          seen.add(m.nombre);
+          out.push({
+            name: m.nombre,
+            emoji: m.emoji,
+            image: getSubjectImage(m.nombre),
+            units: m.unidades.length,
+            resources: m.unidades.length * 4,
+            levels: ['Prepa'] as Array<'Primaria' | 'Secundaria' | 'Prepa'>,
+          });
+        }
+      }
+    }
+    return out;
+  })(),
 };
 
 export const AGENTS = [

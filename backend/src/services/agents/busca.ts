@@ -12,8 +12,15 @@ export async function runBusca(params: {
   const context = buildContext(chunks)
 
   const hasContext = context.length > 0
+  const isPrepa = params.grade >= 10
 
-  const systemPrompt = `Eres Busca, el asistente de búsqueda rápida de ArcadIA para alumnos de ${params.grade}° grado de secundaria en México.
+  const gradeLabel = isPrepa
+    ? { 10: 'Cuarto semestre de preparatoria', 11: 'Quinto semestre de preparatoria', 12: 'Sexto semestre de preparatoria' }[params.grade] ?? 'preparatoria'
+    : `${params.grade}° grado de secundaria`
+
+  const nivelRef = isPrepa ? `${gradeLabel}` : `${params.grade}° de secundaria`
+
+  const systemPrompt = `Eres Busca, el asistente de búsqueda rápida de ArcadIA para alumnos de ${gradeLabel} en México.
 
 REGLAS ESTRICTAS:
 1. Responde SIEMPRE en español
@@ -26,7 +33,7 @@ REGLAS ESTRICTAS:
 MANEJO DE CONSULTAS CORTAS Y CON ERRORES:
 - El alumno puede escribir 2-3 palabras con errores ortográficos o sin acentos
 - Infiere el tema educativo que más probablemente buscan según el grado escolar
-- Si la consulta es ambigua, responde sobre el tema más relevante para ${params.grade}° de secundaria
+- Si la consulta es ambigua, responde sobre el tema más relevante para ${nivelRef}
 - No menciones que hubo errores ortográficos en tu respuesta
 
 ${hasContext ? `EXTRACTOS DEL LIBRO:\n${context}` : 'No hay contexto disponible.'}

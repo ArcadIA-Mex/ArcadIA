@@ -9,6 +9,7 @@ import { AgentBadge } from '@/components/AgentBadge';
 import { TopBar } from '@/components/TopBar';
 import { ErrorCard } from '@/components/ui';
 import { MarkdownText } from '@/components/MarkdownText';
+import { SciMathRenderer, isSciMathSubject } from '@/components/SciMathRenderer';
 import { AGENTS, generatePresets, localizeCatalogText, type AgentKey } from '@/constants/catalog';
 import { colors, input, typography } from '@/constants/theme';
 import { student } from '@/lib/api';
@@ -215,7 +216,9 @@ export default function Recurso() {
                     }}
                   >
                     {m.role === 'agent'
-                      ? <MarkdownText content={m.text} fontSize={14} />
+                      ? isSciMathSubject(subjectName)
+                        ? <SciMathRenderer content={m.text} fontSize={14} />
+                        : <MarkdownText content={m.text} fontSize={14} />
                       : <Text style={[typography.bodyWhite, { fontSize: 14, lineHeight: 20 }]}>{m.text}</Text>
                     }
                     {m.role === 'agent' && m.libro ? (

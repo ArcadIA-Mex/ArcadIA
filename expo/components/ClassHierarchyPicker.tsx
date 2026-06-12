@@ -4,8 +4,6 @@ import { colors, typography } from '@/constants/theme';
 import { gradeFullSecundariaLine } from '@/constants/spanishText';
 import type { ClassRow } from '@/lib/api';
 
-const GRADES = [6, 7, 8] as const;
-
 type Props = {
   classes: ClassRow[];
   classId: string | null;
@@ -26,7 +24,7 @@ export function ClassHierarchyPicker({
   subjectLabel = 'Materia',
 }: Props) {
   const availableGrades = useMemo(
-    () => GRADES.filter((g) => classes.some((c) => c.grade === g)),
+    () => [...new Set(classes.map((c) => c.grade))].sort((a, b) => a - b),
     [classes],
   );
 

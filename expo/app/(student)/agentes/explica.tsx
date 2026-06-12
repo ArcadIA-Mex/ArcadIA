@@ -4,9 +4,11 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Text, Te
 import { TopBar } from '@/components/TopBar';
 import { ErrorCard } from '@/components/ui';
 import { MarkdownText } from '@/components/MarkdownText';
+import { SciMathRenderer, isSciMathSubject } from '@/components/SciMathRenderer';
 import { localizeCatalogText } from '@/constants/catalog';
 import { colors, input, typography } from '@/constants/theme';
 import { useAuth } from '@/providers/AuthProvider';
+import { gradeBadgeLabel } from '@/constants/spanishText';
 import { student } from '@/lib/api';
 import { useLang } from '@/providers/LanguageProvider';
 
@@ -29,11 +31,31 @@ const PRESETS_BY_GRADE: Record<number, string[]> = {
     '¿Por qué ocurrió la Primera Guerra Mundial?',
     '¿Qué sucede durante una reacción química?',
   ],
+  // ── Preparatoria ────────────────────────────────────────────────────────────
+  10: [
+    '¿Cómo se factoriza una expresión algebraica?',
+    '¿Cuáles son las leyes de Newton y cómo se aplican?',
+    '¿Qué es el enlace químico y cuáles son sus tipos?',
+    '¿Cómo funciona la mitosis y para qué sirve?',
+  ],
+  11: [
+    '¿Cómo se calcula un límite de una función?',
+    '¿Qué es una derivada y cuál es su interpretación geométrica?',
+    '¿Qué diferencia hay entre ácidos fuertes y débiles?',
+    '¿Cómo funciona la electroquímica en las baterías?',
+  ],
+  12: [
+    '¿Qué es una ecuación diferencial y cómo se resuelve?',
+    '¿Cómo afecta el cambio climático a los ecosistemas?',
+    '¿Qué es la biotecnología y cuáles son sus aplicaciones?',
+    '¿Cuáles son los fundamentos de la ética filosófica?',
+  ],
 };
 
 interface Msg {
   role: 'user' | 'agent';
   text: string;
+  subject?: string;
   fuentes?: Array<{ libro: string; materia: string; pagina: number | null }>;
 }
 
@@ -42,7 +64,8 @@ export default function Explica() {
   const { lang, t } = useLang();
   const gradeNum = user?.grade ?? 7;
   const presets = PRESETS_BY_GRADE[gradeNum] ?? PRESETS_BY_GRADE[7];
-  const introText = t('student.explicaIntro').replace('{grade}', t('student.gradeBadge').replace('{grade}', String(gradeNum)));
+  const gradeDisplay = gradeBadgeLabel(gradeNum);
+  const introText = t('student.explicaIntro').replace('{grade}', gradeDisplay);
   const [messages, setMessages] = useState<Msg[]>([
     { role: 'agent', text: introText },
   ]);
@@ -60,7 +83,8 @@ export default function Explica() {
     setLoading(true);
     try {
       const res = await student.agent('explica', text.trim());
-      setMessages(prev => [...prev, { role: 'agent', text: res.respuesta, fuentes: res.fuentes }]);
+      const subject = res.fuentes?.[0]?.materia;
+      setMessages(prev => [...prev, { role: 'agent', text: res.respuesta, subject, fuentes: res.fuentes }]);
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
     } catch (e: any) {
       setError(e.message ?? t('student.chatProcessError'));
@@ -72,7 +96,7 @@ export default function Explica() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar title={localizeCatalogText('Explica', lang)} subtitle={t('student.gradeBadge').replace('{grade}', String(user?.grade ?? 7))} showBack />
+      <TopBar title={localizeCatalogText('Explica', lang)} subtitle={gradeBadgeLabel(user?.grade)} showBack />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView ref={scrollRef} contentContainerStyle={{ padding: 16, paddingBottom: 12 }}>
           {error ? <ErrorCard message={error} /> : null}
@@ -87,7 +111,9 @@ export default function Explica() {
                 borderWidth: 1, borderColor: colors.border,
               }}>
                 {m.role === 'agent'
-                  ? <MarkdownText content={m.text} fontSize={14} />
+                  ? isSciMathSubject(m.subject)
+                    ? <SciMathRenderer content={m.text} fontSize={14} />
+                    : <MarkdownText content={m.text} fontSize={14} />
                   : <Text style={[typography.bodyWhite, { fontSize: 14, lineHeight: 20 }]}>{m.text}</Text>
                 }
                 {m.fuentes?.length ? (

@@ -210,8 +210,8 @@ adminRoutes.post('/classes', async (c) => {
   if (!body?.teacher_id || !body?.grade || !body?.group_name || !body?.subject) {
     return c.json({ error: 'teacher_id, grade, group_name y subject son requeridos' }, 400)
   }
-  if (![6, 7, 8].includes(Number(body.grade))) {
-    return c.json({ error: 'Grado debe ser 6, 7 u 8' }, 400)
+  if (![6, 7, 8, 10, 11, 12].includes(Number(body.grade))) {
+    return c.json({ error: 'Grado inválido' }, 400)
   }
 
   const teacherExists = db.query(

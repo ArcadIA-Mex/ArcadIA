@@ -8,7 +8,8 @@ import { useLang } from '@/providers/LanguageProvider';
 import { gradeFullSecundariaLine } from '@/constants/spanishText';
 
 type Tab = 'users' | 'codes';
-const GRADES = [6, 7, 8] as const;
+const SEC_GRADES = [6, 7, 8] as const;
+const PREP_GRADES = [10, 11, 12] as const;
 const ROLES = ['estudiante', 'docente', 'admin'] as const;
 
 function formatDate(ts: number) {
@@ -143,15 +144,29 @@ export default function AdminEscuelas() {
 
             {codeRole === 'estudiante' && (
               <>
-                <Text style={[typography.captionBold, { marginBottom: 6 }]}>Grado</Text>
-                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
-                  {GRADES.map(g => (
+                <Text style={[typography.captionBold, { marginBottom: 4 }]}>Grado — Secundaria</Text>
+                <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }}>
+                  {SEC_GRADES.map(g => (
                     <TouchableOpacity key={g} onPress={() => setCodeGrade(g)} style={{
-                      flex: 1, paddingVertical: 10, paddingHorizontal: 6, borderRadius: 8, alignItems: 'center',
+                      flex: 1, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 8, alignItems: 'center',
                       backgroundColor: codeGrade === g ? colors.accent + '22' : colors.bgCardElevated,
                       borderWidth: 1, borderColor: codeGrade === g ? colors.accent : colors.border,
                     }}>
-                      <Text style={{ color: codeGrade === g ? colors.accent : colors.textMuted, fontWeight: '700', fontSize: 10, textAlign: 'center' }} numberOfLines={3}>
+                      <Text style={{ color: codeGrade === g ? colors.accent : colors.textMuted, fontWeight: '700', fontSize: 10, textAlign: 'center' }} numberOfLines={2}>
+                        {gradeFullSecundariaLine(g, lt)}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <Text style={[typography.captionBold, { marginBottom: 4 }]}>Grado — Preparatoria</Text>
+                <View style={{ flexDirection: 'row', gap: 6, marginBottom: 12 }}>
+                  {PREP_GRADES.map(g => (
+                    <TouchableOpacity key={g} onPress={() => setCodeGrade(g)} style={{
+                      flex: 1, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 8, alignItems: 'center',
+                      backgroundColor: codeGrade === g ? '#4F46E5' + '22' : colors.bgCardElevated,
+                      borderWidth: 1, borderColor: codeGrade === g ? '#4F46E5' : colors.border,
+                    }}>
+                      <Text style={{ color: codeGrade === g ? '#4F46E5' : colors.textMuted, fontWeight: '700', fontSize: 10, textAlign: 'center' }} numberOfLines={2}>
                         {gradeFullSecundariaLine(g, lt)}
                       </Text>
                     </TouchableOpacity>
