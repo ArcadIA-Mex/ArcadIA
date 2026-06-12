@@ -1,0 +1,159 @@
+{
+  "book": {
+    "grade_level": "sexto_de_prepa",
+    "subjects": [
+      {
+        "name": "Probabilidad y Estadística II",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 6
+              },
+              {
+                "title": "Enfoque para el desarrollo de competencias",
+                "page": 7
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 9
+              },
+              {
+                "title": "Simbología",
+                "page": 12
+              },
+              {
+                "title": "¿Con qué conocimientos cuento?",
+                "page": 13
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Aplicas las técnicas de conteo",
+            "page": null,
+            "sections": [
+              {
+                "title": "Árbol de probabilidad",
+                "page": 27
+              },
+              {
+                "title": "Conteo aditivo y multiplicativo",
+                "page": 30,
+                "subsections": [
+                  {
+                    "title": "Permutación",
+                    "page": 32
+                  },
+                  {
+                    "title": "Variaciones",
+                    "page": 34
+                  },
+                  {
+                    "title": "Combinaciones",
+                    "page": 35
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Aplicas la probabilidad conjunta",
+            "page": null,
+            "sections": [
+              {
+                "title": "Regla de los eventos mutuamente excluyentes, no excluyentes e independientes",
+                "page": 44
+              },
+              {
+                "title": "Reglas de probabilidad",
+                "page": 51,
+                "subsections": [
+                  {
+                    "title": "Probabilidad condicional",
+                    "page": 52
+                  },
+                  {
+                    "title": "Teorema de Bayes",
+                    "page": 56
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Analizas las distribuciones de probabilidad de variables aleatorias discretas y continuas",
+            "page": null,
+            "sections": [
+              {
+                "title": "Variables aleatorias continuas y discretas y su aplicación en las distribuciones de probabilidad",
+                "page": 62,
+                "subsections": [
+                  {
+                    "title": "Función y distribución de probabilidad",
+                    "page": 64
+                  },
+                  {
+                    "title": "Distribución de probabilidades",
+                    "page": 66,
+                    "subsections": [
+                      {
+                        "title": "Distribución de probabilidad binomial",
+                        "page": 67
+                      },
+                      {
+                        "title": "Distribución de probabilidad normal estándar",
+                        "page": 70
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "title": "Parámetros (media y desviación estándar)",
+                "page": 74
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Comprendes el comportamiento de los datos de dos variables",
+            "page": null,
+            "sections": [
+              {
+                "title": "Representación y comportamiento de datos para dos variables",
+                "page": 84
+              },
+              {
+                "title": "Representación tabular de contingencia",
+                "page": 84
+              },
+              {
+                "title": "Análisis de correlación",
+                "page": 90,
+                "subsections": [
+                  {
+                    "title": "Covarianza",
+                    "page": 90
+                  }
+                ]
+              },
+              {
+                "title": "Coeficiente de correlación lineal",
+                "page": 96
+              },
+              {
+                "title": "Regresión lineal simple",
+                "page": 103
+              },
+              {
+                "title": "El método de mínimos cuadrados",
+                "page": 104
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

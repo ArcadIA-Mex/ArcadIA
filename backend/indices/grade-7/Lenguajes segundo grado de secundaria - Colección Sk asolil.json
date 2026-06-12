@@ -1,0 +1,58 @@
+{
+  "book": {
+    "grade_level": "2° Secundaria",
+    "subjects": [
+      {
+        "name": "Lengua Materna / Artes / Lenguas Indígenas",
+        "units": [
+          { "title": "El comentario crítico de una obra literaria como instrumento para la reflexión personal", "page": 12 },
+          { "title": "La diversidad del español mexicano", "page": 21 },
+          { "title": "El debate y su función para solucionar problemas sociales", "page": 29 },
+          { "title": "La interpretación de textos literarios: análisis y disfrute", "page": 37 },
+          { "title": "La adaptación entre medios de comunicación", "page": 45 },
+          { "title": "La autobiografía y la crónica como vehículos para el conocimiento personal y comunitario", "page": 52 },
+          { "title": "El texto de divulgación científica", "page": 59 },
+          { "title": "Valoración de textos tradicionales y contemporáneos", "page": 68 },
+          { "title": "Las posibilidades de la investigación en el arte", "page": 76 },
+          { "title": "Sanación, plenitud y reconocimiento", "page": 82 },
+          { "title": "Somos formas, colores, movimientos y sonidos", "page": 88 },
+          { "title": "Concepto y relevancia del territorio para los pueblos y las comunidades indígenas", "page": 95 },
+          { "title": "El bilingüismo asimétrico y el desplazamiento de las lenguas y culturas de los pueblos indígenas", "page": 104 },
+          { "title": "Las lenguas y cosmovisión de los pueblos originarios", "page": 112 },
+          { "title": "La literatura y el arte de la palabra en las lenguas originarias de México", "page": 120 },
+          { "title": "Prácticas sociales y culturales centradas en la organización social y el cuidado mutuo", "page": 129 },
+          { "title": "El trabajo comunitario y las formas de construir acuerdos en los pueblos indígenas", "page": 139 },
+          { "title": "El trabajo de la milpa como práctica cultural de las comunidades indígenas", "page": 149 },
+          { "title": "Canto, voz y sabiduría en la tradición indígena", "page": 159 },
+          { "title": "La expresión de ideas para la construcción de una sociedad incluyente", "page": 168 },
+          { "title": "Las lenguas indígenas: identidad y cultura de los pueblos originarios", "page": 179 },
+          { "title": "Prácticas culturales y ceremoniales de los pueblos indígenas", "page": 186 },
+          { "title": "Rasgos identitarios y diálogos de los pueblos indígenas", "page": 192 },
+          { "title": "Acciones comunes para la solución de problemas comunitarios", "page": 200 },
+          { "title": "Sistemas alternativos y aumentativos de comunicación en manifestaciones artísticas por y para personas con discapacidad", "page": 207 },
+          { "title": "La entrevista para conocer el sentir y pensar cotidiano de las personas y de mi localidad", "page": 215 },
+          { "title": "El lenguaje a través de hablantes nativos y no nativos", "page": 221 },
+          { "title": "El lenguaje cotidiano a través del tiempo", "page": 227 },
+          { "title": "Preservación de la lengua a través de la escritura y la literatura", "page": 232 },
+          { "title": "Pueblos indígenas y afrodescendientes de México y el mundo", "page": 237 },
+          { "title": "Los textos narrativos como formas para conocer el pasado", "page": 246 },
+          { "title": "Arte, identidad y territorio", "page": 250 },
+          { "title": "Artivismo con impacto ambiental y reconciliación", "page": 255 },
+          { "title": "Colectivos y proyectos artísticos en contextos rurales y urbanos", "page": 263 },
+          { "title": "Componentes de la ritualidad: cuerpo, pensamiento y organización política", "page": 271 },
+          { "title": "Criterios para valorar la estética de obras culturales y artísticas, y cómo trascenderlos", "page": 277 },
+          { "title": "Escuela y arte", "page": 283 },
+          { "title": "Interculturalidad crítica", "page": 289 },
+          { "title": "Nuestra fiesta comunitaria como espacio de enseñanza, reconocimiento, recreación y disfrute", "page": 293 },
+          { "title": "Proceso de adaptación de textos literarios, formas de registro originarias y saberes antiguos a otros medios artísticos", "page": 299 },
+          { "title": "To'on, palabra maya para nombrar el \"nosotros\"", "page": 309 }
+        ]
+      }
+    ],
+    "back_matter": [
+      { "title": "Créditos bibliográficos", "page": 315 },
+      { "title": "Créditos iconográficos", "page": 317 },
+      { "title": "¡Expresamos nuestras ideas para ejercer nuestros derechos!", "page": 319 }
+    ]
+  }
+}

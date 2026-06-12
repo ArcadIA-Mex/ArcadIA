@@ -9,13 +9,17 @@ import { newId } from '../utils/id'
 import { readdirSync, readFileSync, existsSync } from 'fs'
 import { join, basename } from 'path'
 
+// Bundled indices live in backend/data/indices/grade-N/ relative to this file.
+// Override individual paths via env vars for local development with external folders.
+const BUNDLED = join(import.meta.dir, '../../indices')
+
 const INDEX_PATHS: Record<number, string> = {
-  6:  '/Users/harinisaravanan/Documents/arcadia/six_grade_indices',
-  7:  '/Users/harinisaravanan/Documents/arcadia/seven_grade_indices',
-  8:  '/Users/harinisaravanan/Documents/arcadia/eight_grade_indices',
-  10: '/Users/harinisaravanan/Documents/arcadia/data-hs/cuarto_de_prepa_indices',
-  11: '/Users/harinisaravanan/Documents/arcadia/data-hs/quinto_de_prepa_indices',
-  12: '/Users/harinisaravanan/Documents/arcadia/data-hs/sexto_de_prepa_indices',
+  6:  process.env.INDEX_GRADE6_PATH  ?? join(BUNDLED, 'grade-6'),
+  7:  process.env.INDEX_GRADE7_PATH  ?? join(BUNDLED, 'grade-7'),
+  8:  process.env.INDEX_GRADE8_PATH  ?? join(BUNDLED, 'grade-8'),
+  10: process.env.INDEX_GRADE10_PATH ?? join(BUNDLED, 'grade-10'),
+  11: process.env.INDEX_GRADE11_PATH ?? join(BUNDLED, 'grade-11'),
+  12: process.env.INDEX_GRADE12_PATH ?? join(BUNDLED, 'grade-12'),
 }
 
 const SUBJECT_PATTERNS: Array<{ pattern: RegExp; subject: string }> = [

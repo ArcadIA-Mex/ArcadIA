@@ -1,0 +1,188 @@
+{
+  "book": {
+    "grade_level": "3° Secundaria",
+    "subjects": [
+      {
+        "name": "Múltiples Lenguajes",
+        "units": [
+          {
+            "title": "Vaca alegre",
+            "page": 6
+          },
+          {
+            "title": "Partenogénesis",
+            "page": 10
+          },
+          {
+            "title": "Criptografía",
+            "page": 14
+          },
+          {
+            "title": "Así nació la noche",
+            "page": 17
+          },
+          {
+            "title": "Sueños de José",
+            "page": 18
+          },
+          {
+            "title": "Parejas primigenias",
+            "page": 22
+          },
+          {
+            "title": "Ñuhu: descendientes de 9 Lagarto y 5 Viento son espíritus de la Tierra y dueños de los lugares",
+            "page": 23
+          },
+          {
+            "title": "Cabo Pulmo: una selva acuática excepcional",
+            "page": 24
+          },
+          {
+            "title": "Cortometrajes",
+            "page": 26
+          },
+          {
+            "title": "Hipatia de Alejandría",
+            "page": 28
+          },
+          {
+            "title": "Mujeres",
+            "page": 30
+          },
+          {
+            "title": "La Armada Nacional consolida la Independencia de México",
+            "page": 34
+          },
+          {
+            "title": "Árbol sagrado: La ceiba",
+            "page": 36
+          },
+          {
+            "title": "El diario",
+            "page": 38
+          },
+          {
+            "title": "Relojes de arena",
+            "page": 42
+          },
+          {
+            "title": "Une los puntos",
+            "page": 43
+          },
+          {
+            "title": "La tortuga del desierto... ¿en extinción?",
+            "page": 44
+          },
+          {
+            "title": "Acertijos y retos",
+            "page": 46
+          },
+          {
+            "title": "Cajete funerario de Calakmul",
+            "page": 49
+          },
+          {
+            "title": "Mitch",
+            "page": 50
+          },
+          {
+            "title": "Ramón Cano Manilla, cuéntanos más, abuelo...",
+            "page": 58
+          },
+          {
+            "title": "¿Qué onda con José Agustín?",
+            "page": 64
+          },
+          {
+            "title": "Tradiciones",
+            "page": 68
+          },
+          {
+            "title": "El concurso de televisión",
+            "page": 72
+          },
+          {
+            "title": "Cubismo, el arte de la geometría",
+            "page": 76
+          },
+          {
+            "title": "Huehuetéotl, dios viejo del fuego",
+            "page": 81
+          },
+          {
+            "title": "La sombra y el fuego",
+            "page": 82
+          },
+          {
+            "title": "Juana Inés",
+            "page": 88
+          },
+          {
+            "title": "David Lara",
+            "page": 92
+          },
+          {
+            "title": "La 3",
+            "page": 96
+          },
+          {
+            "title": "Anfípodos",
+            "page": 102
+          },
+          {
+            "title": "Esponjas",
+            "page": 103
+          },
+          {
+            "title": "A. Vanegas Arroyo",
+            "page": 104
+          },
+          {
+            "title": "Como el barco de Fitzcarraldo",
+            "page": 112
+          },
+          {
+            "title": "La verdadera historia de la muerte de un planeta",
+            "page": 114
+          },
+          {
+            "title": "Las otras vidas de Ychi",
+            "page": 118
+          },
+          {
+            "title": "Los celos no son amor",
+            "page": 122
+          },
+          {
+            "title": "El jardín de las delicias",
+            "page": 128
+          },
+          {
+            "title": "Hilma",
+            "page": 130
+          },
+          {
+            "title": "¿Cuánto vale el pasado de un pueblo?",
+            "page": 136
+          },
+          {
+            "title": "Cuentan que el maíz...",
+            "page": 142
+          },
+          {
+            "title": "El origen del teatro griego",
+            "page": 148
+          },
+          {
+            "title": "Equinodermos del golfo de México",
+            "page": 152
+          },
+          {
+            "title": "Moluscos del golfo de México",
+            "page": 153
+          }
+        ]
+      }
+    ]
+  }
+}

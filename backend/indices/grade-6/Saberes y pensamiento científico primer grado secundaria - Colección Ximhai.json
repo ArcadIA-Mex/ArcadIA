@@ -1,0 +1,756 @@
+{
+  "book": {
+    "grade_level": "1° Secundaria",
+    "subjects": [
+      {
+        "name": "Matemáticas",
+        "units": [
+          {
+            "title": "Ángulos",
+            "page": 14,
+            "sections": [
+              {
+                "title": "Concepto de segmentos",
+                "page": 15
+              },
+              {
+                "title": "Intersección de segmentos y el ángulo que se forma",
+                "page": 19
+              },
+              {
+                "title": "Tipos de ángulos",
+                "page": 21
+              }
+            ]
+          },
+          {
+            "title": "Circunferencia",
+            "page": 23,
+            "sections": [
+              {
+                "title": "Trazo de rectas notables: radio, diámetro, cuerda, secante, tangente y arco",
+                "page": 24
+              }
+            ]
+          },
+          {
+            "title": "Conversión de números",
+            "page": 27,
+            "sections": [
+              {
+                "title": "Conversión de números decimales a fracciones",
+                "page": 28
+              },
+              {
+                "title": "Conversión de fracciones a números decimales",
+                "page": 29
+              }
+            ]
+          },
+          {
+            "title": "Desigualdad del triángulo",
+            "page": 30,
+            "sections": [
+              {
+                "title": "Exploración de la desigualdad del triángulo",
+                "page": 31
+              }
+            ]
+          },
+          {
+            "title": "Ecuación lineal",
+            "page": 33,
+            "sections": [
+              {
+                "title": "Modela situaciones problemáticas donde se apliquen las ecuaciones lineales en su resolución",
+                "page": 34
+              }
+            ]
+          },
+          {
+            "title": "El cero y números negativos",
+            "page": 39,
+            "sections": [
+              {
+                "title": "Ubicación de los números negativos en la recta numérica",
+                "page": 40
+              }
+            ]
+          },
+          {
+            "title": "El círculo",
+            "page": 42,
+            "sections": [
+              {
+                "title": "Figuras relacionadas con los círculos",
+                "page": 43
+              },
+              {
+                "title": "Propiedades de los círculos",
+                "page": 45
+              }
+            ]
+          },
+          {
+            "title": "Extensión del significado de la suma y la multiplicación",
+            "page": 47,
+            "sections": [
+              {
+                "title": "Propiedad conmutativa",
+                "page": 48
+              },
+              {
+                "title": "Propiedad asociativa",
+                "page": 49
+              },
+              {
+                "title": "Propiedad distributiva",
+                "page": 51
+              }
+            ]
+          },
+          {
+            "title": "Figuras básicas",
+            "page": 52,
+            "sections": [
+              {
+                "title": "Trazo de figuras planas",
+                "page": 53
+              },
+              {
+                "title": "Identificación y cálculo de ángulos a partir de dos segmentos",
+                "page": 55
+              }
+            ]
+          },
+          {
+            "title": "Figuras planas y cuerpos",
+            "page": 58,
+            "sections": [
+              {
+                "title": "Construcción y clasificación de triángulos",
+                "page": 59
+              },
+              {
+                "title": "Construcción y clasificación de cuadriláteros",
+                "page": 62
+              }
+            ]
+          },
+          {
+            "title": "Fórmulas para calcular perímetro y área",
+            "page": 65,
+            "sections": [
+              {
+                "title": "Cálculo de perímetro y área de polígonos regulares",
+                "page": 66
+              },
+              {
+                "title": "Cálculo de perímetro y área de polígonos irregulares",
+                "page": 68
+              },
+              {
+                "title": "Cálculo de la circunferencia y área del círculo",
+                "page": 69
+              }
+            ]
+          },
+          {
+            "title": "Introducción a la medición y el cálculo",
+            "page": 70,
+            "sections": [
+              {
+                "title": "Concepto de longitud y segmento",
+                "page": 71
+              },
+              {
+                "title": "Concepto de distancia entre dos puntos",
+                "page": 73
+              }
+            ]
+          },
+          {
+            "title": "Jerarquía de operaciones",
+            "page": 74,
+            "sections": [
+              {
+                "title": "Identificación de la jerarquía de operaciones",
+                "page": 75
+              },
+              {
+                "title": "Ejemplos de la resolución de la jerarquía de operaciones",
+                "page": 78
+              }
+            ]
+          },
+          {
+            "title": "Lenguaje algebraico",
+            "page": 80,
+            "sections": [
+              {
+                "title": "Situaciones de lenguaje común expresadas en el lenguaje algebraico",
+                "page": 81
+              }
+            ]
+          },
+          {
+            "title": "Medición y cálculo",
+            "page": 84,
+            "sections": [
+              {
+                "title": "Concepto de rectas paralelas",
+                "page": 85
+              },
+              {
+                "title": "Cálculo de la distancia de un punto a una recta",
+                "page": 86
+              },
+              {
+                "title": "Cálculo de la distancia entre dos rectas paralelas",
+                "page": 88
+              }
+            ]
+          },
+          {
+            "title": "Análisis de dispersión de datos",
+            "page": 90,
+            "sections": [
+              {
+                "title": "Mediana, media aritmética y moda para el análisis de dispersión de datos",
+                "page": 91
+              },
+              {
+                "title": "Cálculo de la frecuencia absoluta y frecuencia relativa",
+                "page": 95
+              }
+            ]
+          },
+          {
+            "title": "Medidas de tendencia central",
+            "page": 100,
+            "sections": [
+              {
+                "title": "Interpretación de la mediana y la media aritmética",
+                "page": 101
+              },
+              {
+                "title": "Interpretación de la moda y el rango",
+                "page": 105
+              }
+            ]
+          },
+          {
+            "title": "Obtención y representación de la información",
+            "page": 108,
+            "sections": [
+              {
+                "title": "Herramientas para recolectar información (encuestas, entrevistas y cuestionarios)",
+                "page": 109
+              },
+              {
+                "title": "Uso de tablas para analizar información",
+                "page": 110
+              },
+              {
+                "title": "Gráficas de barras para analizar información",
+                "page": 113
+              },
+              {
+                "title": "Gráficas circulares para analizar información",
+                "page": 117
+              }
+            ]
+          },
+          {
+            "title": "Operaciones básicas positivas y negativas",
+            "page": 120,
+            "sections": [
+              {
+                "title": "Suma y resta de fracciones y números decimales (positivos y negativos)",
+                "page": 121
+              },
+              {
+                "title": "Multiplicación y división de fracciones y números decimales (positivos y negativos)",
+                "page": 124
+              }
+            ]
+          },
+          {
+            "title": "Porcentajes",
+            "page": 128,
+            "sections": [
+              {
+                "title": "Concepto y procedimientos para obtener porcentaje",
+                "page": 129
+              },
+              {
+                "title": "Situaciones de caso",
+                "page": 130
+              },
+              {
+                "title": "Los porcentajes y su representación gráfica",
+                "page": 134
+              }
+            ]
+          },
+          {
+            "title": "Probabilidad",
+            "page": 136,
+            "sections": [
+              {
+                "title": "Probabilidad",
+                "page": 137
+              },
+              {
+                "title": "Concepto de azar e incertidumbre",
+                "page": 140
+              }
+            ]
+          },
+          {
+            "title": "Procedimientos de conteo en matemáticas",
+            "page": 144,
+            "sections": [
+              {
+                "title": "Principio multiplicativo",
+                "page": 145
+              },
+              {
+                "title": "Principio aditivo",
+                "page": 147
+              },
+              {
+                "title": "Permutaciones",
+                "page": 149
+              },
+              {
+                "title": "Permutaciones con repetición",
+                "page": 151
+              },
+              {
+                "title": "Combinaciones",
+                "page": 152
+              }
+            ]
+          },
+          {
+            "title": "Relaciones lineales",
+            "page": 154,
+            "sections": [
+              {
+                "title": "Situaciones con pendiente positiva",
+                "page": 155
+              },
+              {
+                "title": "Situaciones con pendiente negativa",
+                "page": 158
+              }
+            ]
+          },
+          {
+            "title": "Proporcionalidad y no proporcionalidad",
+            "page": 159,
+            "sections": [
+              {
+                "title": "Registro y tabulación de datos de relaciones proporcionales y no proporcionales",
+                "page": 160
+              },
+              {
+                "title": "Gráficas en el plano cartesiano de datos de relaciones proporcionales y no proporcionales",
+                "page": 164
+              }
+            ]
+          },
+          {
+            "title": "Rectas notables",
+            "page": 170,
+            "sections": [
+              {
+                "title": "Trazo de rectas notables en triángulos",
+                "page": 171
+              },
+              {
+                "title": "Alturas y diagonales en cuadriláteros",
+                "page": 174
+              }
+            ]
+          },
+          {
+            "title": "Sistemas de ecuaciones",
+            "page": 177,
+            "sections": [
+              {
+                "title": "Ecuación de la forma Ax=B",
+                "page": 178
+              },
+              {
+                "title": "Ecuación de la forma Ax+B=C",
+                "page": 181
+              },
+              {
+                "title": "Ecuación de la forma Ax+B=Cx+D",
+                "page": 182
+              }
+            ]
+          },
+          {
+            "title": "Tipos de eventos de probabilidad",
+            "page": 183,
+            "sections": [
+              {
+                "title": "Evento independiente",
+                "page": 184
+              },
+              {
+                "title": "Evento dependiente",
+                "page": 187
+              },
+              {
+                "title": "Evento mutuamente excluyente",
+                "page": 188
+              }
+            ]
+          },
+          {
+            "title": "Trazo de círculos",
+            "page": 189,
+            "sections": [
+              {
+                "title": "Trazo de círculos a partir de distinta información",
+                "page": 190
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Biología",
+        "units": [
+          {
+            "title": "Biodiversidad local",
+            "page": 192,
+            "sections": [
+              {
+                "title": "Importancia de la biodiversidad local",
+                "page": 193
+              },
+              {
+                "title": "Estado de la biodiversidad local",
+                "page": 195
+              },
+              {
+                "title": "Acciones para el cuidado de la biodiversidad local",
+                "page": 197
+              }
+            ]
+          },
+          {
+            "title": "Calentamiento global",
+            "page": 199,
+            "sections": [
+              {
+                "title": "Concepto de calentamiento global",
+                "page": 200
+              },
+              {
+                "title": "Alteración de los ciclos biogeoquímicos y su relación con el calentamiento global",
+                "page": 201
+              },
+              {
+                "title": "Impacto del calentamiento global en el medio ambiente y la salud",
+                "page": 203
+              }
+            ]
+          },
+          {
+            "title": "Ciclos biogeoquímicos",
+            "page": 205,
+            "sections": [
+              {
+                "title": "Qué es un ciclo biogeoquímico",
+                "page": 206
+              },
+              {
+                "title": "Particularidades del carbono y del nitrógeno",
+                "page": 207
+              },
+              {
+                "title": "Ciclos biogeoquímicos del carbono y del nitrógeno",
+                "page": 208
+              },
+              {
+                "title": "Prácticas de consumo humano y alteración de los ciclos biogeoquímicos",
+                "page": 211
+              }
+            ]
+          },
+          {
+            "title": "Clasificación de los seres vivos",
+            "page": 212,
+            "sections": [
+              {
+                "title": "Clasificación de organismos de acuerdo con su forma de alimentación",
+                "page": 213
+              },
+              {
+                "title": "Clasificación de organismos de acuerdo con algunos aspectos de la reproducción",
+                "page": 215
+              }
+            ]
+          },
+          {
+            "title": "Cultura y sexualidad",
+            "page": 217,
+            "sections": [
+              {
+                "title": "Concepto de sexualidad",
+                "page": 218
+              },
+              {
+                "title": "Género y reproducción",
+                "page": 220
+              }
+            ]
+          },
+          {
+            "title": "Ecosistema local",
+            "page": 224,
+            "sections": [
+              {
+                "title": "Concepto de ecosistema",
+                "page": 225
+              },
+              {
+                "title": "Interacción entre factores bióticos y abióticos",
+                "page": 227
+              },
+              {
+                "title": "Competencia e interdependencia en el ecosistema",
+                "page": 229
+              },
+              {
+                "title": "Mantenimiento y equilibrio de los ecosistemas",
+                "page": 231
+              }
+            ]
+          },
+          {
+            "title": "Enfermedades no transmisibles: obesidad y diabetes",
+            "page": 234,
+            "sections": [
+              {
+                "title": "Hábitos personales relacionados con la obesidad",
+                "page": 235
+              },
+              {
+                "title": "Hábitos relacionados con la diabetes",
+                "page": 237
+              },
+              {
+                "title": "Factores protectores en el entorno familiar y comunitario",
+                "page": 239
+              },
+              {
+                "title": "Acciones para reducir factores de riesgo",
+                "page": 240
+              }
+            ]
+          },
+          {
+            "title": "Estructura y funciones básicas de la célula",
+            "page": 241,
+            "sections": [
+              {
+                "title": "Identificación de las estructuras básicas de la célula a partir de modelos",
+                "page": 242
+              },
+              {
+                "title": "Membrana y citoplasma: funciones de nutrición y relación",
+                "page": 244
+              },
+              {
+                "title": "Núcleo: reproducción y herencia",
+                "page": 246
+              }
+            ]
+          },
+          {
+            "title": "Métodos anticonceptivos",
+            "page": 248,
+            "sections": [
+              {
+                "title": "Cuáles son las ITS",
+                "page": 249
+              },
+              {
+                "title": "Importancia del condón para evitar ITS",
+                "page": 254
+              },
+              {
+                "title": "Efectividad de los métodos anticonceptivos",
+                "page": 257
+              },
+              {
+                "title": "Salud sexual y reproductiva: prevención o planificación del embarazo",
+                "page": 260
+              }
+            ]
+          },
+          {
+            "title": "Observaciones microscópicas",
+            "page": 262,
+            "sections": [
+              {
+                "title": "Funcionamiento y propósito del microscopio",
+                "page": 263
+              },
+              {
+                "title": "Evolución de las observaciones microscópicas",
+                "page": 266
+              },
+              {
+                "title": "Concepto de célula",
+                "page": 268
+              },
+              {
+                "title": "Evolución del conocimiento de bacterias, la célula y los virus",
+                "page": 271
+              }
+            ]
+          },
+          {
+            "title": "Pueblos originarios",
+            "page": 273,
+            "sections": [
+              {
+                "title": "Conocimientos, prácticas e innovaciones de los pueblos originarios acerca de los seres vivos",
+                "page": 274
+              },
+              {
+                "title": "Experiencias de los pueblos originarios asociadas al aprovechamiento y protección de los recursos naturales",
+                "page": 277
+              }
+            ]
+          },
+          {
+            "title": "Recursos naturales y su aprovechamiento",
+            "page": 279,
+            "sections": [
+              {
+                "title": "Saberes y aportaciones de los pueblos originarios al aprovechamiento de los recursos naturales",
+                "page": 280
+              },
+              {
+                "title": "Concepto de sustentabilidad",
+                "page": 282
+              },
+              {
+                "title": "Pesca, agricultura y pastoreo sustentables",
+                "page": 284
+              }
+            ]
+          },
+          {
+            "title": "Redes y pirámides tróficas",
+            "page": 287,
+            "sections": [
+              {
+                "title": "Conceptos de materia y energía en el ecosistema",
+                "page": 288
+              },
+              {
+                "title": "Transferencia de materia y energía entre los organismos",
+                "page": 289
+              },
+              {
+                "title": "Incremento o pérdida de organismos en los niveles tróficos",
+                "page": 290
+              }
+            ]
+          },
+          {
+            "title": "Salud sexual y reproductiva",
+            "page": 291,
+            "sections": [
+              {
+                "title": "Conceptualización de mitos, estereotipos y costumbres en la salud de niñas y mujeres",
+                "page": 292
+              },
+              {
+                "title": "Igualdad de género y responsabilidad compartida en la crianza",
+                "page": 297
+              }
+            ]
+          },
+          {
+            "title": "Sistema nervioso y endócrino",
+            "page": 300,
+            "sections": [
+              {
+                "title": "El sistema nervioso",
+                "page": 301
+              },
+              {
+                "title": "El sistema endócrino",
+                "page": 304
+              },
+              {
+                "title": "Hormonas: maduración sexual y reproducción",
+                "page": 307
+              }
+            ]
+          },
+          {
+            "title": "Sustancias adictivas",
+            "page": 312,
+            "sections": [
+              {
+                "title": "Efectos de las sustancias adictivas en el sistema nervioso",
+                "page": 313
+              },
+              {
+                "title": "Efectos de las sustancias adictivas en el cuerpo humano",
+                "page": 315
+              },
+              {
+                "title": "Implicaciones de las sustancias adictivas en la economía y la sociedad",
+                "page": 317
+              }
+            ]
+          },
+          {
+            "title": "Vacunas para el control de enfermedades infecciosas",
+            "page": 320,
+            "sections": [
+              {
+                "title": "Concepto de vacuna",
+                "page": 321
+              },
+              {
+                "title": "Cómo funciona una vacuna",
+                "page": 323
+              },
+              {
+                "title": "Interacción de conocimientos científicos y tecnológicos: alcances y limitaciones",
+                "page": 325
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Créditos",
+        "units": [
+          {
+            "title": "Créditos bibliográficos",
+            "page": 328
+          },
+          {
+            "title": "Créditos iconográficos",
+            "page": 332
+          }
+        ]
+      }
+    ]
+  }
+}

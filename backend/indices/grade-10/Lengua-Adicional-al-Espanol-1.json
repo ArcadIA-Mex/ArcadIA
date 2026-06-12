@@ -1,0 +1,167 @@
+{
+  "book": {
+    "grade_level": "cuarto_de_prepa",
+    "subjects": [
+      {
+        "name": "Lengua Adicional al Español I",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 7
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 9
+              },
+              {
+                "title": "¿Cuál es el propósito de esta asignatura?",
+                "page": 14
+              }
+            ]
+          },
+          {
+            "title": "Block I. Who am I?",
+            "page": null,
+            "sections": [
+              {
+                "title": "Personal pronouns",
+                "page": 22
+              },
+              {
+                "title": "Indefinite pronouns",
+                "page": 24
+              },
+              {
+                "title": "Verb To Be",
+                "page": 25
+              },
+              {
+                "title": "Numbers",
+                "page": 27
+              },
+              {
+                "title": "Indefinite and definite articles",
+                "page": 29
+              },
+              {
+                "title": "Possessive adjectives",
+                "page": 31
+              },
+              {
+                "title": "Ethnic and cultural characteristics",
+                "page": 37
+              },
+              {
+                "title": "Geographical characteristics",
+                "page": 43
+              },
+              {
+                "title": "Physical characteristics",
+                "page": 46
+              },
+              {
+                "title": "Family members",
+                "page": 49
+              },
+              {
+                "title": "Simple present",
+                "page": 53
+              }
+            ]
+          },
+          {
+            "title": "Block II. What I do and how I live",
+            "page": null,
+            "sections": [
+              {
+                "title": "Simple present",
+                "page": 72
+              },
+              {
+                "title": "Third person of singular",
+                "page": 75,
+                "subsections": [
+                  {
+                    "title": "The auxiliary verb To Do",
+                    "page": 75
+                  },
+                  {
+                    "title": "The verb To Have",
+                    "page": 80
+                  }
+                ]
+              },
+              {
+                "title": "Sport, work and leisure activities",
+                "page": 84
+              },
+              {
+                "title": "Community activities and public places",
+                "page": 86
+              },
+              {
+                "title": "Public transportation",
+                "page": 87
+              },
+              {
+                "title": "Adverbs of frequency",
+                "page": 89
+              },
+              {
+                "title": "Wh questions",
+                "page": 95
+              }
+            ]
+          },
+          {
+            "title": "Block III. Describe what is happening",
+            "page": null,
+            "sections": [
+              {
+                "title": "Present continuous",
+                "page": 113
+              },
+              {
+                "title": "Simple present",
+                "page": 123
+              }
+            ]
+          },
+          {
+            "title": "Block IV. Express measures and quantities",
+            "page": null,
+            "sections": [
+              {
+                "title": "Countable and uncountable nouns",
+                "page": 140
+              },
+              {
+                "title": "There is, There are",
+                "page": 147
+              },
+              {
+                "title": "Quantifiers: how much, how many, some, any, few, little",
+                "page": 153
+              }
+            ]
+          },
+          {
+            "title": "Glossary",
+            "page": 168
+          },
+          {
+            "title": "Appendix",
+            "page": 169
+          },
+          {
+            "title": "References",
+            "page": 189
+          }
+        ]
+      }
+    ]
+  }
+}

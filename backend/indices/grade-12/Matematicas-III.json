@@ -1,0 +1,217 @@
+{
+  "book": {
+    "grade_level": "sexto_de_prepa",
+    "subjects": [
+      {
+        "name": "Matemáticas III",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Prefacio",
+                "page": 6
+              },
+              {
+                "title": "Presentación general",
+                "page": 7
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 9
+              },
+              {
+                "title": "¿Cuál es el propósito de este libro?",
+                "page": 14
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Reconoces lugares geométricos",
+            "page": null,
+            "sections": [
+              {
+                "title": "Sistema de coordenadas y pares ordenados",
+                "page": 22
+              },
+              {
+                "title": "Lugares geométricos",
+                "page": 29
+              },
+              {
+                "title": "Intersección de la gráfica con los ejes del sistema de coordenadas",
+                "page": 39
+              },
+              {
+                "title": "Simetría de una gráfica",
+                "page": 45
+              },
+              {
+                "title": "Extensión de una gráfica",
+                "page": 49
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Aplicas las propiedades de segmentos rectilíneos y polígonos",
+            "page": null,
+            "sections": [
+              {
+                "title": "Segmento rectilíneo",
+                "page": 63
+              },
+              {
+                "title": "Razón de un segmento de recta",
+                "page": 78
+              },
+              {
+                "title": "Punto medio de un segmento de recta",
+                "page": 87
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Aplicas los elementos de una recta como lugar geométrico",
+            "page": null,
+            "sections": [
+              {
+                "title": "Línea recta",
+                "page": 107,
+                "subsections": [
+                  {
+                    "title": "Pendiente y ángulo de inclinación de una recta",
+                    "page": 107
+                  }
+                ]
+              },
+              {
+                "title": "Condiciones de paralelismo y perpendicularidad de una recta",
+                "page": 122
+              },
+              {
+                "title": "La ecuación de la recta como un modelo matemático",
+                "page": 127
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Utilizas distintas formas de la ecuación de una recta",
+            "page": null,
+            "sections": [
+              {
+                "title": "Ecuación de la recta determinada por uno de sus puntos y su pendiente",
+                "page": 146
+              },
+              {
+                "title": "Gráfica de una función lineal a partir de su pendiente y ordenada al origen",
+                "page": 153
+              },
+              {
+                "title": "Ecuación de una recta en forma simétrica",
+                "page": 157
+              },
+              {
+                "title": "Ecuación general de una recta",
+                "page": 162
+              },
+              {
+                "title": "Ecuación normal de una recta",
+                "page": 167
+              },
+              {
+                "title": "Distancia de un punto a una recta",
+                "page": 171
+              },
+              {
+                "title": "Distancia entre dos rectas paralelas",
+                "page": 174
+              }
+            ]
+          },
+          {
+            "title": "Bloque V. Aplicas los elementos y las ecuaciones de una circunferencia",
+            "page": null,
+            "sections": [
+              {
+                "title": "Secciones cónicas",
+                "page": 189
+              },
+              {
+                "title": "La circunferencia",
+                "page": 191,
+                "subsections": [
+                  {
+                    "title": "Elementos de la circunferencia",
+                    "page": 192
+                  }
+                ]
+              },
+              {
+                "title": "Ecuación de la circunferencia en distintas formas: ordinaria, canónica, general, dados tres puntos",
+                "page": 196
+              }
+            ]
+          },
+          {
+            "title": "Bloque VI. Aplicas los elementos y las ecuaciones de una parábola",
+            "page": null,
+            "sections": [
+              {
+                "title": "La parábola y sus elementos",
+                "page": 219
+              },
+              {
+                "title": "Ecuación de una parábola con vértice en el origen",
+                "page": 220
+              },
+              {
+                "title": "Ecuación de una parábola con vértice fuera del origen",
+                "page": 226
+              },
+              {
+                "title": "Transformar la ecuación de la parábola en su forma ordinaria a partir de la forma general",
+                "page": 231
+              },
+              {
+                "title": "Aplicación de los elementos y ecuaciones de la parábola en situaciones de la vida cotidiana",
+                "page": 238
+              }
+            ]
+          },
+          {
+            "title": "Bloque VII. Aplicas los elementos y las ecuaciones de una elipse",
+            "page": null,
+            "sections": [
+              {
+                "title": "Elementos asociados a la elipse",
+                "page": 251
+              },
+              {
+                "title": "Forma ordinaria de la ecuación de la elipse con vértice en el origen",
+                "page": 252,
+                "subsections": [
+                  {
+                    "title": "Obtención de los elementos de la elipse",
+                    "page": 253
+                  }
+                ]
+              },
+              {
+                "title": "Forma ordinaria de la ecuación de la elipse con vértice fuera del origen",
+                "page": 260
+              },
+              {
+                "title": "Algoritmo para determinar la ecuación de la elipse en su forma ordinaria a partir de la forma general",
+                "page": 264
+              },
+              {
+                "title": "Aplicación de los elementos y ecuaciones de la elipse en la solución de problemas y ejercicios de la vida cotidiana",
+                "page": 269
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,100 @@
+{
+  "book": {
+    "grade_level": "1° Secundaria",
+    "subjects": [
+      {
+        "name": "General",
+        "units": [
+          {
+            "title": "Art and Healthy Living",
+            "page": 10
+          },
+          {
+            "title": "My Individual and Collective Identity",
+            "page": 20
+          },
+          {
+            "title": "The Amazing World of Coral Reefs",
+            "page": 28
+          },
+          {
+            "title": "A World of Words, Stories, and Readings",
+            "page": 36
+          },
+          {
+            "title": "The Relationship Between Food, Culture, and Identity",
+            "page": 46
+          },
+          {
+            "title": "Technical Solutions to the Problems and Needs of the Community",
+            "page": 56
+          },
+          {
+            "title": "Is That Reading?!",
+            "page": 64
+          },
+          {
+            "title": "Think Before You Act: Games and Decision-Making",
+            "page": 70
+          },
+          {
+            "title": "Let's Play With Words!",
+            "page": 78
+          },
+          {
+            "title": "Technology in the Development of Societies",
+            "page": 88
+          },
+          {
+            "title": "We Are Words, We Are Valuable",
+            "page": 96
+          },
+          {
+            "title": "Trash",
+            "page": 108
+          },
+          {
+            "title": "Teenagers and The Social Networks",
+            "page": 116
+          },
+          {
+            "title": "Feelings and Emotions as Part of Culture",
+            "page": 122
+          },
+          {
+            "title": "Reconstructing the Unknown Past of Women",
+            "page": 128
+          },
+          {
+            "title": "Indigenous and Afro-Mexican Communities: History and Contributions to the National Identity",
+            "page": 138
+          },
+          {
+            "title": "Where Does Our Food Come From?",
+            "page": 150
+          },
+          {
+            "title": "Individual Goals That Encourage the Collective Well-Being",
+            "page": 160
+          },
+          {
+            "title": "Collaboration, Communication, and the Satisfaction of Achieving a Common Goal",
+            "page": 168
+          },
+          {
+            "title": "English-Speaking Cultural and Artistic Manifestations Album",
+            "page": 174
+          },
+          {
+            "title": "Bibliography",
+            "page": 182
+          },
+          {
+            "title": "Illustration and Photo Credits",
+            "page": 183
+          }
+        ]
+      }
+    ]
+  }
+}

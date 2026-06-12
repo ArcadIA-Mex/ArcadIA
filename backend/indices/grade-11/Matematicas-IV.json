@@ -1,0 +1,349 @@
+{
+  "book": {
+    "grade_level": "quinto_de_prepa",
+    "subjects": [
+      {
+        "name": "Matemáticas IV",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 9
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 11
+              },
+              {
+                "title": "¿Con qué conocimientos cuentas?",
+                "page": 16
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Reconoces y realizas operaciones con distintos tipos de funciones",
+            "page": null,
+            "sections": [
+              {
+                "title": "Relaciones",
+                "page": 23
+              },
+              {
+                "title": "Funciones",
+                "page": 30,
+                "subsections": [
+                  {
+                    "title": "Regla de correspondencia",
+                    "page": 35
+                  },
+                  {
+                    "title": "Representación gráfica de funciones",
+                    "page": 37
+                  },
+                  {
+                    "title": "Evaluación de una función",
+                    "page": 38
+                  },
+                  {
+                    "title": "Dominio y rango de una función",
+                    "page": 42
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Aplicas funciones especiales y transformaciones gráficas",
+            "page": null,
+            "sections": [
+              {
+                "title": "Concepto de funciones especiales",
+                "page": 51,
+                "subsections": [
+                  {
+                    "title": "Función inyectiva",
+                    "page": 52
+                  },
+                  {
+                    "title": "Función sobreyectiva",
+                    "page": 53
+                  },
+                  {
+                    "title": "Función biyectiva",
+                    "page": 53
+                  }
+                ]
+              },
+              {
+                "title": "Función inversa",
+                "page": 54
+              },
+              {
+                "title": "Función escalonada",
+                "page": 58
+              },
+              {
+                "title": "Función valor absoluto",
+                "page": 61
+              },
+              {
+                "title": "Función constante",
+                "page": 62
+              },
+              {
+                "title": "Función de identidad",
+                "page": 63
+              },
+              {
+                "title": "Propiedades y características de las transformaciones gráficas",
+                "page": 63,
+                "subsections": [
+                  {
+                    "title": "Familia de rectas",
+                    "page": 63
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Empleas funciones polinomiales de grado cero, uno y dos",
+            "page": null,
+            "sections": [
+              {
+                "title": "Modelo general de las funciones polinomiales",
+                "page": 75
+              },
+              {
+                "title": "Representación gráfica de las funciones de grados cero, uno y dos",
+                "page": 76,
+                "subsections": [
+                  {
+                    "title": "Comportamiento gráfico de la función polinomial de grado cero",
+                    "page": 76
+                  },
+                  {
+                    "title": "Comportamiento gráfico de la función polinomial de grado uno",
+                    "page": 79
+                  },
+                  {
+                    "title": "Comportamiento gráfico de la función polinomial de grado dos",
+                    "page": 85
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Utilizas funciones polinomiales de grado tres y cuatro",
+            "page": null,
+            "sections": [
+              {
+                "title": "Modelo matemático de las funciones polinomiales de grado tres y cuatro",
+                "page": 104,
+                "subsections": [
+                  {
+                    "title": "Propiedades geométricas de la función polinomial de grado tres",
+                    "page": 105
+                  },
+                  {
+                    "title": "Propiedades geométricas de la función polinomial de grado cuatro",
+                    "page": 106
+                  }
+                ]
+              },
+              {
+                "title": "Métodos de solución de las ecuaciones factorizables asociadas a una función polinomial de grado tres y cuatro",
+                "page": 108
+              },
+              {
+                "title": "Comportamiento de la gráfica de una función polinomial en función de los valores que toman sus parámetros",
+                "page": 116
+              }
+            ]
+          },
+          {
+            "title": "Bloque V. Utilizas funciones factorizables en la resolución de problemas",
+            "page": null,
+            "sections": [
+              {
+                "title": "División sintética",
+                "page": 124,
+                "subsections": [
+                  {
+                    "title": "Método de división sintética",
+                    "page": 125
+                  }
+                ]
+              },
+              {
+                "title": "Ceros y raíces de la función",
+                "page": 130
+              },
+              {
+                "title": "Teorema del residuo",
+                "page": 132
+              },
+              {
+                "title": "Teorema del factor",
+                "page": 133
+              },
+              {
+                "title": "Teorema fundamental del álgebra",
+                "page": 136
+              },
+              {
+                "title": "Teorema de factorización lineal",
+                "page": 138
+              },
+              {
+                "title": "Gráficas de funciones polinomiales factorizables",
+                "page": 140
+              }
+            ]
+          },
+          {
+            "title": "Bloque VI. Aplicas funciones racionales",
+            "page": null,
+            "sections": [
+              {
+                "title": "Funciones racionales",
+                "page": 148,
+                "subsections": [
+                  {
+                    "title": "Concepto de función racional",
+                    "page": 148
+                  },
+                  {
+                    "title": "Dominio de una función racional",
+                    "page": 149
+                  },
+                  {
+                    "title": "Rango de una función racional",
+                    "page": 151
+                  },
+                  {
+                    "title": "Gráficas de funciones racionales",
+                    "page": 152
+                  },
+                  {
+                    "title": "Modelado y solución de problemas con funciones racionales",
+                    "page": 160
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque VII. Utilizas funciones exponenciales y logarítmicas",
+            "page": null,
+            "sections": [
+              {
+                "title": "Concepto de función exponencial",
+                "page": 172,
+                "subsections": [
+                  {
+                    "title": "Gráficas de funciones exponenciales",
+                    "page": 173
+                  },
+                  {
+                    "title": "Dominio y rango",
+                    "page": 175
+                  }
+                ]
+              },
+              {
+                "title": "Función exponencial",
+                "page": 180
+              },
+              {
+                "title": "Función exponencial natural",
+                "page": 182
+              },
+              {
+                "title": "Logarítmos comunes y naturales",
+                "page": 185,
+                "subsections": [
+                  {
+                    "title": "Logarítmos de otras bases",
+                    "page": 186
+                  },
+                  {
+                    "title": "Propiedades generales de los logarítmos",
+                    "page": 186
+                  },
+                  {
+                    "title": "Concepto de función logarítmica",
+                    "page": 191
+                  },
+                  {
+                    "title": "Dominio y rango",
+                    "page": 192
+                  },
+                  {
+                    "title": "Gráficas de funciones logarítmicas",
+                    "page": 194
+                  }
+                ]
+              },
+              {
+                "title": "Ecuaciones logarítmicas y exponenciales",
+                "page": 197
+              }
+            ]
+          },
+          {
+            "title": "Bloque VIII. Aplicas funciones periódicas",
+            "page": null,
+            "sections": [
+              {
+                "title": "Concepto de función trigonométrica",
+                "page": 210
+              },
+              {
+                "title": "Periodicidad de las funciones trigonométricas",
+                "page": 211,
+                "subsections": [
+                  {
+                    "title": "Función seno",
+                    "page": 212
+                  },
+                  {
+                    "title": "Función coseno",
+                    "page": 215
+                  }
+                ]
+              },
+              {
+                "title": "Gráficas de funciones trigonométricas",
+                "page": 216,
+                "subsections": [
+                  {
+                    "title": "Función seno generalizada (senoidal)",
+                    "page": 220
+                  }
+                ]
+              },
+              {
+                "title": "Función coseno",
+                "page": 229,
+                "subsections": [
+                  {
+                    "title": "Función coseno generalizada (cosenoide)",
+                    "page": 230
+                  }
+                ]
+              },
+              {
+                "title": "Modelado y solución de problemas con funciones trigonométricas",
+                "page": 234
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

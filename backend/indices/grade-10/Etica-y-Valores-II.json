@@ -1,0 +1,227 @@
+{
+  "book": {
+    "grade_level": "cuarto_de_prepa",
+    "subjects": [
+      {
+        "name": "Ética y Valores II",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 6
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 8
+              },
+              {
+                "title": "Simbología",
+                "page": 11
+              },
+              {
+                "title": "¿Con qué conocimientos cuento?",
+                "page": 12
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Relacionas a la ética con la ciencia y la tecnología",
+            "page": null,
+            "sections": [
+              {
+                "title": "Ética y ciencia",
+                "page": 17
+              },
+              {
+                "title": "Ética y tecnología",
+                "page": 26
+              },
+              {
+                "title": "Impacto de la ciencia y la tecnología en diferentes áreas",
+                "page": null,
+                "subsections": [
+                  {
+                    "title": "La economía",
+                    "page": 32
+                  },
+                  {
+                    "title": "Las grandes ciudades",
+                    "page": 33
+                  },
+                  {
+                    "title": "El campo",
+                    "page": 35
+                  },
+                  {
+                    "title": "Los negocios",
+                    "page": 35
+                  },
+                  {
+                    "title": "Las guerras",
+                    "page": 37
+                  },
+                  {
+                    "title": "La sociedad en general",
+                    "page": 38
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Problematizas conflictos de la práctica médica y la bioética",
+            "page": null,
+            "sections": [
+              {
+                "title": "Ética y desarrollo tecnológico en la práctica médica",
+                "page": 44
+              },
+              {
+                "title": "Problemas éticos de los avances médicos e implicaciones en la práctica médica",
+                "page": 50,
+                "subsections": [
+                  {
+                    "title": "Eutanasia",
+                    "page": 50
+                  },
+                  {
+                    "title": "Principios éticos de la donación de órganos",
+                    "page": 52
+                  },
+                  {
+                    "title": "Interrupción del embarazo o aborto",
+                    "page": 60
+                  }
+                ]
+              },
+              {
+                "title": "Manipulación genética y efectos en la biodiversidad",
+                "page": 65
+              },
+              {
+                "title": "Derechos de los animales",
+                "page": 68
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Promueves una educación ambiental para el desarrollo sostenible",
+            "page": null,
+            "sections": [
+              {
+                "title": "La noción de naturaleza en la antigüedad",
+                "page": 79
+              },
+              {
+                "title": "Desarrollo sustentable",
+                "page": 82
+              },
+              {
+                "title": "La Ecología: la ciencia del medio ambiente",
+                "page": 83
+              },
+              {
+                "title": "Biodiversidad y medio ambiente",
+                "page": 86
+              },
+              {
+                "title": "Cambio climático y calentamiento global",
+                "page": 88
+              },
+              {
+                "title": "Daños ambientales localizados y afectación global",
+                "page": 90
+              },
+              {
+                "title": "Códigos éticos ambientales",
+                "page": 93,
+                "subsections": [
+                  {
+                    "title": "La Declaración de Río y Carta de la Tierra",
+                    "page": 94
+                  },
+                  {
+                    "title": "Protocolo de Montreal",
+                    "page": 95
+                  },
+                  {
+                    "title": "Protocolo de Cartagena",
+                    "page": 96
+                  },
+                  {
+                    "title": "Protocolo de Kioto",
+                    "page": 97
+                  }
+                ]
+              },
+              {
+                "title": "Conservación del medio ambiente y sobrepoblación humana",
+                "page": 98
+              },
+              {
+                "title": "Sobrepoblación y sus consecuencias",
+                "page": 100
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Realizas acciones morales que promueven el desarrollo individual y de la comunidad",
+            "page": null,
+            "sections": [
+              {
+                "title": "Actitudes del ser humano ante los demás",
+                "page": null,
+                "subsections": [
+                  {
+                    "title": "Altruismo, egoísmo e individualismo",
+                    "page": 108
+                  },
+                  {
+                    "title": "Amor y solidaridad",
+                    "page": 109
+                  },
+                  {
+                    "title": "Odio y violencia",
+                    "page": 112
+                  },
+                  {
+                    "title": "Interioridad y autoconciencia",
+                    "page": 112
+                  },
+                  {
+                    "title": "El bien y la vida buena",
+                    "page": 114,
+                    "subsections": [
+                      {
+                        "title": "Eudemonismo",
+                        "page": 114
+                      },
+                      {
+                        "title": "Hedonismo",
+                        "page": 116
+                      },
+                      {
+                        "title": "Naturalismo",
+                        "page": 118
+                      },
+                      {
+                        "title": "Formalismo",
+                        "page": 119
+                      },
+                      {
+                        "title": "Utilitarismo",
+                        "page": 121
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,263 @@
+{
+  "book": {
+    "grade_level": "sexto_de_prepa",
+    "subjects": [
+      {
+        "name": "Filosofía",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 6
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 8
+              },
+              {
+                "title": "Simbología",
+                "page": 11
+              },
+              {
+                "title": "¿Con qué conocimientos cuento?",
+                "page": 12
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Identificas la Filosofía como disciplina global",
+            "page": null,
+            "sections": [
+              {
+                "title": "Mitos, ritos y religión",
+                "page": 24
+              },
+              {
+                "title": "Del mito a la Filosofía",
+                "page": 27
+              },
+              {
+                "title": "La razón y el logos",
+                "page": 33
+              },
+              {
+                "title": "La religión y el pensamiento racional",
+                "page": 36
+              },
+              {
+                "title": "La ciencia y la Filosofía",
+                "page": 39
+              },
+              {
+                "title": "Las áreas de la Filosofía",
+                "page": 42,
+                "subsections": [
+                  {
+                    "title": "Metafísica u ontología",
+                    "page": 43
+                  },
+                  {
+                    "title": "Epistemología o Teoría del conocimiento",
+                    "page": 46
+                  },
+                  {
+                    "title": "Lógica",
+                    "page": 47,
+                    "subsections": [
+                      {
+                        "title": "Algunas herramientas de Lógica",
+                        "page": 48,
+                        "subsections": [
+                          {
+                            "title": "Intuición",
+                            "page": 48
+                          },
+                          {
+                            "title": "Reglas para una buena definición",
+                            "page": 49
+                          },
+                          {
+                            "title": "El juicio",
+                            "page": 51
+                          },
+                          {
+                            "title": "El raciocinio",
+                            "page": 52
+                          },
+                          {
+                            "title": "El diálogo",
+                            "page": 59
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "title": "Ética",
+                    "page": 61
+                  },
+                  {
+                    "title": "Filosofía política",
+                    "page": 62
+                  },
+                  {
+                    "title": "Estética",
+                    "page": 64,
+                    "subsections": [
+                      {
+                        "title": "La experiencia estética",
+                        "page": 66
+                      },
+                      {
+                        "title": "La actitud estética",
+                        "page": 67
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Analizas los fundamentos de la racionalidad humana en el contexto del pensamiento clásico griego",
+            "page": null,
+            "sections": [
+              {
+                "title": "Filosofía presocrática",
+                "page": 72,
+                "subsections": [
+                  {
+                    "title": "Tales de Mileto y los primeros filósofos",
+                    "page": 73
+                  },
+                  {
+                    "title": "Parménides y el problema del cambio",
+                    "page": 77
+                  },
+                  {
+                    "title": "Heráclito y Demócrito",
+                    "page": 79
+                  },
+                  {
+                    "title": "Los sofistas y Protágoras",
+                    "page": 82
+                  }
+                ]
+              },
+              {
+                "title": "Sócrates, Platón y Aristóteles",
+                "page": 85,
+                "subsections": [
+                  {
+                    "title": "Sócrates",
+                    "page": 85
+                  },
+                  {
+                    "title": "Platón",
+                    "page": 91
+                  },
+                  {
+                    "title": "Aritstóteles",
+                    "page": 95
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Analizas la transición que va de la cosmología medieval a los problemas de la modernidad",
+            "page": null,
+            "sections": [
+              {
+                "title": "La Filosofía helenística",
+                "page": 107
+              },
+              {
+                "title": "Inicios del pensamiento medieval",
+                "page": 110
+              },
+              {
+                "title": "Consolidación de la filosofía cristiana medieval",
+                "page": 113
+              },
+              {
+                "title": "Santo Tomás de Aquino y la filosofía escolástica",
+                "page": 115
+              },
+              {
+                "title": "El fin de la Edad Media: el Renacimiento y la Reforma",
+                "page": 118
+              },
+              {
+                "title": "Revolución científica y orígenes del pensamiento político moderno",
+                "page": 120
+              },
+              {
+                "title": "Descartes, el racionalismo y el empirismo",
+                "page": 124
+              },
+              {
+                "title": "La Ilustración",
+                "page": 131
+              },
+              {
+                "title": "Kant y los inicios del idealismo",
+                "page": 132
+              },
+              {
+                "title": "El idealismo alemán",
+                "page": 137
+              },
+              {
+                "title": "Hegel y Marx",
+                "page": 140
+              },
+              {
+                "title": "Schopenhauer y la crítica al idealismo",
+                "page": 142
+              },
+              {
+                "title": "Nietzsche y el nihilismo",
+                "page": 143
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Adviertes la condición humana derivada de la Filosofía posmoderna",
+            "page": null,
+            "sections": [
+              {
+                "title": "Modernidad y posmodernidad",
+                "page": 150,
+                "subsections": [
+                  {
+                    "title": "La crítica del yo: Friederich Nietzsche",
+                    "page": 154
+                  },
+                  {
+                    "title": "La crítica de la capacidad del hombre para conocer: Michel Foucault",
+                    "page": 155
+                  },
+                  {
+                    "title": "La crítica del progreso: La Escuela de Frankfurt y Jean-François Lyotard",
+                    "page": 156
+                  }
+                ]
+              },
+              {
+                "title": "Jürgen Habermas y la crítica de la posmodernidad",
+                "page": 164
+              },
+              {
+                "title": "La crítica de la modernidad de Martin Heidegger",
+                "page": 166
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

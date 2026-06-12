@@ -1,0 +1,435 @@
+{
+  "book": {
+    "grade_level": "cuarto_de_prepa",
+    "subjects": [
+      {
+        "name": "Matemáticas II",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 9
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 11
+              },
+              {
+                "title": "¿Cuál es el propósito de esta asignatura?",
+                "page": 16
+              },
+              {
+                "title": "¿Cómo organizaré mi estudio?",
+                "page": 17
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Utilizas ángulos, triángulos y relaciones métricas",
+            "page": null,
+            "sections": [
+              {
+                "title": "Ángulos",
+                "page": 38,
+                "subsections": [
+                  {
+                    "title": "Notación de tres letras",
+                    "page": 38
+                  },
+                  {
+                    "title": "Notación del vértice",
+                    "page": 39
+                  },
+                  {
+                    "title": "Notación de la medida angular",
+                    "page": 39
+                  },
+                  {
+                    "title": "Clasificación de los ángulos",
+                    "page": 40
+                  },
+                  {
+                    "title": "Ángulos formados por dos rectas paralelas cortadas por una transversal",
+                    "page": 44
+                  }
+                ]
+              },
+              {
+                "title": "Triángulos",
+                "page": 53,
+                "subsections": [
+                  {
+                    "title": "Clasificación de los triángulos",
+                    "page": 53
+                  },
+                  {
+                    "title": "Propiedades relativas de los triángulos",
+                    "page": 55
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Comprendes la congruencia de triángulos",
+            "page": null,
+            "sections": [
+              {
+                "title": "La congruencia de triángulos",
+                "page": 81
+              },
+              {
+                "title": "Criterios de congruencia de triángulos",
+                "page": 82,
+                "subsections": [
+                  {
+                    "title": "Criterio 1: LLL (lado-lado-lado)",
+                    "page": 82
+                  },
+                  {
+                    "title": "Criterio 2: LAL (lado-ángulo-lado)",
+                    "page": 82
+                  },
+                  {
+                    "title": "Criterio 3: ALA (ángulo-lado-ángulo)",
+                    "page": 83
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Resuelves problemas de semejanza de triángulos y teorema de Pitágoras",
+            "page": null,
+            "sections": [
+              {
+                "title": "Segmentos proporcionales y teorema de Tales",
+                "page": 104,
+                "subsections": [
+                  {
+                    "title": "Teorema de Tales aplicado a triángulos",
+                    "page": 108
+                  }
+                ]
+              },
+              {
+                "title": "Semejanza de triángulos",
+                "page": 112
+              },
+              {
+                "title": "Criterios de semejanza de triángulos",
+                "page": 113,
+                "subsections": [
+                  {
+                    "title": "Criterio 1: LLL (lado-lado-lado)",
+                    "page": 113
+                  },
+                  {
+                    "title": "Criterio 2: LAL (lado-ángulo-lado)",
+                    "page": 114
+                  },
+                  {
+                    "title": "Criterio 3: AA (ángulo-ángulo)",
+                    "page": 114
+                  }
+                ]
+              },
+              {
+                "title": "Teorema de Pitágoras",
+                "page": 119
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Reconoces las propiedades de los polígonos",
+            "page": null,
+            "sections": [
+              {
+                "title": "Reconocimiento de las propiedades de los polígonos",
+                "page": 138
+              },
+              {
+                "title": "Polígonos regulares",
+                "page": 141
+              },
+              {
+                "title": "Propiedades de los polígonos",
+                "page": 144,
+                "subsections": [
+                  {
+                    "title": "Primera propiedad",
+                    "page": 144
+                  },
+                  {
+                    "title": "Segunda propiedad",
+                    "page": 145
+                  },
+                  {
+                    "title": "Tercera propiedad",
+                    "page": 147
+                  },
+                  {
+                    "title": "Cuarta propiedad",
+                    "page": 149
+                  },
+                  {
+                    "title": "Quinta propiedad",
+                    "page": 150
+                  },
+                  {
+                    "title": "Sexta propiedad",
+                    "page": 152
+                  },
+                  {
+                    "title": "Séptima propiedad",
+                    "page": 153
+                  },
+                  {
+                    "title": "Octava propiedad",
+                    "page": 154
+                  },
+                  {
+                    "title": "Perímetros y áreas de polígonos",
+                    "page": 156
+                  },
+                  {
+                    "title": "Perímetro de un polígono",
+                    "page": 156
+                  },
+                  {
+                    "title": "Área de los polígonos",
+                    "page": 156
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque V. Empleas la circunferencia",
+            "page": null,
+            "sections": [
+              {
+                "title": "Definición de circunferencia",
+                "page": 180,
+                "subsections": [
+                  {
+                    "title": "Círculo",
+                    "page": 181
+                  },
+                  {
+                    "title": "Elementos de la circunferencia y sus relaciones",
+                    "page": 181
+                  }
+                ]
+              },
+              {
+                "title": "Ángulos que se forman en una circunferencia",
+                "page": 189
+              },
+              {
+                "title": "Perímetro y área de una circunferencia",
+                "page": 196
+              }
+            ]
+          },
+          {
+            "title": "Bloque VI. Describes las relaciones trigonométricas para resolver triángulos rectángulos",
+            "page": null,
+            "sections": [
+              {
+                "title": "Unidades de medición de ángulos",
+                "page": 218,
+                "subsections": [
+                  {
+                    "title": "Medida angular",
+                    "page": 219
+                  },
+                  {
+                    "title": "Medida circular",
+                    "page": 221
+                  }
+                ]
+              },
+              {
+                "title": "Funciones trigonométricas",
+                "page": 226,
+                "subsections": [
+                  {
+                    "title": "Funciones trigonométricas de un ángulo agudo",
+                    "page": 226
+                  },
+                  {
+                    "title": "Funciones trigonométricas de 30° y 60°",
+                    "page": 233
+                  },
+                  {
+                    "title": "Funciones trigonométricas de 45°",
+                    "page": 234
+                  },
+                  {
+                    "title": "Funciones trigonométricas de 30°, 45° y 60°",
+                    "page": 236
+                  }
+                ]
+              },
+              {
+                "title": "Resolución de triángulos rectángulos y aplicaciones",
+                "page": 241
+              }
+            ]
+          },
+          {
+            "title": "Bloque VII. Aplicas las funciones trigonométricas",
+            "page": null,
+            "sections": [
+              {
+                "title": "Funciones trigonométricas en el plano cartesiano",
+                "page": 263,
+                "subsections": [
+                  {
+                    "title": "Coordenadas cartesianas",
+                    "page": 263
+                  },
+                  {
+                    "title": "Triángulos de referencia",
+                    "page": 264
+                  }
+                ]
+              },
+              {
+                "title": "Círculo unitario",
+                "page": 269,
+                "subsections": [
+                  {
+                    "title": "Identidades fundamentales",
+                    "page": 270
+                  }
+                ]
+              },
+              {
+                "title": "Gráficas de las funciones trigonométricas: seno, coseno y tangente",
+                "page": 275,
+                "subsections": [
+                  {
+                    "title": "Gráfica de la función seno",
+                    "page": 275
+                  },
+                  {
+                    "title": "Gráfica de la función coseno",
+                    "page": 277
+                  },
+                  {
+                    "title": "Gráfica de la función tangente",
+                    "page": 279
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque VIII. Aplicas las leyes de los senos y cosenos",
+            "page": null,
+            "sections": [
+              {
+                "title": "Ley de senos",
+                "page": 299
+              },
+              {
+                "title": "Ley de cosenos",
+                "page": 309,
+                "subsections": [
+                  {
+                    "title": "Solución de triángulos oblicuángulos mediante la ley de cosenos cuando se conocen los tres lados",
+                    "page": 320
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque IX. Aplicas la Estadística elemental",
+            "page": null,
+            "sections": [
+              {
+                "title": "Población y muestra",
+                "page": 338,
+                "subsections": [
+                  {
+                    "title": "Población",
+                    "page": 338
+                  },
+                  {
+                    "title": "Muestra",
+                    "page": 339
+                  }
+                ]
+              },
+              {
+                "title": "Concepto de Estadística",
+                "page": 342,
+                "subsections": [
+                  {
+                    "title": "Estadística descriptiva",
+                    "page": 342
+                  }
+                ]
+              },
+              {
+                "title": "Medidas de tendencia central",
+                "page": 344
+              },
+              {
+                "title": "Medidas de dispersión (variación)",
+                "page": 347
+              }
+            ]
+          },
+          {
+            "title": "Bloque X. Aplicas la Probabilidad clásica",
+            "page": null,
+            "sections": [
+              {
+                "title": "Eventos aleatorios y deterministas",
+                "page": 367,
+                "subsections": [
+                  {
+                    "title": "Experimento determinista y aleatorio",
+                    "page": 368
+                  },
+                  {
+                    "title": "Operaciones con eventos",
+                    "page": 372
+                  }
+                ]
+              },
+              {
+                "title": "Cálculo de probabilidades",
+                "page": 375,
+                "subsections": [
+                  {
+                    "title": "Propiedades que se usan para la probabilidad",
+                    "page": 375
+                  },
+                  {
+                    "title": "Cálculo de probabilidades clásicas",
+                    "page": 376
+                  },
+                  {
+                    "title": "Probabilidad condicional",
+                    "page": 378
+                  },
+                  {
+                    "title": "Ley multiplicativa de la probabilidad",
+                    "page": 381
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,139 @@
+{
+  "book": {
+    "grade_level": "sexto_de_prepa",
+    "subjects": [
+      {
+        "name": "Derecho I",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 6
+              },
+              {
+                "title": "Enfoque para el desarrollo de competencias",
+                "page": 7
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 9
+              },
+              {
+                "title": "Simbología",
+                "page": 12
+              },
+              {
+                "title": "¿Con qué conocimientos cuento?",
+                "page": 13
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Argumentas el origen e importancia del Derecho",
+            "page": null,
+            "sections": [
+              {
+                "title": "Definición de Derecho",
+                "page": 20
+              },
+              {
+                "title": "Las normas de conducta",
+                "page": 25
+              },
+              {
+                "title": "Fuentes del Derecho",
+                "page": 30
+              },
+              {
+                "title": "Antecedentes del Derecho mexicano",
+                "page": 34
+              },
+              {
+                "title": "Importancia del Derecho en la actualidad",
+                "page": 41
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Valoras la formación y creación de la ley",
+            "page": null,
+            "sections": [
+              {
+                "title": "La ley",
+                "page": 54
+              },
+              {
+                "title": "Características de la Ley",
+                "page": 56
+              },
+              {
+                "title": "Proceso de creación de la ley en México",
+                "page": 58
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Aplicas la Constitución Política de los Estados Unidos Mexicanos",
+            "page": null,
+            "sections": [
+              {
+                "title": "La Constitución",
+                "page": 74
+              },
+              {
+                "title": "Antecedentes de la Constitución Política de los Estados Unidos Mexicanos",
+                "page": 76
+              },
+              {
+                "title": "Principales elementos de la Constitución Política de los Estados Unidos Mexicanos",
+                "page": 79
+              },
+              {
+                "title": "La jerarquía del orden jurídico en el Derecho mexicano",
+                "page": 83
+              },
+              {
+                "title": "Los derechos humanos en la Constitución Política de los Estados Unidos Mexicanos",
+                "page": 86
+              },
+              {
+                "title": "La división de los Poderes de la Unión",
+                "page": 94
+              },
+              {
+                "title": "Los elementos del Estado",
+                "page": 98
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Distingues y explicas las ramas del Derecho",
+            "page": null,
+            "sections": [
+              {
+                "title": "La división del Derecho",
+                "page": 111,
+                "subsections": [
+                  {
+                    "title": "Derecho público",
+                    "page": 112
+                  },
+                  {
+                    "title": "Derecho privado",
+                    "page": 121
+                  },
+                  {
+                    "title": "Derecho social",
+                    "page": 129
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

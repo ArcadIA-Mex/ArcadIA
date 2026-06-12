@@ -1,0 +1,147 @@
+{
+  "book": {
+    "grade_level": "quinto_de_prepa",
+    "subjects": [
+      {
+        "name": "Lengua Adicional al Español IV",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 5
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 7
+              },
+              {
+                "title": "Simbología",
+                "page": 10
+              },
+              {
+                "title": "What do you know?",
+                "page": 11
+              }
+            ]
+          },
+          {
+            "title": "Block I. Describe your behavior in hypothetical situations",
+            "page": null,
+            "sections": [
+              {
+                "title": "Moral values",
+                "page": 15
+              },
+              {
+                "title": "Vocabulary",
+                "page": 19
+              },
+              {
+                "title": "Adjectives to describe personal behavior in relation to moral values",
+                "page": 22
+              },
+              {
+                "title": "Modals",
+                "page": 26
+              },
+              {
+                "title": "Second conditional",
+                "page": 41
+              },
+              {
+                "title": "Even if and unless with second conditional",
+                "page": 46
+              },
+              {
+                "title": "Connectors",
+                "page": 52
+              }
+            ]
+          },
+          {
+            "title": "Block II. Describing experiences",
+            "page": null,
+            "sections": [
+              {
+                "title": "Vocabulary",
+                "page": 64
+              },
+              {
+                "title": "The simple past",
+                "page": 68
+              },
+              {
+                "title": "Past participle",
+                "page": 70
+              },
+              {
+                "title": "Present perfect",
+                "page": 70,
+                "subsections": [
+                  {
+                    "title": "Present perfect forms and uses",
+                    "page": 76
+                  },
+                  {
+                    "title": "Present perfect with how long and for/since",
+                    "page": 89
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Block III. Talking about Likes and dislikes",
+            "page": null,
+            "sections": [
+              {
+                "title": "Likes and dislikes",
+                "page": 105
+              },
+              {
+                "title": "Vocabulary",
+                "page": 110
+              },
+              {
+                "title": "Would like and would prefer",
+                "page": 115
+              },
+              {
+                "title": "Adjectives of personality",
+                "page": 123
+              }
+            ]
+          },
+          {
+            "title": "Block IV. Describe jobs, professions and work places",
+            "page": null,
+            "sections": [
+              {
+                "title": "Jobs and professions",
+                "page": 133
+              },
+              {
+                "title": "Vocabulary",
+                "page": 135
+              },
+              {
+                "title": "Adjectives to describe a job",
+                "page": 140
+              },
+              {
+                "title": "Relative pronouns and relative clauses",
+                "page": 147
+              },
+              {
+                "title": "Tools and jobs skills",
+                "page": 151
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

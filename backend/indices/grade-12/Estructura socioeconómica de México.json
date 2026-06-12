@@ -1,0 +1,145 @@
+{
+  "book": {
+    "grade_level": "sexto_de_prepa",
+    "subjects": [
+      {
+        "name": "Estructura Socioeconómica de México",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 6
+              },
+              {
+                "title": "Enfoque para el desarrollo de competencias",
+                "page": 8
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 10
+              },
+              {
+                "title": "Simbología",
+                "page": 13
+              },
+              {
+                "title": "¿Con qué conocimientos cuento?",
+                "page": 14
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Describes los aspectos teóricos de la estructura socioeconómica de México",
+            "page": null,
+            "sections": [
+              {
+                "title": "El concepto de estructura y cambio social",
+                "page": 23
+              },
+              {
+                "title": "Estructura y cambio social",
+                "page": 28
+              },
+              {
+                "title": "Componentes de la estructura económica, social y política",
+                "page": 32
+              },
+              {
+                "title": "Del concepto de crecimiento económico al Desarrollo Humano y local",
+                "page": 48
+              },
+              {
+                "title": "La CEPAL: Comisión Económica para América Latina",
+                "page": 52
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Identificas los Modelos Económicos de México del periodo 1940-1980",
+            "page": null,
+            "sections": [
+              {
+                "title": "El contexto nacional e internacional de los años 40's, y su impacto económico y político en México y los cambios de los 80's",
+                "page": 66
+              },
+              {
+                "title": "Modelos económicos de 1940 a 1982",
+                "page": 75
+              },
+              {
+                "title": "La situación social: crecimiento poblacional, urbanización, pobreza y desigualdad de 1940 – 1982",
+                "page": 84
+              },
+              {
+                "title": "Fortalecimiento del sistema de partido único y movimientos sociales",
+                "page": 91
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Describes cambio de modelo de desarrollo, inserción en el nuevo orden económico internacional y la transición social y política",
+            "page": null,
+            "sections": [
+              {
+                "title": "El nuevo orden económico internacional de finales del Siglo XX",
+                "page": 108
+              },
+              {
+                "title": "Agotamiento y cambio de modelo de desarrollo a partir de la década de los 80's",
+                "page": 120
+              },
+              {
+                "title": "La transición política y social",
+                "page": 133
+              },
+              {
+                "title": "Las reformas estructurales a partir de 2013",
+                "page": 143
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Reconoces las tendencias de los procesos de cambio económico en la sociedad mexicana",
+            "page": null,
+            "sections": [
+              {
+                "title": "Retos demográficos",
+                "page": 152
+              },
+              {
+                "title": "Programas frente al reto social",
+                "page": 159
+              },
+              {
+                "title": "Índices de Desarrollo humano",
+                "page": 162
+              },
+              {
+                "title": "Cambio climático y cuidado del medio ambiente",
+                "page": 165
+              },
+              {
+                "title": "Estado de derecho, inseguridad, corrupción e impunidad",
+                "page": 172
+              },
+              {
+                "title": "Inseguridad y narcotráfico",
+                "page": 174
+              },
+              {
+                "title": "Combate a la corrupción, transparencia y rendición de cuentas",
+                "page": 177
+              },
+              {
+                "title": "Responsabilidad ciudadana y participación social",
+                "page": 179
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

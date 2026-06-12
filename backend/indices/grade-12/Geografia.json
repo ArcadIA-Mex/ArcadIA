@@ -1,0 +1,451 @@
+{
+  "book": {
+    "grade_level": "sexto_de_prepa",
+    "subjects": [
+      {
+        "name": "Geografía",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 8
+              },
+              {
+                "title": "Enfoque para el desarrollo de competencias",
+                "page": 9
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 11
+              },
+              {
+                "title": "Simbología",
+                "page": 14
+              },
+              {
+                "title": "¿Con qué conocimientos cuento?",
+                "page": 15
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Aplicas la Geografía como ciencia mixta",
+            "page": null,
+            "sections": [
+              {
+                "title": "Geografía",
+                "page": 30,
+                "subsections": [
+                  {
+                    "title": "El espacio geográfico: su objeto de estudio",
+                    "page": 34
+                  },
+                  {
+                    "title": "Su carácter mixto e interdisciplinario",
+                    "page": 37
+                  }
+                ]
+              },
+              {
+                "title": "Metodología",
+                "page": 42,
+                "subsections": [
+                  {
+                    "title": "Los principios metodológicos",
+                    "page": 42
+                  }
+                ]
+              },
+              {
+                "title": "Recursos y herramientas geográficas",
+                "page": 47,
+                "subsections": [
+                  {
+                    "title": "La representación del espacio geográfico: los mapas",
+                    "page": 47
+                  },
+                  {
+                    "title": "Recursos digitales: el uso de las nuevas tecnologías para representar el espacio geográfico",
+                    "page": 56
+                  }
+                ]
+              },
+              {
+                "title": "Las estadísticas: gráficas, cuadros e índices",
+                "page": 58
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Explicas las condiciones astronómicas del planeta",
+            "page": null,
+            "sections": [
+              {
+                "title": "Sistema Solar",
+                "page": 71,
+                "subsections": [
+                  {
+                    "title": "El Sol y sus características",
+                    "page": 73
+                  },
+                  {
+                    "title": "Influencia e importancia del Sol para la Tierra",
+                    "page": 77
+                  },
+                  {
+                    "title": "La posición de la Tierra y la importancia de su ubicación en el Sistema Solar",
+                    "page": 78
+                  }
+                ]
+              },
+              {
+                "title": "Luna: movimientos y efectos sobre la Tierra",
+                "page": 80
+              },
+              {
+                "title": "La relación Sol-Tierra-Luna",
+                "page": 86
+              },
+              {
+                "title": "El planeta Tierra",
+                "page": 89,
+                "subsections": [
+                  {
+                    "title": "La forma de la Tierra",
+                    "page": 90
+                  },
+                  {
+                    "title": "El movimiento de rotación",
+                    "page": 92
+                  },
+                  {
+                    "title": "El movimiento de traslación",
+                    "page": 96
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Analizas la dinámica de la litosfera",
+            "page": null,
+            "sections": [
+              {
+                "title": "La litosfera: la capa sólida de la Tierra",
+                "page": 111,
+                "subsections": [
+                  {
+                    "title": "Capas internas y externas de la Tierra",
+                    "page": 112
+                  }
+                ]
+              },
+              {
+                "title": "La dinámica interna de la litosfera",
+                "page": 116,
+                "subsections": [
+                  {
+                    "title": "Las placas tectónicas",
+                    "page": 116
+                  },
+                  {
+                    "title": "Sismicidad",
+                    "page": 120
+                  }
+                ]
+              },
+              {
+                "title": "Vulcanismo",
+                "page": 127,
+                "subsections": [
+                  {
+                    "title": "Los volcanes: formación y tipos de erupción",
+                    "page": 127
+                  },
+                  {
+                    "title": "Agentes endógenos formadores del relieve",
+                    "page": 133
+                  }
+                ]
+              },
+              {
+                "title": "La dinámica externa de la litosfera",
+                "page": 139,
+                "subsections": [
+                  {
+                    "title": "Agentes exógenos modificadores del relieve intemperismo y erosión",
+                    "page": 139
+                  }
+                ]
+              },
+              {
+                "title": "Relación entre dinámica interna y externa de la litosfera",
+                "page": 141,
+                "subsections": [
+                  {
+                    "title": "Rocas: origen y relación con la formación de minerales y suelos",
+                    "page": 141
+                  }
+                ]
+              },
+              {
+                "title": "Riesgos por sismos, erupciones y deslizamiento de suelos",
+                "page": 145
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Describes la distribución e importancia de las aguas en la superficie terrestre",
+            "page": null,
+            "sections": [
+              {
+                "title": "Hidrosfera",
+                "page": 158,
+                "subsections": [
+                  {
+                    "title": "Aguas oceánicas",
+                    "page": 161,
+                    "subsections": [
+                      {
+                        "title": "Océanos: su importancia en el funcionamiento global del planeta",
+                        "page": 162
+                      },
+                      {
+                        "title": "Dinámica de las aguas oceánicas: olas, mareas y corrientes marinas",
+                        "page": 164
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "title": "Ciclo hidrológico",
+                "page": 168,
+                "subsections": [
+                  {
+                    "title": "Balance hídrico",
+                    "page": 168
+                  },
+                  {
+                    "title": "Interacción con la corteza, biosfera y atmósfera",
+                    "page": 170
+                  }
+                ]
+              },
+              {
+                "title": "Recursos hídricos",
+                "page": 171,
+                "subsections": [
+                  {
+                    "title": "Aguas continentales o terrestres",
+                    "page": 171
+                  },
+                  {
+                    "title": "Características e importancia para el desarrollo de la vida: ríos, lagos, aguas subterráneas y glaciares",
+                    "page": 172
+                  },
+                  {
+                    "title": "Relación de los recursos hídricos con la distribución de la población y las actividades económicas",
+                    "page": 174
+                  }
+                ]
+              },
+              {
+                "title": "Problemas de contaminación, sobreexplotación y desperdicio de agua",
+                "page": 175
+              }
+            ]
+          },
+          {
+            "title": "Bloque V. Analizas la conformación de la atmósfera y el clima",
+            "page": null,
+            "sections": [
+              {
+                "title": "Estructura de la atmósfera",
+                "page": 187,
+                "subsections": [
+                  {
+                    "title": "Propiedades físicas y composición química de la atmósfera",
+                    "page": 187
+                  },
+                  {
+                    "title": "Capas de la atmósfera",
+                    "page": 189
+                  }
+                ]
+              },
+              {
+                "title": "Tiempo meteorológico y clima",
+                "page": 192,
+                "subsections": [
+                  {
+                    "title": "Diferencia entre tiempo y clima: factores y elementos",
+                    "page": 192
+                  },
+                  {
+                    "title": "Vientos: regulares, periódicos e irregulares",
+                    "page": 202
+                  }
+                ]
+              },
+              {
+                "title": "Clasificación de los climas según Köeppen",
+                "page": 210,
+                "subsections": [
+                  {
+                    "title": "Climas en México y el mundo",
+                    "page": 210
+                  }
+                ]
+              },
+              {
+                "title": "Riesgos hidrometeorológicos",
+                "page": 213,
+                "subsections": [
+                  {
+                    "title": "Principales fenómenos hidrometeorológicos: huracanes, inundaciones y sequías",
+                    "page": 213
+                  },
+                  {
+                    "title": "El cambio climático en México",
+                    "page": 219
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque VI. Estableces la importancia de las regiones y los recursos naturales",
+            "page": null,
+            "sections": [
+              {
+                "title": "Regiones naturales",
+                "page": 231,
+                "subsections": [
+                  {
+                    "title": "Factores que intervienen en la conformación de regiones naturales",
+                    "page": 233
+                  },
+                  {
+                    "title": "Características de las regiones naturales",
+                    "page": 234
+                  },
+                  {
+                    "title": "Localización de regiones naturales de México y del mundo",
+                    "page": 236
+                  }
+                ]
+              },
+              {
+                "title": "Recursos naturales",
+                "page": 238,
+                "subsections": [
+                  {
+                    "title": "Definición y clasificación de los recursos naturales",
+                    "page": 238
+                  },
+                  {
+                    "title": "Utilidad de los recursos naturales",
+                    "page": 239
+                  }
+                ]
+              },
+              {
+                "title": "Desarrollo sustentable o sostenible",
+                "page": 242,
+                "subsections": [
+                  {
+                    "title": "Elementos básicos del desarrollo sustentable",
+                    "page": 243
+                  }
+                ]
+              },
+              {
+                "title": "Daño ambiental",
+                "page": 246,
+                "subsections": [
+                  {
+                    "title": "Contaminación ambiental",
+                    "page": 248
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque VII. Analizas la estructura y desarrollo económico y político de la población",
+            "page": null,
+            "sections": [
+              {
+                "title": "Población humana",
+                "page": 262,
+                "subsections": [
+                  {
+                    "title": "Demografía y conceptos demográficos",
+                    "page": 262
+                  },
+                  {
+                    "title": "Censos y conteos de población",
+                    "page": 270
+                  },
+                  {
+                    "title": "Población urbana y rural: características",
+                    "page": 275
+                  },
+                  {
+                    "title": "Movimientos migratorios: inmigración y emigración",
+                    "page": 276
+                  }
+                ]
+              },
+              {
+                "title": "Las sociedades contemporáneas",
+                "page": 280,
+                "subsections": [
+                  {
+                    "title": "Diversidad social y cultural: etnias, culturas e interculturalidad",
+                    "page": 280
+                  }
+                ]
+              },
+              {
+                "title": "Desarrollo económico",
+                "page": 287,
+                "subsections": [
+                  {
+                    "title": "Los indicadores socioeconómicos",
+                    "page": 291
+                  },
+                  {
+                    "title": "Principales problemas socioeconómicos de México y el mundo",
+                    "page": 298
+                  },
+                  {
+                    "title": "El desarrollo económico y los organismos internacionales: ONU, OEA, OCDE, BM y FMI",
+                    "page": 299
+                  }
+                ]
+              },
+              {
+                "title": "Los Estados actuales",
+                "page": 302,
+                "subsections": [
+                  {
+                    "title": "Formas de gobierno",
+                    "page": 304
+                  }
+                ]
+              },
+              {
+                "title": "El Nuevo Orden Mundial",
+                "page": 306
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

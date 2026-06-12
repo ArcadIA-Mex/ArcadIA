@@ -1,0 +1,217 @@
+{
+  "book": {
+    "grade_level": "sexto_de_prepa",
+    "subjects": [
+      {
+        "name": "Ciencias de la Comunicación I",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 6
+              },
+              {
+                "title": "Enfoque para el desarrollo de competencias",
+                "page": 7
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 9
+              },
+              {
+                "title": "Simbología utilizada",
+                "page": 12
+              },
+              {
+                "title": "¿Con qué conocimientos cuentas?",
+                "page": 13
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Defines el proceso de la comunicación",
+            "page": null,
+            "sections": [
+              {
+                "title": "Introducción a la comunicación",
+                "page": 19
+              },
+              {
+                "title": "¿Qué es la comunicación?",
+                "page": 19
+              },
+              {
+                "title": "Elementos del proceso comunicativo",
+                "page": 22
+              },
+              {
+                "title": "Barreras de la comunicación",
+                "page": 29
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Caracterizas y aplicas los modelos de comunicación",
+            "page": null,
+            "sections": [
+              {
+                "title": "Comunicación verbal",
+                "page": 40,
+                "subsections": [
+                  {
+                    "title": "Comunicación escrita",
+                    "page": 40
+                  },
+                  {
+                    "title": "Comunicación oral",
+                    "page": 42
+                  }
+                ]
+              },
+              {
+                "title": "Comunicación no verbal",
+                "page": 44
+              },
+              {
+                "title": "Modelos de comunicación",
+                "page": 46
+              },
+              {
+                "title": "Modelos de comunicación masiva",
+                "page": 52,
+                "subsections": [
+                  {
+                    "title": "Modelo de la tuba de Schramm",
+                    "page": 53
+                  },
+                  {
+                    "title": "Modelo de McLuhan",
+                    "page": 54
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Relacionas los tipos de comunicación con tu contexto",
+            "page": null,
+            "sections": [
+              {
+                "title": "Tipos de comunicación",
+                "page": 64,
+                "subsections": [
+                  {
+                    "title": "Comunicación directa",
+                    "page": 65
+                  },
+                  {
+                    "title": "Comunicación indirecta",
+                    "page": 65
+                  },
+                  {
+                    "title": "Comunicación unilateral",
+                    "page": 66
+                  },
+                  {
+                    "title": "Comunicación bilateral",
+                    "page": 67
+                  }
+                ]
+              },
+              {
+                "title": "Comunicación privada y pública",
+                "page": 70
+              },
+              {
+                "title": "Niveles de comunicación",
+                "page": 72,
+                "subsections": [
+                  {
+                    "title": "Comunicación intrapersonal",
+                    "page": 73
+                  },
+                  {
+                    "title": "Comunicación interpersonal",
+                    "page": 73
+                  },
+                  {
+                    "title": "Comunicación intragrupal e intergrupal",
+                    "page": 73
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Vinculas la cultura con la comunicación pública",
+            "page": null,
+            "sections": [
+              {
+                "title": "Cultura",
+                "page": 82
+              },
+              {
+                "title": "Multiculturalidad",
+                "page": 83
+              },
+              {
+                "title": "Cultura de masas",
+                "page": 87
+              },
+              {
+                "title": "Globalización",
+                "page": 89
+              },
+              {
+                "title": "Globalización de la cultura",
+                "page": 90
+              }
+            ]
+          },
+          {
+            "title": "Bloque V. Estableces la influencia de internet en la sociedad y cultura actuales",
+            "page": null,
+            "sections": [
+              {
+                "title": "Origen de Internet",
+                "page": 98
+              },
+              {
+                "title": "Recursos disponibles en Internet",
+                "page": 104,
+                "subsections": [
+                  {
+                    "title": "Navegadores",
+                    "page": 104
+                  },
+                  {
+                    "title": "Buscadores",
+                    "page": 105
+                  },
+                  {
+                    "title": "Mensajería instantánea",
+                    "page": 106
+                  },
+                  {
+                    "title": "Wikis",
+                    "page": 106
+                  },
+                  {
+                    "title": "Redes sociales",
+                    "page": 106
+                  }
+                ]
+              },
+              {
+                "title": "Influencia de Internet en la sociedad",
+                "page": 109
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
