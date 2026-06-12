@@ -1,0 +1,183 @@
+{
+  "book": {
+    "grade_level": "sexto_de_prepa",
+    "subjects": [
+      {
+        "name": "Probabilidad y Estadística I",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 6
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 8
+              },
+              {
+                "title": "Simbología",
+                "page": 11
+              },
+              {
+                "title": "¿Con qué conocimientos cuento?",
+                "page": 12
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Comprendes y describes la variabilidad estadística y sus aplicaciones",
+            "page": null,
+            "sections": [
+              {
+                "title": "Conceptos básicos",
+                "page": 20,
+                "subsections": [
+                  {
+                    "title": "La Estadística",
+                    "page": 20
+                  },
+                  {
+                    "title": "Población y muestra",
+                    "page": 22
+                  },
+                  {
+                    "title": "Estadística descriptiva e inferencia estadística",
+                    "page": 25
+                  }
+                ]
+              },
+              {
+                "title": "Variables y variabilidad",
+                "page": 26,
+                "subsections": [
+                  {
+                    "title": "Clasificación de las variables",
+                    "page": 31
+                  }
+                ]
+              },
+              {
+                "title": "Recolección de datos",
+                "page": 31
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Describes y representas datos de forma tabular y gráfica",
+            "page": null,
+            "sections": [
+              {
+                "title": "Organización de los datos",
+                "page": 38,
+                "subsections": [
+                  {
+                    "title": "¿Para qué te sirve tener organizada la información?",
+                    "page": 38
+                  },
+                  {
+                    "title": "Formas de organización, dependiendo del tipo de datos",
+                    "page": 39
+                  },
+                  {
+                    "title": "Tipos de frecuencias: absoluta, relativa, acumulada y relativa acumulada",
+                    "page": 41
+                  }
+                ]
+              },
+              {
+                "title": "Análisis de datos a través de tablas",
+                "page": 44,
+                "subsections": [
+                  {
+                    "title": "Partes de una tabla",
+                    "page": 52
+                  },
+                  {
+                    "title": "Tipos de tablas y su uso",
+                    "page": 59
+                  }
+                ]
+              },
+              {
+                "title": "Análisis de datos a través de gráficas",
+                "page": 61,
+                "subsections": [
+                  {
+                    "title": "Histograma de frecuencia de clases",
+                    "page": 61
+                  },
+                  {
+                    "title": "Polígono de frecuencias",
+                    "page": 62
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Aplicas la Estadística descriptiva",
+            "page": null,
+            "sections": [
+              {
+                "title": "Estadígrafos de tendencia central",
+                "page": 73,
+                "subsections": [
+                  {
+                    "title": "La media aritmética",
+                    "page": 73
+                  },
+                  {
+                    "title": "La mediana",
+                    "page": 74
+                  },
+                  {
+                    "title": "Cuartiles, deciles, percentiles",
+                    "page": 75
+                  },
+                  {
+                    "title": "La moda",
+                    "page": 77
+                  },
+                  {
+                    "title": "Relaciones empíricas entre la media, la mediana y la moda",
+                    "page": 78
+                  }
+                ]
+              },
+              {
+                "title": "Estadígrafos de dispersión",
+                "page": 87,
+                "subsections": [
+                  {
+                    "title": "Rangos",
+                    "page": 88
+                  },
+                  {
+                    "title": "Desviaciones",
+                    "page": 90
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Analizas la teoría de conjuntos y sus aplicaciones",
+            "page": null,
+            "sections": [
+              {
+                "title": "Relaciones y operaciones entre conjuntos",
+                "page": 112
+              },
+              {
+                "title": "Teoría de probabilidad",
+                "page": 120
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,385 @@
+{
+  "book": {
+    "grade_level": "quinto_de_prepa",
+    "subjects": [
+      {
+        "name": "Biología II",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 9
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 11
+              },
+              {
+                "title": "¿Con qué conocimientos cuentas?",
+                "page": 16
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Identificas los tipos de reproducción celular y de los organismos, y su relación con el avance científico",
+            "page": null,
+            "sections": [
+              {
+                "title": "Tipos de reproducción en los seres vivos",
+                "page": 22
+              },
+              {
+                "title": "Estructuras bioquímicas involucradas en la reproducción celular",
+                "page": 25
+              },
+              {
+                "title": "Ciclo celular",
+                "page": 31,
+                "subsections": [
+                  {
+                    "title": "Interfase",
+                    "page": 31
+                  },
+                  {
+                    "title": "Mitosis",
+                    "page": 32
+                  },
+                  {
+                    "title": "Ciclo celular de los procariontes",
+                    "page": 34
+                  }
+                ]
+              },
+              {
+                "title": "Control de ciclo celular",
+                "page": 35
+              },
+              {
+                "title": "Cáncer",
+                "page": 35
+              },
+              {
+                "title": "Meiosis y el ciclo de vida sexual",
+                "page": 38
+              },
+              {
+                "title": "Avances científico-tecnológicos en el campo de la reproducción celular y sus implicaciones en la sociedad",
+                "page": 43,
+                "subsections": [
+                  {
+                    "title": "Clonación",
+                    "page": 43
+                  },
+                  {
+                    "title": "Células madre",
+                    "page": 43
+                  },
+                  {
+                    "title": "Empleo de la Biotecnología para corregir defectos genéticos en embriones de seres humanos",
+                    "page": 44
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Reconoces y aplicas los principios de la herencia",
+            "page": null,
+            "sections": [
+              {
+                "title": "Concepto de ADN, gen y cromosoma",
+                "page": 50
+              },
+              {
+                "title": "Leyes de Mendel",
+                "page": 51,
+                "subsections": [
+                  {
+                    "title": "Primera ley de Mendel: ley de la uniformidad",
+                    "page": 52
+                  },
+                  {
+                    "title": "Segunda ley de Mendel: ley de la segregación independiente de los caracteres",
+                    "page": 52
+                  },
+                  {
+                    "title": "Ley de la herencia independiente de caracteres",
+                    "page": 53
+                  }
+                ]
+              },
+              {
+                "title": "Variaciones genéticas",
+                "page": 55
+              },
+              {
+                "title": "Teoría cromosómica",
+                "page": 57
+              },
+              {
+                "title": "Anomalías humanas ligadas a los cromosomas sexuales",
+                "page": 61
+              },
+              {
+                "title": "Padecimientos comunes relacionados con el número anormal de cromosomas (aneuploidía y poliploidía) en cromosomas sexuales y autosomas",
+                "page": 62
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Valoras las aportaciones más relevantes de la Biotecnología",
+            "page": null,
+            "sections": [
+              {
+                "title": "Concepto de Biotecnología",
+                "page": 72
+              },
+              {
+                "title": "Aplicaciones de la Biotecnología en la época antigua y moderna",
+                "page": 73
+              },
+              {
+                "title": "Fundamentos de la técnica de ADN recombinante y su utilización en la ingeniería genética",
+                "page": 75
+              },
+              {
+                "title": "Beneficios de la Biotecnología en diferentes campos",
+                "page": 79,
+                "subsections": [
+                  {
+                    "title": "Biotecnología en la salud",
+                    "page": 79
+                  },
+                  {
+                    "title": "Biotecnología animal y vegetal",
+                    "page": 80
+                  },
+                  {
+                    "title": "Biotecnología ambiental",
+                    "page": 80
+                  },
+                  {
+                    "title": "Biotecnología industrial",
+                    "page": 80
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Describes los principios de la evolución biológica y los relacionas con la biodiversidad de las especies",
+            "page": null,
+            "sections": [
+              {
+                "title": "Antecedentes y teoría de la evolución de Darwin y Wallace",
+                "page": 86
+              },
+              {
+                "title": "Principales causas de la variabilidad genética y el cambio evolutivo",
+                "page": 92,
+                "subsections": [
+                  {
+                    "title": "Mutación",
+                    "page": 92
+                  },
+                  {
+                    "title": "Flujo de genes",
+                    "page": 93
+                  },
+                  {
+                    "title": "Deriva génica",
+                    "page": 93
+                  },
+                  {
+                    "title": "Interacción con el ambiente",
+                    "page": 94
+                  },
+                  {
+                    "title": "Apareamiento no aleatorio",
+                    "page": 94
+                  },
+                  {
+                    "title": "Selección natural",
+                    "page": 94
+                  }
+                ]
+              },
+              {
+                "title": "Principio de la selección natural y su relación con la genética de poblaciones",
+                "page": 95,
+                "subsections": [
+                  {
+                    "title": "Principio de Hardy-Weinberg",
+                    "page": 96
+                  },
+                  {
+                    "title": "Causas y objetivos de la evolución por selección natural y artificial",
+                    "page": 98
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque V. Conoces los principios estructurales y funcionales de los seres humanos y los comparas con otros organismos del reino animal",
+            "page": null,
+            "sections": [
+              {
+                "title": "Definición e importancia de la homeostasis",
+                "page": 110,
+                "subsections": [
+                  {
+                    "title": "Mecanismos mediante los cuales se mantiene la homeostasis",
+                    "page": 112
+                  }
+                ]
+              },
+              {
+                "title": "Organización del cuerpo",
+                "page": 114,
+                "subsections": [
+                  {
+                    "title": "Estructura de los principales tejidos en el organismo",
+                    "page": 115
+                  }
+                ]
+              },
+              {
+                "title": "Conformación de los aparatos y sistemas a partir de los órganos y éstos a partir de tejidos",
+                "page": 119
+              },
+              {
+                "title": "Características, función y problemas de salud más frecuentes en su comunidad, país y el mundo, relacionados con cada uno de los aparatos y sistemas constituyentes del ser humano",
+                "page": 122,
+                "subsections": [
+                  {
+                    "title": "Sistema tegumentario",
+                    "page": 122
+                  },
+                  {
+                    "title": "Principales enfermedades del sistema tegumentario",
+                    "page": 125
+                  },
+                  {
+                    "title": "Sistema muscular",
+                    "page": 129
+                  },
+                  {
+                    "title": "Principales enfermedades del sistema muscular",
+                    "page": 132
+                  },
+                  {
+                    "title": "Sistema esquelético",
+                    "page": 133
+                  },
+                  {
+                    "title": "Enfermedades más comunes del sistema esquelético",
+                    "page": 138
+                  },
+                  {
+                    "title": "Aparato digestivo",
+                    "page": 139
+                  },
+                  {
+                    "title": "Enfermedades o trastornos relacionados con el aparato digestivo",
+                    "page": 141
+                  },
+                  {
+                    "title": "Sistema circulatorio o de transporte",
+                    "page": 143
+                  },
+                  {
+                    "title": "Enfermedades más comunes del sistema circulatorio",
+                    "page": 147
+                  },
+                  {
+                    "title": "Aparato respiratorio",
+                    "page": 148
+                  },
+                  {
+                    "title": "Enfermedades más comunes del aparato respiratorio",
+                    "page": 150
+                  },
+                  {
+                    "title": "Sistema urinario",
+                    "page": 150
+                  },
+                  {
+                    "title": "Enfermedades más comunes en el sistema urinario",
+                    "page": 151
+                  },
+                  {
+                    "title": "Sistema nervioso",
+                    "page": 152
+                  },
+                  {
+                    "title": "Enfermedades comunes del sistema nervioso",
+                    "page": 154
+                  },
+                  {
+                    "title": "Sistema glandular",
+                    "page": 156
+                  },
+                  {
+                    "title": "Aparato reproductor",
+                    "page": 160
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque VI. Reconoces a las plantas como organismos complejos de gran importancia para los seres vivos",
+            "page": null,
+            "sections": [
+              {
+                "title": "Características generales de las plantas terrestres: nutrición, organización, transporte, reproducción",
+                "page": 174,
+                "subsections": [
+                  {
+                    "title": "Nutrición",
+                    "page": 174
+                  },
+                  {
+                    "title": "Organización",
+                    "page": 176
+                  },
+                  {
+                    "title": "Transporte",
+                    "page": 178
+                  },
+                  {
+                    "title": "Reproducción",
+                    "page": 180
+                  }
+                ]
+              },
+              {
+                "title": "Tipos de tejidos y células presentes en las plantas: dérmico, fundamental y vascular",
+                "page": 182,
+                "subsections": [
+                  {
+                    "title": "Componentes de una planta terrestre típica",
+                    "page": 183
+                  }
+                ]
+              },
+              {
+                "title": "Importancia biológica, cultural, social y económica de las plantas en México y el mundo",
+                "page": 185,
+                "subsections": [
+                  {
+                    "title": "Importancia de las plantas que habitan en el planeta",
+                    "page": 186
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

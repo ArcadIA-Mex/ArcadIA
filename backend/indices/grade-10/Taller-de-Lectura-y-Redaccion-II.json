@@ -1,0 +1,283 @@
+{
+  "book": {
+    "grade_level": "cuarto_de_prepa",
+    "subjects": [
+      {
+        "name": "Taller de Lectura y Redacción II",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 9
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 11
+              },
+              {
+                "title": "¿Cuál es el propósito de esta asignatura?",
+                "page": 16
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Redactas textos funcionales",
+            "page": null,
+            "sections": [
+              {
+                "title": "Textos funcionales",
+                "page": 24
+              },
+              {
+                "title": "Función referencial y función apelativa",
+                "page": 25
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Clasificas los textos funcionales",
+            "page": null,
+            "sections": [
+              {
+                "title": "Textos funcionales escolares",
+                "page": 48
+              },
+              {
+                "title": "Textos funcionales personales",
+                "page": 62
+              },
+              {
+                "title": "Textos funcionales laborales y sociales",
+                "page": 69
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Practicas el uso del léxico y la semántica",
+            "page": null,
+            "sections": [
+              {
+                "title": "Uso de los dos puntos",
+                "page": 102
+              },
+              {
+                "title": "Uso de las comillas",
+                "page": 104
+              },
+              {
+                "title": "Uso de los paréntesis",
+                "page": 106
+              },
+              {
+                "title": "Uso de los puntos suspensivos",
+                "page": 108
+              },
+              {
+                "title": "Uso de guion corto y guion largo",
+                "page": 110
+              },
+              {
+                "title": "Uso de signos de interrogación y admiración",
+                "page": 113
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Redactas textos persuasivos",
+            "page": null,
+            "sections": [
+              {
+                "title": "Textos persuasivos",
+                "page": 133
+              },
+              {
+                "title": "Funciones de la lengua",
+                "page": 135,
+                "subsections": [
+                  {
+                    "title": "Función apelativa o conativa",
+                    "page": 136
+                  },
+                  {
+                    "title": "Función poética o retórica",
+                    "page": 136
+                  }
+                ]
+              },
+              {
+                "title": "Intención comunicativa",
+                "page": 138
+              }
+            ]
+          },
+          {
+            "title": "Bloque V. Clasificas los textos persuasivos",
+            "page": null,
+            "sections": [
+              {
+                "title": "Anuncio publicitario",
+                "page": 166
+              },
+              {
+                "title": "Artículo de opinión",
+                "page": 171
+              },
+              {
+                "title": "Caricatura política",
+                "page": 179
+              }
+            ]
+          },
+          {
+            "title": "Bloque VI. Redactas ensayos",
+            "page": null,
+            "sections": [
+              {
+                "title": "Ensayo",
+                "page": 202
+              },
+              {
+                "title": "Metodología para la redacción del ensayo",
+                "page": 220
+              }
+            ]
+          },
+          {
+            "title": "Bloque VII. Practicas el uso del léxico y la semántica",
+            "page": null,
+            "sections": [
+              {
+                "title": "Lenguaje denotativo y lenguaje connotativo",
+                "page": 242
+              },
+              {
+                "title": "Palabras primitivas y palabras derivadas",
+                "page": 246
+              },
+              {
+                "title": "Prefijos y sufijos griegos",
+                "page": 255
+              },
+              {
+                "title": "Prefijos y sufijos latinos",
+                "page": 258
+              }
+            ]
+          },
+          {
+            "title": "Bloque VIII. Redactas textos recreativos",
+            "page": null,
+            "sections": [
+              {
+                "title": "Funciones comunicativas",
+                "page": 282
+              },
+              {
+                "title": "Características externas",
+                "page": 283,
+                "subsections": [
+                  {
+                    "title": "Prosa",
+                    "page": 284
+                  },
+                  {
+                    "title": "Verso",
+                    "page": 286
+                  },
+                  {
+                    "title": "Diálogo",
+                    "page": 299
+                  }
+                ]
+              },
+              {
+                "title": "Características internas",
+                "page": 309,
+                "subsections": [
+                  {
+                    "title": "Género narrativo",
+                    "page": 310
+                  },
+                  {
+                    "title": "Género poético",
+                    "page": 313
+                  },
+                  {
+                    "title": "Género dramático",
+                    "page": 317
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque IX. Clasificas textos recreativos",
+            "page": null,
+            "sections": [
+              {
+                "title": "Textos recreativos literarios",
+                "page": 338,
+                "subsections": [
+                  {
+                    "title": "Características",
+                    "page": 339
+                  },
+                  {
+                    "title": "Clasificación",
+                    "page": 339
+                  }
+                ]
+              },
+              {
+                "title": "Género lírico o poético: el poema",
+                "page": 351
+              },
+              {
+                "title": "Género dramático: el entremés",
+                "page": 355
+              },
+              {
+                "title": "Textos recreativos populares",
+                "page": 356,
+                "subsections": [
+                  {
+                    "title": "Características",
+                    "page": 357
+                  },
+                  {
+                    "title": "Clasificación",
+                    "page": 357
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque X. Practicas el uso del léxico y la semántica",
+            "page": null,
+            "sections": [
+              {
+                "title": "Tecnicismos",
+                "page": 378
+              },
+              {
+                "title": "Neologismos",
+                "page": 379
+              },
+              {
+                "title": "Arcaísmos",
+                "page": 383
+              },
+              {
+                "title": "Vicios de dicción",
+                "page": 388
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

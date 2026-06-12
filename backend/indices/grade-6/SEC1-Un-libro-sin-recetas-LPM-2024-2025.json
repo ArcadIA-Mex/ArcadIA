@@ -1,0 +1,292 @@
+{
+  "book": {
+    "grade_level": "1° Secundaria",
+    "subjects": [
+      {
+        "name": "General",
+        "units": [
+          {
+            "title": "Presentación",
+            "page": 8
+          },
+          {
+            "title": "Introducción",
+            "page": 10,
+            "sections": [
+              {
+                "title": "Soñaron con asaltar el cielo",
+                "page": 13
+              }
+            ]
+          },
+          {
+            "title": "Maestras, maestros, recuperemos nuestra historia",
+            "page": 25
+          },
+          {
+            "title": "México, un país en proceso de emancipación",
+            "page": 27,
+            "sections": [
+              {
+                "title": "Las antiguas conquistas de nuestra libertad",
+                "page": 28
+              },
+              {
+                "title": "Ya tenemos la independencia, general, ahora díganos qué hacer con ella",
+                "page": 32
+              }
+            ]
+          },
+          {
+            "title": "La enseñanza de la historia desde el presente",
+            "page": 38,
+            "sections": [
+              {
+                "title": "Espacio histórico desde el presente",
+                "page": 39
+              }
+            ]
+          },
+          {
+            "title": "La reforma educativa de 2013 y sus efectos liquidadores",
+            "page": 40,
+            "sections": [
+              {
+                "title": "Las raíces podridas del neoliberalismo educativo",
+                "page": 40
+              },
+              {
+                "title": "Reforma educativa neoliberal de 2013",
+                "page": 51
+              },
+              {
+                "title": "Las etapas de la resistencia a la reforma educativa neoliberal",
+                "page": 54
+              }
+            ]
+          },
+          {
+            "title": "¿Cómo reconocer las subalternidades que me rodean?",
+            "page": 61
+          },
+          {
+            "title": "El Programa analítico como mecanismo para el reconocimiento de las subalternidades",
+            "page": 68
+          },
+          {
+            "title": "Conceptualizar a los semejantes mediante los ajenos y no los propios",
+            "page": 77
+          },
+          {
+            "title": "¿Cómo reconocer que se está transformando en comunidad?",
+            "page": 85,
+            "sections": [
+              {
+                "title": "Fogata",
+                "page": 86
+              },
+              {
+                "title": "Diálogo",
+                "page": 87
+              },
+              {
+                "title": "Acuerdos",
+                "page": 89
+              },
+              {
+                "title": "Acciones",
+                "page": 90
+              },
+              {
+                "title": "Evaluaciones",
+                "page": 91
+              },
+              {
+                "title": "Sistematización",
+                "page": 92
+              }
+            ]
+          },
+          {
+            "title": "Proyectos educativos y vida cotidiana; la NEM y el cambio de época",
+            "page": 93,
+            "sections": [
+              {
+                "title": "¿Desde dónde y cómo nos reorganizamos para saber de proyectos educativos y vida cotidiana?",
+                "page": 94
+              },
+              {
+                "title": "La vida cotidiana como concepto ordenador de acciones educativas",
+                "page": 95
+              },
+              {
+                "title": "La construcción posible de la vida cotidiana desde miradas diversas y consistentes",
+                "page": 97
+              },
+              {
+                "title": "Las características de la vida cotidiana",
+                "page": 98
+              },
+              {
+                "title": "Otra dimensión de la vida cotidiana",
+                "page": 99
+              },
+              {
+                "title": "La glocalización y los ejemplos de vida cotidiana",
+                "page": 101
+              }
+            ]
+          },
+          {
+            "title": "Caja de herramientas para relación entre proyectos educativos y vida cotidiana",
+            "page": 103,
+            "sections": [
+              {
+                "title": "Orientación práxica 1: Desarrollo de una sensibilidad crítica",
+                "page": 104
+              },
+              {
+                "title": "Orientación práxica 2: Reflexionando la práctica",
+                "page": 105
+              },
+              {
+                "title": "Orientación práxica 3: Participación en círculos virtuosos de retroalimentación",
+                "page": 106
+              }
+            ]
+          },
+          {
+            "title": "Elementos práxicos para la relación entre proyectos educativos y vida cotidiana",
+            "page": 107,
+            "sections": [
+              {
+                "title": "Orientación práxica 1: Sensibilidad crítica",
+                "page": 108
+              },
+              {
+                "title": "Orientación práxica 2: Reflexionando la práctica",
+                "page": 110
+              },
+              {
+                "title": "Orientación práxica 3: Círculos virtuosos de retroalimentación",
+                "page": 111
+              }
+            ]
+          },
+          {
+            "title": "Aprender de las experiencias: instrumento de sistematización para la selección-generación de técnicas en los tres escenarios: aula, escuela y comunidad",
+            "page": 114
+          },
+          {
+            "title": "La transformación democrática de la escuela",
+            "page": 117,
+            "sections": [
+              {
+                "title": "Ya no somos los mismos y sin embargo...",
+                "page": 117
+              },
+              {
+                "title": "La tensión permanente entre prescripciones normativas, curriculares y administrativas",
+                "page": 120
+              },
+              {
+                "title": "Replantear las relaciones escolares desde prácticas democráticas",
+                "page": 121
+              },
+              {
+                "title": "Transformar los espacios de decisión, gestión y coordinación",
+                "page": 124
+              },
+              {
+                "title": "La diversidad como fundamento de la transformación democrática de la escuela",
+                "page": 126
+              }
+            ]
+          },
+          {
+            "title": "Notas para la experimentación de estrategias, técnicas e instrumentos en evaluación formativa",
+            "page": 129,
+            "sections": [
+              {
+                "title": "La evaluación formativa, semblanza en la política educativa mexicana",
+                "page": 131
+              },
+              {
+                "title": "Evaluación formativa: actividad heurística",
+                "page": 133
+              },
+              {
+                "title": "Enfoque didáctico: el rol docente en la evaluación formativa",
+                "page": 137
+              },
+              {
+                "title": "Enfoque de aprendizaje: el rol del estudiante en la evaluación formativa",
+                "page": 145
+              },
+              {
+                "title": "Caja de herramientas para la experimentación de estrategias en evaluación formativa",
+                "page": 149
+              }
+            ]
+          },
+          {
+            "title": "Salud mental y autocuidado en las y los docentes de educación básica",
+            "page": 160,
+            "sections": [
+              {
+                "title": "Comencemos por definir salud mental",
+                "page": 160
+              },
+              {
+                "title": "Factores de protección y factores de riesgo",
+                "page": 161
+              },
+              {
+                "title": "Resiliencia",
+                "page": 162
+              },
+              {
+                "title": "Derribar las principales barreras para la atención oportuna de la salud mental: el estigma y la discriminación",
+                "page": 164
+              },
+              {
+                "title": "Relación de la escuela con la salud mental",
+                "page": 164
+              },
+              {
+                "title": "Condiciones comunes que afectan la salud mental de docentes",
+                "page": 166
+              },
+              {
+                "title": "Recomendaciones prácticas para el autocuidado",
+                "page": 169
+              }
+            ]
+          },
+          {
+            "title": "Reflexiones en torno a la creación de didácticas decoloniales",
+            "page": 173,
+            "sections": [
+              {
+                "title": "La decolonialidad",
+                "page": 175
+              },
+              {
+                "title": "Pedagogía decolonial",
+                "page": 179
+              },
+              {
+                "title": "Hacia una didáctica decolonial",
+                "page": 181
+              }
+            ]
+          },
+          {
+            "title": "Créditos bibliográficos",
+            "page": 184
+          }
+        ]
+      }
+    ]
+  }
+}

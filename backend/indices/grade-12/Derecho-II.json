@@ -1,0 +1,197 @@
+{
+  "book": {
+    "grade_level": "sexto_de_prepa",
+    "subjects": [
+      {
+        "name": "Derecho II",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 6
+              },
+              {
+                "title": "Enfoque para el desarrollo de competencias",
+                "page": 7
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 9
+              },
+              {
+                "title": "Simbología",
+                "page": 12
+              },
+              {
+                "title": "¿Con qué conocimientos cuento?",
+                "page": 13
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Valoras la importancia del Derecho civil y familiar en tu vida",
+            "page": null,
+            "sections": [
+              {
+                "title": "Derecho civil",
+                "page": 18
+              },
+              {
+                "title": "Concepto y clasificación de las personas jurídicas",
+                "page": 22
+              },
+              {
+                "title": "Atributos de la personalidad",
+                "page": 24
+              },
+              {
+                "title": "La sucesión",
+                "page": 29
+              },
+              {
+                "title": "Los bienes",
+                "page": 33
+              },
+              {
+                "title": "El contrato",
+                "page": 36
+              },
+              {
+                "title": "Derecho familiar",
+                "page": 39
+              },
+              {
+                "title": "Bibliografía",
+                "page": 47
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Reconoces y aplicas las normas del Derecho mercantil",
+            "page": null,
+            "sections": [
+              {
+                "title": "Derecho mercantil",
+                "page": 52
+              },
+              {
+                "title": "El acto de comercio",
+                "page": 55
+              },
+              {
+                "title": "Sociedades mercantiles",
+                "page": 59
+              },
+              {
+                "title": "Títulos de crédito",
+                "page": 73
+              },
+              {
+                "title": "Bibliografía",
+                "page": 85
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Comprendes la importancia de la aplicación del Derecho penal en la sociedad",
+            "page": null,
+            "sections": [
+              {
+                "title": "Derecho penal",
+                "page": 91
+              },
+              {
+                "title": "El delito y su clasificación",
+                "page": 94
+              },
+              {
+                "title": "Autoridades en materia penal",
+                "page": 99
+              },
+              {
+                "title": "Bibliografía",
+                "page": 108
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Reconoces los derechos de propiedad, autoridades y tribunales en el Derecho agrario",
+            "page": null,
+            "sections": [
+              {
+                "title": "El sistema ejidal y comunitario",
+                "page": 114
+              },
+              {
+                "title": "Derechos de propiedad",
+                "page": 120
+              },
+              {
+                "title": "Autoridades y tribunales en la materia",
+                "page": 124
+              },
+              {
+                "title": "Bibliografía",
+                "page": 139
+              }
+            ]
+          },
+          {
+            "title": "Bloque V. Identificas las implicaciones del Derecho laboral en tu entorno",
+            "page": null,
+            "sections": [
+              {
+                "title": "Conceptos de trabajador, patrón, empresa y relación laboral",
+                "page": 144
+              },
+              {
+                "title": "Contratos individuales y contratos colectivos de trabajo",
+                "page": 147
+              },
+              {
+                "title": "El sindicato",
+                "page": 155
+              },
+              {
+                "title": "La huelga",
+                "page": 157
+              },
+              {
+                "title": "Autoridades en la materia laboral",
+                "page": 158
+              },
+              {
+                "title": "Bibliografía",
+                "page": 164
+              }
+            ]
+          },
+          {
+            "title": "Bloque VI. Comprendes la importancia que tiene el juicio de amparo",
+            "page": null,
+            "sections": [
+              {
+                "title": "El juicio de amparo",
+                "page": 168
+              },
+              {
+                "title": "Principios fundamentales del juicio de amparo",
+                "page": 171
+              },
+              {
+                "title": "Tipos de amparo y sustanciación del juicio",
+                "page": 176
+              },
+              {
+                "title": "Bibliografía",
+                "page": 187
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

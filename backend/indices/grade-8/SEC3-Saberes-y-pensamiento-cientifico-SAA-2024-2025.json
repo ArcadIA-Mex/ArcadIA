@@ -1,0 +1,637 @@
+{
+  "book": {
+    "grade_level": "3° Secundaria",
+    "subjects": [
+      {
+        "name": "Matemáticas",
+        "units": [
+          {
+            "title": "Área y volumen de sólidos geométricos",
+            "page": 14,
+            "sections": [
+              {
+                "title": "Comprensión del área de los sólidos geométricos",
+                "page": 15
+              },
+              {
+                "title": "Comprensión del volumen de los sólidos geométricos",
+                "page": 17
+              }
+            ]
+          },
+          {
+            "title": "Propiedades de la congruencia y semejanza de triángulos",
+            "page": 20,
+            "sections": [
+              {
+                "title": "Comprensión de los criterios de congruencia de triángulos",
+                "page": 21
+              },
+              {
+                "title": "Comprensión de los criterios de semejanza de triángulos",
+                "page": 24
+              },
+              {
+                "title": "Resolución de problemas que implican la aplicación de la congruencia y semejanza de triángulos",
+                "page": 26
+              }
+            ]
+          },
+          {
+            "title": "Desarrollos planos de figuras tridimensionales, cilindros, pirámides y conos",
+            "page": 30,
+            "sections": [
+              {
+                "title": "Construcción de desarrollos planos de poliedros y prismas",
+                "page": 31
+              },
+              {
+                "title": "Construcción de desarrollos planos de cilindros, pirámides y conos",
+                "page": 35
+              }
+            ]
+          },
+          {
+            "title": "Ecuaciones de la forma Ax² + Bx + C = 0 por factorización y fórmula general",
+            "page": 42,
+            "sections": [
+              {
+                "title": "Comprensión de la fórmula general para resolver ecuaciones cuadráticas",
+                "page": 43
+              },
+              {
+                "title": "Ejemplos de resolución de ecuaciones de la forma Ax² + Bx + C = 0 por la fórmula general",
+                "page": 46
+              },
+              {
+                "title": "Ejemplos de resolución de ecuaciones de la forma Ax² + Bx + C = 0 por factorización",
+                "page": 50
+              }
+            ]
+          },
+          {
+            "title": "Formulación, justificación y uso del teorema de Pitágoras al resolver problemas",
+            "page": 55,
+            "sections": [
+              {
+                "title": "El teorema de Pitágoras",
+                "page": 56
+              },
+              {
+                "title": "Resolución de problemas que implican el uso del teorema de Pitágoras",
+                "page": 61
+              }
+            ]
+          },
+          {
+            "title": "Lectura, interpretación y comunicación de gráficas estadísticas",
+            "page": 63,
+            "sections": [
+              {
+                "title": "Estrategias para leer, interpretar y comunicar gráficas estadísticas",
+                "page": 64
+              }
+            ]
+          },
+          {
+            "title": "Relación e interpretación de la variación de dos cantidades a partir de su representación tabular, gráfica y algebraica",
+            "page": 68,
+            "sections": [
+              {
+                "title": "Comprensión de la variación y la covariación",
+                "page": 69
+              },
+              {
+                "title": "Representaciones tabular, algebraica y gráfica de la variación y la covariación",
+                "page": 72
+              }
+            ]
+          },
+          {
+            "title": "Medidas de tendencia central y de dispersión en la toma de decisiones",
+            "page": 76,
+            "sections": [
+              {
+                "title": "Elección entre medidas de tendencia central y de dispersión",
+                "page": 77
+              }
+            ]
+          },
+          {
+            "title": "Eventos independientes y dependientes, y cálculo de su probabilidad de ocurrencia",
+            "page": 82,
+            "sections": [
+              {
+                "title": "Eventos dependientes",
+                "page": 83
+              },
+              {
+                "title": "Eventos independientes",
+                "page": 85
+              },
+              {
+                "title": "Cálculo de probabilidad de eventos dependientes e independientes",
+                "page": 87
+              }
+            ]
+          },
+          {
+            "title": "Regla de la suma para el cálculo de probabilidades",
+            "page": 89,
+            "sections": [
+              {
+                "title": "Comprensión de la regla de la suma para el cálculo de probabilidades",
+                "page": 90
+              }
+            ]
+          },
+          {
+            "title": "Regla del producto para el cálculo de probabilidades",
+            "page": 93,
+            "sections": [
+              {
+                "title": "Comprensión de la regla del producto para el cálculo de probabilidades",
+                "page": 94
+              }
+            ]
+          },
+          {
+            "title": "Representaciones algebraicas de áreas y volúmenes en cuerpos geométricos",
+            "page": 96,
+            "sections": [
+              {
+                "title": "Cálculo de áreas y volúmenes de cuerpos geométricos",
+                "page": 97
+              },
+              {
+                "title": "Cálculo del valor de una variable en función de otras",
+                "page": 102
+              }
+            ]
+          },
+          {
+            "title": "Resolución de problemas cuyo planteamiento es una ecuación cuadrática",
+            "page": 105,
+            "sections": [
+              {
+                "title": "Ejemplos de resolución de problemas por medio de ecuaciones cuadráticas",
+                "page": 106
+              }
+            ]
+          },
+          {
+            "title": "Resolución de problemas utilizando las razones trigonométricas seno, coseno y tangente",
+            "page": 109,
+            "sections": [
+              {
+                "title": "Razones trigonométricas seno, coseno y tangente",
+                "page": 110
+              },
+              {
+                "title": "Problemas que implican el uso de las razones trigonométricas",
+                "page": 113
+              }
+            ]
+          },
+          {
+            "title": "Procedimientos para resolver problemas de reparto proporcional",
+            "page": 115,
+            "sections": [
+              {
+                "title": "Métodos para hallar un término de una relación proporcional",
+                "page": 116
+              },
+              {
+                "title": "Ejemplos de resolución de problemas de reparto proporcional",
+                "page": 118
+              }
+            ]
+          },
+          {
+            "title": "Generación de sólidos de revolución a partir de figuras planas",
+            "page": 122,
+            "sections": [
+              {
+                "title": "Construcción de sólidos de revolución a partir de figuras planas",
+                "page": 123
+              }
+            ]
+          },
+          {
+            "title": "Relaciones entre el volumen de la esfera, el cono y el cilindro",
+            "page": 126,
+            "sections": [
+              {
+                "title": "Comprensión de las relaciones entre el volumen de la esfera, el cono y el cilindro",
+                "page": 127
+              }
+            ]
+          },
+          {
+            "title": "Estrategias para calcular el volumen de prismas, pirámides y cilindros",
+            "page": 132,
+            "sections": [
+              {
+                "title": "Comprensión de distintos métodos para calcular el volumen de prismas, pirámides y cilindros",
+                "page": 133
+              },
+              {
+                "title": "Resolución de problemas que implican el cálculo del volumen de prismas, pirámides y cilindros",
+                "page": 137
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Química",
+        "units": [
+          {
+            "title": "Ácidos y bases",
+            "page": 142,
+            "sections": [
+              {
+                "title": "Definición y características de los ácidos y las bases",
+                "page": 143
+              },
+              {
+                "title": "Escala de pH, acidez y basicidad",
+                "page": 145
+              }
+            ]
+          },
+          {
+            "title": "Alimentación y salud",
+            "page": 148,
+            "sections": [
+              {
+                "title": "Tabla nutrimental de diversos alimentos",
+                "page": 149
+              },
+              {
+                "title": "Actividades físicas y sus requerimientos energéticos",
+                "page": 153
+              }
+            ]
+          },
+          {
+            "title": "Beneficios y perjuicios de los ácidos",
+            "page": 156,
+            "sections": [
+              {
+                "title": "Ácidos en el entorno y sus efectos en el medio ambiente",
+                "page": 157
+              }
+            ]
+          },
+          {
+            "title": "Beneficios y perjuicios de los procesos redox",
+            "page": 160,
+            "sections": [
+              {
+                "title": "Ventajas de los procesos redox en el entorno",
+                "page": 161
+              },
+              {
+                "title": "Desventajas de los procesos redox en el entorno",
+                "page": 163
+              }
+            ]
+          },
+          {
+            "title": "Compuestos iónicos y moleculares",
+            "page": 166,
+            "sections": [
+              {
+                "title": "Formación de compuestos iónicos y moleculares",
+                "page": 167
+              }
+            ]
+          },
+          {
+            "title": "Concentración de los contaminantes",
+            "page": 170,
+            "sections": [
+              {
+                "title": "Agentes contaminantes del agua, aire y suelo",
+                "page": 171
+              },
+              {
+                "title": "Marco normativo en México sobre contaminación",
+                "page": 174
+              },
+              {
+                "title": "Expresión de la concentración en partes por millón",
+                "page": 176
+              }
+            ]
+          },
+          {
+            "title": "Concentración en mezclas",
+            "page": 178,
+            "sections": [
+              {
+                "title": "Propiedades y características de las disoluciones",
+                "page": 179
+              },
+              {
+                "title": "Unidades de concentración",
+                "page": 182
+              },
+              {
+                "title": "Concentración de la especie de interés en productos cotidianos",
+                "page": 190
+              }
+            ]
+          },
+          {
+            "title": "Desarrollo científico y tecnológico",
+            "page": 192,
+            "sections": [
+              {
+                "title": "Historia de la química: sus inicios",
+                "page": 193
+              },
+              {
+                "title": "Aportes relevantes a la química",
+                "page": 196
+              },
+              {
+                "title": "Contribuciones de mexicanas y mexicanos a la química",
+                "page": 200
+              }
+            ]
+          },
+          {
+            "title": "Diagramas de Lewis",
+            "page": 204,
+            "sections": [
+              {
+                "title": "Características y usos de los diagramas de Lewis",
+                "page": 205
+              }
+            ]
+          },
+          {
+            "title": "Ecuaciones químicas",
+            "page": 208,
+            "sections": [
+              {
+                "title": "Modelos tridimensionales de las reacciones químicas",
+                "page": 209
+              },
+              {
+                "title": "Ley de la conservación de la materia y la energía",
+                "page": 210
+              },
+              {
+                "title": "Balanceo de ecuaciones químicas por distintos métodos",
+                "page": 211
+              }
+            ]
+          },
+          {
+            "title": "El átomo",
+            "page": 216,
+            "sections": [
+              {
+                "title": "Modelos atómicos",
+                "page": 217
+              },
+              {
+                "title": "Partículas subatómicas: protón, neutrón y electrón",
+                "page": 218
+              }
+            ]
+          },
+          {
+            "title": "Enlace químico",
+            "page": 221,
+            "sections": [
+              {
+                "title": "Enlace químico: iónico y covalente",
+                "page": 222
+              },
+              {
+                "title": "Compuestos iónicos y moleculares, y sus propiedades",
+                "page": 223
+              }
+            ]
+          },
+          {
+            "title": "La tabla periódica",
+            "page": 227,
+            "sections": [
+              {
+                "title": "Historia y uso de la tabla periódica",
+                "page": 228
+              },
+              {
+                "title": "Clasificación de los elementos químicos",
+                "page": 232
+              }
+            ]
+          },
+          {
+            "title": "Macromoléculas",
+            "page": 235,
+            "sections": [
+              {
+                "title": "Química e importancia de los carbohidratos, proteínas y lípidos en la alimentación",
+                "page": 236
+              }
+            ]
+          },
+          {
+            "title": "Métodos de separación de mezclas",
+            "page": 241,
+            "sections": [
+              {
+                "title": "Propiedades físicas de las mezclas",
+                "page": 242
+              },
+              {
+                "title": "Procesos de separación",
+                "page": 244
+              }
+            ]
+          },
+          {
+            "title": "Metrología",
+            "page": 247,
+            "sections": [
+              {
+                "title": "Unidades del Sistema Internacional",
+                "page": 248
+              },
+              {
+                "title": "Instrumentos de medición",
+                "page": 250
+              },
+              {
+                "title": "Redondeo y uso de cifras significativas",
+                "page": 251
+              },
+              {
+                "title": "Reglas de cifras significativas",
+                "page": 253
+              }
+            ]
+          },
+          {
+            "title": "Periodicidad de los elementos",
+            "page": 255,
+            "sections": [
+              {
+                "title": "Número y masa atómicos",
+                "page": 256
+              },
+              {
+                "title": "Características de las familias y periodos",
+                "page": 258
+              },
+              {
+                "title": "Propiedades periódicas de los elementos",
+                "page": 260
+              }
+            ]
+          },
+          {
+            "title": "Propiedades extensivas e intensivas de la materia",
+            "page": 263,
+            "sections": [
+              {
+                "title": "Clasificación de la materia",
+                "page": 264
+              },
+              {
+                "title": "Propiedades extensivas e intensivas",
+                "page": 266
+              }
+            ]
+          },
+          {
+            "title": "Reacción química",
+            "page": 269,
+            "sections": [
+              {
+                "title": "Reacciones químicas y su clasificación",
+                "page": 270
+              },
+              {
+                "title": "Reacciones químicas en el entorno",
+                "page": 273
+              }
+            ]
+          },
+          {
+            "title": "Reacciones ácido-base",
+            "page": 275,
+            "sections": [
+              {
+                "title": "Modelo de Arrhenius",
+                "page": 276
+              },
+              {
+                "title": "Reacciones ácido-base de acuerdo con el modelo de Arrhenius",
+                "page": 277
+              }
+            ]
+          },
+          {
+            "title": "Reacciones de neutralización",
+            "page": 279,
+            "sections": [
+              {
+                "title": "Aplicaciones de las reacciones ácido-base",
+                "page": 280
+              },
+              {
+                "title": "Neutralización de residuos en el laboratorio",
+                "page": 283
+              }
+            ]
+          },
+          {
+            "title": "Reacciones óxido-reducción",
+            "page": 285,
+            "sections": [
+              {
+                "title": "Propiedades de las reacciones óxido-reducción",
+                "page": 286
+              },
+              {
+                "title": "Aplicaciones de las reacciones óxido-reducción en el entorno",
+                "page": 291
+              }
+            ]
+          },
+          {
+            "title": "Saberes de pueblos y culturas en las necesidades humanas",
+            "page": 293,
+            "sections": [
+              {
+                "title": "Aportaciones de las culturas al desarrollo de conocimientos, prácticas e innovaciones",
+                "page": 294
+              }
+            ]
+          },
+          {
+            "title": "Sustentabilidad",
+            "page": 299,
+            "sections": [
+              {
+                "title": "Beneficios del consumo responsable de los recursos naturales",
+                "page": 300
+              },
+              {
+                "title": "Prácticas sustentables en la agricultura, la industria y los combustibles",
+                "page": 304
+              }
+            ]
+          },
+          {
+            "title": "Termoquímica",
+            "page": 307,
+            "sections": [
+              {
+                "title": "Características y aprovechamiento de las reacciones exotérmicas y endotérmicas",
+                "page": 308
+              }
+            ]
+          },
+          {
+            "title": "Usos de los compuestos químicos",
+            "page": 311,
+            "sections": [
+              {
+                "title": "Importancia de los compuestos iónicos y moleculares en el metabolismo",
+                "page": 312
+              }
+            ]
+          },
+          {
+            "title": "Usos y beneficios de las reacciones químicas",
+            "page": 315,
+            "sections": [
+              {
+                "title": "Importancia de las reacciones en el cuidado del medio ambiente",
+                "page": 316
+              }
+            ]
+          },
+          {
+            "title": "Las vitaminas, los minerales y el agua",
+            "page": 319,
+            "sections": [
+              {
+                "title": "Propiedades e importancia nutricional de las vitaminas, los minerales y el agua",
+                "page": 320
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

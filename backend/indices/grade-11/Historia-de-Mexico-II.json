@@ -1,0 +1,273 @@
+{
+  "book": {
+    "grade_level": "quinto_de_prepa",
+    "subjects": [
+      {
+        "name": "Historia de México II",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Prefacio",
+                "page": 6
+              },
+              {
+                "title": "Presentación general",
+                "page": 7
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 10
+              },
+              {
+                "title": "¿Cuál es el propósito de esta asignatura?",
+                "page": 14
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Describes las ideologías que formaron a México como estado - nación",
+            "page": null,
+            "sections": [
+              {
+                "title": "Contexto histórico en el que surge México como país independiente",
+                "page": 20
+              },
+              {
+                "title": "Las diferentes ideologías del siglo XIX: liberal y conservadora",
+                "page": 23
+              },
+              {
+                "title": "Los proyectos de nación: monárquico e imperial",
+                "page": 26
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Defines las dificultades internas y externas para consolidar a México como país",
+            "page": null,
+            "sections": [
+              {
+                "title": "Primeros gobiernos independientes",
+                "page": 41,
+                "subsections": [
+                  {
+                    "title": "La primera reforma liberal (1833)",
+                    "page": 43
+                  }
+                ]
+              },
+              {
+                "title": "Gobiernos centralistas de 1836 a 1846",
+                "page": 44
+              },
+              {
+                "title": "La guerra de Reforma",
+                "page": 45
+              },
+              {
+                "title": "Intervenciones Extranjeras",
+                "page": 49,
+                "subsections": [
+                  {
+                    "title": "La separación de Texas",
+                    "page": 49
+                  },
+                  {
+                    "title": "La guerra de los pasteles",
+                    "page": 51
+                  },
+                  {
+                    "title": "La guerra con Estados Unidos",
+                    "page": 51
+                  },
+                  {
+                    "title": "La segunda intervención francesa y el II imperio Mexicano",
+                    "page": 55
+                  }
+                ]
+              },
+              {
+                "title": "República federal",
+                "page": 57
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Explicas las características del régimen porfirista y las causas de su decadencia (1877-1910)",
+            "page": null,
+            "sections": [
+              {
+                "title": "El porfiriato",
+                "page": null,
+                "subsections": [
+                  {
+                    "title": "Antecedentes del porfiriato",
+                    "page": 73
+                  },
+                  {
+                    "title": "Características políticas del porfiriato",
+                    "page": 77
+                  },
+                  {
+                    "title": "Características económicas del porfiriato",
+                    "page": 83
+                  },
+                  {
+                    "title": "Características sociales del porfiriato",
+                    "page": 87
+                  },
+                  {
+                    "title": "Cultura y educación en el gobierno de Porfirio Díaz",
+                    "page": 91
+                  },
+                  {
+                    "title": "Crisis política y económica del porfiriato",
+                    "page": 94
+                  },
+                  {
+                    "title": "Decadencia del porfiriato y movimientos sociales revolucionarios",
+                    "page": 97
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Analizas las etapas de la Revolución Mexicana y las pugnas entre diferentes facciones",
+            "page": null,
+            "sections": [
+              {
+                "title": "Antecedentes de la Revolución Mexicana",
+                "page": 112
+              },
+              {
+                "title": "Etapas del movimiento armado",
+                "page": 117,
+                "subsections": [
+                  {
+                    "title": "Maderismo",
+                    "page": 118
+                  },
+                  {
+                    "title": "Huertismo",
+                    "page": 123
+                  },
+                  {
+                    "title": "Convención constitucionalista de Aguascalientes",
+                    "page": 125
+                  },
+                  {
+                    "title": "Origen y fundamento de la Constitución Política de los Estados Unidos Mexicanos",
+                    "page": 129
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque V. Reconoces la importancia de la institucionalización de México en la época posrevolucionaria y su impacto en la actualidad",
+            "page": null,
+            "sections": [
+              {
+                "title": "Gobiernos posrevolucionarios",
+                "page": null,
+                "subsections": [
+                  {
+                    "title": "Venustiano Carranza (1917 - 1920)",
+                    "page": 145
+                  },
+                  {
+                    "title": "Álvaro Obregón (1920 - 1924)",
+                    "page": 147
+                  },
+                  {
+                    "title": "Plutarco Elías Calles (1924 - 1928)",
+                    "page": 150
+                  },
+                  {
+                    "title": "El maximato",
+                    "page": 152
+                  },
+                  {
+                    "title": "Lázaro Cárdenas del Río (1934 - 1940)",
+                    "page": 155
+                  }
+                ]
+              },
+              {
+                "title": "Movimientos culturales de la época",
+                "page": 157
+              }
+            ]
+          },
+          {
+            "title": "Bloque VI. La consolidación del Estado moderno mexicano",
+            "page": null,
+            "sections": [
+              {
+                "title": "Consolidación del Estado moderno mexicano",
+                "page": 172
+              },
+              {
+                "title": "Gobierno de Manuel Ávila Camacho (1940 - 1946)",
+                "page": 174
+              },
+              {
+                "title": "Gobierno de Miguel Alemán Valdés (1946 - 1952)",
+                "page": 176
+              },
+              {
+                "title": "Gobierno de Adolfo Ruiz Cortines (1952 - 1958)",
+                "page": 179
+              },
+              {
+                "title": "Gobierno de Adolfo López Mateos (1958 - 1964)",
+                "page": 181
+              },
+              {
+                "title": "Gobierno de Gustavo Díaz Ordaz (1964 - 1970)",
+                "page": 183
+              }
+            ]
+          },
+          {
+            "title": "Bloque VII. Analizas los problemas del México contemporáneo, aportando posibles soluciones",
+            "page": null,
+            "sections": [
+              {
+                "title": "Gobierno de Luis Echeverría Álvarez (1970 - 1976)",
+                "page": 198
+              },
+              {
+                "title": "Gobierno de José López Portillo (1976 - 1982)",
+                "page": 200
+              },
+              {
+                "title": "Gobierno de Miguel de la Madrid Hurtado (1982 - 1988)",
+                "page": 201
+              },
+              {
+                "title": "Gobierno de Carlos Salinas de Gortari (1988 - 1994)",
+                "page": 204
+              },
+              {
+                "title": "Gobierno de Ernesto Zedillo Ponce de León (1994 - 2000)",
+                "page": 207
+              },
+              {
+                "title": "Gobierno de Vicente Fox Quesada (2000 - 2006)",
+                "page": 210
+              },
+              {
+                "title": "Gobierno de Felipe Calderón Hinojosa (2006 - 2012)",
+                "page": 212
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

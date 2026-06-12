@@ -1,0 +1,128 @@
+{
+  "book": {
+    "grade_level": "1° Secundaria (~7th grade)",
+    "subjects": [
+      {
+        "name": "General",
+        "units": [
+          {
+            "title": "Las formas de mi comunidad",
+            "page": 14
+          },
+          {
+            "title": "Nuestras variantes lingüísticas",
+            "page": 25
+          },
+          {
+            "title": "Opiniones y posturas en los textos de divulgación científica y periodística",
+            "page": 34
+          },
+          {
+            "title": "Las variantes lingüísticas de las lenguas indígenas y su influencia en la construcción de la identidad y el sentido de pertenencia",
+            "page": 45
+          },
+          {
+            "title": "Textos literarios tradicionales y contemporáneos en lenguas indígenas: géneros y objetivos",
+            "page": 56
+          },
+          {
+            "title": "Un mundo de diversas culturas y lenguas",
+            "page": 67
+          },
+          {
+            "title": "Las artes: un camino a la expresión de nuestro entorno",
+            "page": 80
+          },
+          {
+            "title": "Tú, yo, nosotros… retratos como reflejos de otros mundos",
+            "page": 89
+          },
+          {
+            "title": "El patrimonio cultural como identificador social y su valor en la memoria colectiva",
+            "page": 100
+          },
+          {
+            "title": "La preservación de las lenguas y sus características",
+            "page": 109
+          },
+          {
+            "title": "Construyo instrumentos de medición para cuantificar magnitudes físicas",
+            "page": 120
+          },
+          {
+            "title": "Aprovechemos la energía del sol en nuestro hogar",
+            "page": 129
+          },
+          {
+            "title": "Cambio climático: ¿cómo afecta a mi comunidad?",
+            "page": 138
+          },
+          {
+            "title": "Predigo los fenómenos",
+            "page": 147
+          },
+          {
+            "title": "Construyo figuras. La geometría es arte",
+            "page": 156
+          },
+          {
+            "title": "Cantidades muy grandes y cantidades muy pequeñas",
+            "page": 165
+          },
+          {
+            "title": "Todxs contra la trata de personas",
+            "page": 174
+          },
+          {
+            "title": "Juntos por los derechos humanos en la escuela",
+            "page": 183
+          },
+          {
+            "title": "Principios éticos en el uso de bienes naturales",
+            "page": 194
+          },
+          {
+            "title": "Causas que originaron la Revolución Mexicana",
+            "page": 203
+          },
+          {
+            "title": "Consolidación del Estado mexicano",
+            "page": 210
+          },
+          {
+            "title": "La conquista de México-Tenochtitlan",
+            "page": 219
+          },
+          {
+            "title": "Conocimiento de las necesidades personales y contextuales para la construcción del proyecto de vida comunitario",
+            "page": 230
+          },
+          {
+            "title": "Los procesos técnicos en el desarrollo comunitario",
+            "page": 239
+          },
+          {
+            "title": "Condición física y bienestar global",
+            "page": 247
+          },
+          {
+            "title": "Toma de decisiones democráticas y fomento de actitudes asertivas",
+            "page": 256
+          },
+          {
+            "title": "El uso de la energía en los sistemas técnicos",
+            "page": 266
+          },
+          {
+            "title": "Usos de herramientas, máquinas e instrumentos en el campo de la salud",
+            "page": 275
+          },
+          {
+            "title": "Estudiar con proyectos",
+            "page": 284
+          }
+        ]
+      }
+    ]
+  }
+}

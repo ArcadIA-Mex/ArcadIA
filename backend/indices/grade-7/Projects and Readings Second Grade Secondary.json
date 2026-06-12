@@ -1,0 +1,92 @@
+{
+  "book": {
+    "grade_level": "1° Secundaria (~7th grade)",
+    "subjects": [
+      {
+        "name": "General",
+        "units": [
+          {
+            "title": "Opinions and Positions in News Articles and Popular Science Texts",
+            "page": 10
+          },
+          {
+            "title": "You, Me, Us... Portraits as Reflections of Other Worlds",
+            "page": 20
+          },
+          {
+            "title": "The Conquest of Mexico-Tenochtitlan",
+            "page": 30
+          },
+          {
+            "title": "Something From Another World",
+            "page": 38
+          },
+          {
+            "title": "Matilde, Our First Female Doctor",
+            "page": 42
+          },
+          {
+            "title": "Automatons: The Ancestors of Robots",
+            "page": 46
+          },
+          {
+            "title": "A Poet With the Wings of a Painter",
+            "page": 50
+          },
+          {
+            "title": "I Design Measuring Instruments to Quantify Physical Magnitudes",
+            "page": 62
+          },
+          {
+            "title": "Large and Small Quantities",
+            "page": 74
+          },
+          {
+            "title": "I Predict the Phenomena",
+            "page": 84
+          },
+          {
+            "title": "Ethical Principles in the Use of Natural Resources",
+            "page": 90
+          },
+          {
+            "title": "Democratic Decision Making and Assertive Attitudes",
+            "page": 96
+          },
+          {
+            "title": "Floating Gardens",
+            "page": 104
+          },
+          {
+            "title": "Use of Tools, Machines, and Instruments in the Healthcare Field",
+            "page": 110
+          },
+          {
+            "title": "Big Underground Crystals",
+            "page": 120
+          },
+          {
+            "title": "Preserving Languages and Cultures",
+            "page": 128
+          },
+          {
+            "title": "Learning About Personal and Contextual Needs to Build a Community Life Project",
+            "page": 138
+          },
+          {
+            "title": "Is This or the Other?",
+            "page": 146
+          },
+          {
+            "title": "The Mexican Revolution and Its People",
+            "page": 152
+          },
+          {
+            "title": "The Arts: A Path to the Expression of Our Environment",
+            "page": 160
+          }
+        ]
+      }
+    ]
+  }
+}

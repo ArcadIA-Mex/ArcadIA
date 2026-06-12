@@ -1,0 +1,740 @@
+{
+  "book": {
+    "grade_level": "1° Secundaria",
+    "subjects": [
+      {
+        "name": "General",
+        "units": [
+          {
+            "title": "Comprensión lectora",
+            "page": 12,
+            "sections": [
+              {
+                "title": "Tipos de texto",
+                "page": 13
+              },
+              {
+                "title": "Factores que influyen en la comprensión lectora",
+                "page": 18
+              },
+              {
+                "title": "Estrategias para la comprensión de textos",
+                "page": 20
+              },
+              {
+                "title": "La comprensión de textos en una sociedad intercultural",
+                "page": 23
+              }
+            ]
+          },
+          {
+            "title": "Creaciones literarias de la comunidad",
+            "page": 25,
+            "sections": [
+              {
+                "title": "Manifestaciones literarias comunitarias",
+                "page": 26
+              },
+              {
+                "title": "La antología literaria",
+                "page": 30
+              },
+              {
+                "title": "Estrategias y recursos creativos para el fomento de la lectura en comunidad",
+                "page": 32
+              }
+            ]
+          },
+          {
+            "title": "El cambio lingüístico y su valoración",
+            "page": 36,
+            "sections": [
+              {
+                "title": "Niveles de transformación de las lenguas",
+                "page": 37
+              },
+              {
+                "title": "Valoración de los cambios lingüísticos como legado y patrimonio cultural",
+                "page": 40
+              }
+            ]
+          },
+          {
+            "title": "El comentario y la exposición como recursos comunicativos",
+            "page": 44,
+            "sections": [
+              {
+                "title": "El comentario de texto",
+                "page": 45
+              },
+              {
+                "title": "Características de la exposición oral y escrita",
+                "page": 47
+              },
+              {
+                "title": "Técnicas para la comunicación oral y escrita",
+                "page": 50
+              }
+            ]
+          },
+          {
+            "title": "Elementos de la lengua española",
+            "page": 53,
+            "sections": [
+              {
+                "title": "Los elementos del proceso de comunicación",
+                "page": 54
+              },
+              {
+                "title": "Elementos de la comunicación",
+                "page": 56
+              },
+              {
+                "title": "Las funciones de la lengua y su uso en el entorno",
+                "page": 58
+              }
+            ]
+          },
+          {
+            "title": "Figuras retóricas en textos literarios y orales en español",
+            "page": 61,
+            "sections": [
+              {
+                "title": "El lenguaje connotativo y denotativo",
+                "page": 62
+              },
+              {
+                "title": "Figuras retóricas: comparación, metáfora, hipérbole y metonimia",
+                "page": 63
+              },
+              {
+                "title": "Usos de las figuras retóricas en los textos literarios orales y escritos",
+                "page": 68
+              }
+            ]
+          },
+          {
+            "title": "Géneros literarios",
+            "page": 72,
+            "sections": [
+              {
+                "title": "Género narrativo y sus recursos",
+                "page": 73
+              },
+              {
+                "title": "Género lírico",
+                "page": 76
+              },
+              {
+                "title": "Género dramático",
+                "page": 80
+              }
+            ]
+          },
+          {
+            "title": "La diversidad cultural y lingüística",
+            "page": 84,
+            "sections": [
+              {
+                "title": "La diversidad cultural y la riqueza lingüística",
+                "page": 85
+              },
+              {
+                "title": "Textos literarios y la diversidad cultural",
+                "page": 86
+              }
+            ]
+          },
+          {
+            "title": "Memoria colectiva y géneros periodísticos",
+            "page": 89,
+            "sections": [
+              {
+                "title": "La memoria colectiva de la comunidad",
+                "page": 90
+              },
+              {
+                "title": "Los géneros periodísticos informativos",
+                "page": 94
+              }
+            ]
+          },
+          {
+            "title": "Textos de comunicación familiar y social",
+            "page": 97,
+            "sections": [
+              {
+                "title": "La carta",
+                "page": 98
+              },
+              {
+                "title": "La biografía",
+                "page": 101
+              }
+            ]
+          },
+          {
+            "title": "Creaciones literarias en lenguas indígenas",
+            "page": 103,
+            "sections": [
+              {
+                "title": "Manifestaciones literarias en lenguas indígenas",
+                "page": 104
+              },
+              {
+                "title": "Fomento a la lectura, uso y escritura en lenguas indígenas",
+                "page": 108
+              }
+            ]
+          },
+          {
+            "title": "El legado lingüístico de México y América Latina",
+            "page": 110,
+            "sections": [
+              {
+                "title": "Componentes estructurales de algunas lenguas indígenas",
+                "page": 111
+              },
+              {
+                "title": "Expresiones básicas en lenguas indígenas",
+                "page": 112
+              }
+            ]
+          },
+          {
+            "title": "Expresiones culturales de las comunidades indígenas",
+            "page": 116,
+            "sections": [
+              {
+                "title": "Las costumbres y tradiciones en México y América Latina",
+                "page": 117
+              },
+              {
+                "title": "La identidad colectiva y las manifestaciones tradicionales",
+                "page": 119
+              },
+              {
+                "title": "Textos literarios sobre la ritualidad y las fiestas comunales",
+                "page": 120
+              }
+            ]
+          },
+          {
+            "title": "Las lenguas indígenas y sus recursos lingüísticos",
+            "page": 122,
+            "sections": [
+              {
+                "title": "Formas lingüísticas",
+                "page": 123
+              },
+              {
+                "title": "Uso de las formas lingüísticas en los textos orales y escritos",
+                "page": 124
+              }
+            ]
+          },
+          {
+            "title": "Las relaciones sociales en las comunidades indígenas de México",
+            "page": 127,
+            "sections": [
+              {
+                "title": "El trabajo comunitario (tequio) en los pueblos de México",
+                "page": 128
+              },
+              {
+                "title": "Las lenguas indígenas y su influencia en la interacción",
+                "page": 129
+              },
+              {
+                "title": "Narraciones de distintos géneros en torno al tequio",
+                "page": 130
+              }
+            ]
+          },
+          {
+            "title": "Lenguaje e identidad",
+            "page": 132,
+            "sections": [
+              {
+                "title": "El lenguaje en la construcción de la identidad",
+                "page": 133
+              },
+              {
+                "title": "El sentido de pertenencia a través del lenguaje oral",
+                "page": 135
+              },
+              {
+                "title": "El papel de la oralidad en la transmisión o extinción de las lenguas indígenas",
+                "page": 136
+              }
+            ]
+          },
+          {
+            "title": "Prácticas sociales relacionadas con la tierra como madre y como territorio",
+            "page": 138,
+            "sections": [
+              {
+                "title": "El territorio: espacio vital de las lenguas indígenas",
+                "page": 139
+              },
+              {
+                "title": "La tierra: madre y territorio de las lenguas indígenas",
+                "page": 140
+              },
+              {
+                "title": "Las narraciones de distintos géneros en torno a la tierra",
+                "page": 141
+              }
+            ]
+          },
+          {
+            "title": "Trascendencia simbólica de la milpa en las comunidades indígenas de México",
+            "page": 145,
+            "sections": [
+              {
+                "title": "El uso de las lenguas indígenas en la cultura agrícola",
+                "page": 146
+              },
+              {
+                "title": "Narraciones de distintos géneros en torno a la milpa",
+                "page": 147
+              }
+            ]
+          },
+          {
+            "title": "La diversidad lingüística de México y América Latina",
+            "page": 149,
+            "sections": [
+              {
+                "title": "La diversidad lingüística",
+                "page": 150
+              },
+              {
+                "title": "Las lenguas más y menos habladas de México y América Latina",
+                "page": 152
+              },
+              {
+                "title": "La revitalización cultural a través de las lenguas indígenas",
+                "page": 155
+              }
+            ]
+          },
+          {
+            "title": "La diversidad cultural y lingüística de México en peligro",
+            "page": 157,
+            "sections": [
+              {
+                "title": "Las relaciones interétnicas en la sociedad mexicana",
+                "page": 158
+              },
+              {
+                "title": "La tradición oral en lenguas indígenas",
+                "page": 160
+              },
+              {
+                "title": "La tradición escrita en lenguas indígenas",
+                "page": 162
+              }
+            ]
+          },
+          {
+            "title": "Fuentes de investigación",
+            "page": 164,
+            "sections": [
+              {
+                "title": "Tipos of fuentes de información",
+                "page": 165
+              },
+              {
+                "title": "Mensajes informativos: reflexión y redacción",
+                "page": 166
+              }
+            ]
+          },
+          {
+            "title": "Las prácticas culturales y la lengua indígena de México I",
+            "page": 169,
+            "sections": [
+              {
+                "title": "Prácticas culturales de los grupos étnicos de México I",
+                "page": 170
+              },
+              {
+                "title": "Técnicas de investigación de recolección",
+                "page": 172
+              },
+              {
+                "title": "La entrevista: medio para recuperar información",
+                "page": 174
+              }
+            ]
+          },
+          {
+            "title": "Las prácticas culturales y la lengua indígena de México II",
+            "page": 176,
+            "sections": [
+              {
+                "title": "Prácticas culturales de los grupos étnicos de México II",
+                "page": 177
+              },
+              {
+                "title": "La opinión crítica",
+                "page": 179
+              },
+              {
+                "title": "La narración de sucesos significativos de la comunidad en lenguas indígenas",
+                "page": 181
+              }
+            ]
+          },
+          {
+            "title": "Medios de expresión en lenguas indígenas",
+            "page": 184,
+            "sections": [
+              {
+                "title": "Sensaciones e ideas a través de los lenguajes en lenguas indígenas",
+                "page": 185
+              },
+              {
+                "title": "Personas indígenas destacadas por contribuir a la cultura y las artes",
+                "page": 189
+              },
+              {
+                "title": "Semblanza: un medio para retratar",
+                "page": 190
+              }
+            ]
+          },
+          {
+            "title": "Trascendencia lingüística en México y el mundo",
+            "page": 192,
+            "sections": [
+              {
+                "title": "Características de las lenguas originarias de América Latina",
+                "page": 193
+              },
+              {
+                "title": "Formas de expresión comunes en lenguas indígenas",
+                "page": 196
+              }
+            ]
+          },
+          {
+            "title": "El uso de la lengua indígena para expresar problemáticas sociales",
+            "page": 199,
+            "sections": [
+              {
+                "title": "Textos literarios e informativos que aborden temas de la comunidad",
+                "page": 200
+              },
+              {
+                "title": "Creaciones literarias en lenguas indígenas: difusión, métodos y objetivos",
+                "page": 203
+              }
+            ]
+          },
+          {
+            "title": "Diversidad y el punto de vista",
+            "page": 205,
+            "sections": [
+              {
+                "title": "Exposición de un punto de vista",
+                "page": 206
+              },
+              {
+                "title": "Puntos de vista sobre la diversidad, la interacción y empatía",
+                "page": 210
+              }
+            ]
+          },
+          {
+            "title": "Expresiones de violencia en inglés",
+            "page": 214,
+            "sections": [
+              {
+                "title": "Situaciones de violencia en ambiente familiar y escolar",
+                "page": 215
+              },
+              {
+                "title": "Expresiones de rechazo a la violencia familiar, social y escolar, y su difusión",
+                "page": 217
+              }
+            ]
+          },
+          {
+            "title": "Frases y vocablos para describir en lengua inglesa",
+            "page": 221,
+            "sections": [
+              {
+                "title": "Las características de la cultura de las personas de habla inglesa",
+                "page": 222
+              },
+              {
+                "title": "La identidad inglesa en frases y vocablos",
+                "page": 225
+              },
+              {
+                "title": "Uso de la lengua inglesa para hacer descripciones físicas",
+                "page": 229
+              }
+            ]
+          },
+          {
+            "title": "Identificación y solución de problemas en textos de lengua inglesa",
+            "page": 233,
+            "sections": [
+              {
+                "title": "Identificación de problemas comunitarios",
+                "page": 234
+              },
+              {
+                "title": "Soluciones a problemas comunitarios",
+                "page": 236
+              },
+              {
+                "title": "Redacción de un informe",
+                "page": 238
+              }
+            ]
+          },
+          {
+            "title": "La interculturalidad",
+            "page": 241,
+            "sections": [
+              {
+                "title": "Diversidad cultural e interculturalidad en México y el mundo",
+                "page": 242
+              },
+              {
+                "title": "Diversidad lingüística en México y el mundo",
+                "page": 243
+              },
+              {
+                "title": "El cómic o manga: medios para dialogar sobre la interculturalidad",
+                "page": 245
+              }
+            ]
+          },
+          {
+            "title": "La lengua inglesa y su uso lúdico",
+            "page": 249,
+            "sections": [
+              {
+                "title": "Juegos gramaticales de la lengua inglesa",
+                "page": 250
+              }
+            ]
+          },
+          {
+            "title": "La tradición y comunidad en textos literarios",
+            "page": 253,
+            "sections": [
+              {
+                "title": "Tradiciones literarias: mitos, fábulas y leyendas",
+                "page": 254
+              },
+              {
+                "title": "Literatura contemporánea en lengua inglesa",
+                "page": 257
+              },
+              {
+                "title": "Medios para la promoción y difusión de la literatura",
+                "page": 258
+              }
+            ]
+          },
+          {
+            "title": "Manifestaciones culturales y artísticas",
+            "page": 261,
+            "sections": [
+              {
+                "title": "Manifestaciones de los pueblos de habla inglesa",
+                "page": 262
+              },
+              {
+                "title": "Realización de una lectura crítica",
+                "page": 266
+              }
+            ]
+          },
+          {
+            "title": "Beneficios de las artes para la salud individual y comunitaria",
+            "page": 268,
+            "sections": [
+              {
+                "title": "La importancia de las artes para la salud individual y comunitaria",
+                "page": 269
+              },
+              {
+                "title": "Expresiones artísticas que promueven la vida saludable",
+                "page": 270
+              }
+            ]
+          },
+          {
+            "title": "Cuerpo, espacio y tiempo. Herramientas para el trabajo artístico",
+            "page": 272,
+            "sections": [
+              {
+                "title": "Percepción y sentidos",
+                "page": 273
+              },
+              {
+                "title": "Tiempo y momento",
+                "page": 274
+              }
+            ]
+          },
+          {
+            "title": "Discapacidad e inclusión en las artes",
+            "page": 276,
+            "sections": [
+              {
+                "title": "La discapacidad: generadora de recursos y lenguajes nuevos",
+                "page": 277
+              },
+              {
+                "title": "Lenguajes y experiencias artísticas desde la discapacidad",
+                "page": 278
+              },
+              {
+                "title": "Acciones creativas para la inclusión desde el arte",
+                "page": 279
+              }
+            ]
+          },
+          {
+            "title": "Elementos de las artes como herramientas para la inclusión",
+            "page": 281,
+            "sections": [
+              {
+                "title": "Códigos de las artes",
+                "page": 282
+              },
+              {
+                "title": "Códigos y lenguajes artísticos: detonadores de una observación crítica de lo cotidiano",
+                "page": 283
+              },
+              {
+                "title": "Soluciones creativas para la inclusión",
+                "page": 284
+              }
+            ]
+          },
+          {
+            "title": "Elementos de las artes: códigos y lenguajes",
+            "page": 286,
+            "sections": [
+              {
+                "title": "El intercambio de ideas en la construcción de códigos artísticos",
+                "page": 287
+              },
+              {
+                "title": "El arte como lenguaje: formas, colores, sonidos, espacio, tiempo y cuerpo",
+                "page": 288
+              },
+              {
+                "title": "La valoración de las manifestaciones culturales y artísticas de México",
+                "page": 290
+              }
+            ]
+          },
+          {
+            "title": "Identidad personal y colectiva desde la interpretación del arte de México y el mundo",
+            "page": 292,
+            "sections": [
+              {
+                "title": "Elementos para interpretar el arte como patrimonio cultural",
+                "page": 293
+              },
+              {
+                "title": "Identidad nacional, identidad colectiva e inclusiva",
+                "page": 294
+              }
+            ]
+          },
+          {
+            "title": "Las expresiones artísticas escénicas y su relación con el entorno familiar",
+            "page": 296,
+            "sections": [
+              {
+                "title": "La recreación escénica de emociones e ideas",
+                "page": 297
+              },
+              {
+                "title": "La danza y el teatro",
+                "page": 298
+              },
+              {
+                "title": "La comunidad y las expresiones artísticas escénicas",
+                "page": 300
+              }
+            ]
+          },
+          {
+            "title": "La reinterpretación de obras comunitarias tradicionales",
+            "page": 301,
+            "sections": [
+              {
+                "title": "Comunidad y tradición",
+                "page": 302
+              },
+              {
+                "title": "Cultura tradicional de México",
+                "page": 303
+              },
+              {
+                "title": "Música y danzas tradicionales de México",
+                "page": 304
+              }
+            ]
+          },
+          {
+            "title": "Sistemas alternativos",
+            "page": 306,
+            "sections": [
+              {
+                "title": "Pensamientos, sentimientos y su integración en los lenguajes artísticos",
+                "page": 307
+              },
+              {
+                "title": "Ideogramas corporales y claves comunicativas",
+                "page": 308
+              }
+            ]
+          },
+          {
+            "title": "Cultura y sociedad inclusivas",
+            "page": 310,
+            "sections": [
+              {
+                "title": "Cultura",
+                "page": 311
+              },
+              {
+                "title": "Productores de cultura",
+                "page": 312
+              },
+              {
+                "title": "Fomento de una sociedad inclusiva desde diversas manifestaciones artísticas",
+                "page": 313
+              }
+            ]
+          },
+          {
+            "title": "Créditos bibliográficos",
+            "page": 314
+          },
+          {
+            "title": "Fotografía, ilustradores, creadores",
+            "page": 317
+          },
+          {
+            "title": "¡Expresamos nuestras ideas para ejercer nuestros derechos!",
+            "page": 319
+          }
+        ]
+      }
+    ]
+  }
+}

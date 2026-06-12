@@ -1,0 +1,121 @@
+{
+  "book": {
+    "grade_level": "cuarto_de_prepa",
+    "subjects": [
+      {
+        "name": "Lengua Adicional al Español II",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 7
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 9
+              },
+              {
+                "title": "¿Cuál es el propósito de esta asignatura?",
+                "page": 14
+              },
+              {
+                "title": "¿Cómo organizarás tu estudio?",
+                "page": 15
+              }
+            ]
+          },
+          {
+            "title": "Block I. Comparing people, objects and places",
+            "page": null,
+            "sections": [
+              {
+                "title": "1. Physical, ethnical, cultural and mood characteristics",
+                "page": 29
+              },
+              {
+                "title": "2. Adjectives, positive, comparative and superlative",
+                "page": 34
+              },
+              {
+                "title": "3. \"As ... as\", \"Not as ... as\"",
+                "page": 40
+              },
+              {
+                "title": "4. Comparing places",
+                "page": 43
+              }
+            ]
+          },
+          {
+            "title": "Block II. Relating important moments of the past",
+            "page": null,
+            "sections": [
+              {
+                "title": "1. Verb To Be - Past tense",
+                "page": 64
+              },
+              {
+                "title": "2. Regular and irregular verbs",
+                "page": 68
+              },
+              {
+                "title": "3. Time expressions in past tense",
+                "page": 75
+              }
+            ]
+          },
+          {
+            "title": "Block III. Following instructions and understanding rules",
+            "page": null,
+            "sections": [
+              {
+                "title": "1. Imperatives",
+                "page": 96
+              },
+              {
+                "title": "2. Understand regulations",
+                "page": 102
+              },
+              {
+                "title": "3. Modal verbs",
+                "page": 106
+              }
+            ]
+          },
+          {
+            "title": "Block IV. Making plans for the future",
+            "page": null,
+            "sections": [
+              {
+                "title": "1. Future plans - Be going to",
+                "page": 130
+              },
+              {
+                "title": "2. Auxiliary will - Predictions",
+                "page": 137
+              }
+            ]
+          },
+          {
+            "title": "Glossary",
+            "page": 156
+          },
+          {
+            "title": "Appendix 1",
+            "page": 157
+          },
+          {
+            "title": "Appendix 2",
+            "page": 170
+          },
+          {
+            "title": "References",
+            "page": 171
+          }
+        ]
+      }
+    ]
+  }
+}

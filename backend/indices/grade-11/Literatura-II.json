@@ -1,0 +1,423 @@
+{
+  "book": {
+    "grade_level": "quinto_de_prepa",
+    "subjects": [
+      {
+        "name": "Literatura II",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Prefacio",
+                "page": 3
+              },
+              {
+                "title": "Presentación general",
+                "page": 7
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 10
+              },
+              {
+                "title": "Simbología",
+                "page": 13
+              },
+              {
+                "title": "¿Con qué conocimientos cuento?",
+                "page": 14
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Reconoces el género lírico",
+            "page": null,
+            "sections": [
+              {
+                "title": "La lírica, uno de los tres grandes géneros de la literatura universal",
+                "page": 20
+              },
+              {
+                "title": "Origen del género lírico",
+                "page": 21,
+                "subsections": [
+                  {
+                    "title": "Cómo nació el género lírico",
+                    "page": 21
+                  },
+                  {
+                    "title": "Desarrollo del género lírico",
+                    "page": 24
+                  },
+                  {
+                    "title": "Poesía indígena",
+                    "page": 26
+                  }
+                ]
+              },
+              {
+                "title": "Funciones lingüísticas del género lírico",
+                "page": 27,
+                "subsections": [
+                  {
+                    "title": "Función poética",
+                    "page": 27
+                  },
+                  {
+                    "title": "Función emotiva",
+                    "page": 28
+                  }
+                ]
+              },
+              {
+                "title": "Características del género lírico",
+                "page": 30
+              },
+              {
+                "title": "Elementos comunicativos en los contextos de producción y recepción",
+                "page": 31
+              },
+              {
+                "title": "Subgéneros literarios",
+                "page": 37,
+                "subsections": [
+                  {
+                    "title": "Poemas líricos mayores",
+                    "page": 37
+                  },
+                  {
+                    "title": "Poemas líricos menores",
+                    "page": 40
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Analizas e interpretas el género lírico",
+            "page": null,
+            "sections": [
+              {
+                "title": "Conceptos de fondo y forma en textos líricos",
+                "page": 56
+              },
+              {
+                "title": "Análisis de fondo y forma en textos líricos",
+                "page": 60,
+                "subsections": [
+                  {
+                    "title": "Nivel morfosintáctico",
+                    "page": 61,
+                    "subsections": [
+                      {
+                        "title": "Verso",
+                        "page": 61
+                      },
+                      {
+                        "title": "Estrofa",
+                        "page": 62
+                      },
+                      {
+                        "title": "Estructura sintáctica",
+                        "page": 62
+                      },
+                      {
+                        "title": "Figuras literarias",
+                        "page": 62
+                      }
+                    ]
+                  },
+                  {
+                    "title": "Nivel fónico-fonológico",
+                    "page": 67,
+                    "subsections": [
+                      {
+                        "title": "Métrica",
+                        "page": 67
+                      },
+                      {
+                        "title": "Rima",
+                        "page": 71
+                      }
+                    ]
+                  },
+                  {
+                    "title": "Nivel léxico-semántico y retórico",
+                    "page": 77,
+                    "subsections": [
+                      {
+                        "title": "Lenguaje denotativo",
+                        "page": 77
+                      },
+                      {
+                        "title": "Lenguaje connotativo",
+                        "page": 77
+                      },
+                      {
+                        "title": "Figuras retóricas o literarias",
+                        "page": 78
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Reconoces y analizas el género dramático",
+            "page": null,
+            "sections": [
+              {
+                "title": "Origen y desarrollo del género dramático",
+                "page": 87,
+                "subsections": [
+                  {
+                    "title": "El teatro en las culturas americanas",
+                    "page": 92
+                  }
+                ]
+              },
+              {
+                "title": "Elementos del texto dramático",
+                "page": 92,
+                "subsections": [
+                  {
+                    "title": "Modalidad discursiva",
+                    "page": 93
+                  },
+                  {
+                    "title": "Acotaciones",
+                    "page": 93
+                  },
+                  {
+                    "title": "Historia o trama",
+                    "page": 93
+                  },
+                  {
+                    "title": "Lenguaje teatral",
+                    "page": 94
+                  },
+                  {
+                    "title": "Espacio",
+                    "page": 94
+                  },
+                  {
+                    "title": "Tiempo",
+                    "page": 94
+                  },
+                  {
+                    "title": "Personajes",
+                    "page": 95
+                  }
+                ]
+              },
+              {
+                "title": "Estructura del texto dramático",
+                "page": 99,
+                "subsections": [
+                  {
+                    "title": "Estructura externa",
+                    "page": 99,
+                    "subsections": [
+                      {
+                        "title": "Acto",
+                        "page": 99
+                      },
+                      {
+                        "title": "Cuadro",
+                        "page": 100
+                      },
+                      {
+                        "title": "Escena",
+                        "page": 100
+                      }
+                    ]
+                  },
+                  {
+                    "title": "Estructura interna",
+                    "page": 102,
+                    "subsections": [
+                      {
+                        "title": "Situación inicial",
+                        "page": 102
+                      },
+                      {
+                        "title": "Ruptura de equilibrio",
+                        "page": 103
+                      },
+                      {
+                        "title": "Desarrollo",
+                        "page": 103
+                      },
+                      {
+                        "title": "Desenlace",
+                        "page": 103
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "title": "Modalidades de presentación",
+                "page": 110,
+                "subsections": [
+                  {
+                    "title": "Texto dramático y representación teatral",
+                    "page": 110
+                  }
+                ]
+              },
+              {
+                "title": "Elementos que articulan la comunicación dramática",
+                "page": 111
+              },
+              {
+                "title": "Subgéneros dramáticos",
+                "page": 113,
+                "subsections": [
+                  {
+                    "title": "Tragedia",
+                    "page": 113
+                  },
+                  {
+                    "title": "Comedia",
+                    "page": 114
+                  },
+                  {
+                    "title": "Drama",
+                    "page": 114
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Analizas las características de la tragedia",
+            "page": null,
+            "sections": [
+              {
+                "title": "La tragedia",
+                "page": 130,
+                "subsections": [
+                  {
+                    "title": "Origen de la tragedia",
+                    "page": 130
+                  },
+                  {
+                    "title": "Características de la tragedia clásica",
+                    "page": 131
+                  },
+                  {
+                    "title": "Estructura externa de la tragedia clásica (forma)",
+                    "page": 132
+                  },
+                  {
+                    "title": "Estructura interna de la tragedia clásica (fondo)",
+                    "page": 132
+                  },
+                  {
+                    "title": "La tragedia en los tiempos modernos y contemporáneos",
+                    "page": 139
+                  },
+                  {
+                    "title": "Estructura externa de la tragedia moderna (forma)",
+                    "page": 141
+                  },
+                  {
+                    "title": "Estructura interna de la tragedia moderna (fondo)",
+                    "page": 141
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque V. Diferencias y analizas las características de la comedia y el drama",
+            "page": null,
+            "sections": [
+              {
+                "title": "La comedia",
+                "page": 159,
+                "subsections": [
+                  {
+                    "title": "Origen y desarrollo de la comedia",
+                    "page": 159
+                  },
+                  {
+                    "title": "Clases de comedia",
+                    "page": 161
+                  },
+                  {
+                    "title": "Características de la comedia",
+                    "page": 161
+                  }
+                ]
+              },
+              {
+                "title": "El drama",
+                "page": 166,
+                "subsections": [
+                  {
+                    "title": "Origen y desarrollo",
+                    "page": 166
+                  },
+                  {
+                    "title": "Características",
+                    "page": 171
+                  },
+                  {
+                    "title": "Clasificación",
+                    "page": 172
+                  },
+                  {
+                    "title": "Diferencias de fondo o contenido entre la comedia y el drama",
+                    "page": 172
+                  },
+                  {
+                    "title": "Diferencias lingüísticas entre la comedia y el drama",
+                    "page": 173
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque VI. Representas el arte teatral en tu comunidad",
+            "page": null,
+            "sections": [
+              {
+                "title": "El arte teatral",
+                "page": 184,
+                "subsections": [
+                  {
+                    "title": "Teatro antiguo",
+                    "page": 185
+                  },
+                  {
+                    "title": "Teatro moderno",
+                    "page": 186
+                  }
+                ]
+              },
+              {
+                "title": "Elementos del montaje escénico",
+                "page": 189,
+                "subsections": [
+                  {
+                    "title": "Elementos humanos",
+                    "page": 189
+                  },
+                  {
+                    "title": "Elementos técnicos",
+                    "page": 189
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

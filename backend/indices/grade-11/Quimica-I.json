@@ -1,0 +1,313 @@
+{
+  "book": {
+    "grade_level": "quinto_de_prepa",
+    "subjects": [
+      {
+        "name": "Química I",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 9
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 10
+              },
+              {
+                "title": "¿Cuál es el propósito de esta asignatura?",
+                "page": 14
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Reconoces a la Química como una herramienta para la vida",
+            "page": null,
+            "sections": [
+              {
+                "title": "La Química",
+                "page": 24,
+                "subsections": [
+                  {
+                    "title": "Desarrollo histórico de la Química: los grandes momentos y su influencia en el desarrollo de la humanidad",
+                    "page": 24
+                  },
+                  {
+                    "title": "Campo de estudio de la química y su relación con otras ciencias en su entorno",
+                    "page": 32
+                  },
+                  {
+                    "title": "Divisiones de la Química para su estudio",
+                    "page": 32
+                  },
+                  {
+                    "title": "Relación de la Química con otras ciencias",
+                    "page": 32
+                  }
+                ]
+              },
+              {
+                "title": "El método científico y sus aplicaciones",
+                "page": 35
+              },
+              {
+                "title": "El método científico como herramienta importante para la resolución de problemas",
+                "page": 41
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Comprendes la interrelación de la materia y la energía",
+            "page": null,
+            "sections": [
+              {
+                "title": "La materia: propiedades y cambios",
+                "page": 61,
+                "subsections": [
+                  {
+                    "title": "Concepto",
+                    "page": 61
+                  },
+                  {
+                    "title": "Clasificación de la materia",
+                    "page": 63
+                  },
+                  {
+                    "title": "Propiedades de la materia",
+                    "page": 67
+                  },
+                  {
+                    "title": "Estados de agregación de la materia",
+                    "page": 71
+                  },
+                  {
+                    "title": "Cambios de la materia",
+                    "page": 72
+                  }
+                ]
+              },
+              {
+                "title": "Energía y su interrelación con la materia",
+                "page": 75,
+                "subsections": [
+                  {
+                    "title": "Clasificación de la energía",
+                    "page": 76
+                  },
+                  {
+                    "title": "Energías no contaminantes",
+                    "page": 78
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Explicas el modelo atómico actual y sus aplicaciones",
+            "page": null,
+            "sections": [
+              {
+                "title": "Modelos atómicos y partículas subatómicas",
+                "page": 99
+              },
+              {
+                "title": "Conceptos básicos",
+                "page": 108
+              },
+              {
+                "title": "Los isótopos y sus aplicaciones",
+                "page": 112
+              },
+              {
+                "title": "Configuración electrónica y números cuánticos",
+                "page": 118
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Interpretas la tabla periódica",
+            "page": null,
+            "sections": [
+              {
+                "title": "Elementos químicos",
+                "page": 149,
+                "subsections": [
+                  {
+                    "title": "Grupo",
+                    "page": 154
+                  },
+                  {
+                    "title": "Periodo",
+                    "page": 158
+                  },
+                  {
+                    "title": "Bloque",
+                    "page": 158
+                  }
+                ]
+              },
+              {
+                "title": "Propiedades periódicas y su variación en la tabla periódica",
+                "page": 162
+              },
+              {
+                "title": "Utilidad e importancia de los metales y no metales para la vida socioeconómica del país",
+                "page": 167
+              }
+            ]
+          },
+          {
+            "title": "Bloque V. Interpretas enlaces químicos e interacciones intermoleculares",
+            "page": null,
+            "sections": [
+              {
+                "title": "Enlace químico",
+                "page": 189
+              },
+              {
+                "title": "Regla del octeto",
+                "page": 190
+              },
+              {
+                "title": "Formación y propiedades de los compuestos con enlace iónico",
+                "page": 196
+              },
+              {
+                "title": "Formación y propiedades de los compuestos con enlace covalente",
+                "page": 199
+              },
+              {
+                "title": "Enlace metálico",
+                "page": 208
+              },
+              {
+                "title": "Fuerzas intermoleculares",
+                "page": 211
+              }
+            ]
+          },
+          {
+            "title": "Bloque VI. Manejas la nomenclatura química inorgánica",
+            "page": null,
+            "sections": [
+              {
+                "title": "Reglas de la UIQPA para escribir fórmulas y nombres de los compuestos químicos inorgánicos",
+                "page": 233,
+                "subsections": [
+                  {
+                    "title": "Óxidos metálicos",
+                    "page": 244
+                  },
+                  {
+                    "title": "Óxidos no metálicos",
+                    "page": 246
+                  },
+                  {
+                    "title": "Hidruros metálicos",
+                    "page": 249
+                  },
+                  {
+                    "title": "Hidrácidos",
+                    "page": 249
+                  },
+                  {
+                    "title": "Hidróxidos",
+                    "page": 252
+                  },
+                  {
+                    "title": "Oxíácidos",
+                    "page": 254
+                  },
+                  {
+                    "title": "Sales",
+                    "page": 256
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque VII. Representas y operas reacciones químicas",
+            "page": null,
+            "sections": [
+              {
+                "title": "Símbolos en las ecuaciones químicas",
+                "page": 281
+              },
+              {
+                "title": "Tipos de reacciones químicas",
+                "page": 284,
+                "subsections": [
+                  {
+                    "title": "Síntesis o adición",
+                    "page": 285
+                  },
+                  {
+                    "title": "Descomposición o análisis",
+                    "page": 286
+                  },
+                  {
+                    "title": "Sustitución o desplazamiento simple",
+                    "page": 287
+                  },
+                  {
+                    "title": "Sustitución o desplazamiento doble",
+                    "page": 288
+                  }
+                ]
+              },
+              {
+                "title": "Balanceo de ecuaciones químicas",
+                "page": 294,
+                "subsections": [
+                  {
+                    "title": "Tanteo",
+                    "page": 294
+                  },
+                  {
+                    "title": "Óxido-reducción",
+                    "page": 299
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque VIII. Comprendes los procesos asociados con el calor y la velocidad de las reacciones químicas",
+            "page": null,
+            "sections": [
+              {
+                "title": "Entalpía",
+                "page": 329,
+                "subsections": [
+                  {
+                    "title": "Entalpía de reacción",
+                    "page": 329
+                  },
+                  {
+                    "title": "Entalpía de formación",
+                    "page": 330
+                  }
+                ]
+              },
+              {
+                "title": "Reacciones exotérmicas y endotérmicas",
+                "page": 334
+              },
+              {
+                "title": "Velocidad de reacción",
+                "page": 336
+              },
+              {
+                "title": "Desarrollo sustentable",
+                "page": 341
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

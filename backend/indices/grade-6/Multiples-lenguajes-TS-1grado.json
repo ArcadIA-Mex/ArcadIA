@@ -1,0 +1,218 @@
+{
+  "book": {
+    "grade_level": "1° Secundaria",
+    "subjects": [
+      {
+        "name": "General",
+        "units": [
+          {
+            "title": "Cómo leer este libro",
+            "page": 3
+          },
+          {
+            "title": "¡¿Eso es leer?!",
+            "page": 6
+          },
+          {
+            "title": "13 de agosto en la memoria",
+            "page": 8
+          },
+          {
+            "title": "El asombroso mundo de los arrecifes de coral",
+            "page": 10
+          },
+          {
+            "title": "Manzanas amarillas",
+            "page": 12
+          },
+          {
+            "title": "Incensarios tipo teatro",
+            "page": 16
+          },
+          {
+            "title": "Ciudad de fantasmas",
+            "page": 17
+          },
+          {
+            "title": "El origen de la muñeca Lele",
+            "page": 18
+          },
+          {
+            "title": "La teoría del color",
+            "page": 20
+          },
+          {
+            "title": "Mascogos. Pueblo de afrodescendientes en el norte de México",
+            "page": 26
+          },
+          {
+            "title": "La flor nacional de México",
+            "page": 28
+          },
+          {
+            "title": "Somos fuerza",
+            "page": 30
+          },
+          {
+            "title": "El Museo Nacional de Antropología",
+            "page": 34
+          },
+          {
+            "title": "El acróbata",
+            "page": 39
+          },
+          {
+            "title": "Man Ray: pintar con fotografías",
+            "page": 40
+          },
+          {
+            "title": "Vive el cantar de los viejos",
+            "page": 46
+          },
+          {
+            "title": "Cartas desde Varsovia",
+            "page": 48
+          },
+          {
+            "title": "David Lara",
+            "page": 54
+          },
+          {
+            "title": "Salvación",
+            "page": 58
+          },
+          {
+            "title": "Señorita Raven",
+            "page": 60
+          },
+          {
+            "title": "Acertijos y retos",
+            "page": 64
+          },
+          {
+            "title": "Cortometrajes",
+            "page": 68
+          },
+          {
+            "title": "El cerebro de Einstein",
+            "page": 70
+          },
+          {
+            "title": "Harina de otro costal",
+            "page": 72
+          },
+          {
+            "title": "Gente haciendo su chamba",
+            "page": 74
+          },
+          {
+            "title": "La perspectiva",
+            "page": 78
+          },
+          {
+            "title": "Análisis de la pintura de Pieter Brueghel el Joven",
+            "page": 84
+          },
+          {
+            "title": "Maderas que cantan",
+            "page": 86
+          },
+          {
+            "title": "Vida comunitaria. Yutsa To'oo",
+            "page": 88
+          },
+          {
+            "title": "¡El arte tiene su ciencia!",
+            "page": null,
+            "sections": [
+              {
+                "title": "El caso del puntillismo",
+                "page": 90
+              }
+            ]
+          },
+          {
+            "title": "El samba: música y baile de resistencia y dignidad",
+            "page": 96
+          },
+          {
+            "title": "El momento imperfecto",
+            "page": 100
+          },
+          {
+            "title": "El Gran Hotel Cantor",
+            "page": 108
+          },
+          {
+            "title": "Flexágonos",
+            "page": 114
+          },
+          {
+            "title": "Wulfrano",
+            "page": 120
+          },
+          {
+            "title": "Diccionario pictográfico",
+            "page": 122
+          },
+          {
+            "title": "Príquiti, príquiti",
+            "page": 124
+          },
+          {
+            "title": "Torneo de futbol",
+            "page": 126
+          },
+          {
+            "title": "¿Cuánto pesa?",
+            "page": 127
+          },
+          {
+            "title": "A. Vanegas Arroyo",
+            "page": 128
+          },
+          {
+            "title": "Títeres, máscaras y los mágicos grabados de Lola Cueto",
+            "page": 136
+          },
+          {
+            "title": "Hipocampos",
+            "page": 141
+          },
+          {
+            "title": "1° de junio de 1917",
+            "page": 142
+          },
+          {
+            "title": "La grieta",
+            "page": 144
+          },
+          {
+            "title": "Ermitaños",
+            "page": 151
+          },
+          {
+            "title": "Cangrejos braquiuros del golfo de México",
+            "page": 152
+          },
+          {
+            "title": "Diversidad de esqueletos de equinodermos del golfo de México",
+            "page": 153
+          },
+          {
+            "title": "Créditos bibliográficos",
+            "page": 154
+          },
+          {
+            "title": "Créditos iconográficos",
+            "page": 156
+          },
+          {
+            "title": "¡Expresamos nuestras ideas para ejercer nuestros derechos!",
+            "page": 159
+          }
+        ]
+      }
+    ]
+  }
+}

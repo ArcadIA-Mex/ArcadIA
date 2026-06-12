@@ -1,0 +1,207 @@
+{
+  "book": {
+    "grade_level": "sexto_de_prepa",
+    "subjects": [
+      {
+        "name": "Ciencias de la Comunicación II",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 6
+              },
+              {
+                "title": "Enfoque para el desarrollo de competencias",
+                "page": 7
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 9
+              },
+              {
+                "title": "Simbología",
+                "page": 13
+              },
+              {
+                "title": "¿Con qué conocimientos cuento?",
+                "page": 14
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Caracterizas y valoras la evolución de la prensa, su estructura y sus formas de expresión",
+            "page": null,
+            "sections": [
+              {
+                "title": "Origen y evolución de la prensa escrita",
+                "page": 21,
+                "subsections": [
+                  {
+                    "title": "Marco histórico de la prensa escrita",
+                    "page": 22
+                  }
+                ]
+              },
+              {
+                "title": "La prensa escrita en México",
+                "page": 27
+              },
+              {
+                "title": "Estructura de los medios impresos",
+                "page": 31,
+                "subsections": [
+                  {
+                    "title": "El periódico",
+                    "page": 31
+                  },
+                  {
+                    "title": "Revista",
+                    "page": 34
+                  }
+                ]
+              },
+              {
+                "title": "Géneros periodísticos",
+                "page": 35,
+                "subsections": [
+                  {
+                    "title": "Géneros informativos",
+                    "page": 35
+                  },
+                  {
+                    "title": "Géneros de opinión",
+                    "page": 41
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Describes la radio, su evolución, estructura e impacto",
+            "page": null,
+            "sections": [
+              {
+                "title": "Análisis del contenido de los géneros periodísticos",
+                "page": 51
+              },
+              {
+                "title": "Audiencias",
+                "page": 51
+              },
+              {
+                "title": "Características psicológicas de las audiencias",
+                "page": 53
+              },
+              {
+                "title": "Origen y evolución de la radio",
+                "page": 57,
+                "subsections": [
+                  {
+                    "title": "La radio en México",
+                    "page": 59
+                  }
+                ]
+              },
+              {
+                "title": "Formatos radiofónicos",
+                "page": 62
+              },
+              {
+                "title": "Producción del contenido radiofónico",
+                "page": 67
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Reflexionas sobre la televisión, su evolución, estructura y el impacto e influencia de sus mensajes",
+            "page": null,
+            "sections": [
+              {
+                "title": "Origen y evolución de la televisión en el mundo",
+                "page": 80
+              },
+              {
+                "title": "Origen de la televisión en México",
+                "page": 85
+              },
+              {
+                "title": "Impacto de los contenidos televisivos",
+                "page": 88
+              },
+              {
+                "title": "Géneros televisivos",
+                "page": 93,
+                "subsections": [
+                  {
+                    "title": "Espectáculo, personalización y fragmentación",
+                    "page": 96
+                  }
+                ]
+              },
+              {
+                "title": "Producción del contenido televisivo",
+                "page": 98
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Reconoces la evolución, estructura, impacto e influencia de los mensajes del cine",
+            "page": null,
+            "sections": [
+              {
+                "title": "Origen y evolución del cine en el mundo",
+                "page": 117
+              },
+              {
+                "title": "Las primeras películas",
+                "page": 120
+              },
+              {
+                "title": "El cine en México",
+                "page": 125
+              },
+              {
+                "title": "Actualidad del cine mexicano",
+                "page": 131
+              },
+              {
+                "title": "Producción cinematográfica",
+                "page": 136,
+                "subsections": [
+                  {
+                    "title": "Planos cinematográficos",
+                    "page": 136
+                  },
+                  {
+                    "title": "Ángulos de cámara",
+                    "page": 138
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque V. Reconoces la influencia de los medios públicos de comunicación masiva",
+            "page": null,
+            "sections": [
+              {
+                "title": "Concepción de los medios públicos de comunicación",
+                "page": 148
+              },
+              {
+                "title": "Medios comunitarios",
+                "page": 151
+              },
+              {
+                "title": "Reflexiones sobre los medios públicos y comunitarios",
+                "page": 156
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

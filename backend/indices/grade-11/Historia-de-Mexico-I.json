@@ -1,0 +1,279 @@
+{
+  "book": {
+    "grade_level": "quinto_de_prepa",
+    "subjects": [
+      {
+        "name": "Historia I",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 6
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 9
+              },
+              {
+                "title": "Simbología",
+                "page": 12
+              },
+              {
+                "title": "¿Con qué conocimientos cuento?",
+                "page": 13
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Revisas las categorías teórico-metodológicas para el estudio de la Historia",
+            "page": null,
+            "sections": [
+              {
+                "title": "Historia, teoría de la historia",
+                "page": 18
+              },
+              {
+                "title": "Historiografía",
+                "page": 22,
+                "subsections": [
+                  {
+                    "title": "El quehacer del historiador",
+                    "page": 24
+                  }
+                ]
+              },
+              {
+                "title": "Polisemia de la historia",
+                "page": 26
+              },
+              {
+                "title": "Historia y realidad",
+                "page": 28
+              },
+              {
+                "title": "Categorías históricas de: espacio, tiempo, estructura, coyuntura",
+                "page": 30
+              },
+              {
+                "title": "Actores de la historia",
+                "page": 33
+              },
+              {
+                "title": "Fuentes para la historia",
+                "page": 35
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Identificas las escuelas de interpretación histórica",
+            "page": null,
+            "sections": [
+              {
+                "title": "Escuela Positivista",
+                "page": 45
+              },
+              {
+                "title": "Escuela Historicista",
+                "page": 47
+              },
+              {
+                "title": "Escuela Marxista",
+                "page": 48
+              },
+              {
+                "title": "Escuela de los Annales",
+                "page": 51
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Describes el poblamiento de América",
+            "page": null,
+            "sections": [
+              {
+                "title": "Teorías acerca del poblamiento de América",
+                "page": 60,
+                "subsections": [
+                  {
+                    "title": "Teorías científicas: la del origen único y la del origen múltiple",
+                    "page": 64
+                  },
+                  {
+                    "title": "Otras interpretaciones del poblamiento de América",
+                    "page": 66
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Ubicas y explicas los procesos de desarrollo sociocultural de las sociedades del México Antiguo",
+            "page": null,
+            "sections": [
+              {
+                "title": "La etapa lítica y sus períodos",
+                "page": 78
+              },
+              {
+                "title": "Áreas geográficas del México Antiguo",
+                "page": 82
+              },
+              {
+                "title": "Los horizontes culturales de Mesoamérica",
+                "page": 88
+              },
+              {
+                "title": "Las principales características: espaciales, temporales, sociales, políticas, económicas, religiosas y culturales de las sociedades del México Antiguo",
+                "page": 91,
+                "subsections": [
+                  {
+                    "title": "Oasisamérica",
+                    "page": 91,
+                    "subsections": [
+                      {
+                        "title": "Trincheras",
+                        "page": 91
+                      },
+                      {
+                        "title": "Hohokam",
+                        "page": 92
+                      }
+                    ]
+                  },
+                  {
+                    "title": "Aridoamérica",
+                    "page": 94,
+                    "subsections": [
+                      {
+                        "title": "Paquimé",
+                        "page": 94
+                      },
+                      {
+                        "title": "Apachería",
+                        "page": 95
+                      }
+                    ]
+                  },
+                  {
+                    "title": "Mesoamérica",
+                    "page": 96,
+                    "subsections": [
+                      {
+                        "title": "Olmecas",
+                        "page": 96
+                      },
+                      {
+                        "title": "Zapotecas",
+                        "page": 97
+                      },
+                      {
+                        "title": "Mixtecas",
+                        "page": 98
+                      },
+                      {
+                        "title": "Mayas",
+                        "page": 99
+                      },
+                      {
+                        "title": "Teotihuacanos",
+                        "page": 100
+                      },
+                      {
+                        "title": "Ixtlán del Río",
+                        "page": 101
+                      },
+                      {
+                        "title": "Toltecas",
+                        "page": 102
+                      },
+                      {
+                        "title": "Huastecos",
+                        "page": 103
+                      },
+                      {
+                        "title": "Totonacas",
+                        "page": 104
+                      },
+                      {
+                        "title": "Purépechas",
+                        "page": 105
+                      },
+                      {
+                        "title": "Mexicas",
+                        "page": 106
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque V. Describes el proceso de Conquista de México",
+            "page": null,
+            "sections": [
+              {
+                "title": "El descubrimiento de América",
+                "page": 119
+              },
+              {
+                "title": "La política colonialista de España y Portugal",
+                "page": 122
+              },
+              {
+                "title": "Etapas de la Conquista",
+                "page": 125
+              }
+            ]
+          },
+          {
+            "title": "Bloque VI. Caracterizas la vida en México durante el Virreinato",
+            "page": null,
+            "sections": [
+              {
+                "title": "Organización política de la Nueva España",
+                "page": 138
+              },
+              {
+                "title": "División territorial de la Nueva España. En sus inicios (Reinos-Provincias) y al finalizar (Gobiernos-Intendencias)",
+                "page": 141
+              },
+              {
+                "title": "Organización social de la Nueva España",
+                "page": 144
+              },
+              {
+                "title": "Educación, arte y cultura",
+                "page": 149
+              },
+              {
+                "title": "Actividades económicas de la Nueva España",
+                "page": 151
+              }
+            ]
+          },
+          {
+            "title": "Bloque VII. Analizas la guerra de Independencia",
+            "page": null,
+            "sections": [
+              {
+                "title": "Causas externas que propiciaron la Guerra de Independencia de México",
+                "page": 161
+              },
+              {
+                "title": "Causas internas que propiciaron la Guerra de Independencia de México",
+                "page": 166
+              },
+              {
+                "title": "Etapas de la Guerra de Independencia",
+                "page": 168
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

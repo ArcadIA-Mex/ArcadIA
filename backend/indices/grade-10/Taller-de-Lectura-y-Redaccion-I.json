@@ -1,0 +1,411 @@
+{
+  "book": {
+    "grade_level": "cuarto_de_prepa",
+    "subjects": [
+      {
+        "name": "Taller de Lectura y Redacción I",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 9
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 11
+              },
+              {
+                "title": "¿Cuál es el propósito de esta asignatura?",
+                "page": 16
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Practicas el proceso comunicativo",
+            "page": null,
+            "sections": [
+              {
+                "title": "Proceso comunicativo",
+                "page": 22
+              },
+              {
+                "title": "Elementos del proceso comunicativo",
+                "page": 26
+              },
+              {
+                "title": "Intención comunicativa",
+                "page": 34
+              },
+              {
+                "title": "Fuciones del lenguaje",
+                "page": 35
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Practicas el proceso de lectura y escritura",
+            "page": null,
+            "sections": [
+              {
+                "title": "Etapas del proceso de lectura",
+                "page": 59,
+                "subsections": [
+                  {
+                    "title": "Prelectura",
+                    "page": 59
+                  },
+                  {
+                    "title": "Lectura",
+                    "page": 63
+                  },
+                  {
+                    "title": "Poslectura",
+                    "page": 67
+                  },
+                  {
+                    "title": "Contexto",
+                    "page": 67
+                  },
+                  {
+                    "title": "Planeación",
+                    "page": 67
+                  }
+                ]
+              },
+              {
+                "title": "Etapas del proceso de escritura",
+                "page": 68,
+                "subsections": [
+                  {
+                    "title": "Redacción",
+                    "page": 69
+                  },
+                  {
+                    "title": "Revisión",
+                    "page": 69
+                  },
+                  {
+                    "title": "Reescritura",
+                    "page": 69
+                  },
+                  {
+                    "title": "Estilo",
+                    "page": 70
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Redactas prototipos textuales",
+            "page": null,
+            "sections": [
+              {
+                "title": "Propiedades de la redacción",
+                "page": 82,
+                "subsections": [
+                  {
+                    "title": "Adecuación",
+                    "page": 83
+                  },
+                  {
+                    "title": "Coherencia",
+                    "page": 83
+                  },
+                  {
+                    "title": "Cohesión",
+                    "page": 83
+                  }
+                ]
+              },
+              {
+                "title": "Prototipos textuales de la redacción",
+                "page": 90,
+                "subsections": [
+                  {
+                    "title": "Narración",
+                    "page": 91
+                  },
+                  {
+                    "title": "Descripción",
+                    "page": 91
+                  },
+                  {
+                    "title": "Exposición",
+                    "page": 92
+                  },
+                  {
+                    "title": "Argumentación",
+                    "page": 93
+                  },
+                  {
+                    "title": "Diálogo",
+                    "page": 95
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Practicas el uso del léxico y la semántica",
+            "page": null,
+            "sections": [
+              {
+                "title": "Reglas de la acentuación",
+                "page": 113,
+                "subsections": [
+                  {
+                    "title": "Tipos de acento",
+                    "page": 113
+                  }
+                ]
+              },
+              {
+                "title": "Reglas para el uso de las grafías: B y V; S, C, Z y X",
+                "page": 124
+              },
+              {
+                "title": "Homófonos de las grafías: B y V; S, C, Z y X",
+                "page": 130
+              }
+            ]
+          },
+          {
+            "title": "Bloque V. Redactas textos personales",
+            "page": null,
+            "sections": [
+              {
+                "title": "Textos personales",
+                "page": 144
+              },
+              {
+                "title": "Funciones apelativa y emotiva",
+                "page": 151
+              }
+            ]
+          },
+          {
+            "title": "Bloque VI. Clasificas los textos personales",
+            "page": null,
+            "sections": [
+              {
+                "title": "Textos históricos",
+                "page": 168,
+                "subsections": [
+                  {
+                    "title": "Autobiografía",
+                    "page": 169
+                  },
+                  {
+                    "title": "Diario",
+                    "page": 170
+                  },
+                  {
+                    "title": "Memoria",
+                    "page": 171
+                  },
+                  {
+                    "title": "Cuaderno de viaje",
+                    "page": 172
+                  }
+                ]
+              },
+              {
+                "title": "Textos familiares",
+                "page": 174,
+                "subsections": [
+                  {
+                    "title": "Anécdota o anecdotario",
+                    "page": 174
+                  },
+                  {
+                    "title": "Carta",
+                    "page": 176
+                  },
+                  {
+                    "title": "Mensaje electrónico",
+                    "page": 178
+                  }
+                ]
+              },
+              {
+                "title": "Textos escolares",
+                "page": 179,
+                "subsections": [
+                  {
+                    "title": "Agenda",
+                    "page": 179
+                  },
+                  {
+                    "title": "Bitácora",
+                    "page": 180
+                  },
+                  {
+                    "title": "Cuaderno de trabajo",
+                    "page": 182
+                  },
+                  {
+                    "title": "Apuntes de clase",
+                    "page": 182
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque VII. Practicas el uso del léxico y la semántica",
+            "page": null,
+            "sections": [
+              {
+                "title": "Reglas de la puntuación: punto, punto y coma, coma",
+                "page": 194
+              },
+              {
+                "title": "Reglas para el uso de las grafías: G, J, H",
+                "page": 200
+              },
+              {
+                "title": "Homófonos de las grafías: G, J, H",
+                "page": 206
+              }
+            ]
+          },
+          {
+            "title": "Bloque VIII. Redactas textos expositivos",
+            "page": null,
+            "sections": [
+              {
+                "title": "Funciones del lenguaje",
+                "page": 223,
+                "subsections": [
+                  {
+                    "title": "Funciones referencial, apelativa y metalingüística",
+                    "page": 223
+                  }
+                ]
+              },
+              {
+                "title": "Características externas de los textos expositivos",
+                "page": 225
+              },
+              {
+                "title": "Características internas de los textos expositivos",
+                "page": 226,
+                "subsections": [
+                  {
+                    "title": "Lenguaje denotativo",
+                    "page": 226
+                  },
+                  {
+                    "title": "Tecnicismos, prefijos, sufijos y neologismos",
+                    "page": 226
+                  },
+                  {
+                    "title": "Uso de prototipos",
+                    "page": 227
+                  },
+                  {
+                    "title": "Conectores",
+                    "page": 227
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque IX. Clasificas los textos expositivos",
+            "page": null,
+            "sections": [
+              {
+                "title": "Textos expositivos",
+                "page": 247
+              },
+              {
+                "title": "Textos históricos",
+                "page": 248,
+                "subsections": [
+                  {
+                    "title": "Monografía",
+                    "page": 248
+                  },
+                  {
+                    "title": "Biografía",
+                    "page": 248
+                  }
+                ]
+              },
+              {
+                "title": "Textos periodísticos",
+                "page": 252,
+                "subsections": [
+                  {
+                    "title": "Noticia",
+                    "page": 252
+                  },
+                  {
+                    "title": "Crónica",
+                    "page": 253
+                  },
+                  {
+                    "title": "Reportaje",
+                    "page": 253
+                  },
+                  {
+                    "title": "Entrevista",
+                    "page": 257
+                  }
+                ]
+              },
+              {
+                "title": "Textos escolares",
+                "page": 262,
+                "subsections": [
+                  {
+                    "title": "Reseña escolar",
+                    "page": 262
+                  },
+                  {
+                    "title": "Reporte de investigación",
+                    "page": 265
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque X. Practicas el uso del léxico y la semántica",
+            "page": null,
+            "sections": [
+              {
+                "title": "Razonamiento verbal",
+                "page": 284,
+                "subsections": [
+                  {
+                    "title": "Sinónimos, antónimos y homónimos",
+                    "page": 284
+                  }
+                ]
+              },
+              {
+                "title": "Relaciones semánticas",
+                "page": 292,
+                "subsections": [
+                  {
+                    "title": "Parónimos",
+                    "page": 292
+                  },
+                  {
+                    "title": "Polisemia",
+                    "page": 293
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
