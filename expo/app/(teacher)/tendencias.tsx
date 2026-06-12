@@ -20,6 +20,25 @@ const SEV = {
   low:    { border: colors.border, bg: colors.bgCardElevated, text: colors.textSecondary, label: 'BAJA' },
 } as const
 
+const HS_ACCENT = '#7C3AED'
+
+// ─── HS catch-up plan generator ───────────────────────────────────────────────
+function generateCatchup(s: { reason: string; concept?: string; subject?: string }): string[] {
+  if (s.reason === 'rephrase') {
+    const topic = s.concept ?? s.subject ?? 'el tema';
+    return [
+      `Sesión individual de 10 min: pide al alumno que te explique "${topic}" con sus propias palabras — eso revela exactamente dónde está la brecha.`,
+      `Asígnale en ArcadIA el agente "Explica" con la pregunta específica sobre "${topic}" y revisa la respuesta junto con él.`,
+      `Al día siguiente, pide que resuelva 1 problema relacionado en voz alta para confirmar que la duda quedó resuelta.`,
+    ]
+  }
+  return [
+    `Contacta directamente al alumno — la inactividad puede ser falta de motivación, problema técnico o situación personal.`,
+    `Proponle una meta pequeña: abrir ArcadIA y hacer solo 1 consulta sobre lo último visto en clase.`,
+    `Si no reacciona en 2 días, contacta a los padres de familia con un mensaje rápido.`,
+  ]
+}
+
 // ─── Helpers ───────────────────────────────────────────────────────────────────
 function timeAgo(ts: number) {
   const d = Math.floor(Date.now() / 1000) - ts
@@ -152,6 +171,7 @@ export default function Tendencias() {
   const [analyzing, setAnalyzing] = useState(false)
   const [analyzeMsg, setAnalyzeMsg] = useState<string | null>(null)
   const [statsExpanded, setStatsExpanded] = useState(false)
+  const [catchupOpen, setCatchupOpen] = useState<Record<string, boolean>>({})
 
   const availableGrades = [...new Set(classes.map(c => c.grade))].sort()
   const groupsForGrade = selectedGrade
@@ -489,38 +509,96 @@ export default function Tendencias() {
                   </Text>
                 </View>
               ) : (
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                <View style={{ gap: 8 }}>
                   {atRisk.map(s => {
                     const isRephrase = s.reason === 'rephrase'
+                    const isHS = s.grade >= 10
+                    const catchupKey = `${s.id}-${s.concept ?? s.subject ?? 'silent'}`
+                    const catchupIsOpen = !!catchupOpen[catchupKey]
+                    const steps = isHS ? generateCatchup(s) : []
                     return (
                       <View
-                        key={`${s.id}-${s.concept ?? s.subject ?? 'silent'}`}
+                        key={catchupKey}
                         style={{
-                          flex: 1, minWidth: '45%',
                           backgroundColor: colors.bgCardElevated, borderRadius: 10,
-                          borderWidth: 1, borderColor: colors.border, borderLeftWidth: 3,
-                          padding: 10, gap: 4,
+                          borderWidth: 1,
+                          borderColor: isHS && catchupIsOpen ? HS_ACCENT + '40' : colors.border,
+                          borderLeftWidth: 3,
+                          borderLeftColor: isHS ? HS_ACCENT : colors.border,
+                          overflow: 'hidden',
                         }}
                       >
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          {isRephrase
-                            ? <AlertTriangle size={12} color={colors.textMuted} strokeWidth={2} />
-                            : <UserX size={12} color={colors.textMuted} strokeWidth={2} />}
-                          <Text style={{ fontSize: 12, fontWeight: '800', color: colors.textPrimary, flex: 1 }} numberOfLines={1}>
-                            {s.nombre} {s.apellido}
-                          </Text>
+                        <View style={{ padding: 10, gap: 4 }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                            {isRephrase
+                              ? <AlertTriangle size={12} color={colors.textMuted} strokeWidth={2} />
+                              : <UserX size={12} color={colors.textMuted} strokeWidth={2} />}
+                            <Text style={{ fontSize: 12, fontWeight: '800', color: colors.textPrimary, flex: 1 }} numberOfLines={1}>
+                              {s.nombre} {s.apellido}
+                            </Text>
+                            {isHS && (
+                              <View style={{ paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, backgroundColor: HS_ACCENT + '15' }}>
+                                <Text style={{ fontSize: 9, color: HS_ACCENT, fontWeight: '700' }}>PREPA</Text>
+                              </View>
+                            )}
+                          </View>
+                          <Text style={[typography.caption, { fontSize: 10, color: colors.textMuted }]}>{gradeFullSecundariaLine(s.grade, lt)} · {s.group_name}</Text>
+                          {isRephrase ? (
+                            <Text style={[typography.caption, { fontSize: 11, marginTop: 2 }]}>
+                              {s.rephrase_count} consultas sobre{' '}
+                              <Text style={{ fontWeight: '700' }}>"{s.concept ?? s.subject}"</Text>.{' '}
+                              Necesita explicación directa.
+                            </Text>
+                          ) : (
+                            <Text style={[typography.caption, { fontSize: 11, marginTop: 2 }]}>
+                              Sin actividad en 7 días{s.last_seen ? ` (última: ${timeAgo(s.last_seen)})` : ''}. Verificar si está al día.
+                            </Text>
+                          )}
+
+                          {/* HS-only: catch-up plan toggle */}
+                          {isHS && (
+                            <TouchableOpacity
+                              onPress={() => setCatchupOpen(prev => ({ ...prev, [catchupKey]: !catchupIsOpen }))}
+                              style={{
+                                flexDirection: 'row', alignItems: 'center', gap: 5,
+                                marginTop: 6, paddingTop: 6,
+                                borderTopWidth: 1, borderTopColor: HS_ACCENT + '20',
+                              }}
+                            >
+                              <Text style={{ fontSize: 11, color: HS_ACCENT, fontWeight: '700', flex: 1 }}>
+                                Plan de puesta al día
+                              </Text>
+                              {catchupIsOpen
+                                ? <ChevronUp size={12} color={HS_ACCENT} strokeWidth={2} />
+                                : <ChevronDown size={12} color={HS_ACCENT} strokeWidth={2} />}
+                            </TouchableOpacity>
+                          )}
                         </View>
-                        <Text style={[typography.caption, { fontSize: 10, color: colors.textMuted }]}>{gradeFullSecundariaLine(s.grade, lt)} · {s.group_name}</Text>
-                        {isRephrase ? (
-                          <Text style={[typography.caption, { fontSize: 11, marginTop: 2 }]} numberOfLines={4}>
-                            {s.rephrase_count} consultas sobre{' '}
-                            <Text style={{ fontWeight: '700' }}>"{s.concept ?? s.subject}"</Text>.{' '}
-                            Necesita explicación directa.
-                          </Text>
-                        ) : (
-                          <Text style={[typography.caption, { fontSize: 11, marginTop: 2 }]} numberOfLines={3}>
-                            Sin actividad en 7 días{s.last_seen ? ` (última: ${timeAgo(s.last_seen)})` : ''}. Verificar si está al día.
-                          </Text>
+
+                        {/* Catch-up steps */}
+                        {isHS && catchupIsOpen && (
+                          <View style={{
+                            backgroundColor: HS_ACCENT + '08',
+                            borderTopWidth: 1, borderTopColor: HS_ACCENT + '20',
+                            padding: 10, gap: 8,
+                          }}>
+                            {steps.map((step, i) => (
+                              <View key={i} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+                                <View style={{
+                                  width: 20, height: 20, borderRadius: 10,
+                                  backgroundColor: HS_ACCENT + '20',
+                                  borderWidth: 1, borderColor: HS_ACCENT + '50',
+                                  alignItems: 'center', justifyContent: 'center',
+                                  flexShrink: 0, marginTop: 1,
+                                }}>
+                                  <Text style={{ fontSize: 10, fontWeight: '800', color: HS_ACCENT }}>{i + 1}</Text>
+                                </View>
+                                <Text style={{ flex: 1, fontSize: 12, color: colors.textPrimary, lineHeight: 17 }}>
+                                  {step}
+                                </Text>
+                              </View>
+                            ))}
+                          </View>
                         )}
                       </View>
                     )

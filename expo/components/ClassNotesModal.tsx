@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   ActivityIndicator,
   Alert,
@@ -12,10 +13,11 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, input, radius, typography } from '@/constants/theme';
-import { teacher, type ClassNote, type ClassNoteFile } from '@/lib/api';
+import { teacher, type ClassNote, type ClassNoteFile, type PedagogyData } from '@/lib/api';
 import type { ScheduleClassRow } from '@/components/WeeklyScheduleCalendar';
 import { gradeFullSecundariaLine } from '@/constants/spanishText';
 import { useLang } from '@/providers/LanguageProvider';
+import { useAuth } from '@/providers/AuthProvider';
 
 // ── helpers ────────────────────────────────────────────────────────────────
 
@@ -98,6 +100,95 @@ function openFileWeb(file_data: string, filename: string, mime_type: string | nu
   document.body.removeChild(link);
 }
 
+// ── HS features ────────────────────────────────────────────────────────────
+
+const HS_ACCENT = '#7C3AED';
+
+interface TodoItem {
+  id: string;
+  text: string;
+  done: boolean;
+  auto?: boolean;
+}
+
+function makeId(): string {
+  return Math.random().toString(36).slice(2, 9);
+}
+
+function todoStorageKey(classId: string, date: Date): string {
+  return `hs_todos_${classId}_${isoDate(date)}`;
+}
+
+function generateTodosFromPedagogy(pd: PedagogyData): TodoItem[] {
+  const items: TodoItem[] = [];
+  for (const c of pd.friction_clusters.filter(f => f.severity === 'high').slice(0, 3)) {
+    items.push({ id: makeId(), text: `Reforzar "${c.concept}" — ${c.student_count} alumno${c.student_count !== 1 ? 's' : ''} con confusión`, done: false, auto: true });
+  }
+  for (const c of pd.friction_clusters.filter(f => f.severity === 'medium').slice(0, 2)) {
+    if (items.length >= 4) break;
+    items.push({ id: makeId(), text: `Revisar "${c.concept}" en la siguiente clase`, done: false, auto: true });
+  }
+  for (const gap of pd.coverage_gaps.slice(0, 2)) {
+    if (items.length >= 5) break;
+    items.push({ id: makeId(), text: `Integrar ${gap.subject} — sin actividad esta semana`, done: false, auto: true });
+  }
+  if (pd.monday_opener && items.length < 5) {
+    const short = pd.monday_opener.length > 72 ? pd.monday_opener.slice(0, 70) + '…' : pd.monday_opener;
+    items.push({ id: makeId(), text: `Apertura sugerida: ${short}`, done: false, auto: true });
+  }
+  return items;
+}
+
+function buildParentMessage(
+  cls: ScheduleClassRow,
+  pd: PedagogyData | null,
+  gradeLabel: string,
+  teacherName: string,
+): string {
+  const lines: string[] = [];
+  lines.push(`Estimados padres de familia de ${gradeLabel} — Grupo ${cls.group_name}:`);
+  lines.push('');
+
+  const highClusters = pd?.friction_clusters.filter(c => c.severity === 'high') ?? [];
+  const allClusters = pd?.friction_clusters ?? [];
+  const silentCount = pd?.at_risk.filter(s => s.reason === 'silent').length ?? 0;
+
+  if (highClusters.length > 0) {
+    const concepts = highClusters.map(c => `"${c.concept}"`).join(' y ');
+    lines.push(`Esta semana en ${cls.subject}, observé que varios alumnos tuvieron dificultades con ${concepts}.`);
+    if (highClusters[0].suggestion) {
+      lines.push(`Para apoyar en casa: ${highClusters[0].suggestion}`);
+    }
+    lines.push('');
+    lines.push('Les pido que en casa pregunten a su hijo qué aprendió hoy y lo alienten a repasar con ArcadIA.');
+  } else if (allClusters.length > 0) {
+    const topics = allClusters.slice(0, 3).map(c => c.concept).join(', ');
+    lines.push(`Esta semana en ${cls.subject} trabajamos: ${topics}.`);
+    lines.push('El grupo tuvo buen desempeño en general. ¡Sigamos motivando a los alumnos!');
+  } else {
+    lines.push(`Esta semana en ${cls.subject} el grupo tuvo una buena semana de trabajo.`);
+    lines.push('¡Gracias por el apoyo desde casa!');
+  }
+
+  if (silentCount > 0) {
+    lines.push('');
+    lines.push(`Nota: ${silentCount} alumno${silentCount > 1 ? 's' : ''} no ha${silentCount > 1 ? 'n' : ''} tenido actividad reciente. Por favor verifique que su hijo esté al día con sus estudios.`);
+  }
+
+  lines.push('');
+  lines.push('Saludos,');
+  lines.push(`Prof. ${teacherName}`);
+  return lines.join('\n');
+}
+
+function copyToClipboard(text: string): boolean {
+  if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+    navigator.clipboard.writeText(text).catch(() => {});
+    return true;
+  }
+  return false;
+}
+
 // ── SaveIndicator ──────────────────────────────────────────────────────────
 
 type SaveState = 'idle' | 'saving' | 'saved';
@@ -159,6 +250,47 @@ function FileChip({
   );
 }
 
+// ── TodoRow ────────────────────────────────────────────────────────────────
+
+function TodoRow({ item, onToggle, onDelete }: {
+  item: TodoItem;
+  onToggle: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <View style={{
+      flexDirection: 'row', alignItems: 'flex-start', gap: 10,
+      paddingVertical: 7,
+      borderBottomWidth: 1, borderBottomColor: colors.border + '50',
+    }}>
+      <TouchableOpacity onPress={onToggle} hitSlop={6} style={{ marginTop: 1 }}>
+        <View style={{
+          width: 20, height: 20, borderRadius: 5,
+          borderWidth: 1.5,
+          borderColor: item.done ? HS_ACCENT : colors.border,
+          backgroundColor: item.done ? HS_ACCENT + '20' : 'transparent',
+          alignItems: 'center', justifyContent: 'center',
+        }}>
+          {item.done && <Ionicons name="checkmark" size={12} color={HS_ACCENT} />}
+        </View>
+      </TouchableOpacity>
+      <Text style={{
+        flex: 1, fontSize: 13, lineHeight: 18,
+        color: item.done ? colors.textMuted : colors.textPrimary,
+        textDecorationLine: item.done ? 'line-through' : 'none',
+      }}>
+        {item.text}
+        {item.auto && !item.done && (
+          <Text style={{ fontSize: 10, color: HS_ACCENT + '90', fontWeight: '700' }}> ✦IA</Text>
+        )}
+      </Text>
+      <TouchableOpacity onPress={onDelete} hitSlop={6} style={{ paddingTop: 1 }}>
+        <Ionicons name="close" size={14} color={colors.textMuted} />
+      </TouchableOpacity>
+    </View>
+  );
+}
+
 // ── Main modal ─────────────────────────────────────────────────────────────
 
 interface Props {
@@ -168,8 +300,17 @@ interface Props {
   initialDate: Date;
 }
 
+const GRADE_COLORS: Record<number, string> = {
+  6: '#F59E0B', 7: '#10B981', 8: '#6366F1',
+  10: '#EC4899', 11: '#8B5CF6', 12: '#0EA5E9',
+};
+
 export function ClassNotesModal({ visible, onClose, cls, initialDate }: Props) {
   const { t: lt } = useLang();
+  const { user } = useAuth();
+  const isHS = cls.grade >= 10;
+  const teacherName = user ? `${user.nombre} ${user.apellido}` : 'el docente';
+
   const [date, setDate] = useState(initialDate);
   const [noteId, setNoteId] = useState<string | null>(null);
   const [content, setContent] = useState('');
@@ -178,6 +319,17 @@ export function ClassNotesModal({ visible, onClose, cls, initialDate }: Props) {
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [uploading, setUploading] = useState(false);
   const [openingFile, setOpeningFile] = useState<string | null>(null);
+
+  // HS to-do state
+  const [todos, setTodos] = useState<TodoItem[]>([]);
+  const [newTodoText, setNewTodoText] = useState('');
+  const [pedagogyLoading, setPedagogyLoading] = useState(false);
+
+  // HS parent message state
+  const [pedagogy, setPedagogy] = useState<PedagogyData | null>(null);
+  const [parentMsg, setParentMsg] = useState('');
+  const [showParentMsg, setShowParentMsg] = useState(false);
+  const [msgCopied, setMsgCopied] = useState(false);
 
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestContent = useRef(content);
@@ -200,6 +352,38 @@ export function ClassNotesModal({ visible, onClose, cls, initialDate }: Props) {
     setSaveState('idle');
   }, [cls.id, date]);
 
+  // Load HS data (todos + pedagogy) for HS classes
+  const loadHsData = useCallback(async () => {
+    if (!isHS) return;
+    setPedagogyLoading(true);
+    try {
+      // Load stored todos
+      const key = todoStorageKey(cls.id, date);
+      const stored = await AsyncStorage.getItem(key);
+      if (stored) {
+        setTodos(JSON.parse(stored) as TodoItem[]);
+        // Still fetch pedagogy so parent message can use it
+        const pd = await teacher.pedagogy({ grade: cls.grade, group: cls.group_name });
+        setPedagogy(pd);
+      } else {
+        // No stored todos: fetch pedagogy and auto-generate
+        const pd = await teacher.pedagogy({ grade: cls.grade, group: cls.group_name });
+        setPedagogy(pd);
+        const generated = generateTodosFromPedagogy(pd);
+        if (generated.length > 0) {
+          setTodos(generated);
+          await AsyncStorage.setItem(key, JSON.stringify(generated));
+        }
+      }
+    } catch {}
+    setPedagogyLoading(false);
+  }, [cls.id, cls.grade, cls.group_name, date, isHS]);
+
+  const saveTodos = useCallback(async (updated: TodoItem[]) => {
+    const key = todoStorageKey(cls.id, date);
+    try { await AsyncStorage.setItem(key, JSON.stringify(updated)); } catch {}
+  }, [cls.id, date]);
+
   useEffect(() => {
     if (visible) {
       setDate(initialDate);
@@ -207,8 +391,16 @@ export function ClassNotesModal({ visible, onClose, cls, initialDate }: Props) {
   }, [visible, initialDate]);
 
   useEffect(() => {
-    if (visible) loadNote();
-  }, [visible, loadNote]);
+    if (visible) {
+      loadNote();
+      setPedagogy(null);
+      setTodos([]);
+      setParentMsg('');
+      setShowParentMsg(false);
+      setMsgCopied(false);
+      loadHsData();
+    }
+  }, [visible, loadNote, loadHsData]);
 
   // Auto-save note text with 1.5s debounce
   const handleContentChange = (text: string) => {
@@ -227,7 +419,6 @@ export function ClassNotesModal({ visible, onClose, cls, initialDate }: Props) {
     }, 1500);
   };
 
-  // Save immediately on blur
   const handleBlur = async () => {
     if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null; }
     if (saveState !== 'saving') return;
@@ -243,7 +434,6 @@ export function ClassNotesModal({ visible, onClose, cls, initialDate }: Props) {
   };
 
   const changeWeek = (delta: number) => {
-    // Flush any pending save before changing date
     if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null; }
     setDate((d) => addWeeks(d, delta));
   };
@@ -257,13 +447,10 @@ export function ClassNotesModal({ visible, onClose, cls, initialDate }: Props) {
     try {
       const picked = await pickFileWeb();
       if (!picked) { setUploading(false); return; }
-
-      // Make sure note exists before uploading
       if (!noteId) {
         const res = await teacher.saveClassNote(cls.id, isoDate(date), latestContent.current);
         setNoteId(res.id);
       }
-
       const newFile = await teacher.uploadClassFile(
         cls.id, isoDate(date), picked.filename, picked.mimeType, picked.base64,
       );
@@ -310,11 +497,52 @@ export function ClassNotesModal({ visible, onClose, cls, initialDate }: Props) {
     }
   };
 
-  const color = { 6: '#F59E0B', 7: '#10B981', 8: '#6366F1' }[cls.grade] ?? colors.accent;
+  // HS to-do handlers
+  const toggleTodo = (id: string) => {
+    const updated = todos.map(t => t.id === id ? { ...t, done: !t.done } : t);
+    setTodos(updated);
+    saveTodos(updated);
+  };
+
+  const deleteTodo = (id: string) => {
+    const updated = todos.filter(t => t.id !== id);
+    setTodos(updated);
+    saveTodos(updated);
+  };
+
+  const addTodo = () => {
+    const text = newTodoText.trim();
+    if (!text) return;
+    const updated = [...todos, { id: makeId(), text, done: false }];
+    setTodos(updated);
+    setNewTodoText('');
+    saveTodos(updated);
+  };
+
+  // HS parent message
+  const handleGenerateMessage = () => {
+    const gradeLabel = gradeFullSecundariaLine(cls.grade, lt);
+    const msg = buildParentMessage(cls, pedagogy, gradeLabel, teacherName);
+    setParentMsg(msg);
+    setShowParentMsg(true);
+  };
+
+  const handleCopyMessage = () => {
+    if (copyToClipboard(parentMsg)) {
+      setMsgCopied(true);
+      setTimeout(() => setMsgCopied(false), 2500);
+    } else {
+      Alert.alert('Copia el mensaje', 'Selecciona el texto manualmente para copiarlo.');
+    }
+  };
+
+  const color = GRADE_COLORS[cls.grade] ?? colors.accent;
   const gradeLabel = gradeFullSecundariaLine(cls.grade, lt);
   const timeLabel = cls.start_time
     ? `${cls.start_time}${cls.end_time ? `–${cls.end_time}` : ''}`
     : '';
+
+  const doneCount = todos.filter(t => t.done).length;
 
   return (
     <Modal visible={visible} animationType="slide" transparent presentationStyle="overFullScreen" onRequestClose={onClose}>
@@ -325,7 +553,7 @@ export function ClassNotesModal({ visible, onClose, cls, initialDate }: Props) {
           backgroundColor: colors.bg,
           borderTopLeftRadius: 24,
           borderTopRightRadius: 24,
-          maxHeight: '90%',
+          maxHeight: '92%',
           shadowColor: '#000',
           shadowOffset: { width: 0, height: -4 },
           shadowOpacity: 0.12,
@@ -359,6 +587,7 @@ export function ClassNotesModal({ visible, onClose, cls, initialDate }: Props) {
               <Text style={[typography.bodyBold, { fontSize: 15 }]} numberOfLines={1}>{cls.subject}</Text>
               <Text style={[typography.caption, { marginTop: 1 }]}>
                 {gradeLabel} · Gr. {cls.group_name}{timeLabel ? ` · ${timeLabel}` : ''}
+                {isHS && <Text style={{ color: HS_ACCENT, fontWeight: '700' }}> · Preparatoria</Text>}
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} hitSlop={8}>
@@ -367,7 +596,7 @@ export function ClassNotesModal({ visible, onClose, cls, initialDate }: Props) {
           </View>
 
           <ScrollView
-            contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
+            contentContainerStyle={{ padding: 20, paddingBottom: 48 }}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
@@ -383,10 +612,7 @@ export function ClassNotesModal({ visible, onClose, cls, initialDate }: Props) {
               marginBottom: 20,
               gap: 4,
             }}>
-              <TouchableOpacity
-                onPress={() => changeWeek(-1)}
-                style={{ padding: 8, borderRadius: 8 }}
-              >
+              <TouchableOpacity onPress={() => changeWeek(-1)} style={{ padding: 8, borderRadius: 8 }}>
                 <Ionicons name="chevron-back" size={16} color={colors.textPrimary} />
               </TouchableOpacity>
               <View style={{ flex: 1, alignItems: 'center' }}>
@@ -394,10 +620,7 @@ export function ClassNotesModal({ visible, onClose, cls, initialDate }: Props) {
                   {formatDateLabel(date)}
                 </Text>
               </View>
-              <TouchableOpacity
-                onPress={() => changeWeek(1)}
-                style={{ padding: 8, borderRadius: 8 }}
-              >
+              <TouchableOpacity onPress={() => changeWeek(1)} style={{ padding: 8, borderRadius: 8 }}>
                 <Ionicons name="chevron-forward" size={16} color={colors.textPrimary} />
               </TouchableOpacity>
             </View>
@@ -406,6 +629,82 @@ export function ClassNotesModal({ visible, onClose, cls, initialDate }: Props) {
               <ActivityIndicator color={colors.accent} style={{ marginVertical: 24 }} />
             ) : (
               <>
+                {/* ── HS ONLY: Pendientes (to-do list) ───────────────────── */}
+                {isHS && (
+                  <View style={{
+                    backgroundColor: HS_ACCENT + '08',
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: HS_ACCENT + '25',
+                    padding: 14,
+                    marginBottom: 20,
+                  }}>
+                    {/* Section header */}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Ionicons name="checkmark-done-outline" size={15} color={HS_ACCENT} />
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: HS_ACCENT }}>
+                          Pendientes
+                        </Text>
+                        {todos.length > 0 && (
+                          <View style={{
+                            paddingHorizontal: 6, paddingVertical: 1,
+                            borderRadius: 8, backgroundColor: HS_ACCENT + '20',
+                          }}>
+                            <Text style={{ fontSize: 10, color: HS_ACCENT, fontWeight: '700' }}>
+                              {doneCount}/{todos.length}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                      {pedagogyLoading && <ActivityIndicator size="small" color={HS_ACCENT} />}
+                    </View>
+
+                    {/* To-do items */}
+                    {todos.length === 0 && !pedagogyLoading ? (
+                      <Text style={[typography.caption, { fontSize: 12, fontStyle: 'italic', marginBottom: 8 }]}>
+                        Sin pendientes. Se generarán automáticamente con el análisis de Tendencias.
+                      </Text>
+                    ) : (
+                      <View style={{ marginBottom: 8 }}>
+                        {todos.map(item => (
+                          <TodoRow
+                            key={item.id}
+                            item={item}
+                            onToggle={() => toggleTodo(item.id)}
+                            onDelete={() => deleteTodo(item.id)}
+                          />
+                        ))}
+                      </View>
+                    )}
+
+                    {/* Add todo */}
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+                      <TextInput
+                        value={newTodoText}
+                        onChangeText={setNewTodoText}
+                        onSubmitEditing={addTodo}
+                        placeholder="Agregar pendiente…"
+                        placeholderTextColor={colors.textMuted}
+                        style={[input, { flex: 1, height: 36, paddingVertical: 0, fontSize: 13 }]}
+                        returnKeyType="done"
+                      />
+                      <TouchableOpacity
+                        onPress={addTodo}
+                        disabled={!newTodoText.trim()}
+                        style={{
+                          width: 36, height: 36, borderRadius: 8,
+                          backgroundColor: newTodoText.trim() ? HS_ACCENT : colors.bgCardElevated,
+                          alignItems: 'center', justifyContent: 'center',
+                          borderWidth: 1, borderColor: newTodoText.trim() ? HS_ACCENT : colors.border,
+                        }}
+                      >
+                        <Ionicons name="add" size={18} color={newTodoText.trim() ? '#fff' : colors.textMuted} />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
+
                 {/* Notes section */}
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -421,9 +720,7 @@ export function ClassNotesModal({ visible, onClose, cls, initialDate }: Props) {
                   onBlur={handleBlur}
                   multiline
                   numberOfLines={7}
-                  placeholder={
-                    `Escribe los temas que verás en clase, actividades, objetivos del día, puntos clave que quieras recordar…`
-                  }
+                  placeholder="Escribe los temas que verás en clase, actividades, objetivos del día, puntos clave que quieras recordar…"
                   placeholderTextColor={colors.textMuted}
                   style={[input, {
                     minHeight: 160,
@@ -502,6 +799,94 @@ export function ClassNotesModal({ visible, onClose, cls, initialDate }: Props) {
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}>
                     <ActivityIndicator size="small" color={colors.accent} />
                     <Text style={[typography.caption]}>Abriendo archivo…</Text>
+                  </View>
+                )}
+
+                {/* ── HS ONLY: Mensaje para padres ───────────────────────── */}
+                {isHS && (
+                  <View style={{
+                    marginTop: 24,
+                    backgroundColor: HS_ACCENT + '08',
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: HS_ACCENT + '25',
+                    padding: 14,
+                  }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 }}>
+                      <Ionicons name="chatbubble-ellipses-outline" size={15} color={HS_ACCENT} />
+                      <Text style={{ fontSize: 13, fontWeight: '700', color: HS_ACCENT }}>
+                        Mensaje para padres
+                      </Text>
+                    </View>
+
+                    {!showParentMsg ? (
+                      <>
+                        <Text style={[typography.caption, { fontSize: 12, marginBottom: 10 }]}>
+                          Genera un mensaje de WhatsApp listo para enviar a los padres, basado en el análisis de esta semana.
+                        </Text>
+                        <TouchableOpacity
+                          onPress={handleGenerateMessage}
+                          style={{
+                            flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+                            gap: 6, height: 40, borderRadius: 10,
+                            backgroundColor: HS_ACCENT,
+                          }}
+                        >
+                          <Ionicons name="sparkles" size={14} color="#fff" />
+                          <Text style={{ fontSize: 13, fontWeight: '700', color: '#fff' }}>
+                            Generar mensaje
+                          </Text>
+                        </TouchableOpacity>
+                      </>
+                    ) : (
+                      <>
+                        <TextInput
+                          value={parentMsg}
+                          onChangeText={setParentMsg}
+                          multiline
+                          style={[input, {
+                            minHeight: 180,
+                            textAlignVertical: 'top',
+                            paddingTop: 12,
+                            fontSize: 13,
+                            lineHeight: 20,
+                            marginBottom: 10,
+                          }]}
+                        />
+                        <View style={{ flexDirection: 'row', gap: 8 }}>
+                          <TouchableOpacity
+                            onPress={handleCopyMessage}
+                            style={{
+                              flex: 1, flexDirection: 'row', alignItems: 'center',
+                              justifyContent: 'center', gap: 6, height: 38, borderRadius: 10,
+                              backgroundColor: msgCopied ? colors.success + '20' : HS_ACCENT,
+                              borderWidth: 1,
+                              borderColor: msgCopied ? colors.success : HS_ACCENT,
+                            }}
+                          >
+                            <Ionicons
+                              name={msgCopied ? 'checkmark-circle' : 'copy-outline'}
+                              size={14}
+                              color={msgCopied ? colors.success : '#fff'}
+                            />
+                            <Text style={{ fontSize: 13, fontWeight: '700', color: msgCopied ? colors.success : '#fff' }}>
+                              {msgCopied ? '¡Copiado!' : 'Copiar mensaje'}
+                            </Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            onPress={() => { setShowParentMsg(false); setParentMsg(''); }}
+                            style={{
+                              height: 38, paddingHorizontal: 14, borderRadius: 10,
+                              alignItems: 'center', justifyContent: 'center',
+                              backgroundColor: colors.bgCardElevated,
+                              borderWidth: 1, borderColor: colors.border,
+                            }}
+                          >
+                            <Text style={{ fontSize: 12, color: colors.textMuted, fontWeight: '600' }}>Nuevo</Text>
+                          </TouchableOpacity>
+                        </View>
+                      </>
+                    )}
                   </View>
                 )}
               </>
