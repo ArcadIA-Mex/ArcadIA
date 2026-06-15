@@ -1,7 +1,8 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { secureHeaders } from 'hono/secure-headers'
-import { initDB } from './db/client'
+import { db, initDB } from './db/client'
+import { importAllIndices } from './scripts/import-indices'
 import { authRoutes } from './routes/auth'
 import { adminRoutes } from './routes/admin'
 import { teacherRoutes } from './routes/teacher'
@@ -57,6 +58,21 @@ app.onError((err, c) => {
 
 initDB()
 console.log('✅ Base de datos lista')
+
+// Auto-import TOC indices from bundled JSON files if any grade is missing data
+;(async () => {
+  const HS_GRADES = [10, 11, 12]
+  const MS_GRADES = [6, 7, 8]
+  const allGrades = [...MS_GRADES, ...HS_GRADES]
+  const missing = allGrades.filter(g => {
+    const row = db.query('SELECT COUNT(*) as cnt FROM toc_items WHERE grade = ?').get(g) as { cnt: number }
+    return row.cnt === 0
+  })
+  if (missing.length > 0) {
+    console.log(`📚 Importando índices para grados: ${missing.join(', ')}...`)
+    await importAllIndices(missing)
+  }
+})()
 console.log(`🚀 Servidor ArcadIA corriendo en http://localhost:${process.env.PORT ?? 3001}`)
 const aiKey = process.env.OPENROUTER_API_KEY ?? process.env.OPENAI_API_KEY
 console.log(`🤖 IA: ${aiKey ? '✅ Activa' : '⚠️  Sin API key — configura OPENROUTER_API_KEY en .env'}`)

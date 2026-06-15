@@ -37,7 +37,9 @@ export default function SubjectDetail() {
     const ownGrado = gradeById(gradeIdByNumber(grade));
     const ordered = [ownGrado, ...SEP_CURRICULUM.grados.filter(g => g.id !== ownGrado.id)];
     for (const grado of ordered) {
-      const found = grado.materias.find((m) => m.nombre === subjectName);
+      const found = grado.materias.find(
+        (m) => m.nombre === subjectName || m.asignaturas.includes(subjectName)
+      );
       if (found) return { ...found, grado };
     }
     return null;
@@ -48,7 +50,8 @@ export default function SubjectDetail() {
 
   // Use real TOC from DB if available, otherwise fall back to catalog unit names
   const hasToc = tocItems.length > 0;
-  const fallbackUnits = materia?.unidades ?? [];
+  // Filter empty strings — HS prep materias use Array(N).fill('') as placeholders
+  const fallbackUnits = (materia?.unidades ?? []).filter(u => u.trim() !== '');
 
   // When TOC spans multiple book_titles (e.g., Física I + Física II), group them
   const multiBookToc = useMemo(() => {
