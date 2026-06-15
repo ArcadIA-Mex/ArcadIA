@@ -1348,8 +1348,10 @@ const SECONDARY_SUBJECT_IMAGES: Record<string, string> = {
   'Probabilidad y Estadística':      'https://images.unsplash.com/photo-1509228627152-72ae9ae6848d?w=600',
 };
 
-export function getSubjectImage(subjectName: string): string {
-  return SECONDARY_SUBJECT_IMAGES[subjectName] ?? 'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=600';
+export function getSubjectImage(subjectName: string, parentName?: string): string {
+  return SECONDARY_SUBJECT_IMAGES[subjectName]
+    ?? (parentName ? SECONDARY_SUBJECT_IMAGES[parentName] : undefined)
+    ?? 'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=600';
 }
 
 export const SUBJECTS_BY_LEVEL: Record<'Primaria' | 'Secundaria' | 'Prepa', Subject[]> = {

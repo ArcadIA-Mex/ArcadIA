@@ -183,21 +183,20 @@ function importIndexFile(filePath: string, grade: number): number {
   return entries.length
 }
 
-async function main() {
-  console.log('🔧 Inicializando base de datos...')
-  initDB()
+export async function importAllIndices(grades?: number[]): Promise<number> {
+  const gradesToRun = grades ?? Object.keys(INDEX_PATHS).map(Number)
 
   // Wipe only the grades we're about to re-import (preserves other grades)
-  const gradesToImport = Object.keys(INDEX_PATHS).map(Number).filter(g => existsSync(INDEX_PATHS[g]))
+  const gradesToImport = gradesToRun.filter(g => existsSync(INDEX_PATHS[g]))
   for (const g of gradesToImport) {
     db.run('DELETE FROM toc_items WHERE grade = ?', [g])
   }
 
   let totalImported = 0
 
-  for (const [gradeStr, indexPath] of Object.entries(INDEX_PATHS)) {
-    const grade = Number(gradeStr)
-    if (!existsSync(indexPath)) {
+  for (const grade of gradesToRun) {
+    const indexPath = INDEX_PATHS[grade]
+    if (!indexPath || !existsSync(indexPath)) {
       console.log(`⏭️  Grado ${grade}: carpeta no encontrada`)
       continue
     }
@@ -222,6 +221,15 @@ async function main() {
   console.log(`\n✨ Total: ${totalImported} entradas importadas`)
   const stats = db.query('SELECT grade, subject, COUNT(*) as cnt FROM toc_items GROUP BY grade, subject ORDER BY grade, subject').all() as any[]
   for (const s of stats) console.log(`   Grado ${s.grade} · ${s.subject}: ${s.cnt} entradas`)
+  return totalImported
 }
 
-main().catch(err => { console.error(err); process.exit(1) })
+async function main() {
+  console.log('🔧 Inicializando base de datos...')
+  initDB()
+  await importAllIndices()
+}
+
+if (import.meta.main) {
+  main().catch(err => { console.error(err); process.exit(1) })
+}

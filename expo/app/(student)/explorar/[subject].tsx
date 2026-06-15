@@ -37,7 +37,9 @@ export default function SubjectDetail() {
     const ownGrado = gradeById(gradeIdByNumber(grade));
     const ordered = [ownGrado, ...SEP_CURRICULUM.grados.filter(g => g.id !== ownGrado.id)];
     for (const grado of ordered) {
-      const found = grado.materias.find((m) => m.nombre === subjectName);
+      const found = grado.materias.find(
+        (m) => m.nombre === subjectName || m.asignaturas.includes(subjectName)
+      );
       if (found) return { ...found, grado };
     }
     return null;
@@ -48,7 +50,8 @@ export default function SubjectDetail() {
 
   // Use real TOC from DB if available, otherwise fall back to catalog unit names
   const hasToc = tocItems.length > 0;
-  const fallbackUnits = materia?.unidades ?? [];
+  // Filter empty strings — HS prep materias use Array(N).fill('') as placeholders
+  const fallbackUnits = (materia?.unidades ?? []).filter(u => u.trim() !== '');
 
   // When TOC spans multiple book_titles (e.g., Física I + Física II), group them
   const multiBookToc = useMemo(() => {
@@ -371,9 +374,20 @@ export default function SubjectDetail() {
               ))}
             </View>
           ) : (
-            <Text style={[typography.caption, { textAlign: 'center', paddingVertical: 20 }]}>
-              {t('student.noUnitsAvailable')}
-            </Text>
+            <View style={{ alignItems: 'center', paddingVertical: 32, paddingHorizontal: 24, gap: 16 }}>
+              <Ionicons name="book-outline" size={48} color={colors.textMuted} />
+              <Text style={[typography.caption, { textAlign: 'center', lineHeight: 22 }]}>
+                {t('student.noUnitsAvailable')}
+              </Text>
+              <TouchableOpacity
+                onPress={() => router.push('/(student)/agentes' as never)}
+                style={{ backgroundColor: colors.accent, borderRadius: 12, paddingHorizontal: 20, paddingVertical: 10 }}
+              >
+                <Text style={{ color: '#fff', fontWeight: '700', fontSize: 14 }}>
+                  {t('student.askAiAgents')}
+                </Text>
+              </TouchableOpacity>
+            </View>
           )}
         </View>
       </ScrollView>
