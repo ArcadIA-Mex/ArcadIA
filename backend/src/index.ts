@@ -3,6 +3,7 @@ import { cors } from 'hono/cors'
 import { secureHeaders } from 'hono/secure-headers'
 import { db, initDB } from './db/client'
 import { importAllIndices } from './scripts/import-indices'
+import { importHsChunks } from './scripts/import-hs-chunks'
 import { authRoutes } from './routes/auth'
 import { adminRoutes } from './routes/admin'
 import { teacherRoutes } from './routes/teacher'
@@ -71,6 +72,13 @@ console.log('✅ Base de datos lista')
   if (missing.length > 0) {
     console.log(`📚 Importando índices para grados: ${missing.join(', ')}...`)
     await importAllIndices(missing)
+  }
+
+  // Auto-import HS pdf_chunks from bundled file if missing
+  const hsChunkCount = (db.query('SELECT COUNT(*) as cnt FROM pdf_chunks WHERE grade >= 10').get() as { cnt: number }).cnt
+  if (hsChunkCount === 0) {
+    console.log('📦 Importando fragmentos PDF de preparatoria...')
+    await importHsChunks()
   }
 })()
 console.log(`🚀 Servidor ArcadIA corriendo en http://localhost:${process.env.PORT ?? 3001}`)
