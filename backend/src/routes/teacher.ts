@@ -1774,9 +1774,11 @@ teacherRoutes.post('/pedagogy/refresh', async (c) => {
     ? [...new Set(classSubjects.map((cls: any) => cls.subject as string))]
     : [...new Set(allClasses.map((cls: any) => cls.subject as string))]
 
-  // Subject-scope: keep only prompts whose subject maps to one of this class's subjects.
+  // Include prompts with no subject (standalone agent use) OR whose subject matches this class.
+  // Prompts from Explica/Resumia/Busca pages don't carry a subject, so excluding them would
+  // silently drop all standalone usage and make the analysis appear empty.
   const subjectScopedPrompts = rawPrompts.filter(p =>
-    p.subject && normalizeSubject(p.subject, teacherSubjectNames) !== null
+    !p.subject || normalizeSubject(p.subject, teacherSubjectNames) !== null
   )
 
   console.log(`[pedagogy/refresh] teacher=${user.sub} grade=${gradeQ} group=${groupQ} days=${days}`)
