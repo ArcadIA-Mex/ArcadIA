@@ -1701,6 +1701,41 @@ teacherRoutes.get('/pedagogy', async (c) => {
   })
 })
 
+// GET /api/teacher/pedagogy/debug — temporary diagnostic endpoint
+teacherRoutes.get('/pedagogy/debug', async (c) => {
+  const user = c.get('user')
+  const gradeQ = c.req.query('grade')
+  const groupQ = c.req.query('group')
+  const days = Math.min(Number(c.req.query('days') ?? 7), 30)
+  const since = Math.floor(Date.now() / 1000) - days * 86400
+
+  const myClasses = db.query(`SELECT id, grade, group_name, subject, is_active FROM classes WHERE teacher_id = ?`).all(user.sub) as any[]
+  const schoolPromptCount = db.query(`SELECT COUNT(*) as cnt FROM prompt_logs WHERE school_id = ?`).get(user.schoolId) as any
+  const gradeGroupPrompts = gradeQ && groupQ ? db.query(`
+    SELECT COUNT(*) as cnt FROM prompt_logs p JOIN users u ON p.user_id = u.id
+    WHERE p.school_id = ? AND u.grade = ? AND u.group_name = ? AND p.created_at >= ?
+  `).get(user.schoolId, Number(gradeQ), groupQ, since) as any : null
+  const directJoin = gradeQ && groupQ && myClasses.length > 0 ? db.query(`
+    SELECT COUNT(*) as cnt FROM prompt_logs p
+    JOIN users u ON p.user_id = u.id
+    JOIN classes cls ON cls.teacher_id = ? AND cls.grade = u.grade AND cls.group_name = u.group_name AND cls.is_active = 1
+    WHERE p.school_id = ? AND p.created_at >= ? AND u.grade = ? AND u.group_name = ?
+  `).get(user.sub, user.schoolId, since, Number(gradeQ), groupQ) as any : null
+
+  return c.json({
+    teacher_id: user.sub,
+    school_id: user.schoolId,
+    grade_param: gradeQ,
+    group_param: groupQ,
+    since_epoch: since,
+    days,
+    my_classes: myClasses,
+    school_prompt_total: schoolPromptCount?.cnt,
+    grade_group_prompts_no_class_filter: gradeGroupPrompts?.cnt,
+    grade_group_prompts_with_join: directJoin?.cnt,
+  })
+})
+
 // POST /api/teacher/pedagogy/refresh
 // 3-step pipeline: (1) AI concept labeling → (2) in-code clustering with accurate counts →
 // (3) AI misconception articulation + RAG prescriptions. AI never counts students.
