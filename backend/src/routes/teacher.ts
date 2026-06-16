@@ -1712,18 +1712,15 @@ teacherRoutes.post('/pedagogy/refresh', async (c) => {
   const since = Math.floor(Date.now() / 1000) - days * 86400
   const gradeGroupKey = gradeQ && groupQ ? `${gradeQ}-${groupQ}` : 'all'
 
-  const classFilter = `EXISTS (
-    SELECT 1 FROM classes c
-    WHERE c.teacher_id = ? AND c.grade = u.grade AND c.group_name = u.group_name AND c.is_active = 1
-  )`
-
-  // Fetch prompts with full student info
-  const promptParams: any[] = [user.schoolId, user.sub, since]
+  // Fetch prompts with full student info — JOIN to classes (avoids correlated subquery binding issues)
+  const promptParams: any[] = [user.sub, user.schoolId, since]
   let promptSQL = `
-    SELECT p.id, p.user_id as student_id, p.subject, p.prompt, p.response_preview,
+    SELECT DISTINCT p.id, p.user_id as student_id, p.subject, p.prompt, p.response_preview,
            u.grade, u.group_name, u.nombre, u.apellido
-    FROM prompt_logs p JOIN users u ON p.user_id = u.id
-    WHERE p.school_id = ? AND ${classFilter} AND p.created_at >= ?`
+    FROM prompt_logs p
+    JOIN users u ON p.user_id = u.id
+    JOIN classes cls ON cls.teacher_id = ? AND cls.grade = u.grade AND cls.group_name = u.group_name AND cls.is_active = 1
+    WHERE p.school_id = ? AND p.created_at >= ?`
   if (gradeQ) { promptSQL += ' AND u.grade = ?'; promptParams.push(Number(gradeQ)) }
   if (groupQ) { promptSQL += ' AND u.group_name = ?'; promptParams.push(groupQ) }
   promptSQL += ' ORDER BY p.created_at DESC LIMIT 100'
