@@ -1741,8 +1741,12 @@ teacherRoutes.post('/pedagogy/refresh', async (c) => {
     p.subject && normalizeSubject(p.subject, teacherSubjectNames) !== null
   )
 
-  if (subjectScopedPrompts.length < 3) {
-    return c.json({ ok: true, message: 'Sin consultas suficientes de tus materias en este período', prompt_count: 0 })
+  if (subjectScopedPrompts.length === 0) {
+    const hasOtherActivity = rawPrompts.length > 0
+    const msg = hasOtherActivity
+      ? `Tus alumnos usaron la app ${rawPrompts.length} ${rawPrompts.length === 1 ? 'vez' : 'veces'} este período, pero para otras materias, no para ${teacherSubjectNames.join(' o ')}. Anima a tus alumnos a usar ArcadIA cuando estudien tu materia.`
+      : 'Sin actividad de tus alumnos en este período.'
+    return c.json({ ok: true, message: msg, prompt_count: 0 })
   }
 
   // Attach short IDs for clean AI input (avoids UUID confusion in labeling)
