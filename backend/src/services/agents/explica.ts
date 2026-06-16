@@ -10,9 +10,13 @@ export async function runExplica(params: {
   subject?: string
 }) {
   const clean = sanitizePrompt(params.prompt)
-  const chunks = params.subject
+  let chunks = params.subject
     ? searchChunksForSubject(clean, params.grade, params.subject, 5)
     : searchChunks(clean, params.grade, 5)
+  if (chunks.length === 0 && params.subject) {
+    console.log(`[explica] subject="${params.subject}" 0 results — falling back to grade-wide search`)
+    chunks = searchChunks(clean, params.grade, 5)
+  }
   const context = buildContext(chunks)
 
   const hasContext = context.length > 0

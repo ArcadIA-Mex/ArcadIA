@@ -55,9 +55,11 @@ export async function importHsChunks(): Promise<number> {
   }
 
   try {
+    console.log('🔍 Reconstruyendo índice FTS...')
     db.run("INSERT INTO pdf_chunks_fts(pdf_chunks_fts) VALUES('rebuild')")
-  } catch {
-    // FTS rebuild is best-effort
+    console.log('✅ Índice FTS reconstruido')
+  } catch (err) {
+    console.warn('⚠️  FTS rebuild failed (búsqueda por texto seguirá usando LIKE):', err)
   }
 
   const stats = db.query(
