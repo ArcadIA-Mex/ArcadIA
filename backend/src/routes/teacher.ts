@@ -1735,11 +1735,16 @@ teacherRoutes.post('/pedagogy/refresh', async (c) => {
   const teacherSubjectNames = [...new Set(classes.map((cls: any) => cls.subject as string))]
 
   // Subject-scope: keep only prompts whose subject maps to one of this teacher's subjects.
-  // A History teacher should only see History prompts; a Science teacher only Science prompts.
-  // Prompts with no subject are excluded — they can't be routed to a specific teacher.
   const subjectScopedPrompts = rawPrompts.filter(p =>
     p.subject && normalizeSubject(p.subject, teacherSubjectNames) !== null
   )
+
+  console.log(`[pedagogy/refresh] teacher=${user.sub} grade=${gradeQ} group=${groupQ} days=${days}`)
+  console.log(`  rawPrompts=${rawPrompts.length} subjectScoped=${subjectScopedPrompts.length} teacherSubjects=${JSON.stringify(teacherSubjectNames)}`)
+  if (rawPrompts.length > 0) {
+    const uniqueSubjects = [...new Set(rawPrompts.map((p: any) => p.subject).filter(Boolean))]
+    console.log(`  prompt subjects: ${JSON.stringify(uniqueSubjects)}`)
+  }
 
   if (subjectScopedPrompts.length === 0) {
     const hasOtherActivity = rawPrompts.length > 0
@@ -1765,11 +1770,11 @@ teacherRoutes.post('/pedagogy/refresh', async (c) => {
     const { clusters: allClusters, itemsMap } = buildConceptClusters(prompts, conceptLabels, teacherSubjectNames)
 
     const topClusters = allClusters
-      .filter(c => c.prompt_count >= 2)
+      .filter(c => c.prompt_count >= 1)
       .sort((a, b) => {
         const order = { high: 0, medium: 1, low: 2 }
         if (order[a.severity] !== order[b.severity]) return order[a.severity] - order[b.severity]
-        return b.reask_rate - a.reask_rate || b.student_count - a.student_count
+        return b.reask_rate - a.reask_rate || b.prompt_count - a.prompt_count || b.student_count - a.student_count
       })
       .slice(0, 6)
 
