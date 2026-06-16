@@ -1613,12 +1613,7 @@ teacherRoutes.get('/pedagogy', async (c) => {
   const since = Math.floor(Date.now() / 1000) - days * 86400
   const gradeGroupKey = gradeQ && groupQ ? `${gradeQ}-${groupQ}` : 'all'
 
-  const classFilter = `EXISTS (
-    SELECT 1 FROM classes c
-    WHERE c.teacher_id = ? AND c.grade = u.grade AND c.group_name = u.group_name AND c.is_active = 1
-  )`
-
-  // ── Silent students (SQL, unchanged logic) ──
+  // ── Silent students — students in this class with no recent activity ──
   const silentCutoff7 = Math.floor(Date.now() / 1000) - 7 * 86400
   const silentCutoff21 = Math.floor(Date.now() / 1000) - 21 * 86400
   const silentParams: any[] = [user.schoolId, user.sub]
@@ -1626,7 +1621,12 @@ teacherRoutes.get('/pedagogy', async (c) => {
     SELECT u.id, u.nombre, u.apellido, u.grade, u.group_name, MAX(p.created_at) as last_seen
     FROM users u
     LEFT JOIN prompt_logs p ON p.user_id = u.id AND p.school_id = u.school_id
-    WHERE u.school_id = ? AND u.role = 'estudiante' AND u.is_active = 1 AND ${classFilter}`
+    JOIN classes cls ON cls.teacher_id = ? AND cls.school_id = u.school_id
+      AND cls.grade = u.grade AND cls.group_name = u.group_name AND cls.is_active = 1
+    WHERE u.school_id = ? AND u.role = 'estudiante' AND u.is_active = 1`
+  // reorder params: teacher first (for JOIN), then school (for WHERE)
+  silentParams.length = 0
+  silentParams.push(user.sub, user.schoolId)
   if (gradeQ) { silentSQL += ' AND u.grade = ?'; silentParams.push(Number(gradeQ)) }
   if (groupQ) { silentSQL += ' AND u.group_name = ?'; silentParams.push(groupQ) }
   silentParams.push(silentCutoff7, silentCutoff21)
@@ -1641,11 +1641,12 @@ teacherRoutes.get('/pedagogy', async (c) => {
   const teacherSubjectRows = db.query(subjectSQL).all(...subjectParams) as any[]
   const teacherSubjectNames = [...new Set(teacherSubjectRows.map((r: any) => r.subject as string))]
 
-  const activeSubjectParams: any[] = [user.schoolId, user.sub, since]
+  // Active subjects — same direct approach: school+grade+group, no classes join
+  const activeSubjectParams: any[] = [user.schoolId, since]
   let activeSubjectSQL = `
     SELECT DISTINCT p.subject, u.grade, u.group_name
     FROM prompt_logs p JOIN users u ON p.user_id = u.id
-    WHERE p.school_id = ? AND ${classFilter} AND p.created_at >= ? AND p.subject IS NOT NULL`
+    WHERE p.school_id = ? AND u.role = 'estudiante' AND p.created_at >= ? AND p.subject IS NOT NULL`
   if (gradeQ) { activeSubjectSQL += ' AND u.grade = ?'; activeSubjectParams.push(Number(gradeQ)) }
   if (groupQ) { activeSubjectSQL += ' AND u.group_name = ?'; activeSubjectParams.push(groupQ) }
   const activeSubjects = db.query(activeSubjectSQL).all(...activeSubjectParams) as any[]
@@ -1747,26 +1748,33 @@ teacherRoutes.post('/pedagogy/refresh', async (c) => {
   const since = Math.floor(Date.now() / 1000) - days * 86400
   const gradeGroupKey = gradeQ && groupQ ? `${gradeQ}-${groupQ}` : 'all'
 
-  // Fetch prompts with full student info — JOIN to classes (avoids correlated subquery binding issues)
-  const promptParams: any[] = [user.sub, user.schoolId, since]
+  // Fetch prompts — same approach as the class card: no classes JOIN, just school+role+grade+group
+  const promptParams: any[] = [user.schoolId, since]
   let promptSQL = `
-    SELECT DISTINCT p.id, p.user_id as student_id, p.subject, p.prompt, p.response_preview,
+    SELECT p.id, p.user_id as student_id, p.subject, p.prompt, p.response_preview,
            u.grade, u.group_name, u.nombre, u.apellido
     FROM prompt_logs p
     JOIN users u ON p.user_id = u.id
-    JOIN classes cls ON cls.teacher_id = ? AND cls.grade = u.grade AND cls.group_name = u.group_name AND cls.is_active = 1
-    WHERE p.school_id = ? AND p.created_at >= ?`
+    WHERE p.school_id = ? AND u.role = 'estudiante' AND p.created_at >= ?`
   if (gradeQ) { promptSQL += ' AND u.grade = ?'; promptParams.push(Number(gradeQ)) }
   if (groupQ) { promptSQL += ' AND u.group_name = ?'; promptParams.push(groupQ) }
   promptSQL += ' ORDER BY p.created_at DESC LIMIT 100'
 
   const rawPrompts = db.query(promptSQL).all(...promptParams) as any[]
 
-  const classes = db.query(`SELECT grade, group_name, subject FROM classes WHERE teacher_id = ? AND is_active = 1`).all(user.sub) as any[]
-  const contextStr = classes.map((cls: any) => `Grado ${cls.grade}° ${cls.group_name} — ${cls.subject}`).join(', ')
-  const teacherSubjectNames = [...new Set(classes.map((cls: any) => cls.subject as string))]
+  // All classes for this teacher (for contextStr and full subject list)
+  const allClasses = db.query(`SELECT grade, group_name, subject FROM classes WHERE teacher_id = ? AND is_active = 1`).all(user.sub) as any[]
+  const contextStr = allClasses.map((cls: any) => `Grado ${cls.grade}° ${cls.group_name} — ${cls.subject}`).join(', ')
 
-  // Subject-scope: keep only prompts whose subject maps to one of this teacher's subjects.
+  // Scope subject names to this specific class; fall back to all if no filter provided
+  const classSubjects = allClasses.filter((cls: any) =>
+    (!gradeQ || cls.grade === Number(gradeQ)) && (!groupQ || cls.group_name === groupQ)
+  )
+  const teacherSubjectNames = classSubjects.length > 0
+    ? [...new Set(classSubjects.map((cls: any) => cls.subject as string))]
+    : [...new Set(allClasses.map((cls: any) => cls.subject as string))]
+
+  // Subject-scope: keep only prompts whose subject maps to one of this class's subjects.
   const subjectScopedPrompts = rawPrompts.filter(p =>
     p.subject && normalizeSubject(p.subject, teacherSubjectNames) !== null
   )
