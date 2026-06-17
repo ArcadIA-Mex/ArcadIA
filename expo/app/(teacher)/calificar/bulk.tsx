@@ -152,6 +152,19 @@ function DocumentRow({
               {isGraded && doc.ai_score !== null ? ` · ${doc.ai_score}/${maxScore} (${doc.percentage}%)` : ''}
             </Text>
           </View>
+          {doc.low_confidence && (
+            <View style={{
+              flexDirection: 'row', alignItems: 'center', gap: 3,
+              backgroundColor: '#FEF3C7', borderRadius: 4,
+              paddingHorizontal: 6, paddingVertical: 2,
+              alignSelf: 'flex-start', marginTop: 4,
+            }}>
+              <Ionicons name="warning-outline" size={10} color="#92400E" />
+              <Text style={{ fontSize: 10, fontWeight: '700', color: '#92400E' }}>
+                Transcripción incierta — revisa
+              </Text>
+            </View>
+          )}
         </View>
 
         {/* Edit name / remove buttons (before grading) */}
@@ -698,7 +711,7 @@ export default function BulkGradeScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar title="Calificación masiva IA" showBack />
+      <TopBar title="Calificación masiva de documentos" showBack />
 
       {/* Hidden file input for web */}
       {Platform.OS === 'web' && (
@@ -706,7 +719,7 @@ export default function BulkGradeScreen() {
           ref={fileInputRef as React.RefObject<HTMLInputElement>}
           type="file"
           multiple
-          accept=".pdf,.docx,.doc,.txt,.text,.md"
+          accept=".pdf,.docx,.doc,.txt,.text,.md,.jpg,.jpeg,.png,.heic,.heif,.webp"
           style={{ display: 'none' }}
           onChange={handleWebFileChange as unknown as React.ChangeEventHandler<HTMLInputElement>}
         />
@@ -931,6 +944,10 @@ export default function BulkGradeScreen() {
               </Text>
               <Text style={[typography.caption, { textAlign: 'center' }]}>
                 PDF · DOCX · TXT — Máximo 30 archivos, 10 MB c/u
+              </Text>
+              <Text style={[typography.caption, { textAlign: 'center', color: colors.textSecondary }]}>
+                Trabajos escritos a mano: sube fotos JPG o PNG.{'\n'}
+                La IA transcribe la escritura y califica según tu rúbrica.
               </Text>
             </TouchableOpacity>
 

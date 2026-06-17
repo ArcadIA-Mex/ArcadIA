@@ -20,6 +20,24 @@ const STOP_WORDS = new Set([
   'ejemplo', 'ejemplos',
 ])
 
+// Terms so broad they span an entire subject's textbook rather than a specific topic.
+// Allowing these as standalone per-term LIKE searches causes intra-subject drift —
+// e.g. "matematicas" matches every chunk in the math book, not just geometry chapters.
+const TOPIC_SEARCH_STOPWORDS = new Set([
+  // Subject names
+  'matematicas', 'ciencias', 'historia', 'lenguajes', 'biologia', 'fisica', 'quimica',
+  'etica', 'sociedad', 'naturaleza', 'tecnologia', 'educacion', 'espanol', 'ingles',
+  // Ubiquitous math terms that appear in every chapter
+  'numeros', 'numero', 'calculo', 'operacion', 'operaciones', 'resultado', 'resultados',
+  'ejercicio', 'ejercicios', 'problema', 'problemas', 'solucion', 'soluciones',
+  // Generic educational vocabulary
+  'conceptos', 'ideas', 'ejemplos', 'definicion', 'informacion', 'contenido',
+  'capitulo', 'unidad', 'temas', 'lectura', 'analisis', 'actividad', 'actividades',
+  // Generic science/process terms
+  'fenomeno', 'proceso', 'procesos', 'sistema', 'sistemas', 'metodo', 'teoria',
+  'experimento', 'experimentos', 'desarrollo', 'aplicacion', 'aplicaciones',
+])
+
 function toFtsQuery(terms: string[]): string {
   return terms.map(t => `"${t.replace(/"/g, '')}"*`).join(' OR ')
 }
@@ -155,6 +173,35 @@ function searchChunksViaToc(query: string, grade: number, subject: string, limit
   return runSearch(unitTerms.join(' '), grade, limit, subject)
 }
 
+/**
+ * Score each retrieved chunk by how many specific topic terms appear in its content.
+ * Returns chunks sorted descending by score.  When ≥4 chunks score above zero,
+ * zero-score chunks are dropped entirely — this is what structurally prevents
+ * intra-subject contamination: a prime-numbers chunk that shares none of the
+ * triangle/angle terms gets score=0 and is excluded before the AI ever sees it.
+ */
+function scoreChunksForTopic(chunks: RagChunk[], specificTerms: string[]): RagChunk[] {
+  if (specificTerms.length === 0 || chunks.length === 0) return chunks
+
+  const scored = chunks.map((chunk) => {
+    const content = normalizeText(chunk.content)
+    const score = specificTerms.reduce(
+      (acc, term) => acc + (content.includes(term) ? 1 : 0),
+      0,
+    )
+    return { chunk, score }
+  })
+
+  scored.sort((a, b) => b.score - a.score)
+
+  const relevant = scored.filter((s) => s.score > 0)
+  // When zero chunks contain any topic-specific term, return empty so the
+  // caller can surface a clear error instead of generating questions from
+  // completely unrelated content (the root cause of cross-topic contamination).
+  if (relevant.length === 0) return []
+  return relevant.map((s) => s.chunk)
+}
+
 /** Quiz generation: topic search with translation, expansion, and TOC fallback. */
 export async function searchChunksForSubjectQuiz(
   query: string,
@@ -166,28 +213,38 @@ export async function searchChunksForSubjectQuiz(
   if (chunks.length >= 4) return chunks
 
   const expanded = await expandQuizTopic(query)
+
+  // Keep only terms that are topic-specific: ≥5 chars and not a subject-level
+  // generic (e.g. "matematicas", "numeros") that would match the entire book.
+  const specificTerms = expanded.filter(
+    (t) => t.length >= 5 && !TOPIC_SEARCH_STOPWORDS.has(t),
+  )
+
   if (expanded.length > 0) {
     const fromExpanded = runSearch(expanded.join(' '), grade, limit, subject)
     chunks = mergeResults([chunks, fromExpanded], limit)
-    if (chunks.length >= 4) return chunks
+    if (chunks.length >= 4) return scoreChunksForTopic(chunks, specificTerms)
 
-    for (const term of expanded.slice(0, 6)) {
+    // Per-term LIKE fallback — iterate specificTerms only, never generic ones.
+    // Previously used `expanded` directly, which caused broad terms like
+    // "matematicas" to match every chunk in the book (intra-subject drift).
+    for (const term of specificTerms.slice(0, 6)) {
       const partial = likeSearch([term], grade, limit, subject)
       chunks = mergeResults([chunks, partial], limit)
-      if (chunks.length >= 4) return chunks
+      if (chunks.length >= 4) return scoreChunksForTopic(chunks, specificTerms)
     }
   }
 
   const fromToc = searchChunksViaToc(query, grade, subject, limit)
   chunks = mergeResults([chunks, fromToc], limit)
-  if (chunks.length > 0) return chunks
+  if (chunks.length > 0) return scoreChunksForTopic(chunks, specificTerms)
 
   if (expanded.length > 0) {
     const fromTocExpanded = searchChunksViaToc(expanded.join(' '), grade, subject, limit)
     chunks = mergeResults([chunks, fromTocExpanded], limit)
   }
 
-  return chunks
+  return scoreChunksForTopic(chunks, specificTerms)
 }
 
 // Quick search — used by busca agent; runs AI expansion for short/typo queries

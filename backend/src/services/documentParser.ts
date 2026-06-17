@@ -19,6 +19,11 @@ export interface ParsedDocument {
   success: boolean
   /** Human-readable error if success=false */
   error?: string
+  /**
+   * True when the Vision LLM reported MEDIA or BAJA confidence on its
+   * handwriting transcription — signals the teacher should review this doc.
+   */
+  lowConfidence?: boolean
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -141,23 +146,96 @@ function parseTxt(buffer: Buffer, filename: string): ParsedDocument {
 
 // ── Public API ────────────────────────────────────────────────────────────────
 
-const MIME_HANDLERS: Record<string, 'pdf' | 'docx' | 'txt'> = {
+const MIME_HANDLERS: Record<string, 'pdf' | 'docx' | 'txt' | 'image'> = {
   'application/pdf': 'pdf',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
   'application/msword': 'docx',
   'text/plain': 'txt',
   'text/markdown': 'txt',
   'text/csv': 'txt',
+  'image/jpeg': 'image',
+  'image/jpg': 'image',
+  'image/png': 'image',
+  'image/heic': 'image',
+  'image/heif': 'image',
+  'image/webp': 'image',
 }
 
-function detectType(mimeType: string, filename: string): 'pdf' | 'docx' | 'txt' | null {
+function detectType(mimeType: string, filename: string): 'pdf' | 'docx' | 'txt' | 'image' | null {
   const fromMime = MIME_HANDLERS[mimeType.toLowerCase().split(';')[0].trim()]
   if (fromMime) return fromMime
   const ext = filename.split('.').pop()?.toLowerCase() ?? ''
   if (ext === 'pdf') return 'pdf'
   if (['docx', 'doc'].includes(ext)) return 'docx'
   if (['txt', 'text', 'md', 'csv'].includes(ext)) return 'txt'
+  if (['jpg', 'jpeg', 'png', 'heic', 'heif', 'webp'].includes(ext)) return 'image'
   return null
+}
+
+/**
+ * Vision-LLM transcription for handwritten images (JPG/PNG/HEIC/WEBP).
+ *
+ * The model transcribes the handwriting faithfully, then self-reports confidence.
+ * ALTA → lowConfidence=false; MEDIA or BAJA → lowConfidence=true (teacher review flag).
+ */
+async function parseImage(buffer: Buffer, filename: string): Promise<ParsedDocument> {
+  try {
+    const { callAI } = await import('./openai')
+    const base64 = buffer.toString('base64')
+    const ext = filename.split('.').pop()?.toLowerCase() ?? 'jpg'
+    const mediaType = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg'
+
+    const { text } = await callAI({
+      systemPrompt: `Eres un asistente especializado en transcribir trabajos escolares escritos a mano en español.
+
+TU TAREA: Transcribe TODO el contenido visible en la imagen tal como está escrito.
+- Si ves un nombre de alumno, escríbelo primero como "Nombre: [nombre]".
+- Si hay preguntas y respuestas, conserva esa estructura: escribe "Pregunta N: [texto]" seguido de "Respuesta: [texto]".
+- Cuando no puedas leer algo con certeza, escribe [ilegible] en ese lugar.
+- NO corrijas ortografía. NO interpretes. NO añadas información que no esté en la imagen.
+- Al terminar, en una línea nueva escribe exactamente una de estas tres opciones según la legibilidad: "Confianza: ALTA", "Confianza: MEDIA" o "Confianza: BAJA".`,
+      userMessage: 'Transcribe el trabajo escrito a mano en esta imagen.',
+      image: { base64, mediaType },
+      maxTokens: 2000,
+      temperature: 0.1,
+    })
+
+    // Parse the self-reported confidence level from the last line
+    const confidenceMatch = text.match(/Confianza:\s*(ALTA|MEDIA|BAJA)/i)
+    const confidence = confidenceMatch?.[1]?.toUpperCase() ?? 'MEDIA'
+    const lowConfidence = confidence !== 'ALTA'
+
+    // Strip the confidence line to get clean transcript
+    const transcript = text.replace(/\n?Confianza:\s*(ALTA|MEDIA|BAJA)\s*$/i, '').trim()
+
+    if (transcript.length < 15) {
+      return {
+        text: '',
+        studentName: null,
+        charCount: 0,
+        success: false,
+        lowConfidence: false,
+        error: 'No se pudo leer el contenido de la imagen. Verifica que la escritura sea legible y la imagen tenga buena resolución.',
+      }
+    }
+
+    return {
+      text: transcript,
+      studentName: guessStudentName(transcript, filename),
+      charCount: transcript.length,
+      success: true,
+      lowConfidence,
+    }
+  } catch (err: any) {
+    return {
+      text: '',
+      studentName: null,
+      charCount: 0,
+      success: false,
+      lowConfidence: false,
+      error: `Error al procesar la imagen: ${err?.message ?? 'desconocido'}`,
+    }
+  }
 }
 
 /**
@@ -180,14 +258,15 @@ export async function extractTextFromDocument(
       studentName: guessStudentName('', filename),
       charCount: 0,
       success: false,
-      error: `Tipo de archivo no soportado (${filename}). Usa PDF, DOCX o TXT.`,
+      error: `Tipo de archivo no soportado (${filename}). Usa PDF, DOCX, TXT o imagen (JPG, PNG).`,
     }
   }
 
   switch (fileType) {
-    case 'pdf':  return parsePdf(buffer, filename)
-    case 'docx': return parseDocx(buffer, filename)
-    case 'txt':  return parseTxt(buffer, filename)
+    case 'pdf':   return parsePdf(buffer, filename)
+    case 'docx':  return parseDocx(buffer, filename)
+    case 'txt':   return parseTxt(buffer, filename)
+    case 'image': return parseImage(buffer, filename)
   }
 }
 

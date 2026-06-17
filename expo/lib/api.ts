@@ -934,6 +934,8 @@ export interface BulkGradeDocumentResult {
   error_message: string | null;
   graded_at: number | null;
   created_at: number;
+  /** Set when Vision LLM reported MEDIA or BAJA confidence on handwriting transcription. */
+  low_confidence?: boolean;
 }
 
 export interface QuestionScore {
