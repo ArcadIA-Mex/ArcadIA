@@ -1,0 +1,133 @@
+{
+  "book": {
+    "grade_level": "quinto_de_prepa",
+    "subjects": [
+      {
+        "name": "Lengua adicional al español III",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 5
+              },
+              {
+                "title": "Prefacio",
+                "page": 6
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 8
+              },
+              {
+                "title": "¿Cuál es el propósito de esta asignatura?",
+                "page": 12
+              }
+            ]
+          },
+          {
+            "title": "Block I. Describing situations of cause and effect",
+            "page": null,
+            "sections": [
+              {
+                "title": "Zero Conditional",
+                "page": 19
+              },
+              {
+                "title": "Wh question words",
+                "page": 29
+              },
+              {
+                "title": "Vocabulary",
+                "page": 33
+              },
+              {
+                "title": "First conditional",
+                "page": 45
+              },
+              {
+                "title": "Modals of possibility",
+                "page": 50
+              }
+            ]
+          },
+          {
+            "title": "Block II. Comparing habits and customs from different societies",
+            "page": null,
+            "sections": [
+              {
+                "title": "Customs and habits",
+                "page": 72
+              },
+              {
+                "title": "Vocabulary",
+                "page": 76
+              },
+              {
+                "title": "Used to",
+                "page": 84
+              },
+              {
+                "title": "More vocabulary modals of possibility",
+                "page": 103
+              }
+            ]
+          },
+          {
+            "title": "Block III. Describing activities that took place in the past",
+            "page": null,
+            "sections": [
+              {
+                "title": "Festivals",
+                "page": 129
+              },
+              {
+                "title": "Narrative texts",
+                "page": 137
+              },
+              {
+                "title": "Writing a narrative text",
+                "page": 138
+              },
+              {
+                "title": "Past Continuous",
+                "page": 143
+              },
+              {
+                "title": "When – while",
+                "page": 144
+              },
+              {
+                "title": "Connectors",
+                "page": 150
+              }
+            ]
+          },
+          {
+            "title": "Block IV. Making requests and giving instructions",
+            "page": null,
+            "sections": [
+              {
+                "title": "Phrasal verbs",
+                "page": 174
+              },
+              {
+                "title": "Vocabulary",
+                "page": 184
+              },
+              {
+                "title": "Object pronouns",
+                "page": 196
+              },
+              {
+                "title": "Modal verbs can, could and may",
+                "page": 205
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

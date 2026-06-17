@@ -1,0 +1,481 @@
+{
+  "book": {
+    "grade_level": "cuarto_de_prepa",
+    "subjects": [
+      {
+        "name": "Matemáticas I",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 9
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 11
+              },
+              {
+                "title": "¿Cuál es el propósito de esta asignatura?",
+                "page": 16
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Resuelves problemas aritméticos y algebraicos",
+            "page": null,
+            "sections": [
+              {
+                "title": "Representación de relaciones entre magnitudes",
+                "page": 25,
+                "subsections": [
+                  {
+                    "title": "Sistema de numeración posicional decimal",
+                    "page": 25
+                  },
+                  {
+                    "title": "Números positivos",
+                    "page": 29
+                  },
+                  {
+                    "title": "Reglas de los signos para las operaciones aritméticas",
+                    "page": 30
+                  },
+                  {
+                    "title": "Factorización aritmética",
+                    "page": 31
+                  },
+                  {
+                    "title": "Números racionales",
+                    "page": 38
+                  },
+                  {
+                    "title": "Números decimales",
+                    "page": 39
+                  },
+                  {
+                    "title": "Propiedades de los números reales",
+                    "page": 44
+                  },
+                  {
+                    "title": "Jerarquización de operaciones",
+                    "page": 50
+                  }
+                ]
+              },
+              {
+                "title": "Modelos aritméticos y algebraicos",
+                "page": 54,
+                "subsections": [
+                  {
+                    "title": "Calcular el valor numérico de una expresión algebraica",
+                    "page": 55
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Utilizas magnitudes y números reales",
+            "page": null,
+            "sections": [
+              {
+                "title": "Números reales: representación y operaciones",
+                "page": 78,
+                "subsections": [
+                  {
+                    "title": "Números racionales",
+                    "page": 79
+                  },
+                  {
+                    "title": "Simplificación de fracciones",
+                    "page": 83
+                  },
+                  {
+                    "title": "Divisón de un número racional",
+                    "page": 84
+                  },
+                  {
+                    "title": "Expresión de un número decimal finito en forma de fracción",
+                    "page": 84
+                  },
+                  {
+                    "title": "Expresión de un número decimal periódico en forma de fracción",
+                    "page": 85
+                  },
+                  {
+                    "title": "Operaciones con números racionales",
+                    "page": 88
+                  },
+                  {
+                    "title": "Multiplicación de fracciones",
+                    "page": 90
+                  },
+                  {
+                    "title": "Ubica en la recta numérica: números reales y sus simétricos, su valor absoluto y relaciones de orden",
+                    "page": 93
+                  },
+                  {
+                    "title": "Valor absoluto de un número real",
+                    "page": 95
+                  },
+                  {
+                    "title": "Simétrico de un número real",
+                    "page": 96
+                  },
+                  {
+                    "title": "Relaciones de orden entre los números reales",
+                    "page": 96
+                  }
+                ]
+              },
+              {
+                "title": "Tasas",
+                "page": 99
+              },
+              {
+                "title": "Razones",
+                "page": 102
+              },
+              {
+                "title": "Proporciones y variaciones",
+                "page": 103,
+                "subsections": [
+                  {
+                    "title": "Porcentajes",
+                    "page": 105
+                  },
+                  {
+                    "title": "Regla de tres",
+                    "page": 107
+                  },
+                  {
+                    "title": "Regla de tres simple directa",
+                    "page": 107
+                  },
+                  {
+                    "title": "Regla de tres simple inversa",
+                    "page": 108
+                  },
+                  {
+                    "title": "Reconoce variaciones directas e inversas, así como modelos de variación proporcional directa e inversa",
+                    "page": 110
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Realizas sumas y sucesiones de números",
+            "page": null,
+            "sections": [
+              {
+                "title": "Series y sucesiones",
+                "page": 129,
+                "subsections": [
+                  {
+                    "title": "Sucesiones de un número racional",
+                    "page": 130
+                  },
+                  {
+                    "title": "Método para determinar los términos de una sucesión",
+                    "page": 131
+                  },
+                  {
+                    "title": "Método para determinar el término de una sucesión",
+                    "page": 132
+                  },
+                  {
+                    "title": "Series",
+                    "page": 133
+                  }
+                ]
+              },
+              {
+                "title": "Progresiones aritméticas",
+                "page": 133,
+                "subsections": [
+                  {
+                    "title": "Reconoce la forma algebraica del término n-ésimo de sucesiones aritméticas particulares",
+                    "page": 134
+                  },
+                  {
+                    "title": "Identifica gráficamente el tipo de relación variacional en la fórmula del n-ésimo término de sucesiones aritméticas particulares",
+                    "page": 140
+                  }
+                ]
+              },
+              {
+                "title": "Sucesiones geométricas",
+                "page": 144,
+                "subsections": [
+                  {
+                    "title": "Reconoce términos de sucesiones geométricas",
+                    "page": 146
+                  },
+                  {
+                    "title": "Reconoce la forma algebraica del término n-ésimo de sucesiones geométricas particulares",
+                    "page": 147
+                  },
+                  {
+                    "title": "Series geométricas",
+                    "page": 148
+                  },
+                  {
+                    "title": "Identifica gráficamente el tipo de relación variacional en la fórmula del n-ésimo término de sucesiones geométricas particulares",
+                    "page": 152
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Realizas transformaciones algebraicas I",
+            "page": null,
+            "sections": [
+              {
+                "title": "Polinomios de una variable",
+                "page": 171,
+                "subsections": [
+                  {
+                    "title": "Evaluación de un polinomio",
+                    "page": 173
+                  }
+                ]
+              },
+              {
+                "title": "Operaciones con polinomios",
+                "page": 176,
+                "subsections": [
+                  {
+                    "title": "Suma de polinomios",
+                    "page": 176
+                  },
+                  {
+                    "title": "Resta de polinomios",
+                    "page": 177
+                  },
+                  {
+                    "title": "Multiplicación de polinomios",
+                    "page": 181
+                  },
+                  {
+                    "title": "Multiplicación de monomios",
+                    "page": 182
+                  }
+                ]
+              },
+              {
+                "title": "Productos notables",
+                "page": 183,
+                "subsections": [
+                  {
+                    "title": "Cuadrado de una suma y diferencia de binomio",
+                    "page": 184
+                  },
+                  {
+                    "title": "Binomios con un término común",
+                    "page": 186
+                  },
+                  {
+                    "title": "Productos de dos binomios conjugados",
+                    "page": 186
+                  },
+                  {
+                    "title": "Binomio al cubo",
+                    "page": 187
+                  },
+                  {
+                    "title": "Triángulo de Pascal",
+                    "page": 188
+                  }
+                ]
+              },
+              {
+                "title": "Factorización de polinomios",
+                "page": 190,
+                "subsections": [
+                  {
+                    "title": "Máximo común divisor de polinomios",
+                    "page": 191
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque V. Realizas transformaciones algebraicas II",
+            "page": null,
+            "sections": [
+              {
+                "title": "Trinomios de la forma x² + bx + c",
+                "page": 215
+              },
+              {
+                "title": "Trinomios de la forma ax² + bx + c",
+                "page": 218
+              },
+              {
+                "title": "Operaciones con fracciones algebraicas",
+                "page": 222
+              },
+              {
+                "title": "División de polinomios",
+                "page": 226,
+                "subsections": [
+                  {
+                    "title": "División sintética o regla de Ruffini",
+                    "page": 228
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque VI. Resuelves ecuaciones lineales I",
+            "page": null,
+            "sections": [
+              {
+                "title": "Ecuaciones lineales",
+                "page": 250,
+                "subsections": [
+                  {
+                    "title": "Solución de ecuaciones lineales o de grado uno con una incógnita",
+                    "page": 253
+                  },
+                  {
+                    "title": "Representación gráfica de una ecuación lineal",
+                    "page": 258
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque VII. Resuelves ecuaciones lineales II",
+            "page": null,
+            "sections": [
+              {
+                "title": "Sistema de ecuaciones lineales con dos incógnitas",
+                "page": 282,
+                "subsections": [
+                  {
+                    "title": "Método de determinantes",
+                    "page": 283
+                  },
+                  {
+                    "title": "Método de reducción",
+                    "page": 285
+                  },
+                  {
+                    "title": "Método de igualación",
+                    "page": 287
+                  },
+                  {
+                    "title": "Método de sustitución",
+                    "page": 289
+                  },
+                  {
+                    "title": "Método gráfico",
+                    "page": 290
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque VIII. Resuelves ecuaciones lineales III",
+            "page": null,
+            "sections": [
+              {
+                "title": "Sistemas de ecuaciones lineales con tres incógnitas",
+                "page": 311,
+                "subsections": [
+                  {
+                    "title": "Método de determinantes",
+                    "page": 312
+                  },
+                  {
+                    "title": "Método eliminación reducción (suma y resta)",
+                    "page": 314
+                  },
+                  {
+                    "title": "Gráfica de un sistema de ecuaciones lineales de 3 incógnitas",
+                    "page": 318
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque IX. Resuelves ecuaciones cuadráticas I",
+            "page": null,
+            "sections": [
+              {
+                "title": "Ecuaciones cuadráticas incompletas triviales",
+                "page": 339
+              },
+              {
+                "title": "Ecuaciones cuadráticas incompletas puras",
+                "page": 340
+              },
+              {
+                "title": "Ecuaciones cuadráticas incompletas mixtas",
+                "page": 345
+              },
+              {
+                "title": "Ecuaciones cuadráticas completas",
+                "page": 348
+              },
+              {
+                "title": "Fórmula general para resolver ecuaciones cuadráticas",
+                "page": 352
+              },
+              {
+                "title": "Ecuaciones cuadráticas con soluciones complejas",
+                "page": 356
+              },
+              {
+                "title": "Discriminante de una ecuación cuadrática",
+                "page": 358
+              }
+            ]
+          },
+          {
+            "title": "Bloque X. Resuelves ecuaciones cuadráticas II",
+            "page": null,
+            "sections": [
+              {
+                "title": "Parábola, gráfico de funciones cuadráticas",
+                "page": 380,
+                "subsections": [
+                  {
+                    "title": "Soluciones de ecuaciones cuadráticas identificadas en las parábolas",
+                    "page": 384
+                  }
+                ]
+              },
+              {
+                "title": "Transformación de y = ax² +bx + c a y = a(x − h)² + k",
+                "page": 391
+              }
+            ]
+          },
+          {
+            "title": "Glosario",
+            "page": 404
+          },
+          {
+            "title": "Apéndice",
+            "page": 407
+          },
+          {
+            "title": "Referencias",
+            "page": 482
+          }
+        ]
+      }
+    ]
+  }
+}

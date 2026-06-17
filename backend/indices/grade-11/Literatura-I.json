@@ -1,0 +1,363 @@
+{
+  "book": {
+    "grade_level": "quinto_de_prepa",
+    "subjects": [
+      {
+        "name": "Literatura I",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Prefacio",
+                "page": 6
+              },
+              {
+                "title": "Presentación general",
+                "page": 7
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 10
+              },
+              {
+                "title": "¿Cuál es el propósito de este libro?",
+                "page": 14
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Identificas a la Literatura como arte",
+            "page": null,
+            "sections": [
+              {
+                "title": "La Literatura como expresión artística",
+                "page": 20
+              },
+              {
+                "title": "Intención comunicativa",
+                "page": 30
+              },
+              {
+                "title": "Marcas de literariedad",
+                "page": 33,
+                "subsections": [
+                  {
+                    "title": "Lenguaje literario",
+                    "page": 33
+                  },
+                  {
+                    "title": "Función poética",
+                    "page": 34
+                  },
+                  {
+                    "title": "Formas de presentación",
+                    "page": 39
+                  }
+                ]
+              },
+              {
+                "title": "Competencia lingüística",
+                "page": 44,
+                "subsections": [
+                  {
+                    "title": "Manejo del lenguaje",
+                    "page": 45
+                  },
+                  {
+                    "title": "Presentación del discurso",
+                    "page": 48
+                  },
+                  {
+                    "title": "La interpretación en la obra literaria",
+                    "page": 49
+                  },
+                  {
+                    "title": "La comprensión en la obra literaria",
+                    "page": 50
+                  }
+                ]
+              },
+              {
+                "title": "Épocas literarias",
+                "page": 53,
+                "subsections": [
+                  {
+                    "title": "Literatura antigua",
+                    "page": 55
+                  },
+                  {
+                    "title": "Literatura moderna",
+                    "page": 58
+                  },
+                  {
+                    "title": "Literatura contemporánea",
+                    "page": 59
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Reconoces el género narrativo",
+            "page": null,
+            "sections": [
+              {
+                "title": "El género narrativo",
+                "page": 74
+              },
+              {
+                "title": "Los textos narrativos",
+                "page": 78
+              },
+              {
+                "title": "Subgéneros menores",
+                "page": 83,
+                "subsections": [
+                  {
+                    "title": "Fábula",
+                    "page": 83
+                  },
+                  {
+                    "title": "Leyenda y mito",
+                    "page": 86
+                  },
+                  {
+                    "title": "Epopeya",
+                    "page": 88
+                  }
+                ]
+              },
+              {
+                "title": "Subgéneros mayores",
+                "page": 90,
+                "subsections": [
+                  {
+                    "title": "Novela",
+                    "page": 91
+                  },
+                  {
+                    "title": "Cuento",
+                    "page": 91
+                  }
+                ]
+              },
+              {
+                "title": "Estructura de la narración",
+                "page": 94,
+                "subsections": [
+                  {
+                    "title": "Narrador",
+                    "page": 98
+                  },
+                  {
+                    "title": "Tipos de narrador",
+                    "page": 98
+                  },
+                  {
+                    "title": "Ordenación de los hechos",
+                    "page": 103
+                  },
+                  {
+                    "title": "Personajes",
+                    "page": 106
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Reconoces y demuestras las diferencias entre la fábula y la epopeya",
+            "page": null,
+            "sections": [
+              {
+                "title": "La fábula y la epopeya",
+                "page": 129
+              },
+              {
+                "title": "Origen y desarrollo de la fábula y la epopeya",
+                "page": 133,
+                "subsections": [
+                  {
+                    "title": "Fábula",
+                    "page": 133
+                  },
+                  {
+                    "title": "Epopeya",
+                    "page": 134
+                  }
+                ]
+              },
+              {
+                "title": "Características y diferencias estructurales entre la fábula y la epopeya",
+                "page": 139,
+                "subsections": [
+                  {
+                    "title": "La fábula",
+                    "page": 140
+                  },
+                  {
+                    "title": "La epopeya",
+                    "page": 144
+                  },
+                  {
+                    "title": "Clasificación de la epopeya",
+                    "page": 154
+                  }
+                ]
+              },
+              {
+                "title": "Características y diferencias lingüísticas entre la fábula y la epopeya",
+                "page": 167
+              },
+              {
+                "title": "Producción de textos",
+                "page": 171
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Reconoces y demuestras las diferencias entre la leyenda y el mito",
+            "page": null,
+            "sections": [
+              {
+                "title": "El mito y la leyenda",
+                "page": 187
+              },
+              {
+                "title": "Origen y desarrollo del mito y la leyenda",
+                "page": 188,
+                "subsections": [
+                  {
+                    "title": "Época antigua: Mesopotamia, Egipto, India, China y Japón",
+                    "page": 189
+                  },
+                  {
+                    "title": "Época clásica: Grecia y Roma",
+                    "page": 189
+                  },
+                  {
+                    "title": "Época medieval",
+                    "page": 189
+                  },
+                  {
+                    "title": "Los mitos y leyendas en México",
+                    "page": 189
+                  }
+                ]
+              },
+              {
+                "title": "Características y diferencias estructurales entre el mito y la leyenda",
+                "page": 196
+              },
+              {
+                "title": "Características y diferencias lingüísticas entre el mito y la leyenda",
+                "page": 208,
+                "subsections": [
+                  {
+                    "title": "El mito",
+                    "page": 208
+                  },
+                  {
+                    "title": "La leyenda",
+                    "page": 211
+                  }
+                ]
+              },
+              {
+                "title": "Producción de un mito",
+                "page": 220
+              }
+            ]
+          },
+          {
+            "title": "Bloque V. Comprendes y analizas las características del cuento",
+            "page": null,
+            "sections": [
+              {
+                "title": "El Cuento",
+                "page": 237,
+                "subsections": [
+                  {
+                    "title": "Origen y desarrollo del cuento",
+                    "page": 237
+                  },
+                  {
+                    "title": "Características del cuento",
+                    "page": 238
+                  },
+                  {
+                    "title": "Clasificación del cuento",
+                    "page": 242,
+                    "subsections": [
+                      {
+                        "title": "Cuento popular",
+                        "page": 244
+                      },
+                      {
+                        "title": "Cuento literario",
+                        "page": 247
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "title": "Estructura externa e interna del cuento",
+                "page": 256,
+                "subsections": [
+                  {
+                    "title": "Contextualización del cuento",
+                    "page": 256
+                  },
+                  {
+                    "title": "Estructura del texto",
+                    "page": 259
+                  }
+                ]
+              },
+              {
+                "title": "Producción de Textos",
+                "page": 266
+              }
+            ]
+          },
+          {
+            "title": "Bloque VI. Identificas y analizas las características de la novela",
+            "page": null,
+            "sections": [
+              {
+                "title": "Origen y desarrollo de la novela",
+                "page": 280
+              },
+              {
+                "title": "Características de la novela",
+                "page": 289
+              },
+              {
+                "title": "Elementos de la novela",
+                "page": 292
+              },
+              {
+                "title": "Estructura externa e interna de la novela",
+                "page": 298
+              },
+              {
+                "title": "Los tipos de novela",
+                "page": 304
+              },
+              {
+                "title": "Tipos de lenguaje y niveles retóricos de la novela",
+                "page": 307
+              },
+              {
+                "title": "La novela: una forma de expresión artística y social",
+                "page": 309
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

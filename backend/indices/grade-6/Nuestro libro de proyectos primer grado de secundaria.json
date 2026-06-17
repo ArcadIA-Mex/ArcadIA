@@ -1,0 +1,184 @@
+{
+  "book": {
+    "grade_level": "1° Secundaria",
+    "subjects": [
+      {
+        "name": "General",
+        "units": [
+          {
+            "title": "Campo formativo Lenguajes",
+            "page": 12,
+            "sections": [
+              {
+                "title": "¡Juguemos con la lengua!",
+                "page": 14
+              },
+              {
+                "title": "Somos palabras, somos valiosos",
+                "page": 23
+              },
+              {
+                "title": "Los géneros científicos y periodísticos y su función comunicativa",
+                "page": 31
+              },
+              {
+                "title": "Un mundo de palabras, historias y lecturas",
+                "page": 42
+              },
+              {
+                "title": "Reconocer, valorar y proteger las lenguas indígenas de México y América Latina",
+                "page": 49
+              },
+              {
+                "title": "El dinamismo de la lengua como manifestación de identidades",
+                "page": 56
+              },
+              {
+                "title": "El uso de la lengua indígena en la difusión de culturas",
+                "page": 70
+              },
+              {
+                "title": "Métodos creativos para construir una sociedad más incluyente",
+                "page": 77
+              },
+              {
+                "title": "Las manifestaciones artísticas y culturales que dan sentido de pertenencia e identidad",
+                "page": 85
+              },
+              {
+                "title": "Arte y vida saludable",
+                "page": 93
+              },
+              {
+                "title": "Álbum angloparlante de manifestaciones culturales y artísticas",
+                "page": 101
+              }
+            ]
+          },
+          {
+            "title": "Campo formativo Saberes y pensamiento científico",
+            "page": 110,
+            "sections": [
+              {
+                "title": "¿Cómo influye el conocimiento de las células, los microorganismos y virus en las decisiones de salud de la comunidad?",
+                "page": 112
+              },
+              {
+                "title": "¿De dónde viene lo que comemos?",
+                "page": 121
+              },
+              {
+                "title": "La riqueza de la biodiversidad",
+                "page": 127
+              },
+              {
+                "title": "Campaña de salud sexual",
+                "page": 133
+              },
+              {
+                "title": "Manipulo diversos tipos de números",
+                "page": 141
+              },
+              {
+                "title": "Un lenguaje diferente",
+                "page": 152
+              },
+              {
+                "title": "Fenómenos explicados con gráficas",
+                "page": 161
+              },
+              {
+                "title": "¿Qué tan probable es?",
+                "page": 167
+              }
+            ]
+          },
+          {
+            "title": "Campo formativo Ética naturaleza y sociedad",
+            "page": 178,
+            "sections": [
+              {
+                "title": "Igualdad para una vida digna",
+                "page": 180
+              },
+              {
+                "title": "Por una convivencia sin violencia en las aulas",
+                "page": 184
+              },
+              {
+                "title": "Aprendemos a protegernos ante los desastres",
+                "page": 192
+              },
+              {
+                "title": "El suelo, historia y cultura de nuestra comunidad",
+                "page": 200
+              },
+              {
+                "title": "Los pueblos originarios y afromexicanos: historia y contribuciones a la identidad nacional",
+                "page": 209
+              },
+              {
+                "title": "Reconstruir el pasado desconocido de las mujeres",
+                "page": 220
+              }
+            ]
+          },
+          {
+            "title": "Campo formativo De lo Humano y lo comunitario",
+            "page": 228,
+            "sections": [
+              {
+                "title": "Construimos nuestra identidad individual y colectiva",
+                "page": 230
+              },
+              {
+                "title": "Sentimientos y emociones como parte de la cultura",
+                "page": 235
+              },
+              {
+                "title": "Las metas individuales que favorecen el ambiente colectivo",
+                "page": 241
+              },
+              {
+                "title": "La tecnología en el desarrollo de las sociedades",
+                "page": 248
+              },
+              {
+                "title": "Innovación y mejora en los sistemas técnicos",
+                "page": 253
+              },
+              {
+                "title": "Soluciones técnicas a los problemas y necesidades de la comunidad",
+                "page": 262
+              },
+              {
+                "title": "Pensar antes de actuar: valorar la toma de decisiones en situaciones de juego",
+                "page": 270
+              },
+              {
+                "title": "Colaboración, comunicación y satisfacción en el logro de metas comunes",
+                "page": 278
+              }
+            ]
+          },
+          {
+            "title": "Estudiar con proyectos",
+            "page": 284
+          },
+          {
+            "title": "Créditos bibliográficos",
+            "page": 314
+          },
+          {
+            "title": "Créditos iconográficos",
+            "page": 317
+          },
+          {
+            "title": "¡Expresamos nuestras ideas para ejercer nuestros derechos!",
+            "page": 319
+          }
+        ]
+      }
+    ]
+  }
+}

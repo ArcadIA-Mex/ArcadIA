@@ -1,0 +1,315 @@
+{
+  "book": {
+    "grade_level": "cuarto_de_prepa",
+    "subjects": [
+      {
+        "name": "Introducción a las Ciencias Sociales",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 6
+              },
+              {
+                "title": "Enfoque para el desarrollo de competencias",
+                "page": 7
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 9
+              },
+              {
+                "title": "Simbología",
+                "page": 12
+              },
+              {
+                "title": "¿Con qué conocimientos cuento?",
+                "page": 13
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Reconoces cómo se realiza la construcción del conocimiento en Ciencias Sociales",
+            "page": null,
+            "sections": [
+              {
+                "title": "Conocimiento empírico y conocimiento formal",
+                "page": 18
+              },
+              {
+                "title": "Ciencia y filosofía",
+                "page": 22,
+                "subsections": [
+                  {
+                    "title": "Ciencia",
+                    "page": 23
+                  },
+                  {
+                    "title": "Método científico",
+                    "page": 24
+                  }
+                ]
+              },
+              {
+                "title": "Ciencias formales y ciencias fácticas",
+                "page": 28,
+                "subsections": [
+                  {
+                    "title": "Ciencias formales",
+                    "page": 28,
+                    "subsections": [
+                      {
+                        "title": "Lógica",
+                        "page": 28
+                      },
+                      {
+                        "title": "Estadística",
+                        "page": 32
+                      },
+                      {
+                        "title": "Matemáticas",
+                        "page": 33
+                      }
+                    ]
+                  },
+                  {
+                    "title": "Ciencias fácticas",
+                    "page": 34,
+                    "subsections": [
+                      {
+                        "title": "Ciencias experimentales",
+                        "page": 35
+                      },
+                      {
+                        "title": "Ciencias sociales",
+                        "page": 37
+                      },
+                      {
+                        "title": "Filosofía",
+                        "page": 40
+                      },
+                      {
+                        "title": "Humanidades",
+                        "page": 44
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Describes los procesos de construcción del conocimiento de las Ciencias Sociales",
+            "page": null,
+            "sections": [
+              {
+                "title": "Revolución científica",
+                "page": 53
+              },
+              {
+                "title": "Ciencia y Revolución industrial",
+                "page": 56
+              },
+              {
+                "title": "Ilustración",
+                "page": 58
+              },
+              {
+                "title": "Racionalismo",
+                "page": 62
+              },
+              {
+                "title": "Empirismo",
+                "page": 63
+              },
+              {
+                "title": "Revolución francesa",
+                "page": 65
+              },
+              {
+                "title": "Positivismo",
+                "page": 66
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Identificas el ámbito de acción de las Ciencias Sociales",
+            "page": null,
+            "sections": [
+              {
+                "title": "Antropología",
+                "page": 74
+              },
+              {
+                "title": "Ciencia política",
+                "page": 81
+              },
+              {
+                "title": "Derecho",
+                "page": 85
+              },
+              {
+                "title": "Economía",
+                "page": 88
+              },
+              {
+                "title": "Sociología",
+                "page": 92
+              },
+              {
+                "title": "Geografía humana",
+                "page": 96
+              },
+              {
+                "title": "Historia",
+                "page": 99
+              },
+              {
+                "title": "Psicología",
+                "page": 102
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Realizas interpretaciones científicas de la realidad social",
+            "page": null,
+            "sections": [
+              {
+                "title": "Modelos de interpretación de la realidad social",
+                "page": 112,
+                "subsections": [
+                  {
+                    "title": "Materialismo histórico",
+                    "page": 112
+                  },
+                  {
+                    "title": "Estructural funcionalismo",
+                    "page": 118
+                  },
+                  {
+                    "title": "Teoría comprensiva",
+                    "page": 123
+                  },
+                  {
+                    "title": "Teoría crítica",
+                    "page": 126
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque V. Comprendes los conceptos básicos para el estudio de fenómenos sociales contemporáneos",
+            "page": null,
+            "sections": [
+              {
+                "title": "Sociedad",
+                "page": 138
+              },
+              {
+                "title": "Clase social",
+                "page": 140
+              },
+              {
+                "title": "Grupo social",
+                "page": 142
+              },
+              {
+                "title": "Proceso social",
+                "page": 143,
+                "subsections": [
+                  {
+                    "title": "Migración",
+                    "page": 144
+                  },
+                  {
+                    "title": "Crisis económicas",
+                    "page": 146
+                  }
+                ]
+              },
+              {
+                "title": "Práctica social",
+                "page": 148
+              }
+            ]
+          },
+          {
+            "title": "Bloque VI. Analizas la interacción del individuo y sociedad con las instituciones del Estado mexicano bajo el marco de la interculturalidad",
+            "page": null,
+            "sections": [
+              {
+                "title": "Institución gubernamental",
+                "page": 156,
+                "subsections": [
+                  {
+                    "title": "Instituciones políticas",
+                    "page": 157
+                  },
+                  {
+                    "title": "Instituciones económicas",
+                    "page": 159
+                  },
+                  {
+                    "title": "Instituciones de salud",
+                    "page": 163
+                  },
+                  {
+                    "title": "Instituciones culturales",
+                    "page": 165
+                  },
+                  {
+                    "title": "Instituciones educativas",
+                    "page": 167
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque VII. Identificas problemas sociales actuales de México y el mundo tomando en cuenta la perspectiva de género",
+            "page": null,
+            "sections": [
+              {
+                "title": "Problema social",
+                "page": 178,
+                "subsections": [
+                  {
+                    "title": "Mercado de trabajo para jóvenes",
+                    "page": 179
+                  },
+                  {
+                    "title": "Situación de los derechos humanos de los jóvenes en México y el mundo",
+                    "page": 181
+                  },
+                  {
+                    "title": "Discriminación étnica o cultural",
+                    "page": 185
+                  },
+                  {
+                    "title": "Valores en los jóvenes",
+                    "page": 187
+                  },
+                  {
+                    "title": "Violencia intrafamiliar",
+                    "page": 189
+                  },
+                  {
+                    "title": "Delincuencia",
+                    "page": 195
+                  },
+                  {
+                    "title": "Función social de los medios de comunicación",
+                    "page": 197
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,829 @@
+{
+  "book": {
+    "grade_level": "1° Secundaria",
+    "subjects": [
+      {
+        "name": "Geografía",
+        "units": [
+          {
+            "title": "Acciones para reducir las desigualdades socioeconómicas en México y en el mundo",
+            "page": 16,
+            "sections": [
+              {
+                "title": "Acciones para reducir la desigualdad",
+                "page": 17
+              }
+            ]
+          },
+          {
+            "title": "Aguas oceánicas en el desarrollo económico de México",
+            "page": 20,
+            "sections": [
+              {
+                "title": "Características y dinámica de las aguas oceánicas",
+                "page": 21
+              },
+              {
+                "title": "Distribución de las aguas oceánicas en México",
+                "page": 22
+              },
+              {
+                "title": "Las aguas oceánicas como recurso económico",
+                "page": 25
+              }
+            ]
+          },
+          {
+            "title": "Alternativas de solución justas y pacíficas a los conflictos territoriales",
+            "page": 27,
+            "sections": [
+              {
+                "title": "Luchas actuales en México por los derechos territoriales",
+                "page": 28
+              }
+            ]
+          },
+          {
+            "title": "Características dinámicas de las placas tectónicas",
+            "page": 30,
+            "sections": [
+              {
+                "title": "Estructura interna de la Tierra",
+                "page": 31
+              },
+              {
+                "title": "Características y distribución de las placas tectónicas en México y el mundo",
+                "page": 32
+              },
+              {
+                "title": "Dinámica de las placas tectónicas: movimientos convergentes divergentes y transformantes",
+                "page": 35
+              }
+            ]
+          },
+          {
+            "title": "Conflictos territoriales, causas y consecuencias",
+            "page": 38,
+            "sections": [
+              {
+                "title": "Multicausalidad de los conflictos territoriales",
+                "page": 39
+              },
+              {
+                "title": "Consecuencias ambientales, políticas y socioeconómicas de los conflictos territoriales en México y el mundo",
+                "page": 40
+              }
+            ]
+          },
+          {
+            "title": "Desigualdades socioeconómicas",
+            "page": 42,
+            "sections": [
+              {
+                "title": "Causas de las desigualdades socioeconómicas en México y el mundo",
+                "page": 43
+              },
+              {
+                "title": "Efectos de las desigualdades socioeconómicas en distintas regiones de México y el mundo",
+                "page": 44
+              }
+            ]
+          },
+          {
+            "title": "Distribución de las aguas continentales en México y el mundo",
+            "page": 46,
+            "sections": [
+              {
+                "title": "Ciclo del agua y porcentaje de agua en el mundo",
+                "page": 47
+              },
+              {
+                "title": "Formas de agua continental: ríos, lagos, aguas subterráneas",
+                "page": 48
+              },
+              {
+                "title": "Distribución de aguas continentales en México y el mundo",
+                "page": 51
+              }
+            ]
+          },
+          {
+            "title": "Distribución y conformación del relieve",
+            "page": 54,
+            "sections": [
+              {
+                "title": "Factores internos que generan el relieve",
+                "page": 55
+              },
+              {
+                "title": "Formas del relieve continental y relieve oceánico",
+                "page": 57
+              },
+              {
+                "title": "Factores externos que modelan el relieve",
+                "page": 59
+              },
+              {
+                "title": "Distribución del relieve continental y oceánico",
+                "page": 61
+              }
+            ]
+          },
+          {
+            "title": "Espacio rural y espacio urbano",
+            "page": 65,
+            "sections": [
+              {
+                "title": "Características del espacio rural. Procesos de ruralización",
+                "page": 66
+              },
+              {
+                "title": "Características del espacio urbano. Procesos de urbanización",
+                "page": 67
+              },
+              {
+                "title": "Implicaciones sociales, económicas y ambientales de los espacios rurales y urbanos",
+                "page": 69
+              }
+            ]
+          },
+          {
+            "title": "Identidad nacional pluricultural",
+            "page": 71,
+            "sections": [
+              {
+                "title": "La identidad nacional pluricultural en México",
+                "page": 72
+              },
+              {
+                "title": "Los pueblos originarios, afrodescendientes, migrantes, grupos urbanos y sociales",
+                "page": 73
+              }
+            ]
+          },
+          {
+            "title": "Implicaciones sociales, ambientales y económicas del crecimiento de población",
+            "page": 77,
+            "sections": [
+              {
+                "title": "Crecimiento y distribución de la población",
+                "page": 78
+              },
+              {
+                "title": "Composición de la población, pirámides poblacionales",
+                "page": 81
+              },
+              {
+                "title": "Indicadores demográficos e información estadística: los censos",
+                "page": 83
+              }
+            ]
+          },
+          {
+            "title": "Importancia de las cuencas hidrográficas para el desarrollo económico en México",
+            "page": 86,
+            "sections": [
+              {
+                "title": "Definición y características de las cuencas hidrográficas",
+                "page": 87
+              },
+              {
+                "title": "Las cuencas hidrológicas de México",
+                "page": 89
+              },
+              {
+                "title": "Distribución de las cuencas hidrográficas en México",
+                "page": 91
+              },
+              {
+                "title": "Las cuencas hidrográficas en el desarrollo económico",
+                "page": 92
+              }
+            ]
+          },
+          {
+            "title": "Índice de Desarrollo Humano como herramienta para mejorar la calidad de vida",
+            "page": 94,
+            "sections": [
+              {
+                "title": "Índice de desarrollo humano y sus indicadores",
+                "page": 95
+              }
+            ]
+          },
+          {
+            "title": "Influencia del clima en la conformación de las regiones naturales y la biodiversidad",
+            "page": 100,
+            "sections": [
+              {
+                "title": "Diferencia entre clima y estado del tiempo",
+                "page": 101
+              },
+              {
+                "title": "Las regiones naturales y su distribución en México y el mundo",
+                "page": 103
+              },
+              {
+                "title": "La biodiversidad y los países megadiversos como resultado de la interacción de ecosistemas",
+                "page": 108
+              }
+            ]
+          },
+          {
+            "title": "Origen y problemas del suelo",
+            "page": 111,
+            "sections": [
+              {
+                "title": "Origen de los tipos de suelos",
+                "page": 112
+              },
+              {
+                "title": "Distribución de los tipos de suelo, principales características y usos del suelo",
+                "page": 113
+              },
+              {
+                "title": "Problemas ambientales del suelo, degradación y contaminación",
+                "page": 115
+              }
+            ]
+          },
+          {
+            "title": "Problemáticas sociales y ambientales que afectan a la comunidad",
+            "page": 116,
+            "sections": [
+              {
+                "title": "Problemas, retos y realidades sociales y ambientales que afectan a la comunidad",
+                "page": 117
+              }
+            ]
+          },
+          {
+            "title": "Procesos productivos en los espacios económicos en México y el mundo",
+            "page": 120,
+            "sections": [
+              {
+                "title": "Clasificación y distribución de las principales actividades económicas en México y el mundo",
+                "page": 121
+              },
+              {
+                "title": "Tipos de procesos productivos en los diferentes espacios económicos",
+                "page": 124
+              },
+              {
+                "title": "Implicaciones socioeconómicas y ambientales",
+                "page": 126
+              }
+            ]
+          },
+          {
+            "title": "Procesos productivos, en la conformación social, económica y espacial",
+            "page": 128,
+            "sections": [
+              {
+                "title": "Procesos productivos en la conformación social, económica y distribución espacial de las sociedades",
+                "page": 129
+              },
+              {
+                "title": "Contradicciones y desigualdades en los procesos productivos",
+                "page": 130
+              }
+            ]
+          },
+          {
+            "title": "Responsabilidad ante problemas y realidades socioambientales de la comunidad",
+            "page": 132,
+            "sections": [
+              {
+                "title": "Responsabilidad: un agente de cambio ante los retos socioambientales de la comunidad",
+                "page": 133
+              }
+            ]
+          },
+          {
+            "title": "Sismos en México",
+            "page": 136,
+            "sections": [
+              {
+                "title": "La actividad de las placas tectónicas",
+                "page": 137
+              },
+              {
+                "title": "El sismo del 19 de septiembre de 1985",
+                "page": 139
+              },
+              {
+                "title": "El sismo del 19 de septiembre de 2017",
+                "page": 143
+              },
+              {
+                "title": "Colegio Rébsamen: una tragedia que no debe repetirse",
+                "page": 150
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Historia",
+        "units": [
+          {
+            "title": "Acercamiento a las teorías del poblamiento del continente americano",
+            "page": 153,
+            "sections": [
+              {
+                "title": "Las diversas teorías del poblamiento de América",
+                "page": 154
+              },
+              {
+                "title": "Características culturales de los primeros pobladores de América",
+                "page": 157
+              }
+            ]
+          },
+          {
+            "title": "Comparación de las antiguas sociedades americanas",
+            "page": 159,
+            "sections": [
+              {
+                "title": "Las grandes culturas americanas de la antigüedad, desde Bering a la Patagonia",
+                "page": 160
+              },
+              {
+                "title": "Cultura compartida por los pueblos americanos",
+                "page": 166
+              }
+            ]
+          },
+          {
+            "title": "Concepciones de los pueblos indígenas y afromexicanos sobre la vida, la muerte y la tierra",
+            "page": 170,
+            "sections": [
+              {
+                "title": "La vida y el nacimiento para los pueblos indígenas y afromexicanos",
+                "page": 171
+              },
+              {
+                "title": "Concepciones de los pueblos indígenas y afromexicanos sobre la muerte",
+                "page": 172
+              },
+              {
+                "title": "Relación con la tierra y prácticas tradicionales de conservación de la naturaleza de los pueblos indígenas y afromexicanos",
+                "page": 174
+              },
+              {
+                "title": "Casos de defensa por el territorio de pueblos indígenas",
+                "page": 175
+              }
+            ]
+          },
+          {
+            "title": "Cultura, poder y sociedad en Mesoamérica",
+            "page": 176,
+            "sections": [
+              {
+                "title": "Estructura política de los centros de poder en Mesoamérica",
+                "page": 177
+              },
+              {
+                "title": "Comercio, circulación e intercambio de bienes en Mesoamérica",
+                "page": 180
+              },
+              {
+                "title": "Sistemas de escritura, numeración y calendarios en Mesoamérica",
+                "page": 183
+              },
+              {
+                "title": "La religión y la cosmovisión",
+                "page": 185
+              }
+            ]
+          },
+          {
+            "title": "Etapa lítica en América",
+            "page": 186,
+            "sections": [
+              {
+                "title": "La evidencia lítica de los primeros pobladores de América",
+                "page": 188
+              },
+              {
+                "title": "La evidencia ósea de los primeros pobladores de América",
+                "page": 189
+              },
+              {
+                "title": "Actividades humanas en la Prehistoria americana",
+                "page": 190
+              }
+            ]
+          },
+          {
+            "title": "Historia y mitos de los pueblos en la antigüedad",
+            "page": 194,
+            "sections": [
+              {
+                "title": "La historia como ciencia que estudia a los hombres y mujeres en el tiempo",
+                "page": 195
+              }
+            ]
+          },
+          {
+            "title": "Importancia de las fuentes históricas",
+            "page": 197,
+            "sections": [
+              {
+                "title": "Las fuentes para la historia",
+                "page": 198
+              },
+              {
+                "title": "Fuentes primarias y secundarias",
+                "page": 199
+              }
+            ]
+          },
+          {
+            "title": "Lucha social por la justicia sin discriminación",
+            "page": 201,
+            "sections": [
+              {
+                "title": "El movimiento zapatista. La lucha por los derechos de las mujeres y las minorías",
+                "page": 202
+              }
+            ]
+          },
+          {
+            "title": "Maíz, una planta maravillosa",
+            "page": 206,
+            "sections": [
+              {
+                "title": "El maíz: trabajo, descanso y rendimiento",
+                "page": 207
+              },
+              {
+                "title": "La cultura del maíz: aspectos civilizatorios de larga duración",
+                "page": 208
+              },
+              {
+                "title": "El maíz en la cosmovisión de los pueblos americanos",
+                "page": 209
+              }
+            ]
+          },
+          {
+            "title": "Métodos de la historia",
+            "page": 210,
+            "sections": [
+              {
+                "title": "Los métodos desde la antigüedad",
+                "page": 211
+              },
+              {
+                "title": "El método comparativo en historia",
+                "page": 212
+              },
+              {
+                "title": "La historia interpretada: un aporte para la historia científica",
+                "page": 214
+              }
+            ]
+          },
+          {
+            "title": "Movimientos femeninos por una vida digna",
+            "page": 216,
+            "sections": [
+              {
+                "title": "Las mujeres como sujetos de derecho",
+                "page": 217
+              }
+            ]
+          },
+          {
+            "title": "Movimientos feministas en México",
+            "page": 220,
+            "sections": [
+              {
+                "title": "La lucha de las mujeres en México",
+                "page": 221
+              }
+            ]
+          },
+          {
+            "title": "Mitos fundacionales de las culturas antiguas en México y el mundo",
+            "page": 223,
+            "sections": [
+              {
+                "title": "Origen de la creación en algunas culturas",
+                "page": 224
+              },
+              {
+                "title": "Origen de la creación en Mesoamérica y en la región andina",
+                "page": 227
+              },
+              {
+                "title": "Lo común y lo diverso en los mitos",
+                "page": 230
+              }
+            ]
+          },
+          {
+            "title": "Papel histórico de los niños, jóvenes y adultos mayores en la historia nacional",
+            "page": 232,
+            "sections": [
+              {
+                "title": "Actividades de los pobladores del México antiguo",
+                "page": 233
+              },
+              {
+                "title": "El papel de los jóvenes en el siglo XX",
+                "page": 234
+              },
+              {
+                "title": "Los niños y su papel en la sociedad actual",
+                "page": 235
+              }
+            ]
+          },
+          {
+            "title": "Población afromexicana",
+            "page": 236,
+            "sections": [
+              {
+                "title": "La tercera raíz: origen de la población afromexicana",
+                "page": 237
+              },
+              {
+                "title": "Aportaciones sociales y culturales a la identidad mexicana",
+                "page": 238
+              },
+              {
+                "title": "Problemáticas contemporáneas de la población",
+                "page": 239
+              }
+            ]
+          },
+          {
+            "title": "Políticas discriminatorias a lo largo de la historia",
+            "page": 241,
+            "sections": [
+              {
+                "title": "El racismo y la xenofobia",
+                "page": 242
+              }
+            ]
+          },
+          {
+            "title": "Pueblos antiguos de Aridoamérica y Oasisamérica",
+            "page": 245,
+            "sections": [
+              {
+                "title": "Temporalidad, ubicación y manifestaciones culturales de Aridoamérica",
+                "page": 246
+              },
+              {
+                "title": "Caracterización de la región de Oasisamérica: culturas anasazi, hohokam, mogollón y Casas Grandes Trincheras",
+                "page": 249
+              },
+              {
+                "title": "Intercambios comerciales entre Mesoamérica y los españoles",
+                "page": 252
+              }
+            ]
+          },
+          {
+            "title": "Pueblos originarios de México en el norte, centro y sur",
+            "page": 255,
+            "sections": [
+              {
+                "title": "Algunos pueblos del norte: kickapoo, cucapá y seri",
+                "page": 256
+              },
+              {
+                "title": "Los pueblos del centro: matlatzinca, tlahuica y tarasco",
+                "page": 259
+              },
+              {
+                "title": "Los pueblos del sur: ayapaneco, lacandón y huave",
+                "page": 263
+              }
+            ]
+          },
+          {
+            "title": "Pueblos históricos originarios de México",
+            "page": 267,
+            "sections": [
+              {
+                "title": "La diversidad cultural de los pueblos originarios de México",
+                "page": 268
+              },
+              {
+                "title": "Condiciones de vida actual de los pueblos originarios: migración, marginación, despojo y resistencia",
+                "page": 273
+              }
+            ]
+          },
+          {
+            "title": "Racismo como política de algunos Estados",
+            "page": 275,
+            "sections": [
+              {
+                "title": "El holocausto nazi",
+                "page": 276
+              },
+              {
+                "title": "El genocidio de Ruanda de 1994",
+                "page": 278
+              }
+            ]
+          },
+          {
+            "title": "Razones sociales para combatir el racismo",
+            "page": 280,
+            "sections": [
+              {
+                "title": "Respeto e igualdad para valorar la diversidad cultural y la lucha contra el racismo",
+                "page": 281
+              }
+            ]
+          },
+          {
+            "title": "Restos fósiles humanos encontrados en el territorio mexicano",
+            "page": 284,
+            "sections": [
+              {
+                "title": "Las evidencias humanas en el territorio de lo que hoy es México",
+                "page": 285
+              },
+              {
+                "title": "La controversia del \"Hombre de Tepexpan\"",
+                "page": 288
+              },
+              {
+                "title": "Aportación de las mujeres en la prehistoria",
+                "page": 289
+              },
+              {
+                "title": "Naia: el caso de una mujer en la prehistoria de México",
+                "page": 291
+              }
+            ]
+          },
+          {
+            "title": "Testimonios sobre la participación social de las mujeres",
+            "page": 295,
+            "sections": [
+              {
+                "title": "Mary Wollstonecraft y la Vindicación de los derechos de la mujer (1792)",
+                "page": 296
+              },
+              {
+                "title": "El pensamiento filosófico y feminista de Simone de Beauvoir (1908-1986)",
+                "page": 298
+              },
+              {
+                "title": "Rosa Parks y los derechos civiles en Estados Unidos (1913-2005)",
+                "page": 299
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Formación cívica y ética",
+        "units": [
+          {
+            "title": "Convivencia sin discriminación y racismo",
+            "page": 302,
+            "sections": [
+              {
+                "title": "Discriminación y racismo, ¿cómo afectan la convivencia?",
+                "page": 303
+              },
+              {
+                "title": "La cultura de paz en los espacios sociales. La familia, la escuela y la comunidad",
+                "page": 305
+              }
+            ]
+          },
+          {
+            "title": "Democracia como forma de organización social",
+            "page": 308,
+            "sections": [
+              {
+                "title": "La democracia representativa",
+                "page": 309
+              }
+            ]
+          },
+          {
+            "title": "Derecho a una vida sin violencia y la perspectiva de género",
+            "page": 311,
+            "sections": [
+              {
+                "title": "La escuela como espacio libre de violencia",
+                "page": 312
+              },
+              {
+                "title": "Tipos de violencia escolar",
+                "page": 313
+              },
+              {
+                "title": "El derecho a una vida libre de violencia visto desde la perspectiva de género",
+                "page": 315
+              }
+            ]
+          },
+          {
+            "title": "Identidades juveniles y diversidad de grupos",
+            "page": 317,
+            "sections": [
+              {
+                "title": "Las identidades juveniles",
+                "page": 318
+              },
+              {
+                "title": "El respeto a las ideas de los jóvenes",
+                "page": 320
+              },
+              {
+                "title": "Los derechos de los jóvenes en la sociedad actual",
+                "page": 321
+              }
+            ]
+          },
+          {
+            "title": "Movimientos sociales y los derechos humanos en México",
+            "page": 323,
+            "sections": [
+              {
+                "title": "Los derechos humanos y los privilegios. La Declaración de los Derechos del Hombre y del Ciudadano",
+                "page": 324
+              },
+              {
+                "title": "La lucha de Olympe de Gouges por los derechos de la mujer",
+                "page": 325
+              },
+              {
+                "title": "Los derechos civiles en Estados Unidos",
+                "page": 326
+              },
+              {
+                "title": "Los derechos humanos en la actualidad",
+                "page": 329
+              }
+            ]
+          },
+          {
+            "title": "Normas y leyes para garantizar los derechos humanos",
+            "page": 332,
+            "sections": [
+              {
+                "title": "Los derechos humanos en México",
+                "page": 333
+              }
+            ]
+          },
+          {
+            "title": "Relaciones interculturales basadas en el respeto",
+            "page": 336,
+            "sections": [
+              {
+                "title": "El respeto a los otros en una sociedad de culturas diversas",
+                "page": 337
+              },
+              {
+                "title": "Reconocimiento de la diversidad como base de relaciones respetuosas",
+                "page": 338
+              }
+            ]
+          },
+          {
+            "title": "Representantes sociales y servidores públicos",
+            "page": 340,
+            "sections": [
+              {
+                "title": "El papel de los servidores públicos y el Estado en la construcción de ciudadanía",
+                "page": 341
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Créditos",
+        "units": [
+          {
+            "title": "Créditos bibliográficos",
+            "page": 344
+          },
+          {
+            "title": "Créditos iconográficos",
+            "page": 349
+          },
+          {
+            "title": "Expresamos nuestras ideas para ejercer nuestros derechos",
+            "page": 351
+          }
+        ]
+      }
+    ]
+  }
+}

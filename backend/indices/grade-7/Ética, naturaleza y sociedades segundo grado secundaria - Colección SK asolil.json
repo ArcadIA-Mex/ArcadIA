@@ -1,0 +1,61 @@
+
+{
+  "book": {
+    "grade_level": "2° Secundaria",
+    "subjects": [
+      {
+        "name": "Historia",
+        "units": [
+          { "title": "El Mediterráneo y su salida atlántica en el contexto de los viajes de Colón" },
+          { "title": "Inicio de la colonización europea" },
+          { "title": "La caída de México-Tenochtitlan" },
+          { "title": "Indígenas en la Nueva España" },
+          { "title": "Culturas indígenas durante el dominio español" },
+          { "title": "Virreinato de la Nueva España: minería, forma de gobierno, economía, cultura y sociedad" },
+          { "title": "Esclavitud y exclusión en la Nueva España" },
+          { "title": "Antecedentes de la Independencia de 1810" },
+          { "title": "La lucha independentista en Nueva España" },
+          { "title": "El país después de la guerra" },
+          { "title": "Rumbo a la construcción de un Estado" },
+          { "title": "Dictadura de Santa Anna y Revolución de Ayutla (1853-1858)" },
+          { "title": "Las Leyes de Reforma y la Constitución de 1857" },
+          { "title": "Guerra de Reforma" },
+          { "title": "Imposición y derrota del Segundo Imperio mexicano (1864-1867)" },
+          { "title": "Del triunfo de la República a la dictadura porfirista" },
+          { "title": "Causas e inicio de la Revolución Mexicana" },
+          { "title": "Conflictos entre grupos revolucionarios y la Constitución de 1917" },
+          { "title": "Caudillismo, conflictos y consolidación de los gobiernos posrevolucionarios (1920-1934)" },
+          { "title": "Cardenismo" },
+          { "title": "Estado político mexicano posrevolucionario" },
+          { "title": "Ilusión de modernidad" },
+          { "title": "Disidencia y represión: la estabilidad política y social cuestionada" },
+          { "title": "El movimiento estudiantil de 1968" },
+          { "title": "Inicio de la crisis y represión" },
+          { "title": "Entrada de México a la globalización" },
+          { "title": "Impulso y resistencia al neoliberalismo" },
+          { "title": "EZLN: Resistencia indígena ante las políticas neoliberales" }
+        ]
+      },
+      {
+        "name": "Formación Cívica y Ética",
+        "units": [
+          { "title": "El derecho de los jóvenes a pertenecer a una comunidad y a que su identidad sea respetada" },
+          { "title": "Acciones orientadas a fortalecer la igualdad, el bienestar colectivo y el respeto a los derechos humanos en poblaciones históricamente marginadas y vulneradas" },
+          { "title": "Trascendencia de los movimientos sociales y políticos en México y Latinoamérica para garantizar la igualdad, la libertad de las personas y el bienestar colectivo" },
+          { "title": "Consecuencias de la desigualdad socioeconómica en la calidad de vida y acciones que garanticen el derecho a una vida digna y justa" },
+          { "title": "Creación y transformación de normas y leyes orientadas a favorecer la igualdad, la libertad, la justicia y los derechos humanos" },
+          { "title": "Distintas formas de resolver conflictos sociales y políticos ocurridos en México y América Latina para generar estrategias de mediación desde la cultura de paz" },
+          { "title": "La toma de decisiones desde la cultura de paz y la interculturalidad" },
+          { "title": "Las acciones de personas, grupos y organizaciones realizadas en México y América Latina para promover actitudes, valores y comportamientos basados en una cultura de paz" },
+          { "title": "La contribución de la ética en las prácticas para generar alternativas de desarrollo sustentable" },
+          { "title": "Juicios éticos sobre problemas de injusticia y discriminación y propuestas congruentes con la inclusión, la interculturalidad y la perspectiva de género" },
+          { "title": "Cómo prevenir y combatir la violencia escolar, de género y la trata de personas" },
+          { "title": "Acciones para fortalecer el Estado de derecho democrático en el entorno" },
+          { "title": "Proyectos orientados a resolver necesidades y problemas relacionados con la violencia escolar y de género, aprovechando los recursos de la ciudadanía digital" },
+          { "title": "La importancia de la participación ciudadana, organizaciones sociales y partidos políticos en México" },
+          { "title": "La participación ciudadana para vigilar que se administren los recursos públicos con honestidad, transparencia y legalidad" }
+        ]
+      }
+    ]
+  }
+}

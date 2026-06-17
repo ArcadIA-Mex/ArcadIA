@@ -1,0 +1,173 @@
+{
+  "book": {
+    "grade_level": "sexto_de_prepa",
+    "subjects": [
+      {
+        "name": "Ciencias de la Salud II",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 6
+              },
+              {
+                "title": "Enfoque para el desarrollo de competencias",
+                "page": 8
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 12
+              },
+              {
+                "title": "Simbología",
+                "page": 15
+              },
+              {
+                "title": "¿Con qué conocimientos cuento?",
+                "page": 16
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Previenes accidentes y aplicas medidas básicas de primeros auxilios",
+            "page": null,
+            "sections": [
+              {
+                "title": "Los accidentes y su prevención",
+                "page": 25
+              },
+              {
+                "title": "Primeros auxilios",
+                "page": 37
+              },
+              {
+                "title": "Desastres naturales: medidas de prevención y auxilio",
+                "page": 62
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Demuestras una actitud responsable sobre tu sexualidad",
+            "page": null,
+            "sections": [
+              {
+                "title": "Sexo, sexualidad y género",
+                "page": 73
+              },
+              {
+                "title": "Las etapas de la respuesta sexual humana",
+                "page": 79
+              },
+              {
+                "title": "Perspectiva de género",
+                "page": 81
+              },
+              {
+                "title": "Disfunciones sexuales",
+                "page": 85
+              },
+              {
+                "title": "Métodos anticonceptivos",
+                "page": 87
+              },
+              {
+                "title": "Embarazo adolescente",
+                "page": 94
+              },
+              {
+                "title": "Aborto",
+                "page": 98
+              },
+              {
+                "title": "Infecciones de transmisión sexual (ITS)",
+                "page": 100
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Previenes enfermedades mediante la higiene individual y colectiva",
+            "page": null,
+            "sections": [
+              {
+                "title": "Higiene",
+                "page": 109
+              },
+              {
+                "title": "Higiene individual",
+                "page": 110
+              },
+              {
+                "title": "Higiene colectiva",
+                "page": 120
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Previenes trastornos nutricionales mediante una alimentación correcta",
+            "page": null,
+            "sections": [
+              {
+                "title": "Alimentación y nutrición: ¿lo mismo o diferente?",
+                "page": 138
+              },
+              {
+                "title": "Los nutrientes y sus funciones",
+                "page": 143
+              },
+              {
+                "title": "Educación alimentaria",
+                "page": 151
+              },
+              {
+                "title": "Evaluación del estado de nutrición",
+                "page": 161
+              }
+            ]
+          },
+          {
+            "title": "Bloque V. Cuidas tu salud mediante el examen médico periódico",
+            "page": null,
+            "sections": [
+              {
+                "title": "Examen médico periódico",
+                "page": 170
+              },
+              {
+                "title": "Exámenes de laboratorio",
+                "page": 176
+              },
+              {
+                "title": "Exámenes de gabinete",
+                "page": 180
+              },
+              {
+                "title": "Examen médico periódico en las diferentes etapas del ciclo vital",
+                "page": 182
+              },
+              {
+                "title": "Control médico durante el embarazo",
+                "page": 189
+              }
+            ]
+          },
+          {
+            "title": "Bloque VI. Asumes las consecuencias de las conductas de riesgo",
+            "page": null,
+            "sections": [
+              {
+                "title": "Conductas de riesgo",
+                "page": 204
+              },
+              {
+                "title": "Factores protectores",
+                "page": 213
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

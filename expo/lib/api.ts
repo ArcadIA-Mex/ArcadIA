@@ -82,6 +82,9 @@ export const student = {
   history: () => get<PromptLog[]>('/api/student/history'),
   toc: (subject: string) =>
     get<TocItem[]>(`/api/student/toc/${encodeURIComponent(subject)}`),
+  books: () => get<BookInfo[]>('/api/student/books'),
+  tocByBook: (bookTitle: string) =>
+    get<TocItem[]>(`/api/student/toc-book/${encodeURIComponent(bookTitle)}`),
   work: () => get<StudentWork>('/api/student/work'),
   quizHistory: (subject?: string) =>
     get<StudentQuizHistoryItem[]>(
@@ -790,7 +793,16 @@ export interface TocItem {
   unit_name: string;
   page_number: number | null;
   book_title: string;
+  subject?: string;
   item_order: number;
+}
+
+export interface BookInfo {
+  book_title: string;
+  file_name: string;
+  subject: string;
+  unit_count: number;
+  max_page: number | null;
 }
 
 export interface StudentStats {
@@ -922,6 +934,8 @@ export interface BulkGradeDocumentResult {
   error_message: string | null;
   graded_at: number | null;
   created_at: number;
+  /** Set when Vision LLM reported MEDIA or BAJA confidence on handwriting transcription. */
+  low_confidence?: boolean;
 }
 
 export interface QuestionScore {

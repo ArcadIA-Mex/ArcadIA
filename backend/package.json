@@ -6,7 +6,9 @@
     "dev": "bun run --watch src/index.ts",
     "start": "bun run src/index.ts",
     "ingest": "bun run src/scripts/ingest.ts",
-    "seed": "bun run src/scripts/seed.ts"
+    "seed": "bun run src/scripts/seed.ts",
+    "import-indices": "bun run src/scripts/import-indices.ts",
+    "setup": "bun run src/scripts/import-indices.ts && bun run src/index.ts"
   },
   "dependencies": {
     "@types/adm-zip": "^0.5.8",

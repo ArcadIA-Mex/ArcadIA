@@ -1,0 +1,306 @@
+{
+  "book": {
+    "grade_level": "2° Secundaria",
+    "subjects": [
+      {
+        "name": "Tecnología",
+        "units": [
+          {
+            "title": "Características de los sistemas técnicos",
+            "page": 14,
+            "sections": [
+              { "title": "Artesanales", "page": 15 },
+              { "title": "Industriales", "page": 20 },
+              { "title": "Automatizados", "page": 23 }
+            ]
+          },
+          {
+            "title": "Daños por el uso y transformación de los materiales en la comunidad",
+            "page": 25,
+            "sections": [
+              { "title": "Acciones preventivas", "page": 26 },
+              { "title": "Tecnología al servicio de la comunidad", "page": 28 }
+            ]
+          },
+          {
+            "title": "Energía usada en mi comunidad",
+            "page": 31,
+            "sections": [
+              { "title": "Origen de la energía en mi comunidad", "page": 32 }
+            ]
+          },
+          {
+            "title": "Herramientas, máquinas e instrumentos en la comunidad",
+            "page": 35,
+            "sections": [
+              { "title": "Características de las herramientas, máquinas e instrumentos, así como sus diferencias", "page": 36 },
+              { "title": "Herramientas, máquinas e instrumentos en la práctica social", "page": 38 }
+            ]
+          },
+          {
+            "title": "La tecnología en la solución de problemas en diversos contextos",
+            "page": 42,
+            "sections": [
+              { "title": "Salud", "page": 43 },
+              { "title": "Educación", "page": 47 },
+              { "title": "Desarrollo social", "page": 49 },
+              { "title": "Desarrollo científico", "page": 51 },
+              { "title": "Cultura digital", "page": 54 }
+            ]
+          },
+          {
+            "title": "La tecnología como promotora de igualdad",
+            "page": 57,
+            "sections": [
+              { "title": "Radio y televisión", "page": 58 },
+              { "title": "Automatización de procesos", "page": 60 },
+              { "title": "Telefonía inteligente", "page": 61 },
+              { "title": "Redes sociales", "page": 63 },
+              { "title": "Inteligencia artificial", "page": 66 }
+            ]
+          },
+          {
+            "title": "Acciones, medios técnicos e insumos",
+            "page": 68,
+            "sections": [
+              { "title": "Definición de acciones, medios técnicos e insumos", "page": 69 }
+            ]
+          },
+          {
+            "title": "Los procesos técnicos de servicios en el desarrollo de la comunidad",
+            "page": 74,
+            "sections": [
+              { "title": "Procesos técnicos de servicios", "page": 75 },
+              { "title": "Importancia de los procesos técnicos de servicios", "page": 77 },
+              { "title": "Los procesos técnicos de servicios en la industria", "page": 78 },
+              { "title": "Los procesos técnicos de servicios y las tecnologías de la información y la comunicación", "page": 78 },
+              { "title": "Los procesos técnicos de servicios y su impacto ambiental", "page": 79 }
+            ]
+          },
+          {
+            "title": "Los sistemas técnicos en la comunidad",
+            "page": 80,
+            "sections": [
+              { "title": "Naturaleza, ciencia y sociedad en los sistemas técnicos", "page": 81 }
+            ]
+          },
+          {
+            "title": "Pensamiento estratégico y creativo en la resolución de problemas",
+            "page": 86,
+            "sections": [
+              { "title": "Planificación de actividades", "page": 87 }
+            ]
+          },
+          {
+            "title": "La transformación de los materiales, el cuidado de la comunidad y el medio ambiente",
+            "page": 90,
+            "sections": [
+              { "title": "Metales", "page": 91 },
+              { "title": "Pétreos", "page": 93 },
+              { "title": "Textiles", "page": 95 },
+              { "title": "Madera", "page": 96 },
+              { "title": "Plásticos", "page": 100 }
+            ]
+          },
+          {
+            "title": "Procesos técnicos que mejoran la calidad de vida en la comunidad",
+            "page": 106,
+            "sections": [
+              { "title": "Criterios a considerar para mejorar la calidad de vida", "page": 107 }
+            ]
+          },
+          {
+            "title": "Representación gráfica de actividades",
+            "page": 111,
+            "sections": [
+              { "title": "Diagramas de Gantt", "page": 112 },
+              { "title": "Seguimiento y monitoreo", "page": 115 }
+            ]
+          },
+          {
+            "title": "Representaciones gráficas de operación y funcionamiento",
+            "page": 116,
+            "sections": [
+              { "title": "Diagramas de flujo", "page": 117 }
+            ]
+          },
+          {
+            "title": "Representaciones gráficas de producciones técnicas",
+            "page": 120,
+            "sections": [
+              { "title": "Planos", "page": 121 }
+            ]
+          },
+          {
+            "title": "Servicios sustentables en diversos contextos",
+            "page": 124,
+            "sections": []
+          },
+          {
+            "title": "El desarrollo sustentable en diversos contextos",
+            "page": 127,
+            "sections": [
+              { "title": "Procesos sustentables", "page": 128 }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Educación Física",
+        "units": [
+          {
+            "title": "Condición física y bienestar",
+            "page": 131,
+            "sections": [
+              { "title": "La relación entre el incremento de la condición física y el bienestar personal", "page": 132 },
+              { "title": "Las actividades recreativas, de iniciación deportiva y su impacto en el bienestar social", "page": 134 }
+            ]
+          },
+          {
+            "title": "Diseño de ambientes donde se favorece la participación de todxs",
+            "page": 137,
+            "sections": [
+              { "title": "El fomento de actitudes asertivas en el juego, la iniciación deportiva y el deporte educativo", "page": 138 },
+              { "title": "La toma de decisiones democráticas en beneficio de una sana convivencia en diversos escenarios", "page": 141 }
+            ]
+          },
+          {
+            "title": "Estrategias integrales de juego ante distintas situaciones",
+            "page": 143,
+            "sections": [
+              { "title": "El diseño de estrategias incluyentes a partir de las condiciones de juego", "page": 144 },
+              { "title": "La valoración de la efectividad de las estrategias de juego", "page": 147 }
+            ]
+          },
+          {
+            "title": "Integración y puesta en práctica de las capacidades, las habilidades y las destrezas motrices",
+            "page": 149,
+            "sections": [
+              { "title": "La puesta en práctica del potencial motor ante distintos escenarios individuales y colectivos", "page": 150 }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Tutoría y Educación Socioemocional",
+        "units": [
+          {
+            "title": "Aspiraciones personales y compartidas",
+            "page": 153,
+            "sections": [
+              { "title": "Aspiraciones personales y compartidas en el diseño de un proyecto de vida", "page": 154 }
+            ]
+          },
+          {
+            "title": "Construcción continua del proyecto de vida como un proceso reflexivo",
+            "page": 158,
+            "sections": [
+              { "title": "Valoración y establecimiento de metas personales y colectivas a corto, mediano y largo plazo", "page": 159 }
+            ]
+          },
+          {
+            "title": "Construcción del proyecto de vida",
+            "page": 161,
+            "sections": [
+              { "title": "Autoconocimiento y conocimiento de la comunidad para la construcción del proyecto de vida", "page": 162 }
+            ]
+          },
+          {
+            "title": "Experiencias en la vida diaria",
+            "page": 166,
+            "sections": [
+              { "title": "El afrontamiento de las experiencias en la vida diaria", "page": 167 }
+            ]
+          },
+          {
+            "title": "La formación de la identidad",
+            "page": 171,
+            "sections": [
+              { "title": "El desarrollo de la personalidad", "page": 172 },
+              { "title": "Desarrollo integral propio y colectivo", "page": 175 }
+            ]
+          },
+          {
+            "title": "La importancia del bienestar personal y social",
+            "page": 177,
+            "sections": [
+              { "title": "El autoconocimiento como medio indispensable para lograr el bienestar personal y social", "page": 178 },
+              { "title": "Reconocimiento de las pautas de convivencia existentes en la comunidad", "page": 179 }
+            ]
+          },
+          {
+            "title": "Cómo los sentimientos se construyen a partir de ideas y experiencias para la toma de decisiones asertivas",
+            "page": 181,
+            "sections": [
+              { "title": "La construcción de ideas y experiencias para la toma de decisiones responsables", "page": 182 },
+              { "title": "La toma de decisiones asertivas para el bien común", "page": 186 }
+            ]
+          },
+          {
+            "title": "La diversidad de formas de expresión",
+            "page": 188,
+            "sections": []
+          },
+          {
+            "title": "Replanteamiento de las metas personales",
+            "page": 191,
+            "sections": [
+              { "title": "Replanteamiento a partir de logros y riesgos", "page": 192 }
+            ]
+          },
+          {
+            "title": "Sentido de pertenencia para una convivencia armónica, solidaria, equitativa e inclusiva",
+            "page": 195,
+            "sections": [
+              { "title": "Sentido de convivencia", "page": 196 }
+            ]
+          },
+          {
+            "title": "Identidad, sentido de pertenencia y formas de expresión en los adolescentes",
+            "page": 199,
+            "sections": [
+              { "title": "Formas de expresar la identidad y el sentido de pertenencia en un marco de respeto y libertad", "page": 200 }
+            ]
+          },
+          {
+            "title": "Las situaciones de riesgo más comunes en la adolescencia",
+            "page": 204,
+            "sections": [
+              { "title": "Adicciones", "page": 205 },
+              { "title": "Violencia física, psicológica y social", "page": 209 },
+              { "title": "Pobreza, marginación y falta de oportunidades", "page": 212 },
+              { "title": "Discriminación de clase, etnia, género, orientación o preferencia sexual", "page": 215 },
+              { "title": "Consumismo", "page": 217 },
+              { "title": "Hipersexualización y violencia sexual", "page": 219 },
+              { "title": "Embarazo adolescente", "page": 221 },
+              { "title": "Enfermedades de transmisión sexual (ETS)", "page": 223 },
+              { "title": "Riesgos en el uso de internet: manipulación, adicción, violencia, acoso y abuso digital, sexteo y dependencia al uso constante de redes sociales", "page": 225 },
+              { "title": "Generalidades sobre los trastornos psicológicos en la adolescencia", "page": 228 },
+              { "title": "Enfermedades orgánicas y catástrofes naturales", "page": 231 }
+            ]
+          },
+          {
+            "title": "Situaciones de riesgo",
+            "page": 234,
+            "sections": [
+              { "title": "Prevención y atención de situaciones de riesgo", "page": 235 }
+            ]
+          },
+          {
+            "title": "Construcción de alternativas en situaciones de riesgo",
+            "page": 242,
+            "sections": [
+              { "title": "Factores que ayudan a la prevención de riesgos individuales, familiares y comunitarios", "page": 243 },
+              { "title": "Construcción y uso de redes de apoyo para atender las situaciones de riesgo", "page": 246 }
+            ]
+          }
+        ]
+      }
+    ],
+    "back_matter": [
+      { "title": "Créditos bibliográficos", "page": 250 },
+      { "title": "Créditos iconográficos", "page": 252 },
+      { "title": "¡Expresamos nuestras ideas para ejercer nuestros derechos!", "page": 255 }
+    ]
+  }
+}

@@ -1,0 +1,501 @@
+{
+  "book": {
+    "grade_level": "sexto_de_prepa",
+    "subjects": [
+      {
+        "name": "Metodología de la Investigación",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 8
+              },
+              {
+                "title": "Enfoque para el desarrollo de competencias",
+                "page": 9
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 11
+              },
+              {
+                "title": "Simbología",
+                "page": 14
+              },
+              {
+                "title": "¿Con qué conocimientos cuento?",
+                "page": 15
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Comprendes la importancia de la investigación científica y su impacto social",
+            "page": null,
+            "sections": [
+              {
+                "title": "Investigación científica",
+                "page": 22,
+                "subsections": [
+                  {
+                    "title": "Etapas de la investigación científica. Investigar no es una broma",
+                    "page": 32
+                  },
+                  {
+                    "title": "Los tipos de investigación",
+                    "page": 35,
+                    "subsections": [
+                      {
+                        "title": "Investigación documental",
+                        "page": 37
+                      },
+                      {
+                        "title": "Investigación de campo",
+                        "page": 41
+                      },
+                      {
+                        "title": "Investigación experimental",
+                        "page": 46
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "title": "La importancia y los logros de la investigación científica en el desarrollo de la humanidad",
+                "page": 54,
+                "subsections": [
+                  {
+                    "title": "Los logros a nivel mundial",
+                    "page": 55
+                  },
+                  {
+                    "title": "Logros de la investigación científica y su impacto a nivel nacional y local",
+                    "page": 56
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Interpretas el estudio del conocimiento y sus tipos",
+            "page": null,
+            "sections": [
+              {
+                "title": "El conocimiento y sus elementos",
+                "page": 67,
+                "subsections": [
+                  {
+                    "title": "Los elementos que intervienen en el conocimiento",
+                    "page": 68
+                  }
+                ]
+              },
+              {
+                "title": "Tipos de conocimiento y sus características",
+                "page": 69,
+                "subsections": [
+                  {
+                    "title": "Conocimiento intuitivo",
+                    "page": 70
+                  },
+                  {
+                    "title": "Conocimiento empírico",
+                    "page": 72
+                  },
+                  {
+                    "title": "Conocimiento científico",
+                    "page": 74,
+                    "subsections": [
+                      {
+                        "title": "Las características del conocimiento científico",
+                        "page": 76
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Analizas la utilidad y las características de la metodología de la investigación",
+            "page": null,
+            "sections": [
+              {
+                "title": "¿Qué es la metodología de la investigación?",
+                "page": 85,
+                "subsections": [
+                  {
+                    "title": "Definición de metodología de la investigación",
+                    "page": 85
+                  }
+                ]
+              },
+              {
+                "title": "Características de la metodología de la investigación",
+                "page": 86
+              },
+              {
+                "title": "Métodos de investigación",
+                "page": 87,
+                "subsections": [
+                  {
+                    "title": "Método inductivo-deductivo",
+                    "page": 87,
+                    "subsections": [
+                      {
+                        "title": "Método hipotético-deductivo",
+                        "page": 87
+                      }
+                    ]
+                  },
+                  {
+                    "title": "Método analítico",
+                    "page": 88
+                  },
+                  {
+                    "title": "Método sintético",
+                    "page": 88
+                  },
+                  {
+                    "title": "Método analítico-sintético",
+                    "page": 89
+                  },
+                  {
+                    "title": "Método cualitativo",
+                    "page": 89
+                  },
+                  {
+                    "title": "Método cuantitativo",
+                    "page": 89
+                  }
+                ]
+              },
+              {
+                "title": "El proceso de investigación científica",
+                "page": 93,
+                "subsections": [
+                  {
+                    "title": "Las etapas generales",
+                    "page": 94,
+                    "subsections": [
+                      {
+                        "title": "Definición de un área temática",
+                        "page": 94
+                      },
+                      {
+                        "title": "Descubrimiento de un problema",
+                        "page": 95
+                      },
+                      {
+                        "title": "Objetivos para la investigación",
+                        "page": 95
+                      },
+                      {
+                        "title": "Formulación de la teoría del problema",
+                        "page": 95
+                      },
+                      {
+                        "title": "Diseño concreto de la investigación",
+                        "page": 95
+                      },
+                      {
+                        "title": "Las técnicas de recolección de datos",
+                        "page": 95
+                      },
+                      {
+                        "title": "Procesamiento de los datos",
+                        "page": 96
+                      },
+                      {
+                        "title": "Análisis de los datos",
+                        "page": 96
+                      },
+                      {
+                        "title": "Presentación de resultados y conclusiones",
+                        "page": 96
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Reconoces los modelos de investigación cualitativa y cuantitativa, así como sus métodos de aplicación",
+            "page": null,
+            "sections": [
+              {
+                "title": "¿Qué es un modelo de investigación?",
+                "page": 107,
+                "subsections": [
+                  {
+                    "title": "Las coordenadas de tiempo y espacio",
+                    "page": 107
+                  }
+                ]
+              },
+              {
+                "title": "Método cualitativo",
+                "page": 108,
+                "subsections": [
+                  {
+                    "title": "Características del método cualitativo",
+                    "page": 109
+                  },
+                  {
+                    "title": "Aplicaciones del método cualitativo",
+                    "page": 109
+                  }
+                ]
+              },
+              {
+                "title": "Método cuantitativo",
+                "page": 110,
+                "subsections": [
+                  {
+                    "title": "Características del método cuantitativo",
+                    "page": 111
+                  },
+                  {
+                    "title": "Aplicaciones del método cuantitativo",
+                    "page": 111
+                  }
+                ]
+              },
+              {
+                "title": "¿Cómo recopilo información y la organizo?",
+                "page": 112,
+                "subsections": [
+                  {
+                    "title": "Las fichas de trabajo",
+                    "page": 112,
+                    "subsections": [
+                      {
+                        "title": "Ficha de resumen",
+                        "page": 112
+                      },
+                      {
+                        "title": "Ficha de paráfrasis",
+                        "page": 113
+                      },
+                      {
+                        "title": "Ficha de cita textual",
+                        "page": 113
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque V. Diseñas una metodología de investigación",
+            "page": null,
+            "sections": [
+              {
+                "title": "Las fases de la investigación",
+                "page": 126
+              },
+              {
+                "title": "Exposición del problema",
+                "page": 127,
+                "subsections": [
+                  {
+                    "title": "Diagnóstico contextualizado",
+                    "page": 128
+                  },
+                  {
+                    "title": "Planteamiento del problema",
+                    "page": 129
+                  },
+                  {
+                    "title": "Delimitación del problema",
+                    "page": 129
+                  },
+                  {
+                    "title": "Justificación del problema",
+                    "page": 130
+                  },
+                  {
+                    "title": "Hipótesis",
+                    "page": 130
+                  },
+                  {
+                    "title": "Objetivos",
+                    "page": 131
+                  }
+                ]
+              },
+              {
+                "title": "Marco metodológico",
+                "page": 133,
+                "subsections": [
+                  {
+                    "title": "Tipo de investigación",
+                    "page": 133
+                  },
+                  {
+                    "title": "Método de investigación",
+                    "page": 134
+                  },
+                  {
+                    "title": "Técnicas de investigación",
+                    "page": 135
+                  },
+                  {
+                    "title": "Instrumentos de investigación",
+                    "page": 135
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque VI. Elaboras un marco teórico",
+            "page": null,
+            "sections": [
+              {
+                "title": "El marco teórico de la investigación",
+                "page": 147,
+                "subsections": [
+                  {
+                    "title": "Funciones del marco teórico",
+                    "page": 147
+                  }
+                ]
+              },
+              {
+                "title": "Etapas para la elaboración del marco teórico",
+                "page": 149,
+                "subsections": [
+                  {
+                    "title": "Revisión de la literatura",
+                    "page": 149
+                  },
+                  {
+                    "title": "Adopción de una teoría",
+                    "page": 152,
+                    "subsections": [
+                      {
+                        "title": "Definición de una teoría",
+                        "page": 152
+                      },
+                      {
+                        "title": "Adopción de una teoría para la construcción de un marco teórico: dos modelos",
+                        "page": 152
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque VII. Reconoces las distintas formas de referencia bibliográfica",
+            "page": null,
+            "sections": [
+              {
+                "title": "Referencia bibliográfica",
+                "page": 164
+              },
+              {
+                "title": "Estilos de referencia bibliográfica",
+                "page": 168,
+                "subsections": [
+                  {
+                    "title": "Estilo APA",
+                    "page": 169,
+                    "subsections": [
+                      {
+                        "title": "Ejemplos de los estilos de referencia bibliográfica: para libro, revista y electrónico",
+                        "page": 169
+                      }
+                    ]
+                  },
+                  {
+                    "title": "Estilo Harvard",
+                    "page": 172,
+                    "subsections": [
+                      {
+                        "title": "Ejemplos de los estilos de referencia bibliográfica: para libro, revista y electrónico",
+                        "page": 174
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque VIII. Realizas el análisis de tus resultados y elaboras conclusiones",
+            "page": null,
+            "sections": [
+              {
+                "title": "Elementos de tu reporte final de investigación",
+                "page": 184,
+                "subsections": [
+                  {
+                    "title": "Portada",
+                    "page": 184
+                  },
+                  {
+                    "title": "Índice general",
+                    "page": 185
+                  },
+                  {
+                    "title": "Introducción",
+                    "page": 186
+                  },
+                  {
+                    "title": "Construcción del capitulado. Algunas orientaciones",
+                    "page": 187
+                  },
+                  {
+                    "title": "Algunas ideas para construir el contenido de tus capítulos",
+                    "page": 189
+                  },
+                  {
+                    "title": "Redacción de capítulos o apartados",
+                    "page": 190,
+                    "subsections": [
+                      {
+                        "title": "Uso de gráficos",
+                        "page": 190
+                      },
+                      {
+                        "title": "Uso de texto (principalmente)",
+                        "page": 192
+                      }
+                    ]
+                  },
+                  {
+                    "title": "Conclusiones",
+                    "page": 194
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Glosario",
+            "page": 202
+          },
+          {
+            "title": "Apéndice",
+            "page": 203
+          },
+          {
+            "title": "Referencias",
+            "page": 236
+          },
+          {
+            "title": "Créditos",
+            "page": 237
+          }
+        ]
+      }
+    ]
+  }
+}

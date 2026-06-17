@@ -46,9 +46,10 @@ export function initDB() {
     nombre TEXT NOT NULL,
     apellido TEXT NOT NULL,
     role TEXT CHECK(role IN ('estudiante','docente','admin')) NOT NULL,
-    grade INTEGER CHECK(grade IN (6,7,8) OR grade IS NULL),
+    grade INTEGER CHECK(grade IN (6,7,8,10,11,12) OR grade IS NULL),
     group_name TEXT,
     school_id TEXT NOT NULL REFERENCES schools(id),
+    school_type TEXT NOT NULL DEFAULT 'secundaria',
     is_active INTEGER DEFAULT 1,
     created_by TEXT REFERENCES users(id),
     created_at INTEGER DEFAULT (unixepoch()),
@@ -311,6 +312,55 @@ export function initDB() {
     ON bulk_grading_sessions(teacher_id, created_at DESC)`)
   db.run(`CREATE INDEX IF NOT EXISTS idx_bulk_docs_session
     ON bulk_grading_documents(session_id, status)`)
+
+  // Add low_confidence column to bulk_grading_documents (vision transcription flag)
+  try { db.run(`ALTER TABLE bulk_grading_documents ADD COLUMN low_confidence INTEGER NOT NULL DEFAULT 0`) } catch {}
+
+  // ── High-school migrations ──────────────────────────────────────────────────
+  // Add school_type to pdf_chunks and toc_items if not present
+  for (const col of [
+    `ALTER TABLE pdf_chunks ADD COLUMN school_type TEXT NOT NULL DEFAULT 'secundaria'`,
+    `ALTER TABLE toc_items ADD COLUMN school_type TEXT NOT NULL DEFAULT 'secundaria'`,
+  ]) { try { db.run(col) } catch {} }
+
+  // Migrate users table: relax grade constraint (6,7,8 → 6,7,8,10,11,12) + add school_type
+  try {
+    const tableSql = (db.query(`SELECT sql FROM sqlite_master WHERE type='table' AND name='users'`).get() as any)?.sql ?? ''
+    const needsMigration = tableSql.includes('grade IN (6,7,8)') || !tableSql.includes('school_type')
+    if (needsMigration) {
+      db.run('PRAGMA foreign_keys=OFF')
+      db.run(`
+        CREATE TABLE users_hs_migration (
+          id TEXT PRIMARY KEY,
+          email TEXT UNIQUE NOT NULL,
+          password_hash TEXT NOT NULL,
+          nombre TEXT NOT NULL,
+          apellido TEXT NOT NULL,
+          role TEXT CHECK(role IN ('estudiante','docente','admin')) NOT NULL,
+          grade INTEGER CHECK(grade IN (6,7,8,10,11,12) OR grade IS NULL),
+          group_name TEXT,
+          school_id TEXT NOT NULL,
+          school_type TEXT NOT NULL DEFAULT 'secundaria',
+          is_active INTEGER DEFAULT 1,
+          created_by TEXT,
+          created_at INTEGER DEFAULT (unixepoch()),
+          last_login INTEGER
+        )`)
+      const hasSchoolType = (db.query(`PRAGMA table_info(users)`).all() as any[]).some(c => c.name === 'school_type')
+      if (hasSchoolType) {
+        db.run(`INSERT INTO users_hs_migration SELECT * FROM users`)
+      } else {
+        db.run(`INSERT INTO users_hs_migration
+          SELECT id,email,password_hash,nombre,apellido,role,grade,group_name,school_id,
+                 CASE WHEN grade IN (10,11,12) THEN 'preparatoria' ELSE 'secundaria' END,
+                 is_active,created_by,created_at,last_login FROM users`)
+      }
+      db.run('DROP TABLE users')
+      db.run('ALTER TABLE users_hs_migration RENAME TO users')
+      db.run('PRAGMA foreign_keys=ON')
+      db.run(`CREATE INDEX IF NOT EXISTS idx_users_school ON users(school_id, role)`)
+    }
+  } catch { try { db.run('PRAGMA foreign_keys=ON') } catch {} }
 
   renumberAllPublishedAssignments()
 }

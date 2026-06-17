@@ -13,23 +13,52 @@ import { tmpdir } from 'os'
 import { $ } from 'bun'
 
 const GRADE_PATHS: Record<number, string | undefined> = {
-  7: process.env.PDF_GRADE7_PATH,
-  6: process.env.PDF_GRADE6_PATH,
-  8: process.env.PDF_GRADE8_PATH,
+  6:  process.env.PDF_GRADE6_PATH,
+  7:  process.env.PDF_GRADE7_PATH,
+  8:  process.env.PDF_GRADE8_PATH,
+  10: process.env.PDF_HS_CUARTO_PATH,  // Cuarto (sem 1-2)
+  11: process.env.PDF_HS_QUINTO_PATH,  // Quinto (sem 3-4)
+  12: process.env.PDF_HS_SEXTO_PATH,   // Sexto  (sem 5-6)
 }
 
 const SUBJECT_PATTERNS: Array<{ pattern: RegExp; subject: string }> = [
+  // ── Middle school ────────────────────────────────────────────────────────────
   { pattern: /readings|projects.and.readings/i, subject: 'Projects and Readings' },
   { pattern: /saberes|pensamiento.cient/i, subject: 'Saberes y Pensamiento Científico' },
   { pattern: /SEC\d-Multiples|Multiples-lenguajes|múltiples.lenguajes/i, subject: 'Múltiples Lenguajes' },
   { pattern: /lenguajes|lenguaje/i, subject: 'Lenguajes' },
-  { pattern: /ética|naturaleza|sociedades/i, subject: 'Ética, Naturaleza y Sociedades' },
+  { pattern: /etica|ética|naturaleza|sociedades/i, subject: 'Ética, Naturaleza y Sociedades' },
   { pattern: /proyectos/i, subject: 'Nuestro Libro de Proyectos' },
   { pattern: /humano|comunitario/i, subject: 'De lo Humano y lo Comunitario' },
   { pattern: /recetas|LPM/i, subject: 'Libro Para el Maestro' },
-  { pattern: /matemat/i, subject: 'Matemáticas' },
+  // ── High school (preparatoria) — checked before generic middle-school patterns ─
+  { pattern: /Etica.y.Valores|Etica-y-Valores/i, subject: 'Ética, Naturaleza y Sociedades' },
+  { pattern: /lengua.adicional|^LAE[\s-]/i, subject: 'Inglés' },
+  { pattern: /metodolog/i, subject: 'Metodología de la Investigación' },
+  { pattern: /ciencias.de.la.comunicac/i, subject: 'Ciencias de la Comunicación' },
+  { pattern: /ciencias.de.la.salud/i, subject: 'Ciencias de la Salud' },
+  { pattern: /desarrollo.comunitario/i, subject: 'De lo Humano y lo Comunitario' },
+  { pattern: /historia.de.mexico|historia-de-mexico/i, subject: 'Historia de México' },
+  { pattern: /historia.universal/i, subject: 'Historia Universal' },
+  { pattern: /probabilidad|estadistica|estadística/i, subject: 'Probabilidad y Estadística' },
+  { pattern: /calculo|cálculo/i, subject: 'Cálculo' },
+  { pattern: /algebra|álgebra/i, subject: 'Álgebra' },
+  { pattern: /geometria|geometría|trigonometria|trigonometría/i, subject: 'Geometría y Trigonometría' },
+  { pattern: /quimica|química/i, subject: 'Química' },
+  { pattern: /fisica|física/i, subject: 'Física' },
+  { pattern: /biologia|biología/i, subject: 'Biología' },
+  { pattern: /ecologia|ecología/i, subject: 'Ecología' },
+  { pattern: /filosofia|filosofía/i, subject: 'Filosofía y Ética' },
+  { pattern: /ciencias.social|sociologia|sociología/i, subject: 'Ciencias Sociales' },
+  { pattern: /economia|economía|socioecon/i, subject: 'Economía' },
+  { pattern: /derecho|juridic/i, subject: 'Derecho' },
+  { pattern: /taller.de.lectura|lectura.redaccion|lectura.y.redacción/i, subject: 'Taller de Lectura y Redacción' },
+  { pattern: /literatura/i, subject: 'Literatura' },
+  { pattern: /ingles|inglés|english/i, subject: 'Inglés' },
+  { pattern: /matematicas|matemáticas/i, subject: 'Matemáticas' },
   { pattern: /historia/i, subject: 'Historia' },
   { pattern: /geografía|geografia/i, subject: 'Geografía' },
+  { pattern: /informatica|informática|computacion|computación/i, subject: 'Informática' },
 ]
 
 function detectSubject(filename: string, title: string): string {
@@ -50,7 +79,6 @@ async function extractPagesNative(filePath: string): Promise<PageText[]> {
     const { readFileSync } = await import('fs')
     const buffer = readFileSync(filePath)
     const data = await pdfParse(buffer)
-    // pdf-parse separates pages with form-feed (\f)
     return data.text
       .split('\f')
       .map((text: string, idx: number) => ({ text: text.trim(), page: idx + 1 }))
@@ -60,15 +88,36 @@ async function extractPagesNative(filePath: string): Promise<PageText[]> {
   }
 }
 
+async function extractPagesNativeSafe(filePath: string): Promise<PageText[]> {
+  try {
+    const workerPath = join(import.meta.dir, 'pdf-extract-worker.ts')
+    const proc = Bun.spawn(['bun', workerPath, filePath], {
+      stdout: 'pipe',
+      stderr: 'ignore',
+    })
+    const raw = await new Response(proc.stdout).text()
+    const code = await proc.exited
+    if (code !== 0 || !raw.trim()) return []
+    // pdf-parse may print warnings before the JSON — extract the array
+    const jsonMatch = raw.match(/(\[[\s\S]*\])/)
+    if (!jsonMatch) return []
+    return JSON.parse(jsonMatch[1]) as PageText[]
+  } catch {
+    return []
+  }
+}
+
 async function extractPagesOCR(filePath: string): Promise<PageText[]> {
   const tmpDir = mkdtempSync(join(tmpdir(), 'arcadia-ocr-'))
   try {
-    const pdfInfo = await $`pdfinfo "${filePath}" 2>/dev/null || echo "Pages: 0"`.quiet()
-    const pagesMatch = pdfInfo.stdout.toString().match(/Pages:\s*(\d+)/)
+    // Use nothrow so a non-zero exit doesn't throw; parse Pages manually
+    const pdfInfoResult = await $`pdfinfo ${filePath}`.nothrow().quiet()
+    const pagesMatch = pdfInfoResult.stdout.toString().match(/Pages:\s*(\d+)/)
     const totalPages = pagesMatch ? parseInt(pagesMatch[1]) : 0
     if (totalPages === 0) return []
 
-    await $`pdftoppm -r 150 -png "${filePath}" "${join(tmpDir, 'page')}"`.quiet()
+    const outPrefix = join(tmpDir, 'page')
+    await $`pdftoppm -r 150 -png ${filePath} ${outPrefix}`.quiet()
 
     const imageFiles = readdirSync(tmpDir)
       .filter(f => f.endsWith('.png'))
@@ -76,11 +125,10 @@ async function extractPagesOCR(filePath: string): Promise<PageText[]> {
 
     const result: PageText[] = []
     for (const imgFile of imageFiles) {
-      // pdftoppm names files like page-001.png — parse the actual page number
       const pageNum = parseInt(imgFile.match(/(\d+)\.png$/)?.[1] ?? '1')
       const imgPath = join(tmpDir, imgFile)
       const outBase = join(tmpDir, imgFile.replace('.png', ''))
-      await $`tesseract "${imgPath}" "${outBase}" -l spa+eng --oem 1 --psm 6 quiet`.quiet()
+      await $`tesseract ${imgPath} ${outBase} -l spa+eng --oem 1 --psm 6 quiet`.nothrow().quiet()
       const txtPath = outBase + '.txt'
       if (existsSync(txtPath)) {
         const { readFileSync } = await import('fs')
@@ -171,13 +219,29 @@ function extractTOC(pageTexts: PageText[]): TocItem[] {
 
 // --- Main ingestion ---
 
+function gradeToSchoolType(grade: number): 'secundaria' | 'preparatoria' {
+  return grade >= 10 ? 'preparatoria' : 'secundaria'
+}
+
 async function ingestPDF(filePath: string, grade: number): Promise<{ chunks: number; tocCount: number }> {
   const filename = basename(filePath)
+  // HS PDFs (grade ≥ 10) often cause native pdf-parse segfaults → always use OCR
+  const forceOCR = grade >= 10
 
-  // Try native text extraction first
-  let pageTexts = await extractPagesNative(filePath)
-  const totalNativeChars = pageTexts.reduce((sum, p) => sum + p.text.replace(/\s/g, '').length, 0)
-  const usedOCR = totalNativeChars < 200
+  let pageTexts: PageText[] = []
+  let usedOCR = false
+
+  if (forceOCR) {
+    // Run native extraction in an isolated subprocess — if the PDF segfaults,
+    // the worker process dies but the main process stays alive
+    pageTexts = await extractPagesNativeSafe(filePath)
+    const nativeChars = pageTexts.reduce((sum, p) => sum + p.text.replace(/\s/g, '').length, 0)
+    usedOCR = nativeChars < 200
+  } else {
+    pageTexts = await extractPagesNative(filePath)
+    const totalNativeChars = pageTexts.reduce((sum, p) => sum + p.text.replace(/\s/g, '').length, 0)
+    usedOCR = totalNativeChars < 200
+  }
 
   if (usedOCR) {
     process.stdout.write(`[OCR] `)
@@ -204,23 +268,25 @@ async function ingestPDF(filePath: string, grade: number): Promise<{ chunks: num
   db.run('DELETE FROM pdf_chunks WHERE file_name = ? AND grade = ?', [filename, grade])
   db.run('DELETE FROM toc_items WHERE file_name = ? AND grade = ?', [filename, grade])
 
+  const schoolType = gradeToSchoolType(grade)
+
   // Insert chunks with exact page numbers
   const insertChunk = db.prepare(`
-    INSERT INTO pdf_chunks (id, grade, subject, book_title, file_name, chunk_index, content, page_approx)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO pdf_chunks (id, grade, subject, book_title, file_name, chunk_index, content, page_approx, school_type)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
   for (let i = 0; i < chunks.length; i++) {
-    insertChunk.run(newId(), grade, detectedSubject, bookTitle, filename, i, chunks[i].content, chunks[i].page)
+    insertChunk.run(newId(), grade, detectedSubject, bookTitle, filename, i, chunks[i].content, chunks[i].page, schoolType)
   }
 
   // Insert TOC items
   if (toc.length > 0) {
     const insertToc = db.prepare(`
-      INSERT INTO toc_items (id, grade, book_title, file_name, subject, unit_name, page_number, item_order)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO toc_items (id, grade, book_title, file_name, subject, unit_name, page_number, item_order, school_type)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
     for (let i = 0; i < toc.length; i++) {
-      insertToc.run(newId(), grade, bookTitle, filename, detectedSubject, toc[i].unit, toc[i].page, i)
+      insertToc.run(newId(), grade, bookTitle, filename, detectedSubject, toc[i].unit, toc[i].page, i, schoolType)
     }
   }
 
@@ -274,11 +340,14 @@ async function main() {
 
   console.log(`\n✨ Ingesta completa: ${totalFiles} archivo(s), ${totalChunks} fragmentos`)
 
+  const gradeLabel = (g: number) =>
+    g === 10 ? 'Cuarto Prepa' : g === 11 ? 'Quinto Prepa' : g === 12 ? 'Sexto Prepa' : `Grado ${g}`
+
   const chunkStats = db.query('SELECT grade, COUNT(*) as cnt FROM pdf_chunks GROUP BY grade').all() as any[]
-  for (const s of chunkStats) console.log(`   Grado ${s.grade}: ${s.cnt} fragmentos`)
+  for (const s of chunkStats) console.log(`   ${gradeLabel(s.grade)}: ${s.cnt} fragmentos`)
 
   const tocStats = db.query('SELECT grade, COUNT(*) as cnt FROM toc_items GROUP BY grade').all() as any[]
-  for (const s of tocStats) console.log(`   Grado ${s.grade}: ${s.cnt} entradas de índice extraídas`)
+  for (const s of tocStats) console.log(`   ${gradeLabel(s.grade)}: ${s.cnt} entradas de índice extraídas`)
 }
 
 main().catch(err => { console.error(err); process.exit(1) })

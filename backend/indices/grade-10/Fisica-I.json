@@ -1,0 +1,287 @@
+{
+  "book": {
+    "grade_level": "cuarto_de_prepa",
+    "subjects": [
+      {
+        "name": "Física I",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Prefacio",
+                "page": 6
+              },
+              {
+                "title": "Presentación general",
+                "page": 7
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 10
+              },
+              {
+                "title": "¿Cuál es el propósito de esta asignatura?",
+                "page": 15
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Reconoces el lenguaje técnico de la Física",
+            "page": null,
+            "sections": [
+              {
+                "title": "La Física y el método científico",
+                "page": 22,
+                "subsections": [
+                  {
+                    "title": "Ramas de la Física clásica",
+                    "page": 25
+                  },
+                  {
+                    "title": "Ramas de la Física moderna",
+                    "page": 26
+                  },
+                  {
+                    "title": "La Física y su impacto en la tecnología",
+                    "page": 27
+                  },
+                  {
+                    "title": "Historia de la Física",
+                    "page": 28
+                  },
+                  {
+                    "title": "El método científico",
+                    "page": 30
+                  }
+                ]
+              },
+              {
+                "title": "Magnitudes físicas y su medición",
+                "page": 38,
+                "subsections": [
+                  {
+                    "title": "Prefijos del SI",
+                    "page": 44
+                  },
+                  {
+                    "title": "Conversión de unidades",
+                    "page": 45
+                  },
+                  {
+                    "title": "El sistema inglés",
+                    "page": 49
+                  }
+                ]
+              },
+              {
+                "title": "Notación científica",
+                "page": 55,
+                "subsections": [
+                  {
+                    "title": "Conversión de notación decimal a científica",
+                    "page": 57
+                  },
+                  {
+                    "title": "Conversión de notación científica a decimal",
+                    "page": 58
+                  },
+                  {
+                    "title": "Suma y resta de cantidades en notación científica",
+                    "page": 59
+                  },
+                  {
+                    "title": "Multiplicación con notación científica",
+                    "page": 60
+                  },
+                  {
+                    "title": "División con notación científica",
+                    "page": 61
+                  }
+                ]
+              },
+              {
+                "title": "Instrumentos de medición",
+                "page": 65,
+                "subsections": [
+                  {
+                    "title": "Errores en la medición",
+                    "page": 67
+                  }
+                ]
+              },
+              {
+                "title": "Vectores",
+                "page": 74,
+                "subsections": [
+                  {
+                    "title": "Clasificación de los sistemas vectoriales",
+                    "page": 77
+                  },
+                  {
+                    "title": "Métodos gráficos de solución para suma de vectores",
+                    "page": 77,
+                    "subsections": [
+                      {
+                        "title": "Método del triángulo",
+                        "page": 77
+                      },
+                      {
+                        "title": "Método del polígono",
+                        "page": 79
+                      }
+                    ]
+                  },
+                  {
+                    "title": "Descomposición rectangular de vectores por métodos gráficos y analíticos",
+                    "page": 81
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Identificas diferencias entre distintos tipos de movimiento",
+            "page": null,
+            "sections": [
+              {
+                "title": "Nociones de movimiento",
+                "page": 101
+              },
+              {
+                "title": "Movimiento en una dimensión",
+                "page": 109,
+                "subsections": [
+                  {
+                    "title": "Movimiento rectilíneo uniforme",
+                    "page": 109
+                  },
+                  {
+                    "title": "Movimiento rectilíneo uniformemente acelerado",
+                    "page": 114
+                  },
+                  {
+                    "title": "Caída libre",
+                    "page": 120
+                  },
+                  {
+                    "title": "Tiro vertical",
+                    "page": 122
+                  }
+                ]
+              },
+              {
+                "title": "Movimiento en dos dimensiones",
+                "page": 125,
+                "subsections": [
+                  {
+                    "title": "Movimiento circular",
+                    "page": 131
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Comprendes el movimiento de los cuerpos a partir de las leyes de la dinámica de Newton",
+            "page": null,
+            "sections": [
+              {
+                "title": "Leyes de la dinámica",
+                "page": 150,
+                "subsections": [
+                  {
+                    "title": "Interacción de fuerzas",
+                    "page": 152
+                  },
+                  {
+                    "title": "Antecedentes históricos del estudio del movimiento",
+                    "page": 152
+                  },
+                  {
+                    "title": "La fuerza como un vector",
+                    "page": 153
+                  },
+                  {
+                    "title": "La inercia",
+                    "page": 153
+                  },
+                  {
+                    "title": "Leyes del movimiento de Newton",
+                    "page": 153
+                  },
+                  {
+                    "title": "Peso",
+                    "page": 155
+                  },
+                  {
+                    "title": "La fuerza normal",
+                    "page": 156
+                  },
+                  {
+                    "title": "El plano inclinado",
+                    "page": 157
+                  },
+                  {
+                    "title": "La fricción",
+                    "page": 158
+                  }
+                ]
+              },
+              {
+                "title": "Leyes de Kepler",
+                "page": 165,
+                "subsections": [
+                  {
+                    "title": "Primera Ley de Kepler",
+                    "page": 166
+                  },
+                  {
+                    "title": "Segunda Ley de Kepler",
+                    "page": 166
+                  },
+                  {
+                    "title": "Tercera Ley de Kepler",
+                    "page": 167
+                  }
+                ]
+              },
+              {
+                "title": "Ley de la gravitación universal",
+                "page": 167
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Relacionas el trabajo con la energía",
+            "page": null,
+            "sections": [
+              {
+                "title": "Trabajo mecánico",
+                "page": 186
+              },
+              {
+                "title": "Energía cinética y potencial",
+                "page": 195,
+                "subsections": [
+                  {
+                    "title": "Breve historia de la energía",
+                    "page": 195
+                  }
+                ]
+              },
+              {
+                "title": "Ley de la conservación de la energía",
+                "page": 201
+              },
+              {
+                "title": "Potencia mecánica",
+                "page": 207
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

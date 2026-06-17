@@ -1,5 +1,5 @@
 import { callAI } from '../openai'
-import { searchChunks, buildContext } from '../rag'
+import { searchChunks, searchChunksForSubject, buildContext } from '../rag'
 import { sanitizePrompt } from '../../utils/crypto'
 
 export async function runResumia(params: {
@@ -10,7 +10,9 @@ export async function runResumia(params: {
 }) {
   const clean = sanitizePrompt(params.prompt)
   const searchQuery = clean
-  const chunks = searchChunks(searchQuery, params.grade, 6)
+  const chunks = params.subject
+    ? searchChunksForSubject(searchQuery, params.grade, params.subject, 6)
+    : searchChunks(searchQuery, params.grade, 6)
   const context = buildContext(chunks)
 
   const tipoInstruccion = {
@@ -20,8 +22,18 @@ export async function runResumia(params: {
   }[params.tipo ?? 'resumen']
 
   const hasContext = context.length > 0
+  const isPrepa = params.grade >= 10
+  const isStem = /matemat|quimica|química|fisica|física|biolog|calculo|cálculo|algebra|álgebra|trigon|estadist/i.test(params.subject ?? '')
 
-  const systemPrompt = `Eres ResumIA, un asistente de resumen de ArcadIA para alumnos de ${params.grade}° grado de secundaria en México.
+  const gradeLabel = isPrepa
+    ? { 10: 'Cuarto semestre de preparatoria', 11: 'Quinto semestre de preparatoria', 12: 'Sexto semestre de preparatoria' }[params.grade] ?? 'preparatoria'
+    : `${params.grade}° grado de secundaria`
+
+  const stemNote = isStem
+    ? `- Para fórmulas y ecuaciones usa: $$formula$$\n- Usa notación científica estándar`
+    : ''
+
+  const systemPrompt = `Eres ResumIA, un asistente de resumen de ArcadIA para alumnos de ${gradeLabel} en México.
 
 REGLAS ESTRICTAS:
 1. Responde SIEMPRE en español
@@ -31,6 +43,7 @@ REGLAS ESTRICTAS:
 5. ${tipoInstruccion}
 6. Máximo 350 palabras
 7. Al final menciona el nombre del libro y la página exacta donde se encuentra la información
+${stemNote ? '8. ' + stemNote : ''}
 
 ${hasContext ? `EXTRACTOS DEL LIBRO:\n${context}` : 'No hay contexto disponible.'}
 

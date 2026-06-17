@@ -1,0 +1,273 @@
+{
+  "book": {
+    "grade_level": "cuarto_de_prepa",
+    "subjects": [
+      {
+        "name": "Física II",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 7
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 9
+              },
+              {
+                "title": "¿Con que conocimientos cuentas?",
+                "page": 14
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Explicas el comportamiento de los fluidos",
+            "page": null,
+            "sections": [
+              {
+                "title": "Identificas las diferencias entre los fluidos y los sólidos a partir de sus propiedades físicas",
+                "page": 23
+              },
+              {
+                "title": "Propiedades físicas que caracterizan a los fluidos",
+                "page": 25
+              },
+              {
+                "title": "La hidráulica y los fluidos",
+                "page": 29,
+                "subsections": [
+                  {
+                    "title": "Presión",
+                    "page": 30
+                  },
+                  {
+                    "title": "Presión de un fluido",
+                    "page": 31
+                  },
+                  {
+                    "title": "Presión atmosférica",
+                    "page": 34
+                  },
+                  {
+                    "title": "Presión absoluta",
+                    "page": 35
+                  },
+                  {
+                    "title": "Principio de Arquímides",
+                    "page": 37
+                  },
+                  {
+                    "title": "Principio de Pascal",
+                    "page": 39
+                  },
+                  {
+                    "title": "Ecuación de continuidad",
+                    "page": 44
+                  },
+                  {
+                    "title": "Ecuación de Bernoulli",
+                    "page": 46
+                  },
+                  {
+                    "title": "Teorema de Torricelli",
+                    "page": 48
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Identificas la diferencia entre calor y temperatura",
+            "page": null,
+            "sections": [
+              {
+                "title": "El calor y la temperatura",
+                "page": 62,
+                "subsections": [
+                  {
+                    "title": "Escalas de temperatura",
+                    "page": 64
+                  },
+                  {
+                    "title": "¿Qué es el calor?",
+                    "page": 69
+                  }
+                ]
+              },
+              {
+                "title": "Dilatación de los cuerpos",
+                "page": 72,
+                "subsections": [
+                  {
+                    "title": "Dilatación lineal",
+                    "page": 72
+                  },
+                  {
+                    "title": "Dilatación superficial",
+                    "page": 74
+                  },
+                  {
+                    "title": "Dilatación volumétrica",
+                    "page": 75
+                  },
+                  {
+                    "title": "Dilatación irregular del agua",
+                    "page": 77
+                  }
+                ]
+              },
+              {
+                "title": "Capacidad calorífica",
+                "page": 79,
+                "subsections": [
+                  {
+                    "title": "Calor específico",
+                    "page": 80
+                  }
+                ]
+              },
+              {
+                "title": "Cambios de fases",
+                "page": 82,
+                "subsections": [
+                  {
+                    "title": "Calor latente de un cambio de fase",
+                    "page": 83
+                  },
+                  {
+                    "title": "Calor cedido y absorbido de los cuerpos",
+                    "page": 84
+                  }
+                ]
+              },
+              {
+                "title": "Cambio climático",
+                "page": 86
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Comprendes las leyes de la electricidad",
+            "page": null,
+            "sections": [
+              {
+                "title": "Antecedentes históricos de la electricidad",
+                "page": 98
+              },
+              {
+                "title": "Conceptos básicos de la electricidad",
+                "page": 100,
+                "subsections": [
+                  {
+                    "title": "Clasificación de los materiales",
+                    "page": 105
+                  }
+                ]
+              },
+              {
+                "title": "Ley de Coulomb",
+                "page": 106
+              },
+              {
+                "title": "Campo eléctrico e intensidad del campo eléctrico",
+                "page": 111,
+                "subsections": [
+                  {
+                    "title": "Intensidad del campo",
+                    "page": 111
+                  }
+                ]
+              },
+              {
+                "title": "Conoces la electrodinámica",
+                "page": 114,
+                "subsections": [
+                  {
+                    "title": "Tipos de corriente",
+                    "page": 115
+                  },
+                  {
+                    "title": "Resistencia eléctrica",
+                    "page": 117
+                  },
+                  {
+                    "title": "La potencia eléctrica",
+                    "page": 121
+                  },
+                  {
+                    "title": "La energía",
+                    "page": 122
+                  }
+                ]
+              },
+              {
+                "title": "Circuito eléctrico",
+                "page": 124
+              },
+              {
+                "title": "Efecto Joule",
+                "page": 131
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Relaciones la electricidad con el magnetismo",
+            "page": null,
+            "sections": [
+              {
+                "title": "Magnetismo",
+                "page": 141,
+                "subsections": [
+                  {
+                    "title": "Magnetismo en la vida diaria",
+                    "page": 141
+                  },
+                  {
+                    "title": "Imanes",
+                    "page": 142
+                  },
+                  {
+                    "title": "Cuerpos que no son imanes",
+                    "page": 143
+                  },
+                  {
+                    "title": "Polos magnéticos",
+                    "page": 145
+                  },
+                  {
+                    "title": "Características de los imanes",
+                    "page": 147
+                  }
+                ]
+              },
+              {
+                "title": "Electromagnetismo",
+                "page": 148,
+                "subsections": [
+                  {
+                    "title": "Campo magnético",
+                    "page": 149
+                  },
+                  {
+                    "title": "Campo magnético producido por una corriente eléctrica",
+                    "page": 150
+                  },
+                  {
+                    "title": "Campo magnético en el centro de una espira",
+                    "page": 152
+                  },
+                  {
+                    "title": "Campo magnético para un solenoide o bobina",
+                    "page": 154
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

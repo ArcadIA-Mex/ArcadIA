@@ -1,0 +1,193 @@
+{
+  "book": {
+    "grade_level": "sexto_de_prepa",
+    "subjects": [
+      {
+        "name": "Desarrollo Comunitario",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 7
+              },
+              {
+                "title": "Enfoque para el desarrollo de las competencias",
+                "page": 8
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 10
+              },
+              {
+                "title": "Simbología utilizada",
+                "page": 13
+              },
+              {
+                "title": "Conocimientos previos",
+                "page": 14
+              }
+            ]
+          },
+          {
+            "title": "Bloque V: Elaboras un proyecto de desarrollo comunitario",
+            "page": null,
+            "sections": [
+              {
+                "title": "Introducción",
+                "page": 18
+              },
+              {
+                "title": "Proyecto de desarrollo comunitario",
+                "page": 26
+              },
+              {
+                "title": "Análisis foda",
+                "page": 32
+              },
+              {
+                "title": "Diseño del proyecto",
+                "page": 39
+              },
+              {
+                "title": "La presentación del proyecto",
+                "page": 61
+              },
+              {
+                "title": "Evaluación del bloque",
+                "page": 69
+              }
+            ]
+          },
+          {
+            "title": "Bloque VI: Instrumentas un proyecto de desarrollo comunitario",
+            "page": null,
+            "sections": [
+              {
+                "title": "Introducción",
+                "page": 82
+              },
+              {
+                "title": "La ejecución del proyecto",
+                "page": 89
+              },
+              {
+                "title": "La bitácora",
+                "page": 91
+              },
+              {
+                "title": "Historia de la bitácora",
+                "page": 95
+              },
+              {
+                "title": "El registro anecdótico",
+                "page": 96
+              },
+              {
+                "title": "Las fotografías",
+                "page": 100
+              },
+              {
+                "title": "Los videos",
+                "page": 104
+              },
+              {
+                "title": "El reporte de supervisión",
+                "page": 106
+              },
+              {
+                "title": "Plan de seguimiento",
+                "page": 109
+              },
+              {
+                "title": "Guía para elaborar el Plan de supervisión y/o seguimiento del proyecto",
+                "page": 109
+              },
+              {
+                "title": "Reporte de modificaciones",
+                "page": 112
+              }
+            ]
+          },
+          {
+            "title": "Bloque VII: Evalúas los alcances del proyecto de Desarrollo Comunitario",
+            "page": null,
+            "sections": [
+              {
+                "title": "Introducción",
+                "page": 130
+              },
+              {
+                "title": "Evaluación de proyectos comunitarios",
+                "page": 138
+              },
+              {
+                "title": "Tipos de evaluación en un proyecto",
+                "page": 139
+              },
+              {
+                "title": "Criterios utilizados en la evaluación de proyectos",
+                "page": 140
+              },
+              {
+                "title": "Plan de evaluación",
+                "page": 145
+              },
+              {
+                "title": "Recolección de datos",
+                "page": 150
+              },
+              {
+                "title": "Análisis de los datos",
+                "page": 155
+              },
+              {
+                "title": "Difusión de la información",
+                "page": 164
+              },
+              {
+                "title": "Evaluación del bloque",
+                "page": 171
+              }
+            ]
+          },
+          {
+            "title": "Bloque VIII: Plan de continuidad del Proyecto de Desarrollo Comunitario",
+            "page": null,
+            "sections": [
+              {
+                "title": "Introducción",
+                "page": 182
+              },
+              {
+                "title": "Coevaluación del Proyecto",
+                "page": 188
+              },
+              {
+                "title": "Presentación y retroalimentación de resultados",
+                "page": 191
+              },
+              {
+                "title": "Plan de seguimiento y Continuidad",
+                "page": 197
+              },
+              {
+                "title": "¿Cómo hacer el plan de continuidad?",
+                "page": 198
+              },
+              {
+                "title": "Formato para el oficio de donación",
+                "page": 205
+              },
+              {
+                "title": "Evaluación del Bloque",
+                "page": 210
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

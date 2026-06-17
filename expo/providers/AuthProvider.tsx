@@ -16,6 +16,7 @@ export interface User {
   groupName?: string;
   schoolId: string;
   schoolName: string;
+  schoolType?: 'secundaria' | 'preparatoria';
 }
 
 const USER_KEY = 'arcadia.user.v3';
@@ -31,6 +32,7 @@ function fromApiUser(u: ApiUser): User {
     groupName: u.groupName,
     schoolId: u.schoolId,
     schoolName: u.schoolName,
+    schoolType: (u as any).schoolType ?? ((u.grade ?? 0) >= 10 ? 'preparatoria' : 'secundaria'),
   };
 }
 

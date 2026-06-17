@@ -14,6 +14,9 @@ const GRADE_COLOR: Record<number, string> = {
   6: '#F59E0B',
   7: '#10B981',
   8: '#6366F1',
+  10: '#EC4899',
+  11: '#8B5CF6',
+  12: '#0EA5E9',
 };
 const DAY_ABR = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie'];
 const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -422,12 +425,15 @@ function CalendarView({
               <Text style={[typography.caption, { fontSize: 10, color: colors.textMuted }]}>Ahora</Text>
             </View>
           )}
-          {Object.entries(GRADE_COLOR).map(([g, color]) => (
-            <View key={g} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: 140 }}>
-              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />
-              <Text style={[typography.caption, { fontSize: 10, flex: 1 }]} numberOfLines={2}>{gradeFullSecundariaLine(Number(g), lt)}</Text>
-            </View>
-          ))}
+          {[...new Set(classes.map(c => c.grade))].sort((a, b) => a - b).map((g) => {
+            const color = GRADE_COLOR[g] ?? colors.accent;
+            return (
+              <View key={g} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: 140 }}>
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />
+                <Text style={[typography.caption, { fontSize: 10, flex: 1 }]} numberOfLines={2}>{gradeFullSecundariaLine(g, lt)}</Text>
+              </View>
+            );
+          })}
         </View>
       ) : showNow ? (
         <View style={{ flexDirection: 'row', gap: 6, marginTop: 10, justifyContent: 'flex-end', alignItems: 'center' }}>

@@ -1,21 +1,22 @@
-import { Stack, useNavigation } from 'expo-router';
-import React, { useEffect } from 'react';
+import { Stack, useFocusEffect, useNavigation } from 'expo-router';
+import React, { useCallback } from 'react';
 import { colors } from '@/constants/theme';
 
 export default function ExplorarLayout() {
   const navigation = useNavigation();
 
-  useEffect(() => {
-    // When the Explore tab button is pressed, pop back to catalog index
-    const parent = navigation.getParent();
-    if (!parent) return;
-    const unsubscribe = parent.addListener('tabPress' as any, () => {
-      if (navigation.canGoBack()) {
+  // When this tab gains focus, pop back to the catalog index if we're inside a subject page.
+  // This prevents home→subject navigation from leaving a stale route in the explorar stack.
+  useFocusEffect(
+    useCallback(() => {
+      const state = navigation.getState() as any;
+      if ((state?.routes?.length ?? 0) > 1) {
         navigation.popToTop();
       }
-    });
-    return unsubscribe;
-  }, [navigation]);
+    }, [navigation])
+  );
 
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />;
+  return (
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
+  );
 }

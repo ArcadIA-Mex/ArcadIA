@@ -1,0 +1,177 @@
+{
+  "book": {
+    "grade_level": "quinto_de_prepa",
+    "subjects": [
+      {
+        "name": "Desarrollo Comunitario I",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 7
+              },
+              {
+                "title": "Enfoque para el desarrollo de las competencias",
+                "page": 8
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 10
+              },
+              {
+                "title": "Simbología utilizada",
+                "page": 13
+              }
+            ]
+          },
+          {
+            "title": "BLOQUE I Utilizas y relacionas los distintos significados del Desarrollo Comunitario",
+            "page": null,
+            "sections": [
+              {
+                "title": "Introducción",
+                "page": 20
+              },
+              {
+                "title": "Acercamiento al concepto de comunidad",
+                "page": 26
+              },
+              {
+                "title": "Municipios y localidades",
+                "page": 33
+              },
+              {
+                "title": "Perspectiva global sobre el desarrollo",
+                "page": 37,
+                "subsections": [
+                  {
+                    "title": "Derechos Humanos",
+                    "page": 42
+                  }
+                ]
+              },
+              {
+                "title": "Perspectiva nacional sobre el desarrollo",
+                "page": 47
+              },
+              {
+                "title": "El concepto de desarrollo comunitario",
+                "page": 52
+              }
+            ]
+          },
+          {
+            "title": "BLOQUE II Identificas y analizas los elementos de una comunidad: Instrumentos de apoyo",
+            "page": null,
+            "sections": [
+              {
+                "title": "Introducción",
+                "page": 76
+              },
+              {
+                "title": "La entrevista",
+                "page": 84,
+                "subsections": [
+                  {
+                    "title": "Entrevistas con preguntas cerradas",
+                    "page": 87
+                  },
+                  {
+                    "title": "Entrevista con preguntas abiertas",
+                    "page": 88
+                  },
+                  {
+                    "title": "Entrevista mixta",
+                    "page": 89
+                  }
+                ]
+              },
+              {
+                "title": "El reportaje",
+                "page": 96
+              },
+              {
+                "title": "El documental",
+                "page": 97
+              },
+              {
+                "title": "Distingue entre necesidades, problemas, potencialidades, demandas y recursos",
+                "page": 98
+              }
+            ]
+          },
+          {
+            "title": "BLOQUE III Reconoces y empleas todos los elementos para elaborar un diagnóstico comunitario",
+            "page": null,
+            "sections": [
+              {
+                "title": "Introducción",
+                "page": 126
+              },
+              {
+                "title": "Concepto de diagnóstico",
+                "page": 132
+              },
+              {
+                "title": "Características y elementos de un diagnóstico comunitario",
+                "page": 145,
+                "subsections": [
+                  {
+                    "title": "Liderazgo comunitario",
+                    "page": 147
+                  },
+                  {
+                    "title": "Comunicación para el desarrollo comunitario",
+                    "page": 148
+                  }
+                ]
+              },
+              {
+                "title": "Elaboración de un diagnóstico participativo",
+                "page": 154
+              }
+            ]
+          },
+          {
+            "title": "BLOQUE IV Utilizas técnicas y herramientas para elaborar un diagnóstico comunitario",
+            "page": null,
+            "sections": [
+              {
+                "title": "Introducción",
+                "page": 174
+              },
+              {
+                "title": "Identificación de problemas en la comunidad",
+                "page": 182
+              },
+              {
+                "title": "Técnicas y herramientas para desarrollar un diagnóstico",
+                "page": 188,
+                "subsections": [
+                  {
+                    "title": "Árbol de problemas",
+                    "page": 190
+                  },
+                  {
+                    "title": "Dibujo de la comunidad",
+                    "page": 195
+                  },
+                  {
+                    "title": "Calendario de actividades comunales",
+                    "page": 198
+                  },
+                  {
+                    "title": "Línea del tiempo",
+                    "page": 202
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

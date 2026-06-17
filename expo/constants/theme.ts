@@ -141,4 +141,8 @@ export const GRADE_META = {
   1: { label: '1er Grado', age: '12 años', coleccion: 'Colección Ximhai', accent: '#7C3AED', radius: 24, fontSize: 18, touchTarget: 60, cardPadding: 20 },
   2: { label: '2do Grado', age: '13 años', coleccion: 'Colección Sk\'asolil', accent: '#0B9E8A', radius: 16, fontSize: 16, touchTarget: 52, cardPadding: 16 },
   3: { label: '3er Grado', age: '14-15 años', coleccion: 'Colección Nanahuatzin', accent: '#1E40AF', radius: 10, fontSize: 15, touchTarget: 44, cardPadding: 14 },
+  // High school (preparatoria) semesters
+  10: { label: 'Cuarto Semestre', age: '15-16 años', coleccion: 'Bachillerato General', accent: '#4F46E5', radius: 8, fontSize: 15, touchTarget: 44, cardPadding: 14 },
+  11: { label: 'Quinto Semestre', age: '16-17 años', coleccion: 'Bachillerato General', accent: '#0369A1', radius: 8, fontSize: 15, touchTarget: 44, cardPadding: 14 },
+  12: { label: 'Sexto Semestre',  age: '17-18 años', coleccion: 'Bachillerato General', accent: '#0F766E', radius: 8, fontSize: 15, touchTarget: 44, cardPadding: 14 },
 } as const;

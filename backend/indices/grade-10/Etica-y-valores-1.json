@@ -1,0 +1,251 @@
+{
+  "book": {
+    "grade_level": "cuarto_de_prepa",
+    "subjects": [
+      {
+        "name": "Ética y Valores II",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 7
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 9
+              },
+              {
+                "title": "¿Cuál es el propósito de esta asignatura?",
+                "page": 14
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Identificas a la Ética como disciplina filosófica",
+            "page": null,
+            "sections": [
+              {
+                "title": "Ética y Filosofía",
+                "page": 24
+              },
+              {
+                "title": "Ética y Moral",
+                "page": 31
+              },
+              {
+                "title": "Disciplinas filosóficas",
+                "page": 38
+              },
+              {
+                "title": "Juicios de valor",
+                "page": 43
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Analizas situaciones y problemas específicos asociados a la práctica de valores que ocurren a nivel local y nacional",
+            "page": null,
+            "sections": [
+              {
+                "title": "El juicio moral",
+                "page": 63
+              },
+              {
+                "title": "El problema ético",
+                "page": 68,
+                "subsections": [
+                  {
+                    "title": "El eudemonismo",
+                    "page": 69
+                  },
+                  {
+                    "title": "Teorías consecuencialistas",
+                    "page": 70
+                  },
+                  {
+                    "title": "El hedonismo",
+                    "page": 70
+                  },
+                  {
+                    "title": "El utilitarismo",
+                    "page": 71
+                  },
+                  {
+                    "title": "Teorías deontológicas",
+                    "page": 72
+                  }
+                ]
+              },
+              {
+                "title": "Decisión, congruencia, pensamiento y acción",
+                "page": 75
+              },
+              {
+                "title": "Autonomía y heteronomía",
+                "page": 79
+              },
+              {
+                "title": "Valores, tipos y jerarquías",
+                "page": 84,
+                "subsections": [
+                  {
+                    "title": "Valores universales y relativos",
+                    "page": 85
+                  },
+                  {
+                    "title": "Valores objetivos y subjetivos",
+                    "page": 88
+                  },
+                  {
+                    "title": "Características de los valores",
+                    "page": 88
+                  }
+                ]
+              },
+              {
+                "title": "Las virtudes",
+                "page": 93
+              },
+              {
+                "title": "Libertad, igualdad, prudencia y justicia",
+                "page": 96
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Promueves el respeto a los derechos humanos",
+            "page": null,
+            "sections": [
+              {
+                "title": "Estado",
+                "page": 114,
+                "subsections": [
+                  {
+                    "title": "Rousseau y el Estado de derecho",
+                    "page": 117
+                  },
+                  {
+                    "title": "Estados de bienestar",
+                    "page": 118
+                  },
+                  {
+                    "title": "El socialismo y el Estado",
+                    "page": 118
+                  },
+                  {
+                    "title": "Estado de derecho",
+                    "page": 120
+                  },
+                  {
+                    "title": "División de poderes en el Estado",
+                    "page": 120
+                  },
+                  {
+                    "title": "División de poderes en México",
+                    "page": 120
+                  }
+                ]
+              },
+              {
+                "title": "Democracia",
+                "page": 127,
+                "subsections": [
+                  {
+                    "title": "La democracia en el Mundo Moderno",
+                    "page": 127
+                  },
+                  {
+                    "title": "Democracia y Estado de derecho",
+                    "page": 130
+                  }
+                ]
+              },
+              {
+                "title": "Obstáculos a la democracia",
+                "page": 135,
+                "subsections": [
+                  {
+                    "title": "Ilegalidad",
+                    "page": 135
+                  },
+                  {
+                    "title": "Injusticia",
+                    "page": 136
+                  },
+                  {
+                    "title": "Crimen organizado",
+                    "page": 137
+                  },
+                  {
+                    "title": "Impunidad",
+                    "page": 139
+                  },
+                  {
+                    "title": "Represión social",
+                    "page": 139
+                  }
+                ]
+              },
+              {
+                "title": "Estado de derecho y legalidad",
+                "page": 143
+              },
+              {
+                "title": "Derecho a la vida, a la propiedad y a la libertad",
+                "page": 147,
+                "subsections": [
+                  {
+                    "title": "Humanismo e Ilustración",
+                    "page": 148
+                  },
+                  {
+                    "title": "Los derechos humanos en la Ilustración",
+                    "page": 149
+                  },
+                  {
+                    "title": "Derechos humanos en la actualidad: Declaración Universal de los Derechos Humanos",
+                    "page": 150
+                  },
+                  {
+                    "title": "Los derechos humanos en el mundo real",
+                    "page": 155
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Comprendes la importancia del respeto a la identidad nacional ante los fenómenos asociados a la globalización",
+            "page": null,
+            "sections": [
+              {
+                "title": "La cultura",
+                "page": 172
+              },
+              {
+                "title": "Identidad",
+                "page": 178,
+                "subsections": [
+                  {
+                    "title": "Multiculturalidad, interculturalidad y globalización",
+                    "page": 184
+                  },
+                  {
+                    "title": "Interculturalidad",
+                    "page": 186
+                  }
+                ]
+              },
+              {
+                "title": "Diversidad de manifestaciones culturales en México",
+                "page": 192
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

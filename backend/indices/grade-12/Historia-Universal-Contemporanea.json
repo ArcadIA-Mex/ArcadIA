@@ -1,0 +1,387 @@
+{
+  "book": {
+    "grade_level": "sexto_de_prepa",
+    "subjects": [
+      {
+        "name": "Historia Universal Contemporánea",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Presentación general",
+                "page": 7
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 10
+              },
+              {
+                "title": "Simbología",
+                "page": 13
+              },
+              {
+                "title": "¿Con qué conocimientos cuento?",
+                "page": 14
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Comprendes la expansión del imperialismo y sus consecuencias a principios del siglo XX",
+            "page": null,
+            "sections": [
+              {
+                "title": "Imperialismo",
+                "page": 21
+              },
+              {
+                "title": "Características generales",
+                "page": 23
+              },
+              {
+                "title": "Las potencias europeas",
+                "page": 25
+              },
+              {
+                "title": "Las potencias fuera de Europa",
+                "page": 30
+              },
+              {
+                "title": "Otras manifestaciones del poderío imperial",
+                "page": 32,
+                "subsections": [
+                  {
+                    "title": "Guerra del opio",
+                    "page": 32
+                  },
+                  {
+                    "title": "Guerra hispanoamericana",
+                    "page": 34
+                  },
+                  {
+                    "title": "Dominación de África",
+                    "page": 36
+                  }
+                ]
+              },
+              {
+                "title": "1900: el inicio de un nuevo siglo",
+                "page": 39,
+                "subsections": [
+                  {
+                    "title": "Sistema de alianzas",
+                    "page": 41
+                  }
+                ]
+              },
+              {
+                "title": "Primera Guerra Mundial",
+                "page": 42
+              },
+              {
+                "title": "Paz de Versalles y sus consecuencias",
+                "page": 44,
+                "subsections": [
+                  {
+                    "title": "Liga de las Naciones",
+                    "page": 46
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Comprendes el movimiento de la Revolución Rusa y de los gobiernos totalitarios en el devenir mundial",
+            "page": null,
+            "sections": [
+              {
+                "title": "La Revolución Rusa",
+                "page": 57,
+                "subsections": [
+                  {
+                    "title": "Los antecedentes",
+                    "page": 58
+                  },
+                  {
+                    "title": "La crisis del imperio",
+                    "page": 60
+                  },
+                  {
+                    "title": "La guerra civil y la victoria socialista",
+                    "page": 61
+                  },
+                  {
+                    "title": "La organización de la Unión Soviética",
+                    "page": 62
+                  }
+                ]
+              },
+              {
+                "title": "Gobiernos totalitarios",
+                "page": 66,
+                "subsections": [
+                  {
+                    "title": "Generalidades",
+                    "page": 66
+                  },
+                  {
+                    "title": "Italia y el fascismo",
+                    "page": 68
+                  },
+                  {
+                    "title": "El nazismo en Alemania",
+                    "page": 71
+                  },
+                  {
+                    "title": "Falangismo en España",
+                    "page": 74
+                  },
+                  {
+                    "title": "Estalinismo en Rusia",
+                    "page": 79
+                  },
+                  {
+                    "title": "Totalitarismo japonés",
+                    "page": 81
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Analizas la crisis económica de 1929 y la trascendencia de la segunda guerra mundial",
+            "page": null,
+            "sections": [
+              {
+                "title": "La crisis económica mundial de 1929",
+                "page": 97,
+                "subsections": [
+                  {
+                    "title": "Debilitamiento del poderío europeo y presencia de Estados Unidos de América",
+                    "page": 98
+                  },
+                  {
+                    "title": "La gran depresión y sus efectos en la sociedad y la economía mundial",
+                    "page": 101
+                  }
+                ]
+              },
+              {
+                "title": "Segunda Guerra Mundial",
+                "page": 105,
+                "subsections": [
+                  {
+                    "title": "Las alianzas internacionales",
+                    "page": 105
+                  },
+                  {
+                    "title": "El desarrollo del conflicto bélico",
+                    "page": 107,
+                    "subsections": [
+                      {
+                        "title": "Primera fase: la guerra relámpago",
+                        "page": 107
+                      },
+                      {
+                        "title": "Segunda fase: el equilibrio entre los dos bloques",
+                        "page": 110
+                      },
+                      {
+                        "title": "Tercera fase: ofensiva y victoria aliada",
+                        "page": 113
+                      }
+                    ]
+                  },
+                  {
+                    "title": "La tecnología para la guerra",
+                    "page": 116
+                  },
+                  {
+                    "title": "Rendición de las fuerzas del Eje y los Tratados de paz",
+                    "page": 118
+                  }
+                ]
+              },
+              {
+                "title": "La Organización de las Naciones Unidas",
+                "page": 121
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Explicas el proceso de desarrollo histórico de la Guerra Fría",
+            "page": null,
+            "sections": [
+              {
+                "title": "Guerra Fría: un enfrentamiento entre bloques",
+                "page": 134,
+                "subsections": [
+                  {
+                    "title": "La conformación de los bloques económicos y militares",
+                    "page": 137
+                  },
+                  {
+                    "title": "Los organismos internacionales",
+                    "page": 138
+                  }
+                ]
+              },
+              {
+                "title": "Conflictos bélicos de la Guerra Fría",
+                "page": 141,
+                "subsections": [
+                  {
+                    "title": "El armamentismo",
+                    "page": 145
+                  },
+                  {
+                    "title": "Conflcto árabe - israelí",
+                    "page": 147
+                  },
+                  {
+                    "title": "Guerra de Corea",
+                    "page": 150
+                  },
+                  {
+                    "title": "Revolución cubana",
+                    "page": 152
+                  },
+                  {
+                    "title": "Guerra de Vietnam",
+                    "page": 153
+                  },
+                  {
+                    "title": "Invasión a Afganistán",
+                    "page": 158
+                  }
+                ]
+              },
+              {
+                "title": "Movimientos de liberación nacional",
+                "page": 159,
+                "subsections": [
+                  {
+                    "title": "Los Estados no alineados (NOAL)",
+                    "page": 165
+                  }
+                ]
+              },
+              {
+                "title": "La crisis de los misiles y el enfriamiento de la Guerra Fría",
+                "page": 167
+              }
+            ]
+          },
+          {
+            "title": "Bloque V. Reflexionas acerca de los procesos históricos actuales en el entorno mundial",
+            "page": null,
+            "sections": [
+              {
+                "title": "La caída del muro de Berlín y el quiebre soviético",
+                "page": 179,
+                "subsections": [
+                  {
+                    "title": "Fin del mundo bipolar",
+                    "page": 182
+                  },
+                  {
+                    "title": "La permanencia del sistema socialista: China, Cuba, Vietnam y Corea del Norte",
+                    "page": 184
+                  }
+                ]
+              },
+              {
+                "title": "Los conflictos en el Cercano y Medio Oriente",
+                "page": 190,
+                "subsections": [
+                  {
+                    "title": "La guerra del golfo Pérsico",
+                    "page": 190
+                  },
+                  {
+                    "title": "Los conflictos en el Cercano Oriente",
+                    "page": 192
+                  }
+                ]
+              },
+              {
+                "title": "Los contrastes sociales y económicos del mundo actual",
+                "page": 195,
+                "subsections": [
+                  {
+                    "title": "Globalización económica",
+                    "page": 199
+                  },
+                  {
+                    "title": "El milagro japonés, China, India y los tigres asiáticos",
+                    "page": 201
+                  },
+                  {
+                    "title": "Organismos internacionales",
+                    "page": 206
+                  },
+                  {
+                    "title": "Bloques económicos actuales",
+                    "page": 208
+                  }
+                ]
+              },
+              {
+                "title": "Países ricos, países pobres",
+                "page": 212,
+                "subsections": [
+                  {
+                    "title": "El rezago económico de África",
+                    "page": 214
+                  },
+                  {
+                    "title": "Refugiados y desplazados",
+                    "page": 215
+                  },
+                  {
+                    "title": "La vida en las grandes ciudades",
+                    "page": 219
+                  }
+                ]
+              },
+              {
+                "title": "Conflictos contemporáneos",
+                "page": 220,
+                "subsections": [
+                  {
+                    "title": "La lucha por el control de las reservas de petróleo y gas",
+                    "page": 220
+                  },
+                  {
+                    "title": "Las guerras étnicas y religiosas en Medio Oriente, India, África y los Balcanes",
+                    "page": 222
+                  },
+                  {
+                    "title": "La ex Yugoslavia",
+                    "page": 223
+                  },
+                  {
+                    "title": "África",
+                    "page": 224
+                  },
+                  {
+                    "title": "El narcotráfico, el comercio de armas y el terrorismo actual",
+                    "page": 225
+                  },
+                  {
+                    "title": "México en el concierto de las naciones",
+                    "page": 226
+                  },
+                  {
+                    "title": "Lo que se ve venir en este milenio",
+                    "page": 229
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,311 @@
+{
+  "book": {
+    "grade_level": "quinto_de_prepa",
+    "subjects": [
+      {
+        "name": "Biología I",
+        "units": [
+          {
+            "title": "General",
+            "sections": [
+              {
+                "title": "Prefacio",
+                "page": 5
+              },
+              {
+                "title": "Presentación general",
+                "page": 6
+              },
+              {
+                "title": "¿Cómo está estructurado este libro?",
+                "page": 9
+              },
+              {
+                "title": "¿Cuál es el propósito de esta asignatura?",
+                "page": 13
+              }
+            ]
+          },
+          {
+            "title": "Bloque I. Reconoces a la Biología como ciencia de la vida",
+            "page": null,
+            "sections": [
+              {
+                "title": "Biología, ciencia de la vida",
+                "page": 19
+              },
+              {
+                "title": "Relación entre la Biología y otras ciencias",
+                "page": 21
+              },
+              {
+                "title": "Niveles de organización de la materia viva",
+                "page": 27
+              },
+              {
+                "title": "Características de la ciencia",
+                "page": 31
+              },
+              {
+                "title": "Características del método científico aplicado a la Biología",
+                "page": 32
+              }
+            ]
+          },
+          {
+            "title": "Bloque II. Identificas las características y los componentes de los seres vivos",
+            "page": null,
+            "sections": [
+              {
+                "title": "Características de los seres vivos",
+                "page": 55
+              },
+              {
+                "title": "Propiedades del agua y su relación con los procesos en los seres vivos",
+                "page": 62
+              },
+              {
+                "title": "Estructura y función de biomoléculas orgánicas",
+                "page": 70,
+                "subsections": [
+                  {
+                    "title": "Carbohidratos",
+                    "page": 71
+                  },
+                  {
+                    "title": "Lípidos",
+                    "page": 72
+                  },
+                  {
+                    "title": "Proteínas",
+                    "page": 74
+                  }
+                ]
+              },
+              {
+                "title": "Ácidos nucleicos ADN y ARN",
+                "page": 82
+              },
+              {
+                "title": "ARN y síntesis de proteínas",
+                "page": 84
+              },
+              {
+                "title": "Código genético",
+                "page": 85
+              }
+            ]
+          },
+          {
+            "title": "Bloque III. Reconoces a la célula como unidad de la vida",
+            "page": null,
+            "sections": [
+              {
+                "title": "La célula",
+                "page": 104
+              },
+              {
+                "title": "Teoría celular",
+                "page": 106
+              },
+              {
+                "title": "Teorías de la evolución celular y el origen de la vida",
+                "page": 111,
+                "subsections": [
+                  {
+                    "title": "Teoría creacionista",
+                    "page": 111
+                  },
+                  {
+                    "title": "Teoría de la generación espontánea o autogénesis",
+                    "page": 111
+                  },
+                  {
+                    "title": "Teoría fisicoquímica o de la síntesis abiótica",
+                    "page": 113
+                  },
+                  {
+                    "title": "Teoría de la panspermia",
+                    "page": 114
+                  }
+                ]
+              },
+              {
+                "title": "Tipos celulares",
+                "page": 116,
+                "subsections": [
+                  {
+                    "title": "Descubrimiento de células con y sin núcleo",
+                    "page": 118
+                  },
+                  {
+                    "title": "Estructura y función de la célula procariota",
+                    "page": 119
+                  },
+                  {
+                    "title": "Estructura y función de la célula eucariota",
+                    "page": 121
+                  }
+                ]
+              },
+              {
+                "title": "Célula animal y célula vegetal",
+                "page": 129
+              },
+              {
+                "title": "Procesos básicos del funcionamiento celular",
+                "page": 131,
+                "subsections": [
+                  {
+                    "title": "Transporte de moléculas",
+                    "page": 132
+                  },
+                  {
+                    "title": "Comunicación intercelular",
+                    "page": 135
+                  },
+                  {
+                    "title": "Reproducción celular",
+                    "page": 136
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque IV. Describes el metabolismo de los seres vivos",
+            "page": null,
+            "sections": [
+              {
+                "title": "Tipos de energía",
+                "page": 155
+              },
+              {
+                "title": "Reacciones endotérmicas y exotérmicas",
+                "page": 160
+              },
+              {
+                "title": "Características y síntesis del adenosín trifosfato (ATP)",
+                "page": 163
+              },
+              {
+                "title": "Metabolismo",
+                "page": 165,
+                "subsections": [
+                  {
+                    "title": "Enzimas",
+                    "page": 167
+                  },
+                  {
+                    "title": "Procesos anabólicos",
+                    "page": 170,
+                    "subsections": [
+                      {
+                        "title": "Fotosíntesis",
+                        "page": 170
+                      }
+                    ]
+                  },
+                  {
+                    "title": "Procesos catabólicos",
+                    "page": 172,
+                    "subsections": [
+                      {
+                        "title": "Respiración celular",
+                        "page": 172
+                      },
+                      {
+                        "title": "Fermentación",
+                        "page": 174
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Bloque V. Valoras la biodiversidad e identificas estrategias para preservarla",
+            "page": null,
+            "sections": [
+              {
+                "title": "La biodiversidad",
+                "page": 187
+              },
+              {
+                "title": "Virus: su composición química, formas de replicación y clasificación",
+                "page": 188,
+                "subsections": [
+                  {
+                    "title": "Composición química",
+                    "page": 188
+                  },
+                  {
+                    "title": "Criterios de clasificación",
+                    "page": 188
+                  },
+                  {
+                    "title": "Replicación viral",
+                    "page": 188
+                  },
+                  {
+                    "title": "Enfermedades virales",
+                    "page": 189
+                  }
+                ]
+              },
+              {
+                "title": "Clasificación de los seres vivos",
+                "page": 191,
+                "subsections": [
+                  {
+                    "title": "Carlos Lineo",
+                    "page": 191
+                  },
+                  {
+                    "title": "Robert Whittaker",
+                    "page": 193
+                  },
+                  {
+                    "title": "Carl Woese",
+                    "page": 195
+                  }
+                ]
+              },
+              {
+                "title": "Dominio bacteria",
+                "page": 200
+              },
+              {
+                "title": "Dominio arqueobacteria",
+                "page": 204
+              },
+              {
+                "title": "Dominio eukaria",
+                "page": 205,
+                "subsections": [
+                  {
+                    "title": "Protista",
+                    "page": 205
+                  },
+                  {
+                    "title": "Fungi",
+                    "page": 206
+                  },
+                  {
+                    "title": "Plantae",
+                    "page": 207
+                  },
+                  {
+                    "title": "Animalia",
+                    "page": 208
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "book": {
+    "grade_level": "2° Secundaria",
+    "subjects": [
+      {
+        "name": "General",
+        "units": [
+          {
+            "title": "Maestras, maestros, recuperemos nuestra historia",
+            "page": 25
+          },
+          {
+            "title": "México, un país en proceso de emancipación",
+            "page": 27
+          },
+          {
+            "title": "La enseñanza de la historia desde el presente",
+            "page": 38
+          },
+          {
+            "title": "La reforma educativa de 2013 y sus efectos liquidadores",
+            "page": 40
+          },
+          {
+            "title": "¿Cómo reconocer las subalternidades que me rodean?",
+            "page": 61
+          },
+          {
+            "title": "El Programa analítico como mecanismo para el reconocimiento de las subalternidades",
+            "page": 68
+          },
+          {
+            "title": "Conceptualizar a los semejantes mediante los ajenos y no los propios",
+            "page": 77
+          },
+          {
+            "title": "¿Cómo reconocer que se está transformando en comunidad?",
+            "page": 85
+          },
+          {
+            "title": "Proyectos educativos y vida cotidiana; la NEM y el cambio de época",
+            "page": 93
+          },
+          {
+            "title": "La transformación democrática de la escuela",
+            "page": 117
+          },
+          {
+            "title": "Notas para la experimentación de estrategias, técnicas e instrumentos en evaluación formativa",
+            "page": 129
+          },
+          {
+            "title": "Salud mental y autocuidado en las y los docentes de educación básica",
+            "page": 160
+          },
+          {
+            "title": "Reflexiones en torno a la creación de didácticas decoloniales",
+            "page": 173
+          }
+        ]
+      }
+    ]
+  }
+}

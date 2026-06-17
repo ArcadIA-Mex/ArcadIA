@@ -50,6 +50,11 @@ export default function QuizGenerator() {
   const [classes, setClasses] = useState<ClassRow[]>([]);
   const [classId, setClassId] = useState<string | null>(null);
   const [topic, setTopic] = useState('');
+  const [topicWarning, setTopicWarning] = useState<string | null>(null);
+  const [topicNotFoundError, setTopicNotFoundError] = useState<{
+    message: string;
+    availableTopics: string[];
+  } | null>(null);
   const [questionCount, setQuestionCount] = useState<3 | 5 | 8 | 10>(5);
   const [questionLang, setQuestionLang] = useState<QuizLanguage>('en');
   const [quiz, setQuiz] = useState<QuizResponse | null>(null);
@@ -76,12 +81,36 @@ export default function QuizGenerator() {
       setBookContext(null);
       return;
     }
+    setTopicWarning(null);
+    setTopicNotFoundError(null);
     setBookLoading(true);
     teacher.bookContext(selectedClass.grade, selectedClass.subject)
       .then(setBookContext)
       .catch(() => setBookContext(null))
       .finally(() => setBookLoading(false));
   }, [selectedClass?.id, selectedClass?.grade, selectedClass?.subject]);
+
+  // Client-side topic validation against the already-fetched TOC.
+  // Runs on every keystroke; clears the backend error so the card disappears
+  // while the teacher is actively editing the topic.
+  useEffect(() => {
+    setTopicNotFoundError(null);
+    if (!bookContext?.toc?.length || !topic.trim()) {
+      setTopicWarning(null);
+      return;
+    }
+    const norm = (s: string) =>
+      s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9\s]/g, ' ').trim();
+    const words = norm(topic).split(/\s+/).filter((w) => w.length >= 4);
+    if (words.length === 0) { setTopicWarning(null); return; }
+    const matched = bookContext.toc.some((item) => {
+      const unitNorm = norm(item.unit_name.trim());
+      return words.some((w) => unitNorm.includes(w));
+    });
+    setTopicWarning(
+      matched ? null : 'Este tema no aparece en el índice del libro. El quiz podría no corresponder al curriculum SEP.',
+    );
+  }, [topic, bookContext]);
 
   const generate = async () => {
     if (!topic.trim()) {
@@ -103,6 +132,7 @@ export default function QuizGenerator() {
     setQuiz(null);
     setDraftQuestions([]);
     setPublishTarget(null);
+    setTopicNotFoundError(null);
     try {
       const result = await teacher.quiz(
         topic.trim(),
@@ -114,7 +144,6 @@ export default function QuizGenerator() {
       const valid = result.questions?.filter((q) => q.pregunta && q.opciones?.length >= 2) ?? [];
       if (valid.length === 0) {
         showMessage('Sin preguntas', 'No se encontró suficiente contenido en el libro para ese tema. Prueba con otro tema o palabras del libro.');
-        setLoading(false);
         return;
       }
       setPublishTarget(selectedClass);
@@ -122,10 +151,19 @@ export default function QuizGenerator() {
       setQuiz({ ...result, questions: valid });
       setTimeout(() => scrollRef.current?.scrollTo({ y: 0, animated: true }), 100);
     } catch (e: unknown) {
-      const msg = e instanceof ApiError ? e.message : 'No se pudo generar el quiz.';
-      showMessage('Error', msg);
+      if (e instanceof ApiError && (e.body as Record<string, unknown>)?.topicNotFound) {
+        const body = e.body as { error?: string; availableTopics?: string[] };
+        setTopicNotFoundError({
+          message: body.error ?? e.message,
+          availableTopics: body.availableTopics ?? [],
+        });
+      } else {
+        const msg = e instanceof ApiError ? e.message : 'No se pudo generar el quiz.';
+        showMessage('Error', msg);
+      }
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   const publish = async () => {
@@ -177,6 +215,10 @@ export default function QuizGenerator() {
     setDraftQuestions([]);
     setTopic('');
     setPublishTarget(null);
+    // Scroll back to the top so the class picker and topic input are visible.
+    // Without this the ScrollView stays at the bottom of the quiz preview,
+    // showing only the disabled generate button — which looks like a freeze.
+    setTimeout(() => scrollRef.current?.scrollTo({ y: 0, animated: false }), 50);
   };
 
   return (
@@ -282,16 +324,106 @@ export default function QuizGenerator() {
             </Text>
             <TextInput
               value={topic}
-              onChangeText={setTopic}
+              onChangeText={(t) => { setTopic(t); setTopicNotFoundError(null); }}
               placeholder={questionLang === 'en' ? 'e.g. reading comprehension, text commentary' : 'Ej. comprensión lectora, comentario de textos'}
               placeholderTextColor={colors.textMuted}
               style={[
                 input,
-                { marginBottom: 16, height: undefined, paddingVertical: 14 },
+                { marginBottom: 10, height: undefined, paddingVertical: 14 },
               ]}
               multiline
               numberOfLines={2}
             />
+
+            {/* TOC chips — tap to fill topic from the book's actual index */}
+            {bookContext?.toc && bookContext.toc.length > 0 && (
+              <View style={{ marginBottom: 12 }}>
+                <Text style={[typography.caption, { marginBottom: 6, color: colors.textMuted }]}>
+                  Temas del índice · toca para elegir
+                </Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 6, paddingBottom: 4 }}
+                >
+                  {bookContext.toc
+                    .filter((item) => !item.unit_name.startsWith(' '))
+                    .slice(0, 20)
+                    .map((item, i) => {
+                      const name = item.unit_name.trim();
+                      const active = topic.trim() === name;
+                      return (
+                        <TouchableOpacity
+                          key={i}
+                          onPress={() => { setTopic(name); setTopicWarning(null); setTopicNotFoundError(null); }}
+                          style={{
+                            backgroundColor: active ? colors.accent : colors.bgCardElevated,
+                            borderRadius: 20,
+                            paddingHorizontal: 12,
+                            paddingVertical: 6,
+                            borderWidth: 1,
+                            borderColor: active ? colors.accent : colors.border,
+                          }}
+                        >
+                          <Text
+                            style={{ fontSize: 12, fontWeight: '600', color: active ? '#000' : colors.textSecondary }}
+                            numberOfLines={1}
+                          >
+                            {name}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                </ScrollView>
+              </View>
+            )}
+
+            {/* Soft warning: typed topic not found in TOC (client-side check) */}
+            {topicWarning && !topicNotFoundError && (
+              <View style={{
+                marginBottom: 10, padding: 10, borderRadius: 8,
+                backgroundColor: '#FEF3C7', borderWidth: 1, borderColor: '#F59E0B',
+              }}>
+                <Text style={{ fontSize: 12, color: '#92400E' }}>⚠️ {topicWarning}</Text>
+              </View>
+            )}
+
+            {/* Hard error: backend confirmed topic is not in corpus */}
+            {topicNotFoundError && (
+              <View style={{
+                marginBottom: 12, padding: 14, borderRadius: 10,
+                backgroundColor: '#FEF2F2', borderWidth: 1.5, borderColor: '#EF4444',
+              }}>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: '#DC2626', marginBottom: 6 }}>
+                  Tema no disponible
+                </Text>
+                <Text style={{ fontSize: 12, color: '#7F1D1D', marginBottom: topicNotFoundError.availableTopics.length > 0 ? 10 : 0 }}>
+                  {topicNotFoundError.message}
+                </Text>
+                {topicNotFoundError.availableTopics.length > 0 && (
+                  <>
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#DC2626', marginBottom: 6 }}>
+                      Temas disponibles:
+                    </Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                      {topicNotFoundError.availableTopics.slice(0, 10).map((t, i) => (
+                        <TouchableOpacity
+                          key={i}
+                          onPress={() => { setTopic(t); setTopicNotFoundError(null); setTopicWarning(null); }}
+                          style={{
+                            backgroundColor: '#FECACA', borderRadius: 16,
+                            paddingHorizontal: 10, paddingVertical: 4,
+                            borderWidth: 1, borderColor: '#FCA5A5',
+                          }}
+                        >
+                          <Text style={{ fontSize: 11, color: '#7F1D1D', fontWeight: '600' }}>{t}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </>
+                )}
+              </View>
+            )}
 
             {/* Number of questions */}
             <Text style={[typography.captionBold, { marginBottom: 8 }]}>

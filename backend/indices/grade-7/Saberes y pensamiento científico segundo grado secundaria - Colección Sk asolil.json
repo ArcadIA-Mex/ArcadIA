@@ -1,0 +1,417 @@
+{
+  "book": {
+    "grade_level": "3° Secundaria",
+    "type": "Libro de texto SEP - multidisciplinario",
+    "subjects": [
+      {
+        "name": "Matemáticas",
+        "page_range": [14, 110],
+        "units": [
+          {
+            "title": "Construcción de polígonos regulares",
+            "page": 14,
+            "sections": [
+              { "title": "Construcción de polígonos regulares a partir de las medidas de sus lados y ángulos", "page": 15 }
+            ]
+          },
+          {
+            "title": "Representación algebraica de áreas",
+            "page": 17,
+            "sections": [
+              { "title": "Comprensión de la ecuación ax² + bx + c = 0", "page": 18 },
+              { "title": "Ejemplos de uso de la expresión ax² + bx + c para representar áreas de figuras geométricas", "page": 19 }
+            ]
+          },
+          {
+            "title": "Propiedades de los exponentes para la resolución de operaciones algebraicas",
+            "page": 22,
+            "sections": [
+              { "title": "Comprensión de las operaciones algebraicas mediante propiedades de los exponentes", "page": 23 }
+            ]
+          },
+          {
+            "title": "Desigualdades con expresiones algebraicas",
+            "page": 27,
+            "sections": [
+              { "title": "Comprensión de la desigualdad algebraica", "page": 28 },
+              { "title": "Ejemplos de resolución de desigualdades algebraicas", "page": 29 }
+            ]
+          },
+          {
+            "title": "Sistemas de dos ecuaciones lineales con dos incógnitas",
+            "page": 33,
+            "sections": [
+              { "title": "Método de reducción para resolver ecuaciones lineales con dos incógnitas", "page": 34 },
+              { "title": "Método de igualación para resolver ecuaciones lineales con dos incógnitas", "page": 37 },
+              { "title": "Método de sustitución para resolver ecuaciones lineales con dos incógnitas", "page": 39 }
+            ]
+          },
+          {
+            "title": "La proporcionalidad inversa de dos magnitudes o cantidades y su representación",
+            "page": 41,
+            "sections": [
+              { "title": "Cálculo de la proporcionalidad inversa", "page": 42 },
+              { "title": "Representación gráfica, tabular y algebraica de la proporcionalidad inversa", "page": 44 }
+            ]
+          },
+          {
+            "title": "Construcción a escala de triángulos, cuadriláteros y polígonos regulares o irregulares",
+            "page": 47,
+            "sections": [
+              { "title": "Construcción de triángulos y cuadriláteros por medio de ángulos, lados y rectas notables", "page": 48 },
+              { "title": "Construcción de polígonos regulares o irregulares por medio de ángulos, lados y diagonales", "page": 50 }
+            ]
+          },
+          {
+            "title": "Teselaciones",
+            "page": 52,
+            "sections": [
+              { "title": "Comprensión del término teselado", "page": 53 },
+              { "title": "Construcción de teselados", "page": 54 }
+            ]
+          },
+          {
+            "title": "Intersecciones entre círculos y figuras",
+            "page": 57,
+            "sections": [
+              { "title": "Cálculo de perímetros mediante intersecciones de círculos con figuras geométricas", "page": 58 },
+              { "title": "Cálculo de áreas mediante intersecciones de círculos con figuras geométricas", "page": 59 }
+            ]
+          },
+          {
+            "title": "Múltiplos y submúltiplos de sistemas de medidas",
+            "page": 62,
+            "sections": [
+              { "title": "Compresión de múltiplos y submúltiplos del metro, litro y kilogramo", "page": 63 },
+              { "title": "Múltiplos y submúltiplos de unidades del Sistema inglés", "page": 65 },
+              { "title": "Problemas que implican conversiones entre distintas magnitudes", "page": 66 }
+            ]
+          },
+          {
+            "title": "Perímetro y área de figuras compuestas",
+            "page": 69,
+            "sections": [
+              { "title": "Cálculo del perímetro de figuras compuestas", "page": 70 },
+              { "title": "Cálculo del área de figuras compuestas", "page": 76 }
+            ]
+          },
+          {
+            "title": "Recolección, registro, análisis y comunicación de datos",
+            "page": 80,
+            "sections": [
+              { "title": "Recolección, registro y análisis de información de datos", "page": 81 },
+              { "title": "Comunicación del análisis de datos", "page": 83 }
+            ]
+          },
+          {
+            "title": "Medidas de tendencia central y de dispersión",
+            "page": 85,
+            "sections": [
+              { "title": "Interpretación de medidas de tendencia central para la toma de decisiones", "page": 86 },
+              { "title": "Interpretación de medidas de dispersión para la toma de decisiones", "page": 89 }
+            ]
+          },
+          {
+            "title": "Tendencias en los datos",
+            "page": 92,
+            "sections": [
+              { "title": "Interpretación de la variación de datos", "page": 93 }
+            ]
+          },
+          {
+            "title": "Experimentos aleatorios y registro de los resultados",
+            "page": 98,
+            "sections": [
+              { "title": "Comprensión de la probabilidad frecuencial y la probabilidad clásica", "page": 99 },
+              { "title": "Tablas de frecuencia para registro de resultados", "page": 101 }
+            ]
+          },
+          {
+            "title": "Medición de probabilidad, su equivalencia y representación",
+            "page": 103,
+            "sections": [
+              { "title": "Cálculo de probabilidad y su equivalencia con representación", "page": 104 }
+            ]
+          },
+          {
+            "title": "Sucesiones cuadráticas",
+            "page": 106,
+            "sections": [
+              { "title": "Representación algebraica de sucesiones de figuras con progresión cuadrática", "page": 107 },
+              { "title": "Representación algebraica de sucesiones de números con progresión cuadrática", "page": 110 }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Física",
+        "page_range": [112, 323],
+        "units": [
+          {
+            "title": "Aplicaciones del electromagnetismo",
+            "page": 112,
+            "sections": [
+              { "title": "Aparatos tecnológicos de comunicación", "page": 113 }
+            ]
+          },
+          {
+            "title": "Aplicaciones de la hidrostática",
+            "page": 115,
+            "sections": [
+              { "title": "Aplicaciones del principio de Pascal", "page": 116 },
+              { "title": "Aplicaciones del principio de Arquímedes", "page": 119 }
+            ]
+          },
+          {
+            "title": "Cambio climático",
+            "page": 121,
+            "sections": [
+              { "title": "Contribución del ser humano al cambio climático", "page": 122 }
+            ]
+          },
+          {
+            "title": "Cinemática",
+            "page": 126,
+            "sections": [
+              { "title": "Movimiento rectilíneo uniforme", "page": 127 },
+              { "title": "Movimiento acelerado", "page": 129 }
+            ]
+          },
+          {
+            "title": "Conservación de la energía mecánica",
+            "page": 132,
+            "sections": [
+              { "title": "Energía cinética", "page": 133 },
+              { "title": "Transferencia de energía por trabajo", "page": 134 },
+              { "title": "Energía potencial", "page": 135 },
+              { "title": "Energía mecánica", "page": 137 },
+              { "title": "Conservación de la energía mecánica", "page": 138 }
+            ]
+          },
+          {
+            "title": "Constitución de la materia",
+            "page": 140,
+            "sections": [
+              { "title": "Avances recientes en la comprensión de la constitución de la materia", "page": 141 },
+              { "title": "Proceso histórico de construcción de nuevas teorías", "page": 142 }
+            ]
+          },
+          {
+            "title": "Cuantificación de la realidad",
+            "page": 144,
+            "sections": [
+              { "title": "Magnitudes y unidades físicas", "page": 145 },
+              { "title": "Unidades básicas y derivadas en el SI", "page": 146 }
+            ]
+          },
+          {
+            "title": "Desarrollo científico y tecnológico",
+            "page": 152,
+            "sections": [
+              { "title": "Contribuciones al conocimiento científico y tecnológico en el ámbito nacional", "page": 153 },
+              { "title": "Contribuciones al conocimiento científico y tecnológico en el ámbito internacional", "page": 156 },
+              { "title": "Influencia del conocimiento científico y tecnológico en la sociedad", "page": 159 }
+            ]
+          },
+          {
+            "title": "Dinámica del Sistema Solar",
+            "page": 162,
+            "sections": [
+              { "title": "Movimiento de los planetas: leyes de Kepler", "page": 163 },
+              { "title": "Fuerza de gravedad: ley de gravitación universal de Newton", "page": 167 }
+            ]
+          },
+          {
+            "title": "Efecto invernadero",
+            "page": 169,
+            "sections": [
+              { "title": "Calor, radiación y temperatura", "page": 170 },
+              { "title": "Efecto invernadero y sus causas", "page": 175 }
+            ]
+          },
+          {
+            "title": "Energía solar",
+            "page": 177,
+            "sections": [
+              { "title": "Aprovechamiento de la energía solar para uso cotidiano", "page": 178 }
+            ]
+          },
+          {
+            "title": "Energía térmica",
+            "page": 182,
+            "sections": [
+              { "title": "Calor", "page": 183 },
+              { "title": "Formas de transferencia de calor", "page": 185 },
+              { "title": "Máquinas térmicas", "page": 187 },
+              { "title": "Motor de combustión interna", "page": 188 }
+            ]
+          },
+          {
+            "title": "Equilibrio",
+            "page": 190,
+            "sections": [
+              { "title": "Fuerza de fricción", "page": 191 },
+              { "title": "Fuerzas en equilibrio", "page": 193 }
+            ]
+          },
+          {
+            "title": "Equilibrio térmico",
+            "page": 195,
+            "sections": [
+              { "title": "Equilibrio térmico y temperatura", "page": 196 }
+            ]
+          },
+          {
+            "title": "Estructura de la materia",
+            "page": 198,
+            "sections": [
+              { "title": "Teorías sobre estructura de la materia", "page": 199 },
+              { "title": "Antecedentes que dieron origen a los modelos atómicos", "page": 200 },
+              { "title": "Modelos atómicos y de partículas", "page": 202 }
+            ]
+          },
+          {
+            "title": "Fenómenos meteorológicos extremos",
+            "page": 204,
+            "sections": [
+              { "title": "Causas de fenómenos meteorológicos extremos", "page": 205 }
+            ]
+          },
+          {
+            "title": "Fuentes de energía",
+            "page": 208,
+            "sections": [
+              { "title": "Fuentes de energía no fósiles", "page": 209 },
+              { "title": "Fuentes no renovables de energía", "page": 216 },
+              { "title": "Saberes, prácticas y artefactos para el aprovechamiento de las diversas fuentes renovables y no renovables de energía", "page": 217 }
+            ]
+          },
+          {
+            "title": "Gases que contribuyen al efecto invernadero",
+            "page": 222,
+            "sections": [
+              { "title": "Excesiva combustión produce contaminación", "page": 223 }
+            ]
+          },
+          {
+            "title": "Herramientas de exploración del Universo",
+            "page": 226,
+            "sections": [
+              { "title": "Telescopios ópticos", "page": 227 },
+              { "title": "Radiotelescopios", "page": 230 },
+              { "title": "Telescopios en otras longitudes de onda", "page": 231 },
+              { "title": "Sondas espaciales", "page": 232 }
+            ]
+          },
+          {
+            "title": "Magnetismo",
+            "page": 233,
+            "sections": [
+              { "title": "Fenómenos magnéticos", "page": 234 },
+              { "title": "Campo magnético", "page": 236 }
+            ]
+          },
+          {
+            "title": "Materiales para mejorar la calidad de vida",
+            "page": 239,
+            "sections": [
+              { "title": "Uso de los materiales para el consumo humano", "page": 240 },
+              { "title": "Propiedades y características de los materiales de uso común", "page": 242 }
+            ]
+          },
+          {
+            "title": "Medidas en la comunidad",
+            "page": 245,
+            "sections": [
+              { "title": "Las unidades de medición más útiles en nuestros entornos", "page": 246 }
+            ]
+          },
+          {
+            "title": "Metrología",
+            "page": 249,
+            "sections": [
+              { "title": "Instrumentos de medición", "page": 250 },
+              { "title": "Notación científica y órdenes de magnitud", "page": 253 }
+            ]
+          },
+          {
+            "title": "Medidas de mitigación y adaptación en tu comunidad ante el cambio climático",
+            "page": 257,
+            "sections": [
+              { "title": "Efecto invernadero y cambio climático", "page": 258 }
+            ]
+          },
+          {
+            "title": "Origen y evolución del Universo",
+            "page": 261,
+            "sections": [
+              { "title": "La Gran Explosión", "page": 262 }
+            ]
+          },
+          {
+            "title": "Resolución de problemas",
+            "page": 265,
+            "sections": [
+              { "title": "Problemas de la vida cotidiana", "page": 266 },
+              { "title": "Categorización del pensamiento científico", "page": 267 }
+            ]
+          },
+          {
+            "title": "La conformación de la materia",
+            "page": 269,
+            "sections": [
+              { "title": "Modelos atómicos", "page": 270 },
+              { "title": "Modelo de partículas de la materia", "page": 274 },
+              { "title": "Tres estados de la materia: sólido, líquido y gaseoso, y sus propiedades físicas", "page": 276 }
+            ]
+          },
+          {
+            "title": "Dinámica",
+            "page": 278,
+            "sections": [
+              { "title": "Fuerza y movimiento", "page": 279 },
+              { "title": "Velocidad", "page": 282 },
+              { "title": "Aceleración", "page": 285 },
+              { "title": "Leyes de Newton", "page": 287 }
+            ]
+          },
+          {
+            "title": "Hidrostática",
+            "page": 290,
+            "sections": [
+              { "title": "Presión", "page": 291 },
+              { "title": "Principio de Pascal", "page": 294 },
+              { "title": "Densidad", "page": 295 },
+              { "title": "Principio de Arquímedes", "page": 297 }
+            ]
+          },
+          {
+            "title": "Electricidad",
+            "page": 300,
+            "sections": [
+              { "title": "Carga eléctrica", "page": 301 },
+              { "title": "Corriente eléctrica", "page": 304 },
+              { "title": "Resistencia eléctrica", "page": 305 },
+              { "title": "Voltaje", "page": 306 },
+              { "title": "Manifestaciones y aplicaciones de la energía eléctrica", "page": 308 },
+              { "title": "Protocolos de seguridad para el uso de la energía eléctrica", "page": 312 }
+            ]
+          },
+          {
+            "title": "Electromagnetismo",
+            "page": 316,
+            "sections": [
+              { "title": "Interacción entre electricidad y magnetismo", "page": 317 },
+              { "title": "Ondas electromagnéticas", "page": 320 },
+              { "title": "La luz como onda electromagnética", "page": 323 }
+            ]
+          }
+        ]
+      }
+    ],
+    "back_matter": [
+      { "title": "Créditos bibliográficos", "page": 326 },
+      { "title": "Créditos iconográficos", "page": 330 }
+    ]
+  }
+}
