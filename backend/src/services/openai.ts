@@ -47,6 +47,8 @@ export interface AICallOptions {
   maxTokens?: number
   temperature?: number
   model?: string
+  /** When set, the user message is sent as a multimodal content block (vision models). */
+  image?: { base64: string; mediaType: string }
 }
 
 export interface AIResult {
@@ -65,13 +67,24 @@ export async function callAI(opts: AICallOptions): Promise<AIResult> {
 
   await acquireAISlot()
   try {
+    // When an image is provided, build a multimodal content block; otherwise plain text.
+    const userContent = opts.image
+      ? [
+          { type: 'text' as const, text: opts.userMessage },
+          {
+            type: 'image_url' as const,
+            image_url: { url: `data:${opts.image.mediaType};base64,${opts.image.base64}` },
+          },
+        ]
+      : opts.userMessage
+
     const response = await client.chat.completions.create({
       model: opts.model ?? 'openai/gpt-4o-mini',
       max_tokens: opts.maxTokens ?? 600,
       temperature: opts.temperature ?? 0.3,
       messages: [
         { role: 'system', content: opts.systemPrompt },
-        { role: 'user', content: opts.userMessage },
+        { role: 'user', content: userContent as any },
       ],
     })
     const text = response.choices[0]?.message?.content ?? ''

@@ -316,6 +316,10 @@ export default function ExportarScreen() {
   const [classes, setClasses] = useState<ClassRow[]>([]);
   const [classId, setClassId] = useState<string | null>(null);
   const [loadingClasses, setLoadingClasses] = useState(false);
+  const [topicNotFoundError, setTopicNotFoundError] = useState<{
+    message: string;
+    availableTopics: string[];
+  } | null>(null);
 
   // AI generation
   const [aiPrompt, setAiPrompt] = useState('');
@@ -342,6 +346,7 @@ export default function ExportarScreen() {
       setGrade(gradeFullSecundariaLine(selectedClass.grade, lt));
       setGroup(selectedClass.group_name);
     }
+    setTopicNotFoundError(null);
   }, [selectedClass?.id]);
 
   useEffect(() => {
@@ -393,6 +398,7 @@ export default function ExportarScreen() {
       return;
     }
     setGenerating(true);
+    setTopicNotFoundError(null);
     try {
       const result = await teacher.quiz(
         mcqTopic.trim(),
@@ -412,8 +418,16 @@ export default function ExportarScreen() {
       setGenerated(true);
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 300);
     } catch (e: unknown) {
-      const msg = e instanceof ApiError ? e.message : e instanceof Error ? e.message : 'No se pudo generar el quiz.';
-      Alert.alert('Error', msg);
+      if (e instanceof ApiError && (e.body as Record<string, unknown>)?.topicNotFound) {
+        const body = e.body as { error?: string; availableTopics?: string[] };
+        setTopicNotFoundError({
+          message: body.error ?? e.message,
+          availableTopics: body.availableTopics ?? [],
+        });
+      } else {
+        const msg = e instanceof ApiError ? e.message : e instanceof Error ? e.message : 'No se pudo generar el quiz.';
+        Alert.alert('Error', msg);
+      }
     } finally {
       setGenerating(false);
     }
@@ -784,12 +798,49 @@ export default function ExportarScreen() {
               <FieldRow label="Tema">
                 <TextInput
                   value={mcqTopic}
-                  onChangeText={setMcqTopic}
+                  onChangeText={(v) => { setMcqTopic(v); setTopicNotFoundError(null); }}
                   placeholder="Ej: Comprensión lectora, Revolución Industrial"
                   placeholderTextColor={colors.textMuted}
                   style={[input]}
                 />
               </FieldRow>
+
+              {/* Error card: backend confirmed topic is not in the book index */}
+              {topicNotFoundError && (
+                <View style={{
+                  marginBottom: 12, padding: 14, borderRadius: 10,
+                  backgroundColor: '#FEF2F2', borderWidth: 1.5, borderColor: '#EF4444',
+                }}>
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#DC2626', marginBottom: 6 }}>
+                    Tema no disponible
+                  </Text>
+                  <Text style={{ fontSize: 12, color: '#7F1D1D', marginBottom: topicNotFoundError.availableTopics.length > 0 ? 10 : 0 }}>
+                    {topicNotFoundError.message}
+                  </Text>
+                  {topicNotFoundError.availableTopics.length > 0 && (
+                    <>
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: '#DC2626', marginBottom: 6 }}>
+                        Temas disponibles:
+                      </Text>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                        {topicNotFoundError.availableTopics.slice(0, 10).map((t, i) => (
+                          <TouchableOpacity
+                            key={i}
+                            onPress={() => { setMcqTopic(t); setTopicNotFoundError(null); }}
+                            style={{
+                              backgroundColor: '#FECACA', borderRadius: 16,
+                              paddingHorizontal: 10, paddingVertical: 4,
+                              borderWidth: 1, borderColor: '#FCA5A5',
+                            }}
+                          >
+                            <Text style={{ fontSize: 11, color: '#7F1D1D', fontWeight: '600' }}>{t}</Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </>
+                  )}
+                </View>
+              )}
 
               <Text style={[typography.captionBold, { marginBottom: 8 }]}>Número de preguntas</Text>
               <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>

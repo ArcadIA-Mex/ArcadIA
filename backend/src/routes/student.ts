@@ -7,6 +7,7 @@ import { runResumia } from '../services/agents/resumia'
 import { runDestaca } from '../services/agents/destaca'
 import { runPlanifica } from '../services/agents/planifica'
 import { runBusca } from '../services/agents/busca'
+import { gradeSubmissionWithAI } from '../services/assignmentGrading'
 
 export const studentRoutes = new Hono<AppEnv>()
 studentRoutes.use('*', authMiddleware)
@@ -479,5 +480,45 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
     INSERT INTO assignment_submissions (id, assignment_id, student_id, content, status)
     VALUES (?, ?, ?, ?, 'pending')
   `, [id, assignmentId, user.sub, content])
-  return c.json({ id, status: 'pending' }, 201)
+
+  // Auto-grade immediately so student sees feedback right away.
+  // Teacher can still review and adjust if needed via the confirm endpoint.
+  let aiScore: number | null = null
+  let aiFeedback: string | null = null
+  try {
+    const assignment = db.query(`
+      SELECT instructions, assignment_type, max_score, subject, questions
+      FROM published_assignments WHERE id = ?
+    `).get(assignmentId) as any
+
+    let questions: Array<{ text: string }> = []
+    if (assignment?.questions) {
+      try { questions = JSON.parse(assignment.questions) } catch { questions = [] }
+    }
+
+    const studentInfo = db.query('SELECT nombre, apellido FROM users WHERE id = ?').get(user.sub) as any
+    const gradeResult = await gradeSubmissionWithAI({
+      assignmentType: assignment.assignment_type ?? 'comprehension',
+      instructions: assignment.instructions ?? '',
+      questions,
+      rubric: `Sé justo y proporciona retroalimentación constructiva. Puntuación máxima: ${assignment.max_score ?? 100} puntos.`,
+      maxScore: assignment.max_score ?? 100,
+      submissionContent: content,
+      subject: assignment.subject ?? 'General',
+      studentName: studentInfo ? `${studentInfo.nombre ?? ''} ${studentInfo.apellido ?? ''}`.trim() : 'Estudiante',
+    })
+    aiScore = gradeResult.score
+    aiFeedback = gradeResult.feedback
+
+    // Update with AI grade and mark as released so student immediately sees feedback
+    db.run(`
+      UPDATE assignment_submissions
+      SET ai_score = ?, ai_feedback = ?, grading_method = 'ai', status = 'graded', released = 1, graded_at = unixepoch()
+      WHERE id = ?
+    `, [aiScore, aiFeedback, id])
+  } catch {
+    // If auto-grading fails, leave it pending for teacher to grade manually
+  }
+
+  return c.json({ id, status: 'graded', ai_score: aiScore, ai_feedback: aiFeedback }, 201)
 })

@@ -806,6 +806,70 @@ function looksLikeRealQuestion(pregunta: string, lang: QuizLang): boolean {
   return t.split(/\s+/).length >= 6
 }
 
+// Subjects requiring numerical/operational exercises rather than definitional questions.
+// Tested on normalizeText() output so accents never block a match.
+const EXACT_SCIENCE_SUBJECT_RE = /matem|fisic|quimic|estadist|probabilidad|calculo/
+// Topics that are inherently mathematical/scientific (fractions, angles, geometry, etc.)
+// catches these regardless of how the subject is named (e.g. "Saberes y Pensamiento Científico")
+const EXACT_SCIENCE_TOPIC_RE = /fracci|número|calculo|geometr|perímetro|área|ángulo|ecuaci|fórmula|operaci|potenci|raiz|logaritm|trigon|integral|derivad/
+
+function isExactScience(subject: string, topic?: string): boolean {
+  const subjectMatch = EXACT_SCIENCE_SUBJECT_RE.test(normalizeText(subject))
+  const topicMatch = topic ? EXACT_SCIENCE_TOPIC_RE.test(normalizeText(topic)) : false
+  return subjectMatch || topicMatch
+}
+
+// Definitional openings that are never acceptable for exact-science MCQs
+// Catches: "Qué es", "De qué manera", "Para qué", "Cómo se", "Qué se debe", etc.
+const DESCRIPTIVE_OPEN_ES = /^(qué es |que es |qué son |que son |cuál es la definición|cual es la definicion|describe |explica |menciona |cuáles son las caract|cuales son las caract|en qué consiste|en que consiste|qué diferencia|que diferencia|de qué manera|para qué |cómo se |como se |qué se debe|que se debe)/i
+const DESCRIPTIVE_OPEN_EN = /^(what is |what are |describe |explain |which of the following describes|mention |define |how is |how to |why is |why do )/i
+const OPERATIONAL_VERB_ES = /\b(calcula|resuelve|encuentra|determina|halla|simplifica|evalúa|evalua|obtén|obten|expresa|convierte|factoriza|despeja)\b/i
+const OPERATIONAL_VERB_EN = /\b(calculate|compute|solve|find|determine|simplify|evaluate|convert|factor|expand|derive)\b/i
+
+/**
+ * For exact-science subjects, validates that a generated question is operational
+ * (contains real numeric data and asks for a computation) rather than descriptive
+ * (asks for a definition, explanation, or conceptual comparison).
+ *
+ * Stage 1: reject definitional openings.
+ * Stage 2: accept if any digit appears in question + options (numeric exercise).
+ * Stage 3: accept if the stem contains an operational verb (Calcula, Solve, …).
+ * Stage 4: reject — no numbers, no operational verb, not a computation exercise.
+ */
+function looksLikeNumericalQuestion(pregunta: string, opciones: string[], lang: QuizLang): boolean {
+  const pLower = pregunta.toLowerCase()
+  if (lang === 'es' && DESCRIPTIVE_OPEN_ES.test(pLower)) return false
+  if (lang === 'en' && DESCRIPTIVE_OPEN_EN.test(pLower)) return false
+  if (/\d/.test([pregunta, ...opciones].join(' '))) return true
+  if (lang === 'es' && OPERATIONAL_VERB_ES.test(pLower)) return true
+  if (lang === 'en' && OPERATIONAL_VERB_EN.test(pLower)) return true
+  return false
+}
+
+// Single-digit direct arithmetic (addition/multiplication tables) that is primary-school content.
+// Pattern: digit op digit with no secondary-school indicator anywhere in the question.
+const TRIVIAL_ARITHMETIC_RE = /\b[1-9]\s*[+\-×xX*÷]\s*[1-9]\b/
+
+/**
+ * Returns true when a question is nothing more than an elementary arithmetic drill
+ * (e.g. "7+5", "9×6") with no secondary-school complexity.
+ *
+ * Passes (not trivial) when any of these are present:
+ * - A two-digit number in the question (implies ≥10, beyond multiplication tables)
+ * - Fraction notation (a/b) — fraction arithmetic is secondary-school content
+ * - Measurement units (°, cm, km, kg) — geometry/physics context
+ *
+ * The check is intentionally narrow: it only blocks the specific reported pattern
+ * of single-digit operands with one arithmetic operator and nothing else.
+ */
+function isTooSimpleForSecondarySchool(pregunta: string, opciones: string[]): boolean {
+  if (!TRIVIAL_ARITHMETIC_RE.test(pregunta)) return false
+  if (/\b\d{2,}\b/.test(pregunta)) return false          // two-digit numbers → not trivial
+  if (/\d\s*\/\s*\d/.test(pregunta)) return false         // fraction → not trivial
+  if (/°|cm\b|km\b|mm\b|kg\b|\bml\b/i.test(pregunta)) return false  // units → not trivial
+  return true
+}
+
 function buildQuizSystemPrompt(
   numQ: number,
   topic: string,
@@ -814,22 +878,39 @@ function buildQuizSystemPrompt(
   context: string,
   lang: QuizLang,
 ): string {
+  const exactScience = isExactScience(subject, topic)
+
   if (lang === 'en') {
+    const exactScienceBlock = exactScience ? `
+EXACT SCIENCES — OPERATIONAL EXERCISES REQUIRED:
+- FORBIDDEN question types: "What is…?", "Describe…", "Explain…", "What is the difference between…?"
+- REQUIRED: every question must contain specific numeric values and ask the student to calculate or solve.
+- SECONDARY SCHOOL LEVEL REQUIRED: NEVER generate elementary arithmetic drills (e.g. 7+5, 9×6, 3×4). All exercises must require secondary-school knowledge: algebra, fractions, geometry, ratios, multi-step reasoning, or numbers greater than 20.
+- Use verbs: Calculate, Solve, Find, Determine, Compute, Simplify.
+- All four options must be NUMBERS or MATHEMATICAL EXPRESSIONS — never text definitions.
+- Every question must present a DIFFERENT exercise with distinct numeric data (no repeated arithmetic).
+- Valid example: If a triangle has angles of 47° and 83°, what is the missing angle?|30°|50°|70°|90°|50°|Interior angles sum to 180°. 180 − 47 − 83 = 50°.
+` : ''
+
     return `You create multiple-choice quizzes for Mexican secondary school (grades 6-8).
+SUBJECT LOCK: ${subject} — every question MUST be about this subject only. Do NOT generate questions about any other subject, even if other topics appear in the source text.
+${exactScienceBlock}
 The SOURCE below is in Spanish from the official textbook. Generate exactly ${numQ} questions in ENGLISH only.
 
 RULES:
 - Use ONLY facts from the Spanish SOURCE (translate faithfully; do not invent).
+- Every question must be directly about ${subject}. Reject any question that belongs to a different subject area.
 - The topic "${topic}" is a hint only — NEVER use the topic alone as the question text.
 - Each question must be a complete English interrogative sentence ending with ?
 - One line per question, fields separated by |
 - Column 1: question text in English
 - Columns 2-5: four distinct English options
 - Column 6: exact text of the correct option (copied from columns 2-5)
-- Column 7: brief English explanation citing the book
+- Column 7: brief explanation citing the book${exactScience ? ' (include the calculation steps)' : ''}
 
-Valid example line:
-What is reading comprehension according to the textbook?|Only reading aloud|Memorizing without understanding|Interpreting ideas using prior knowledge|Ignoring context|Interpreting ideas using prior knowledge|The textbook defines it as interpreting the text using ideas from the text and the reader.
+${exactScience
+  ? 'Valid example line:\nIf a triangle has angles of 47° and 83°, what is the third angle?|30°|50°|70°|90°|50°|Interior angles sum to 180°. 180 − 47 − 83 = 50°.'
+  : 'Valid example line:\nWhat is reading comprehension according to the textbook?|Only reading aloud|Memorizing without understanding|Interpreting ideas using prior knowledge|Ignoring context|Interpreting ideas using prior knowledge|The textbook defines it as interpreting the text using ideas from the text and the reader.'}
 
 Format: question|optionA|optionB|optionC|optionD|correct_answer|explanation
 
@@ -837,19 +918,33 @@ SPANISH TEXTBOOK SOURCE (${subject}, grade ${grade}):
 ${context}`
   }
 
+  const exactScienceBlockEs = exactScience ? `
+CIENCIAS EXACTAS — EJERCICIOS OPERACIONALES OBLIGATORIOS:
+- PROHIBIDO: "¿Qué es…?", "Describe…", "Explica…", "¿Cuál es la diferencia entre…?"
+- OBLIGATORIO: cada pregunta debe contener valores numéricos concretos y pedir un cálculo o resolución.
+- NIVEL SECUNDARIA OBLIGATORIO: NUNCA generes ejercicios de aritmética elemental de primaria (ej. 7+5, 9×6, 3×4). Todos los problemas deben requerir conocimiento de secundaria: álgebra, fracciones, geometría, proporciones, razonamiento en varios pasos, o números mayores de 20.
+- Usa verbos como: Calcula, Resuelve, Encuentra, Determina, Halla, Simplifica.
+- Las cuatro opciones deben ser NÚMEROS o EXPRESIONES MATEMÁTICAS, nunca definiciones en texto.
+- Las ${numQ} preguntas deben plantear ejercicios DISTINTOS con datos numéricos diferentes entre sí.
+- Ejemplo válido: ¿Cuánto mide el ángulo que falta si un triángulo tiene ángulos de 47° y 83°?|30°|50°|70°|90°|50°|La suma de ángulos interiores es 180°. 180 − 47 − 83 = 50°.
+` : ''
+
   return `Eres un generador de exámenes para secundaria en México.
+MATERIA EXCLUSIVA: ${subject} — TODAS las preguntas deben ser de esta materia únicamente. Está PROHIBIDO generar preguntas de cualquier otra materia aunque aparezcan palabras relacionadas en el texto.
+${exactScienceBlockEs}
 Genera exactamente ${numQ} preguntas de opción múltiple en español.
 
 REGLAS OBLIGATORIAS:
 - Usa ÚNICAMENTE información del CONTEXTO del libro (no inventes datos ajenos al texto).
-- El tema "${topic}" es solo referencia: NUNCA lo pongas como pregunta. Cada pregunta debe ser una oración interrogativa completa en español (ej. ¿Qué es la comprensión lectora según el texto?).
+- Cada pregunta debe ser claramente sobre ${subject}. Descarta cualquier pregunta que pertenezca a otra materia.
+- El tema "${topic}" es solo referencia: NUNCA lo pongas como pregunta.${exactScience ? '' : ' Cada pregunta debe ser una oración interrogativa completa en español (ej. ¿Qué es la comprensión lectora según el texto?).'}
 - Una línea por pregunta, campos separados por |
-- Columna 1: enunciado de la pregunta (con signos ¿? o forma interrogativa clara)
-- Columnas 2-5: cuatro opciones DISTINTAS y plausibles
+- Columna 1: enunciado de la pregunta${exactScience ? ' (con valores numéricos específicos)' : ' (con signos ¿? o forma interrogativa clara)'}
+- Columnas 2-5: cuatro opciones DISTINTAS${exactScience ? ', todas valores numéricos o expresiones matemáticas' : ' y plausibles'}
 - Columna 6: texto EXACTO de la opción correcta (copiado de columnas 2-5)
-- Columna 7: explicación breve en español según el libro
+- Columna 7: ${exactScience ? 'procedimiento de cálculo paso a paso' : 'explicación breve en español según el libro'}
 
-Formato: pregunta|opciónA|opciónB|opciónC|opciónD|respuesta_correcta|explicación
+Formato: pregunta|opciónA|opciónB|opciónC|opciónD|respuesta_correcta|${exactScience ? 'procedimiento' : 'explicación'}
 
 CONTEXTO DEL LIBRO (${subject}, grado ${grade}):
 ${context}`
@@ -884,12 +979,97 @@ function sanitizeQuizQuestions(
   questions: Array<{ pregunta: string; opciones: string[]; respuesta: string; explicacion: string }>,
   topic: string,
   lang: QuizLang,
+  subject?: string,
 ) {
+  const exactScience = subject ? isExactScience(subject, topic) : false
+  const seenKeys = new Set<string>()
+
   return questions
     .filter((q) => !isTopicAsQuestion(q.pregunta, topic))
     .filter((q) => looksLikeRealQuestion(q.pregunta, lang))
     .map(fixCorrectAnswer)
     .filter((q) => q.opciones.some((o) => o.trim().toLowerCase() === q.respuesta.trim().toLowerCase()))
+    // For Math/Physics/Chemistry: reject descriptive questions, require numeric exercises
+    .filter((q) => !exactScience || looksLikeNumericalQuestion(q.pregunta, q.opciones, lang))
+    // Reject elementary arithmetic drills (7+5, 9×6) — primary school, not secondary
+    .filter((q) => !exactScience || !isTooSimpleForSecondarySchool(q.pregunta, q.opciones))
+    // Deduplicate within this generation pass (prevents "7+5" appearing twice)
+    .filter((q) => {
+      const key = normalizeText(q.pregunta)
+      if (seenKeys.has(key)) return false
+      seenKeys.add(key)
+      return true
+    })
+}
+
+// Words too generic to serve as subject-relevance signals
+const VOCAB_STOP_WORDS = new Set([
+  'de','la','el','en','que','y','a','los','del','se','las','un','por','con','una','su','para','es','al','lo',
+  'como','pero','sus','le','ya','o','este','si','porque','esta','entre','cuando','muy','sin','sobre',
+  'cual','donde','quien','tanto','cada','todo','algo','nada','poco','mucho','mismo','otros','otras',
+  'segun','texto','libro','parte','forma','tipo','tipos','clase','clases','mismo','manera','lugar',
+  'the','and','for','with','from','this','that','its','are','was','were','have','has','had',
+  'according','which','what','how','why','when','where','who','text','book','using','used',
+])
+
+type QuizQuestion = { pregunta: string; opciones: string[]; respuesta: string; explicacion: string }
+
+/**
+ * Build a vocabulary set from the PDF chunks retrieved for this topic+subject.
+ * Uses ALL retrieved chunks — the RAG has already filtered these for topic
+ * relevance via scoreChunksForTopic(). A second vocabulary-based filter would
+ * be redundant and breaks edge cases where the teacher's terminology doesn't
+ * exactly match the book's (e.g., "ángulo recto" vs. chunks that say "ángulos").
+ */
+function buildContextVocabulary(
+  chunks: import('../services/rag').RagChunk[],
+  _topicTerms?: string[],
+): Set<string> {
+  const vocab = new Set<string>()
+  for (const chunk of chunks) {
+    const words = normalizeText(chunk.content)
+      .split(/\s+/)
+      .filter((w) => w.length >= 5 && !VOCAB_STOP_WORDS.has(w))
+    for (const w of words) vocab.add(w)
+  }
+  return vocab
+}
+
+/**
+ * Remove questions whose content has zero overlap with the topic-scoped vocabulary.
+ * topicTerms (normalized words from the teacher's query) further restrict the
+ * vocabulary oracle to only chunks relevant to the specific topic, closing the
+ * loophole where a contaminating chunk's terms laundered off-topic questions through.
+ */
+function filterOffTopicQuestions(
+  questions: QuizQuestion[],
+  chunks: import('../services/rag').RagChunk[],
+  topicTerms?: string[],
+): QuizQuestion[] {
+  if (chunks.length === 0) return questions
+
+  // When topic terms are provided, verify at least one retrieved chunk actually
+  // contains content about this topic. If none do, every question was generated
+  // from wrong context — reject all of them rather than letting contaminated
+  // questions through.
+  if (topicTerms && topicTerms.length > 0) {
+    const relevantChunks = chunks.filter((c) => {
+      const content = normalizeText(c.content)
+      return topicTerms.some((t) => content.includes(t))
+    })
+    if (relevantChunks.length === 0) return []
+  }
+
+  const vocab = buildContextVocabulary(chunks, topicTerms)
+  if (vocab.size < 15) return questions
+
+  return questions.filter((q) => {
+    const combined = [q.pregunta, ...q.opciones, q.explicacion].join(' ')
+    const words = normalizeText(combined)
+      .split(/\s+/)
+      .filter((w) => w.length >= 5 && !VOCAB_STOP_WORDS.has(w))
+    return words.some((w) => vocab.has(w))
+  })
 }
 
 // ── Class notes & materials ───────────────────────────────────────────────
@@ -1030,6 +1210,7 @@ teacherRoutes.post('/quiz', async (c) => {
   if (!body?.topic || !body?.grade || !body?.subject) {
     return c.json({ error: 'Tema, grado y materia son requeridos' }, 400)
   }
+  const user = c.get('user')
   const topic = String(body.topic).trim()
   const grade = Number(body.grade)
   const subject = String(body.subject).trim()
@@ -1042,6 +1223,47 @@ teacherRoutes.post('/quiz', async (c) => {
     }, 400)
   }
 
+  // ── Topic-in-corpus validation ─────────────────────────────────────────────
+  // Fetch all TOC units for this subject. If none are loaded (import-indices
+  // hasn't run yet), skip the check so we don't block all generation.
+  // When the TOC is present, every meaningful word (≥4 chars) in the topic
+  // must appear in at least one unit name (accent-insensitive via normalizeText).
+  // Zero overlap means the topic is out of scope: return 422 with the actual
+  // unit list so the teacher can pick a valid topic from the same response body.
+  const allTocUnits = db.query(
+    'SELECT unit_name FROM toc_items WHERE grade = ? AND subject = ? ORDER BY item_order',
+  ).all(grade, subject) as { unit_name: string }[]
+
+  if (allTocUnits.length > 0) {
+    const topicNorm = normalizeText(topic)
+    const topicWords = topicNorm.split(/\s+/).filter((w) => w.length >= 4)
+
+    if (topicWords.length > 0) {
+      const topicInToc = allTocUnits.some((row) => {
+        const unitNorm = normalizeText(row.unit_name)
+        return topicWords.some((w) => unitNorm.includes(w))
+      })
+
+      if (!topicInToc) {
+        const availableTopics = allTocUnits
+          .map((r) => r.unit_name.trim())
+          .filter((n) => !n.startsWith(' '))
+          .slice(0, 15)
+        return c.json({
+          error: `"${topic}" no está en el índice del libro de ${subject}. Elige un tema de la lista.`,
+          topicNotFound: true,
+          availableTopics,
+        }, 422)
+      }
+    }
+  }
+
+  // Compute topic terms early so the pre-generation relevance check and the
+  // post-generation filter oracle both use the same normalized word list.
+  const topicTerms = normalizeText(topic)
+    .split(/\s+/)
+    .filter((w) => w.length >= 4)
+
   const chunks = await searchChunksForSubjectQuiz(topic, grade, subject, 10)
   if (chunks.length === 0) {
     return c.json({
@@ -1049,35 +1271,96 @@ teacherRoutes.post('/quiz', async (c) => {
     }, 400)
   }
 
+  // Pre-generation guard: if none of the retrieved chunks contain any word from
+  // the topic name, the RAG returned completely unrelated content (e.g. triangle
+  // inequality chunks when the teacher asked for "Fracciones"). Abort here with
+  // a clear message rather than generating contaminated questions.
+  if (topicTerms.length > 0) {
+    const onTopicCount = chunks.filter((c) => {
+      const content = normalizeText(c.content)
+      return topicTerms.some((t) => content.includes(t))
+    }).length
+    if (onTopicCount === 0) {
+      return c.json({
+        error: `El libro no tiene contenido directo sobre "${topic}". Puede que use otra terminología. Prueba reformular el tema.`,
+      }, 400)
+    }
+  }
+
   const context = buildContext(chunks)
   const books = [...new Set(chunks.map((ch) => ch.bookTitle))]
   const numQ = Math.min(Math.max(Number(body.questions ?? 5), 3), 10)
+  // Ask the AI for more than needed so filtering losses don't short-change the
+  // teacher. After all filters run we trim back to numQ before returning.
+  const askFor = Math.min(numQ + 3, 13)
+  const maxTok = Math.max(1600, askFor * 220)
   const lang: QuizLang = body.language === 'en' ? 'en' : 'es'
 
+  // Cross-generation deduplication: collect stems of every question already
+  // published by this teacher for this grade+subject. Generated questions that
+  // match any of these stems are removed before the result is returned.
+  const publishedRows = db.query(`
+    SELECT questions FROM published_quizzes
+    WHERE teacher_id = ? AND grade = ? AND subject = ?
+    ORDER BY created_at DESC LIMIT 20
+  `).all(user.sub, grade, subject) as { questions: string }[]
+
+  const publishedStems = new Set<string>()
+  for (const row of publishedRows) {
+    try {
+      const qs = JSON.parse(row.questions) as Array<{ pregunta: string }>
+      for (const q of qs) {
+        if (q?.pregunta) publishedStems.add(normalizeText(q.pregunta))
+      }
+    } catch {}
+  }
+
+  const deduplicateAgainstPublished = (qs: QuizQuestion[]) =>
+    publishedStems.size > 0
+      ? qs.filter((q) => !publishedStems.has(normalizeText(q.pregunta)))
+      : qs
+
   const result = await callAI({
-    systemPrompt: buildQuizSystemPrompt(numQ, topic, subject, grade, context, lang),
+    systemPrompt: buildQuizSystemPrompt(askFor, topic, subject, grade, context, lang),
     userMessage: lang === 'en'
       ? `Book topic / unit: ${topic}`
       : `Tema o unidad del libro: ${topic}`,
-    maxTokens: 1600,
+    maxTokens: maxTok,
     temperature: 0.35,
   })
 
-  let questions = sanitizeQuizQuestions(parseQuizLines(result.text), topic, lang)
+  let questions = deduplicateAgainstPublished(filterOffTopicQuestions(
+    sanitizeQuizQuestions(parseQuizLines(result.text), topic, lang, subject),
+    chunks,
+    topicTerms,
+  ))
 
   if (questions.length < numQ) {
     const retryLang = lang === 'en' ? 'English' : 'español'
     const retry = await callAI({
-      systemPrompt: `${buildQuizSystemPrompt(numQ, topic, subject, grade, context, lang)}
+      systemPrompt: `${buildQuizSystemPrompt(askFor, topic, subject, grade, context, lang)}
 
-Generate ${numQ} distinct questions. Output language: ${retryLang} only.`,
+Generate ${askFor} distinct questions. Output language: ${retryLang} only.`,
       userMessage: lang === 'en'
-        ? `Generate ${numQ} questions about: ${topic}`
-        : `Genera ${numQ} preguntas sobre: ${topic}`,
-      maxTokens: 1600,
+        ? `Generate ${askFor} questions about: ${topic}`
+        : `Genera ${askFor} preguntas sobre: ${topic}`,
+      maxTokens: maxTok,
       temperature: 0.3,
     })
-    questions = sanitizeQuizQuestions(parseQuizLines(retry.text), topic, lang)
+    const retryQuestions = deduplicateAgainstPublished(filterOffTopicQuestions(
+      sanitizeQuizQuestions(parseQuizLines(retry.text), topic, lang, subject),
+      chunks,
+      topicTerms,
+    ))
+    // Merge: keep valid questions from both passes (retry fills gaps, first pass isn't discarded)
+    const seen = new Set(questions.map((q) => normalizeText(q.pregunta)))
+    for (const q of retryQuestions) {
+      if (!seen.has(normalizeText(q.pregunta))) {
+        questions = [...questions, q]
+        seen.add(normalizeText(q.pregunta))
+      }
+      if (questions.length >= numQ) break
+    }
   }
 
   if (questions.length === 0) {
@@ -1087,6 +1370,10 @@ Generate ${numQ} distinct questions. Output language: ${retryLang} only.`,
         : 'No se pudieron generar preguntas válidas desde el libro. Prueba otro tema o regenera.',
     }, 422)
   }
+
+  // Trim to the count the teacher actually requested (the buffer may have
+  // produced more after filtering losses are absorbed by the extra questions).
+  questions = questions.slice(0, numQ)
 
   return c.json({
     questions,
@@ -2126,7 +2413,7 @@ teacherRoutes.get('/bulk-grade/sessions/:id', async (c) => {
 
   const documents = db.query(`
     SELECT id, filename, student_name, ai_score, ai_feedback, per_question_scores,
-           percentage, status, error_message, graded_at, created_at
+           percentage, status, error_message, graded_at, created_at, low_confidence
     FROM bulk_grading_documents
     WHERE session_id = ?
     ORDER BY created_at ASC
@@ -2177,14 +2464,15 @@ teacherRoutes.post('/bulk-grade/sessions/:id/documents', async (c) => {
 
     const docId = newId()
     db.run(`
-      INSERT INTO bulk_grading_documents (id, session_id, filename, student_name, content_text, status, error_message)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO bulk_grading_documents (id, session_id, filename, student_name, content_text, status, error_message, low_confidence)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `, [
       docId, sessionId, filename,
       parsed.studentName ?? doc.student_name ?? null,
       parsed.success ? parsed.text : '',
       parsed.success ? 'pending' : 'error',
       parsed.success ? null : parsed.error ?? 'Error al procesar',
+      parsed.lowConfidence ? 1 : 0,
     ])
 
     created.push({

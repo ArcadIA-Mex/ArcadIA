@@ -313,6 +313,9 @@ export function initDB() {
   db.run(`CREATE INDEX IF NOT EXISTS idx_bulk_docs_session
     ON bulk_grading_documents(session_id, status)`)
 
+  // Add low_confidence column to bulk_grading_documents (vision transcription flag)
+  try { db.run(`ALTER TABLE bulk_grading_documents ADD COLUMN low_confidence INTEGER NOT NULL DEFAULT 0`) } catch {}
+
   // ── High-school migrations ──────────────────────────────────────────────────
   // Add school_type to pdf_chunks and toc_items if not present
   for (const col of [
