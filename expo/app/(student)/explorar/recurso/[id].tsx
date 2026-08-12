@@ -125,7 +125,9 @@ export default function Recurso() {
                 <Text style={[typography.bodyBold, { color: colors.accent }]}>{unitContentLabel}</Text>
               </View>
               <View style={{ padding: 16 }}>
-                <MarkdownText content={summary} fontSize={14} />
+                {isSciMathSubject(subjectName)
+                  ? <SciMathRenderer content={summary} fontSize={14} />
+                  : <MarkdownText content={summary} fontSize={14} />}
                 {summaryBook ? (
                   <Text style={[typography.caption, { marginTop: 10, fontStyle: 'italic' }]}>
                     {sourceLabel}: {summaryBook}

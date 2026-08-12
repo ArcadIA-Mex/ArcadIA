@@ -123,7 +123,18 @@ const EXACT_SCIENCE_SUBJECT_RE = /matem|fisic|quimic|estadist|probabilidad|calcu
 // science and skipped numeric-exercise enforcement entirely.
 const EXACT_SCIENCE_TOPIC_RE = /fracci|numero|calculo|geometr|perimetro|area|angulo|ecuaci|formula|operaci|potenci|raiz|logaritm|trigon|integral|derivad/
 
-export function isExactScience(subject: string, topic?: string): boolean {
+/**
+ * `unitFlag` is the ingested `toc_items.is_exact_science` value for whichever
+ * unit(s) matched the teacher's topic — set at ingest time per book unit, so
+ * it catches topics like "El teorema de Pitágoras" or "Congruencia de
+ * triángulos" that are unambiguously math but share no keyword with either
+ * regex below (a real gap: these produced only descriptive questions under
+ * "Saberes y Pensamiento Científico" until this was wired in). Pass it
+ * whenever the caller already resolved a matching TOC row; the regexes below
+ * remain the fallback for callers that haven't (or the TOC has no flag set).
+ */
+export function isExactScience(subject: string, topic?: string, unitFlag?: boolean): boolean {
+  if (unitFlag) return true
   const subjectMatch = EXACT_SCIENCE_SUBJECT_RE.test(normalizeText(subject))
   const topicMatch = topic ? EXACT_SCIENCE_TOPIC_RE.test(normalizeText(topic)) : false
   return subjectMatch || topicMatch
@@ -187,8 +198,9 @@ export function buildQuizSystemPrompt(
   grade: number,
   context: string,
   lang: QuizLang,
+  unitIsExactScience?: boolean,
 ): string {
-  const exactScience = isExactScience(subject, topic)
+  const exactScience = isExactScience(subject, topic, unitIsExactScience)
 
   if (lang === 'en') {
     const exactScienceBlock = exactScience ? `
@@ -199,6 +211,7 @@ EXACT SCIENCES — OPERATIONAL EXERCISES REQUIRED:
 - Use verbs: Calculate, Solve, Find, Determine, Compute, Simplify.
 - All four options must be NUMBERS or MATHEMATICAL EXPRESSIONS — never text definitions.
 - Every question must present a DIFFERENT exercise with distinct numeric data (no repeated arithmetic).
+- For expressions beyond plain numbers (fractions, powers, roots), wrap them in single dollar signs: $3^4 \times 3^2$ — NEVER use \( \) or \[ \], which the app cannot render.
 - Valid example: If a triangle has angles of 47° and 83°, what is the missing angle?|30°|50°|70°|90°|50°|Interior angles sum to 180°. 180 − 47 − 83 = 50°.
 ` : ''
 
@@ -236,6 +249,7 @@ CIENCIAS EXACTAS — EJERCICIOS OPERACIONALES OBLIGATORIOS:
 - Usa verbos como: Calcula, Resuelve, Encuentra, Determina, Halla, Simplifica.
 - Las cuatro opciones deben ser NÚMEROS o EXPRESIONES MATEMÁTICAS, nunca definiciones en texto.
 - Las ${numQ} preguntas deben plantear ejercicios DISTINTOS con datos numéricos diferentes entre sí.
+- Para expresiones más allá de números simples (fracciones, potencias, raíces), enciérralas entre signos de dólar: $3^4 \times 3^2$ — NUNCA uses \( \) ni \[ \], la app no puede mostrarlos.
 - Ejemplo válido: ¿Cuánto mide el ángulo que falta si un triángulo tiene ángulos de 47° y 83°?|30°|50°|70°|90°|50°|La suma de ángulos interiores es 180°. 180 − 47 − 83 = 50°.
 ` : ''
 
@@ -290,8 +304,9 @@ export function sanitizeQuizQuestions(
   topic: string,
   lang: QuizLang,
   subject?: string,
+  unitIsExactScience?: boolean,
 ) {
-  const exactScience = subject ? isExactScience(subject, topic) : false
+  const exactScience = subject ? isExactScience(subject, topic, unitIsExactScience) : false
   const seenKeys = new Set<string>()
 
   return questions
@@ -303,9 +318,10 @@ export function sanitizeQuizQuestions(
     .filter((q) => !exactScience || looksLikeNumericalQuestion(q.pregunta, q.opciones, lang))
     // Reject elementary arithmetic drills (7+5, 9×6) — primary school, not secondary
     .filter((q) => !exactScience || !isTooSimpleForSecondarySchool(q.pregunta, q.opciones))
-    // Deduplicate within this generation pass (prevents "7+5" appearing twice)
+    // Deduplicate within this generation pass (prevents "7+5" appearing twice,
+    // or the same exercise resurfacing reworded within the same batch)
     .filter((q) => {
-      const key = normalizeText(q.pregunta)
+      const key = duplicateSignature(q.pregunta)
       if (seenKeys.has(key)) return false
       seenKeys.add(key)
       return true
@@ -383,16 +399,37 @@ export function filterOffTopicQuestions(
 }
 
 /**
+ * Dedup key for a question. Plain normalized text misses paraphrases of the
+ * same underlying exercise (e.g. "Resuelve el perímetro de un triángulo con
+ * lados 8, 15 y 17 cm" vs. "Si un triángulo tiene lados de 8 cm, 15 cm y 17
+ * cm, ¿cuál es su perímetro?" — same numbers, different phrasing, so plain
+ * text matching treats them as distinct). When a question has 2+ numbers,
+ * key on the sorted number set instead — the same operands showing up again
+ * is what a teacher actually notices as "the same question", regardless of
+ * how it's worded. Falls back to normalized text for non-numeric questions.
+ */
+export function duplicateSignature(pregunta: string): string {
+  // Strip a leading ordinal ("1.", "2)", "3:") — it's the question's position
+  // in the batch, not part of the exercise, and would otherwise make the same
+  // "8, 15, 17 triangle" example hash differently depending on whether it
+  // landed as question 1 or question 2.
+  const withoutOrdinal = pregunta.replace(/^\s*\d+[.):]\s*/, '')
+  const numbers = withoutOrdinal.match(/\d+(?:\.\d+)?/g)
+  if (numbers && numbers.length >= 2) {
+    return numbers.map((n) => parseFloat(n)).sort((a, b) => a - b).join(',')
+  }
+  return normalizeText(withoutOrdinal)
+}
+
+/**
  * Drop questions whose stem was already published.
  *
- * `stems` holds normalized `pregunta` text from previously published quizzes.
- * Matching is exact-after-normalization, so paraphrases still slip through —
- * see docs/implementation/TASK-05 for the semantic replacement.
+ * `stems` holds duplicateSignature() output from previously published quizzes.
  */
 export function dropDuplicateStems(
   questions: QuizQuestion[],
   stems: Set<string>,
 ): QuizQuestion[] {
   if (stems.size === 0) return questions
-  return questions.filter((q) => !stems.has(normalizeText(q.pregunta)))
+  return questions.filter((q) => !stems.has(duplicateSignature(q.pregunta)))
 }

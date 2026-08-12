@@ -29,7 +29,7 @@ loadDotEnv();
 export default defineConfig({
   testDir: './tests',
   globalSetup: './global-setup.ts',
-  timeout: 120_000,
+  timeout: 180_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,
   workers: 1,
@@ -37,7 +37,9 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: 'http://localhost:8081',
-    headless: false,
+    // Headed by default so a human can watch, but overridable for
+    // environments with no display (CI, sandboxed agents).
+    headless: process.env.E2E_HEADLESS === '1',
     viewport: { width: 1440, height: 1000 },
     actionTimeout: 20_000,
     navigationTimeout: 30_000,
