@@ -8,6 +8,10 @@ export interface RagChunk {
   bookTitle: string
   content: string
   pageApprox: number | null
+  /** Academic discipline within the campo formativo, once bound. */
+  discipline?: string | null
+  /** Curriculum unit this chunk's page falls inside, once bound. */
+  unitId?: string | null
 }
 
 const STOP_WORDS = new Set([
@@ -42,19 +46,57 @@ function toFtsQuery(terms: string[]): string {
   return terms.map(t => `"${t.replace(/"/g, '')}"*`).join(' OR ')
 }
 
+/**
+ * How narrowly to search.
+ *
+ * `subject` alone is not enough: a SEP campo formativo holds several
+ * disciplines, so `Saberes y Pensamiento Científico` covers Matemáticas *and*
+ * Biología. `discipline` is the axis that keeps a Math request out of the
+ * biology half of the same book, and `unitId` narrows further to one topic.
+ */
+export interface SearchScope {
+  subject?: string
+  discipline?: string
+  unitId?: string
+}
+
+/**
+ * Build the shared `AND …` clause and its bound values for a scope.
+ *
+ * A NULL `discipline` means "not yet resolved", not "belongs to another
+ * discipline" — chunk↔unit binding is page-range based and only succeeds where
+ * the ingested page numbers line up with the book index, which for some books
+ * they do not. Excluding unresolved chunks would trade contamination for false
+ * emptiness: the teacher would be told a unit has no content when it does.
+ * They are therefore admitted, while anything positively identified as another
+ * discipline stays out.
+ */
+function scopeClause(scope: SearchScope | undefined, alias = ''): { sql: string; params: unknown[] } {
+  if (!scope) return { sql: '', params: [] }
+  const p = alias ? `${alias}.` : ''
+  const parts: string[] = []
+  const params: unknown[] = []
+  if (scope.subject) { parts.push(` AND ${p}subject = ?`); params.push(scope.subject) }
+  if (scope.discipline) {
+    parts.push(` AND (${p}discipline = ? OR ${p}discipline IS NULL)`)
+    params.push(scope.discipline)
+  }
+  if (scope.unitId) { parts.push(` AND ${p}unit_id = ?`); params.push(scope.unitId) }
+  return { sql: parts.join(''), params }
+}
+
 // Strategy 1: FTS with provided terms (exact prefix match)
-function ftsSearch(terms: string[], grade: number, limit: number, subject?: string): RagChunk[] {
+function ftsSearch(terms: string[], grade: number, limit: number, scope?: SearchScope): RagChunk[] {
   if (terms.length === 0) return []
   try {
-    const subjectClause = subject ? ' AND p.subject = ?' : ''
-    const params: unknown[] = [toFtsQuery(terms), grade]
-    if (subject) params.push(subject)
-    params.push(limit)
+    const s = scopeClause(scope, 'p')
+    const params: unknown[] = [toFtsQuery(terms), grade, ...s.params, limit]
     const rows = db.query(`
-      SELECT p.id, p.grade, p.subject, p.book_title, p.content, p.page_approx
+      SELECT p.id, p.grade, p.subject, p.book_title, p.content, p.page_approx,
+             p.discipline, p.unit_id
       FROM pdf_chunks_fts fts
       JOIN pdf_chunks p ON p.rowid = fts.rowid
-      WHERE pdf_chunks_fts MATCH ? AND p.grade = ?${subjectClause}
+      WHERE pdf_chunks_fts MATCH ? AND p.grade = ?${s.sql}
       ORDER BY rank
       LIMIT ?
     `).all(...params) as any[]
@@ -62,6 +104,7 @@ function ftsSearch(terms: string[], grade: number, limit: number, subject?: stri
     return rows.map(r => ({
       id: r.id, grade: r.grade, subject: r.subject,
       bookTitle: r.book_title, content: r.content, pageApprox: r.page_approx,
+      discipline: r.discipline ?? null, unitId: r.unit_id ?? null,
     }))
   } catch {
     return []
@@ -69,33 +112,62 @@ function ftsSearch(terms: string[], grade: number, limit: number, subject?: stri
 }
 
 // Strategy 2: FTS with accent-stripped normalized terms
-function ftsNormalizedSearch(terms: string[], grade: number, limit: number, subject?: string): RagChunk[] {
+function ftsNormalizedSearch(terms: string[], grade: number, limit: number, scope?: SearchScope): RagChunk[] {
   const normalized = terms.map(t => normalizeText(t)).filter(t => t.length > 2)
   if (normalized.length === 0) return []
-  return ftsSearch(normalized, grade, limit, subject)
+  return ftsSearch(normalized, grade, limit, scope)
 }
 
-// Strategy 3: LIKE search per term against content (accent-insensitive via LOWER)
-function likeSearch(terms: string[], grade: number, limit: number, subject?: string): RagChunk[] {
+// Strategy 3: LIKE search per term against content.
+//
+// Each term is matched in BOTH its raw lowercase form and its accent-stripped
+// form. SQLite's LOWER() does not fold accents, so comparing LOWER(content)
+// (which still holds "fracción") against a normalized needle ("fraccion") never
+// matched — this fallback was silently dead for most meaningful Spanish terms.
+// Matching both forms catches the accented text and the unaccented query alike.
+//
+// Rows are ranked by how many distinct terms they contain, so the LIMIT keeps
+// the best chunks. Without an ORDER BY, SQLite returned rows in insertion order
+// and the slice was effectively arbitrary — a direct source of topic drift when
+// this strategy backfilled results for a sparse FTS match.
+function likeSearch(terms: string[], grade: number, limit: number, scope?: SearchScope): RagChunk[] {
   if (terms.length === 0) return []
   try {
-    const conditions = terms.slice(0, 4).map(() => 'LOWER(content) LIKE ?').join(' OR ')
-    const params: unknown[] = terms.slice(0, 4).map(t => `%${normalizeText(t)}%`)
-    const subjectClause = subject ? ' AND subject = ?' : ''
-    params.push(grade)
-    if (subject) params.push(subject)
-    params.push(limit)
+    const used = terms.slice(0, 4)
+    const needles = used.flatMap((t) => {
+      const raw = t.toLowerCase()
+      const norm = normalizeText(t)
+      return norm && norm !== raw ? [raw, norm] : [raw]
+    })
+
+    const conditions = needles.map(() => 'LOWER(content) LIKE ?').join(' OR ')
+    // One 0/1 term per needle; summed, this is the match count used for ranking.
+    const scoreExpr = needles
+      .map(() => 'CASE WHEN LOWER(content) LIKE ? THEN 1 ELSE 0 END')
+      .join(' + ')
+
+    const s = scopeClause(scope)
+    const params: unknown[] = [
+      ...needles.map((n) => `%${n}%`), // score expression
+      ...needles.map((n) => `%${n}%`), // where clause
+      grade,
+      ...s.params,
+      limit,
+    ]
 
     const rows = db.query(`
-      SELECT id, grade, subject, book_title, content, page_approx
+      SELECT id, grade, subject, book_title, content, page_approx, discipline, unit_id,
+             (${scoreExpr}) AS match_score
       FROM pdf_chunks
-      WHERE (${conditions}) AND grade = ?${subjectClause}
+      WHERE (${conditions}) AND grade = ?${s.sql}
+      ORDER BY match_score DESC, length(content) DESC, id ASC
       LIMIT ?
     `).all(...params) as any[]
 
     return rows.map(r => ({
       id: r.id, grade: r.grade, subject: r.subject,
       bookTitle: r.book_title, content: r.content, pageApprox: r.page_approx,
+      discipline: r.discipline ?? null, unitId: r.unit_id ?? null,
     }))
   } catch {
     return []
@@ -118,7 +190,7 @@ function mergeResults(strategyResults: RagChunk[][], limit: number): RagChunk[] 
   return merged
 }
 
-function runSearch(query: string, grade: number, limit: number, subject?: string): RagChunk[] {
+function runSearch(query: string, grade: number, limit: number, scope?: SearchScope): RagChunk[] {
   if (!query.trim()) return []
 
   const rawTerms = query.trim().split(/\s+/).map(w => w.replace(/^[¿¡"'(]+|[?!.,;:"')]+$/g, ''))
@@ -127,11 +199,11 @@ function runSearch(query: string, grade: number, limit: number, subject?: string
   const searchTerms = terms.length > 0 ? terms : fallbackTerms
   if (searchTerms.length === 0) return []
 
-  const s1 = ftsSearch(searchTerms, grade, limit, subject)
+  const s1 = ftsSearch(searchTerms, grade, limit, scope)
   if (s1.length >= limit) return s1
 
-  const s2 = ftsNormalizedSearch(searchTerms, grade, limit, subject)
-  const s3 = likeSearch(searchTerms, grade, limit, subject)
+  const s2 = ftsNormalizedSearch(searchTerms, grade, limit, scope)
+  const s3 = likeSearch(searchTerms, grade, limit, scope)
 
   return mergeResults([s1, s2, s3], limit)
 }
@@ -142,22 +214,38 @@ export function searchChunks(query: string, grade: number, limit = 5): RagChunk[
 }
 
 /** Book-grounded search for a specific subject (teacher quizzes, etc.). */
-export function searchChunksForSubject(query: string, grade: number, subject: string, limit = 8): RagChunk[] {
-  return runSearch(query, grade, limit, subject)
+export function searchChunksForSubject(
+  query: string,
+  grade: number,
+  subject: string,
+  limit = 8,
+  discipline?: string,
+): RagChunk[] {
+  return runSearch(query, grade, limit, { subject, discipline })
 }
 
-function searchChunksViaToc(query: string, grade: number, subject: string, limit: number): RagChunk[] {
+function searchChunksViaToc(
+  query: string,
+  grade: number,
+  subject: string,
+  limit: number,
+  discipline?: string,
+): RagChunk[] {
   const norm = normalizeText(query)
   const needles = norm.split(' ').filter((w) => w.length > 3)
   if (needles.length === 0 && norm.length > 2) needles.push(norm)
 
+  const disciplineClause = discipline ? ' AND discipline = ?' : ''
   const tocMatches: { unit_name: string }[] = []
   for (const needle of needles.slice(0, 4)) {
+    const params: unknown[] = [grade, subject]
+    if (discipline) params.push(discipline)
+    params.push(`%${needle}%`)
     const rows = db.query(`
       SELECT DISTINCT unit_name FROM toc_items
-      WHERE grade = ? AND subject = ? AND LOWER(unit_name) LIKE ?
+      WHERE grade = ? AND subject = ?${disciplineClause} AND LOWER(unit_name) LIKE ?
       LIMIT 5
-    `).all(grade, subject, `%${needle}%`) as { unit_name: string }[]
+    `).all(...params) as { unit_name: string }[]
     tocMatches.push(...rows)
   }
 
@@ -170,7 +258,7 @@ function searchChunksViaToc(query: string, grade: number, subject: string, limit
   )].slice(0, 8)
 
   if (unitTerms.length === 0) return []
-  return runSearch(unitTerms.join(' '), grade, limit, subject)
+  return runSearch(unitTerms.join(' '), grade, limit, { subject, discipline })
 }
 
 /**
@@ -202,49 +290,107 @@ function scoreChunksForTopic(chunks: RagChunk[], specificTerms: string[]): RagCh
   return relevant.map((s) => s.chunk)
 }
 
-/** Quiz generation: topic search with translation, expansion, and TOC fallback. */
+/**
+ * Quiz/assignment generation: topic search with translation, expansion and TOC fallback.
+ *
+ * `opts.unitId` and `opts.discipline` narrow the corpus before any keyword
+ * matching happens. That ordering matters: a SEP book holds several disciplines,
+ * so a Matemáticas topic searched across the whole subject legitimately reaches
+ * Biología pages. Scoping first makes the contamination unreachable rather than
+ * relying on a relevance filter to catch it afterwards.
+ *
+ * The ladder widens unit → discipline and stops there. Widening to the whole
+ * subject is exactly the silent substitution we are trying to prevent.
+ */
 export async function searchChunksForSubjectQuiz(
   query: string,
   grade: number,
   subject: string,
   limit = 10,
+  opts: { unitId?: string; discipline?: string } = {},
 ): Promise<RagChunk[]> {
-  let chunks = runSearch(query, grade, limit, subject)
-  if (chunks.length >= 4) return chunks
+  const { unitId, discipline } = opts
+
+  // Unit-scoped first. The unit IS the topic, so a keyword match is not required
+  // — everything on those pages is on-topic by construction.
+  if (unitId) {
+    const inUnit = runSearch(query, grade, limit, { subject, discipline, unitId })
+    if (inUnit.length >= 3) return inUnit
+
+    const allOfUnit = db.query(`
+      SELECT id, grade, subject, book_title, content, page_approx, discipline, unit_id
+      FROM pdf_chunks WHERE unit_id = ? LIMIT ?
+    `).all(unitId, limit) as any[]
+    if (allOfUnit.length > 0) {
+      return mergeResults([inUnit, allOfUnit.map((r) => ({
+        id: r.id, grade: r.grade, subject: r.subject, bookTitle: r.book_title,
+        content: r.content, pageApprox: r.page_approx,
+        discipline: r.discipline ?? null, unitId: r.unit_id ?? null,
+      }))], limit)
+    }
+    // Unit has no bound chunks — fall through to discipline scope.
+  }
+
+  const scope: SearchScope = { subject, discipline }
+  let chunks = runSearch(query, grade, limit, scope)
+
+  // Topic-specific words taken straight from the teacher's query, so the fast
+  // path below can be scored without paying for an AI expansion call.
+  const directTerms = normalizeText(query)
+    .split(' ')
+    .filter((t) => t.length >= 5 && !TOPIC_SEARCH_STOPWORDS.has(t))
+
+  // Fast path: a plain keyword search already found enough chunks.
+  //
+  // This used to `return chunks` unscored, which meant scoreChunksForTopic —
+  // the guard against intra-subject drift — never ran on the most common path.
+  // Anything the keyword search happened to surface went straight into the
+  // prompt, which is how a triangles query produced prime-number questions.
+  //
+  // We now score here. If nothing clears the bar we deliberately do NOT return
+  // empty: fall through to AI expansion, which may find the book's own wording
+  // for the topic. Failing closed happens only after every strategy is spent.
+  if (chunks.length >= 4) {
+    const scored = scoreChunksForTopic(chunks, directTerms)
+    if (scored.length > 0) return scored
+  }
 
   const expanded = await expandQuizTopic(query)
 
   // Keep only terms that are topic-specific: ≥5 chars and not a subject-level
   // generic (e.g. "matematicas", "numeros") that would match the entire book.
+  // Fall back to the query's own terms when expansion returns nothing usable,
+  // otherwise the later scoring passes have no yardstick and pass everything.
   const specificTerms = expanded.filter(
     (t) => t.length >= 5 && !TOPIC_SEARCH_STOPWORDS.has(t),
   )
+  const scoringTerms = specificTerms.length > 0 ? specificTerms : directTerms
 
   if (expanded.length > 0) {
-    const fromExpanded = runSearch(expanded.join(' '), grade, limit, subject)
+    const fromExpanded = runSearch(expanded.join(' '), grade, limit, scope)
     chunks = mergeResults([chunks, fromExpanded], limit)
-    if (chunks.length >= 4) return scoreChunksForTopic(chunks, specificTerms)
+    if (chunks.length >= 4) return scoreChunksForTopic(chunks, scoringTerms)
 
     // Per-term LIKE fallback — iterate specificTerms only, never generic ones.
     // Previously used `expanded` directly, which caused broad terms like
     // "matematicas" to match every chunk in the book (intra-subject drift).
     for (const term of specificTerms.slice(0, 6)) {
-      const partial = likeSearch([term], grade, limit, subject)
+      const partial = likeSearch([term], grade, limit, scope)
       chunks = mergeResults([chunks, partial], limit)
-      if (chunks.length >= 4) return scoreChunksForTopic(chunks, specificTerms)
+      if (chunks.length >= 4) return scoreChunksForTopic(chunks, scoringTerms)
     }
   }
 
-  const fromToc = searchChunksViaToc(query, grade, subject, limit)
+  const fromToc = searchChunksViaToc(query, grade, subject, limit, discipline)
   chunks = mergeResults([chunks, fromToc], limit)
-  if (chunks.length > 0) return scoreChunksForTopic(chunks, specificTerms)
+  if (chunks.length > 0) return scoreChunksForTopic(chunks, scoringTerms)
 
   if (expanded.length > 0) {
-    const fromTocExpanded = searchChunksViaToc(expanded.join(' '), grade, subject, limit)
+    const fromTocExpanded = searchChunksViaToc(expanded.join(' '), grade, subject, limit, discipline)
     chunks = mergeResults([chunks, fromTocExpanded], limit)
   }
 
-  return scoreChunksForTopic(chunks, specificTerms)
+  return scoreChunksForTopic(chunks, scoringTerms)
 }
 
 // Quick search — used by busca agent; runs AI expansion for short/typo queries
@@ -276,6 +422,75 @@ export function buildContext(chunks: RagChunk[]): string {
   return chunks.map((c, i) =>
     `[Fuente ${i + 1}: ${c.bookTitle}${c.pageApprox ? `, pág. ${c.pageApprox}` : ''}, Materia: ${c.subject}]\n${c.content}`
   ).join('\n\n---\n\n')
+}
+
+/** A source the teacher can verify, assembled from the chunk row itself. */
+export interface Citation {
+  handle: string
+  chunkId: string
+  libro: string
+  materia: string
+  pagina: number | null
+  excerpt: string
+}
+
+/**
+ * Context whose sources the model can reference back.
+ *
+ * `buildContext` numbers sources positionally, which is fine for the student
+ * agents (they only ever cite in prose) but useless when a generated question
+ * has to name where it came from. Here each chunk gets a short stable handle —
+ * F1, F2, … — that the model echoes and the caller resolves against
+ * `byHandle`. Short beats a raw chunk id: the model reproduces it reliably and
+ * it costs almost no tokens.
+ *
+ * The rendered citation is built from the chunk row, never from model output,
+ * so a book or page cannot be hallucinated — only the *mapping* can be wrong,
+ * and an unknown handle is rejected by the caller.
+ */
+export function buildCitedContext(chunks: RagChunk[]): {
+  context: string
+  byHandle: Map<string, Citation>
+} {
+  const byHandle = new Map<string, Citation>()
+  if (chunks.length === 0) return { context: '', byHandle }
+
+  const parts = chunks.map((c, i) => {
+    const handle = `F${i + 1}`
+    byHandle.set(handle, {
+      handle,
+      chunkId: c.id,
+      libro: c.bookTitle,
+      materia: c.subject,
+      pagina: c.pageApprox,
+      excerpt: c.content.slice(0, 400),
+    })
+    const page = c.pageApprox ? `, pág. ${c.pageApprox}` : ''
+    return `[${handle} · ${c.bookTitle}${page}]\n${c.content}`
+  })
+
+  return { context: parts.join('\n\n---\n\n'), byHandle }
+}
+
+/**
+ * Keep only the handles that were actually offered.
+ *
+ * A handle the model invented means it was not working from the context, so the
+ * question it belongs to is dropped rather than shown with a fabricated source.
+ */
+export function resolveCitations(
+  handles: unknown,
+  byHandle: Map<string, Citation>,
+): Citation[] {
+  if (!Array.isArray(handles)) return []
+  const seen = new Set<string>()
+  const out: Citation[] = []
+  for (const raw of handles) {
+    const key = String(raw ?? '').trim().toUpperCase()
+    const hit = byHandle.get(key)
+    if (hit && !seen.has(key)) { seen.add(key); out.push(hit) }
+  }
+  return out
 }
 
 export function getGradeChunkCount(grade: number): number {

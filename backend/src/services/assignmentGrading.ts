@@ -1,10 +1,15 @@
 import { callAI } from './openai'
+import { isDeterministicType, normalizeQuestionType, type QuestionType } from './questionTypes'
 
 export type AssignmentType = 'comprehension' | 'qa'
 
 export interface AssignmentQuestion {
   text: string
   points?: number
+  type?: QuestionType
+  options?: string[]
+  /** The correct option (mcq/true_false) or expected text (fill_blank). */
+  answer?: string
 }
 
 export interface QASubmission {
@@ -20,6 +25,9 @@ export function parseQuestions(raw: string | null): AssignmentQuestion[] {
       .map((q) => ({
         text: String(q?.text ?? q?.pregunta ?? '').trim(),
         points: Number(q?.points) || undefined,
+        type: normalizeQuestionType(q?.type),
+        options: Array.isArray(q?.options) ? q.options.map((o: unknown) => String(o ?? '')) : undefined,
+        answer: q?.answer != null ? String(q.answer) : undefined,
       }))
       .filter((q) => q.text.length > 0)
   } catch {
@@ -61,7 +69,13 @@ function formatAnswersForPrompt(
   const lines = questions.map((q, i) => {
     const ans = submission.answers[i]?.trim() || '(sin respuesta)'
     const pts = q.points ? ` [${q.points} pts]` : ''
-    return `Pregunta ${i + 1}${pts}: ${q.text}\nRespuesta: ${ans}`
+    // fill_blank has one exact expected answer, but Spanish phrasing varies
+    // (accents, articles) — give it to the grader as a hint to accept
+    // reasonable variants, rather than grading it by brittle string equality.
+    const hint = q.type === 'fill_blank' && q.answer
+      ? `\nRespuesta esperada: ${q.answer} (acepta variantes razonables de redacción)`
+      : ''
+    return `Pregunta ${i + 1}${pts}: ${q.text}\nRespuesta: ${ans}${hint}`
   })
   return `Instrucciones:\n${instructions}\n\n${lines.join('\n\n')}`
 }
@@ -119,18 +133,18 @@ REGLAS OBLIGATORIAS:
 {"score": <entero 0-${maxScore}>, "feedback": "<comentario en español citando criterios de la rúbrica>"}`
 }
 
-// ── Main grading function (existing assignment submissions) ──────────────────
-export async function gradeSubmissionWithAI(opts: {
+// ── Rubric grading (one AI call over one submission) ─────────────────────────
+async function gradeWithRubric(opts: {
   assignmentType: AssignmentType
   instructions: string
   questions: AssignmentQuestion[]
+  submission: string | QASubmission
   rubric: string
   maxScore: number
-  submissionContent: string
   subject: string
   studentName: string
 }): Promise<AIGradeResult> {
-  const submission = parseSubmissionContent(opts.submissionContent, opts.assignmentType)
+  const submission = opts.submission
   const studentBlock = formatAnswersForPrompt(opts.questions, submission, opts.instructions)
   const isQA = opts.assignmentType === 'qa' && opts.questions.length > 0
 
@@ -172,11 +186,124 @@ IMPORTANTE: Aplica TODAS las instrucciones de la rúbrica. No omitas ningún cri
         : undefined
 
     return { score, feedback, questionBreakdown }
-  } catch {
-    return {
-      score: 0,
-      feedback: 'No se pudo interpretar la calificación automática. Revisa manualmente.',
+  } catch (err) {
+    // Throw rather than returning a zero. A zero here is indistinguishable from
+    // a genuinely bad submission: it flows into the same UPDATE and, once the
+    // teacher publishes, becomes a real 0 on a student's record for what was
+    // only ever an unparseable model response. The caller records the failure
+    // and leaves the submission for manual grading.
+    throw new Error(
+      `No se pudo interpretar la calificación de la IA: ${err instanceof Error ? err.message : String(err)}`,
+    )
+  }
+}
+
+// ── Main grading function (existing assignment submissions) ──────────────────
+/**
+ * Grade a submission, splitting by question type.
+ *
+ * mcq/true_false are checked deterministically: the student's answer is the
+ * exact text of the option they picked, so comparing it to the stored correct
+ * option is not an approximation of correctness, it IS correctness — routing
+ * these through an AI rubric call would add cost and a real chance of the
+ * model misjudging an objectively right-or-wrong answer. Only open and
+ * fill_blank questions go through the AI, and only for their own points.
+ */
+export async function gradeSubmissionWithAI(opts: {
+  assignmentType: AssignmentType
+  instructions: string
+  questions: AssignmentQuestion[]
+  rubric: string
+  maxScore: number
+  submissionContent: string
+  subject: string
+  studentName: string
+}): Promise<AIGradeResult> {
+  const submission = parseSubmissionContent(opts.submissionContent, opts.assignmentType)
+  const isQA = opts.assignmentType === 'qa' && opts.questions.length > 0
+
+  if (!isQA || typeof submission === 'string') {
+    return gradeWithRubric({ ...opts, submission })
+  }
+
+  const answers = submission.answers
+  const breakdown: Array<QuestionScore | null> = new Array(opts.questions.length).fill(null)
+  const aiIndices: number[] = []
+  let deterministicEarned = 0
+  let deterministicMax = 0
+
+  opts.questions.forEach((q, i) => {
+    const type = normalizeQuestionType(q.type)
+    if (!isDeterministicType(type)) {
+      aiIndices.push(i)
+      return
     }
+    const pts = q.points ?? 0
+    deterministicMax += pts
+    const given = (answers[i] ?? '').trim().toLowerCase()
+    const correct = (q.answer ?? '').trim().toLowerCase()
+    const isCorrect = given.length > 0 && correct.length > 0 && given === correct
+    const earned = isCorrect ? pts : 0
+    deterministicEarned += earned
+    breakdown[i] = {
+      question: q.text,
+      score: earned,
+      maxPoints: pts,
+      feedback: isCorrect
+        ? 'Respuesta correcta.'
+        : `Respuesta incorrecta. La opción correcta era: "${q.answer ?? ''}".`,
+    }
+  })
+
+  // Every question was mcq/true_false — no AI call needed, and none is made.
+  if (aiIndices.length === 0) {
+    const score = Math.min(opts.maxScore, deterministicEarned)
+    return {
+      score,
+      feedback: score === deterministicMax
+        ? '¡Excelente! Respondiste correctamente todas las preguntas.'
+        : `Obtuviste ${deterministicEarned} de ${deterministicMax} puntos en las preguntas de opción múltiple / verdadero-falso.`,
+      questionBreakdown: breakdown.filter((b): b is QuestionScore => b !== null),
+    }
+  }
+
+  const aiQuestions = aiIndices.map((i) => opts.questions[i])
+  const aiSubmission: QASubmission = { answers: aiIndices.map((i) => answers[i] ?? '') }
+  const aiMaxScore = aiQuestions.reduce((sum, q) => sum + (q.points ?? 0), 0) || Math.max(1, opts.maxScore - deterministicMax)
+
+  const aiResult = await gradeWithRubric({
+    assignmentType: 'qa',
+    instructions: opts.instructions,
+    questions: aiQuestions,
+    submission: aiSubmission,
+    rubric: opts.rubric,
+    maxScore: aiMaxScore,
+    subject: opts.subject,
+    studentName: opts.studentName,
+  })
+
+  // Reinsert the AI's per-question results at their original positions, so the
+  // breakdown reads in the order the student saw the questions — not
+  // deterministic-first-then-AI.
+  aiIndices.forEach((originalIdx, j) => {
+    const item = aiResult.questionBreakdown?.[j]
+    breakdown[originalIdx] = item ?? {
+      question: aiQuestions[j].text,
+      score: 0,
+      maxPoints: aiQuestions[j].points ?? 0,
+      feedback: '',
+    }
+  })
+
+  const finalScore = Math.min(opts.maxScore, Math.max(0, deterministicEarned + aiResult.score))
+  const combinedFeedback = deterministicMax > 0
+    ? `${aiResult.feedback}\n\nPreguntas de opción múltiple / verdadero-falso: ${deterministicEarned}/${deterministicMax} pts.`
+    : aiResult.feedback
+
+  return {
+    score: finalScore,
+    feedback: combinedFeedback,
+    questionBreakdown: breakdown.filter((b): b is QuestionScore => b !== null),
   }
 }
 

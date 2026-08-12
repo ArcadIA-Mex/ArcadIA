@@ -291,3 +291,41 @@ adminRoutes.post('/rebuild-fts', async (c) => {
     return c.json({ ok: false, error: String(err?.message ?? err) }, 500)
   }
 })
+
+/**
+ * Force a full re-import of the SEP curriculum indices, bypassing the
+ * boot-time gate.
+ *
+ * `importBundledContent()` on server start only reimports when a grade has
+ * zero `toc_items` rows, or when `schema_meta.curriculum_version` is behind
+ * the code's version. Once that marker matches — which it does immediately
+ * after the first successful run — a database that picked up a bad
+ * INDEX_GRADE*_PATH (pointing at a missing or wrong folder) stays broken until
+ * someone reaches in manually. This is that manual path: an admin fixes the
+ * env var or the source files, then hits this endpoint instead of needing to
+ * bump a version constant and restart.
+ */
+adminRoutes.post('/reimport-indices', async (c) => {
+  const body = await c.req.json().catch(() => ({}))
+  const grades = Array.isArray(body?.grades) && body.grades.length > 0
+    ? body.grades.map((g: unknown) => Number(g)).filter((g: number) => [6, 7, 8, 10, 11, 12].includes(g))
+    : undefined // undefined ⇒ importAllIndices's own default: every configured grade
+
+  try {
+    const { importAllIndices } = await import('../scripts/import-indices')
+    const imported = await importAllIndices(grades)
+
+    // Chunk↔unit binding depends on toc_items page ranges, so it has to
+    // re-run whenever the indices change underneath it — same as at boot.
+    const { bindChunksToUnits } = await import('../scripts/bind-chunks')
+    const bound = bindChunksToUnits()
+
+    const perGrade = db.query(
+      'SELECT grade, COUNT(*) as toc_rows, COUNT(DISTINCT discipline) as disciplines FROM toc_items GROUP BY grade ORDER BY grade',
+    ).all() as any[]
+
+    return c.json({ ok: true, entriesImported: imported, bound, perGrade })
+  } catch (err: any) {
+    return c.json({ ok: false, error: String(err?.message ?? err) }, 500)
+  }
+})

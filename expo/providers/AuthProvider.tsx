@@ -2,7 +2,7 @@ import createContextHook from '@nkzw/create-context-hook';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
-import { auth as authApi, setToken, clearToken, type ApiUser, type RegisterData } from '../lib/api';
+import { auth as authApi, setToken, clearToken, ApiError, type ApiUser, type RegisterData } from '../lib/api';
 
 export type UserRole = 'estudiante' | 'docente' | 'admin';
 
@@ -51,11 +51,19 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
           const u = fromApiUser(fresh);
           AsyncStorage.setItem(USER_KEY, JSON.stringify(u));
           qc.setQueryData(['auth', 'user'], u);
-        }).catch(() => {
-          // Token expired — clear session
-          AsyncStorage.removeItem(USER_KEY);
-          clearToken();
-          qc.setQueryData(['auth', 'user'], null);
+        }).catch((err: unknown) => {
+          // Only an explicit rejection from the server means the session is
+          // gone. Treating ANY failure as an expired token logged students out
+          // on flaky school wifi — the refresh is a background nicety, and a
+          // network blip must not cost them their session.
+          const status = err instanceof ApiError ? err.status : 0;
+          if (status === 401 || status === 403) {
+            AsyncStorage.removeItem(USER_KEY);
+            clearToken();
+            qc.setQueryData(['auth', 'user'], null);
+            return;
+          }
+          console.warn('[auth] no se pudo refrescar la sesión, se conserva la actual:', err);
         });
         return cached;
       } catch {

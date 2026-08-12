@@ -8,7 +8,10 @@
     "ingest": "bun run src/scripts/ingest.ts",
     "seed": "bun run src/scripts/seed.ts",
     "import-indices": "bun run src/scripts/import-indices.ts",
-    "setup": "bun run src/scripts/import-indices.ts && bun run src/index.ts"
+    "setup": "bun run src/scripts/import-indices.ts && bun run src/index.ts",
+    "seed:test": "bun run src/scripts/seed-test.ts",
+    "test": "bun test",
+    "test:watch": "bun test --watch"
   },
   "dependencies": {
     "@types/adm-zip": "^0.5.8",

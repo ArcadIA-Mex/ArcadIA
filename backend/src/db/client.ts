@@ -1,29 +1,145 @@
 import { Database } from 'bun:sqlite'
-import { mkdirSync, unlinkSync, existsSync } from 'fs'
+import { mkdirSync, renameSync, existsSync } from 'fs'
 import { join } from 'path'
 import { renumberAllPublishedAssignments } from '../services/publishedAssignments'
+import { env } from '../utils/env'
 
-const DATA_DIR = process.env.DATA_DIR ?? join(import.meta.dir, '../../../data')
-mkdirSync(DATA_DIR, { recursive: true })
+/**
+ * Resolve where the SQLite file lives.
+ *
+ * ARCADIA_DB_PATH takes precedence and accepts ':memory:' so tests can run
+ * against a throwaway in-process database. Without it we fall back to the
+ * historical DATA_DIR/arcadia.db location, unchanged.
+ */
+const IN_MEMORY = ':memory:'
 
-const DB_PATH = join(DATA_DIR, 'arcadia.db')
+function resolveDbPath(): string {
+  const explicit = env('ARCADIA_DB_PATH')
+  if (explicit) return explicit
+
+  // `bun test` sets NODE_ENV=test. Defaulting to an in-memory database here
+  // means a test run can never open — let alone wipe — a real one, even when
+  // the bunfig preload is skipped because `bun test` was invoked from outside
+  // this directory. Production never sets NODE_ENV=test, so nothing changes there.
+  if (process.env.NODE_ENV === 'test') return IN_MEMORY
+
+  // Historical default is the REPO ROOT `data/`, one level above `backend/`.
+  // Existing installations keep their database there, so it stays first — but
+  // it is outside the package and may not be creatable (read-only checkout,
+  // stale shell working directory, permissions). Falling back to `backend/data`
+  // beats dying at import time with a raw ENOENT stack trace.
+  const repoRootData = join(import.meta.dir, '../../../data')
+  const packageData = join(import.meta.dir, '../../data')
+
+  const configured = env('DATA_DIR')
+  const candidates = configured ? [configured] : [repoRootData, packageData]
+
+  const failures: string[] = []
+  for (const dir of candidates) {
+    // Never relocate a database that already exists.
+    if (existsSync(join(dir, 'arcadia.db'))) return join(dir, 'arcadia.db')
+    try {
+      mkdirSync(dir, { recursive: true })
+      return join(dir, 'arcadia.db')
+    } catch (err) {
+      failures.push(`${dir} (${(err as NodeJS.ErrnoException).code ?? 'error'})`)
+    }
+  }
+
+  throw new Error(
+    `[db] No se pudo crear el directorio de datos. Intentos: ${failures.join(', ')}. ` +
+      'Define DATA_DIR en backend/.env con una ruta donde el proceso pueda escribir.',
+  )
+}
+
+const DB_PATH = resolveDbPath()
+
+/**
+ * A failed integrity check means the file is unusable, but it is still the
+ * school's data — quarantine it under a timestamped name so it can be
+ * recovered, and make the event loud. Deleting it here would silently destroy
+ * every class, submission and grade on a transient disk error.
+ */
+function quarantineCorruptDB(path: string): void {
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+  for (const ext of ['', '-shm', '-wal']) {
+    const p = path + ext
+    if (!existsSync(p)) continue
+    const dest = `${path}.corrupt-${stamp}${ext}`
+    try {
+      renameSync(p, dest)
+      console.error(`[db] CORRUPT DATABASE quarantined: ${p} -> ${dest}`)
+    } catch (err) {
+      console.error(`[db] Could not quarantine ${p}:`, err)
+      throw err
+    }
+  }
+  console.error(
+    '[db] Starting with an EMPTY database. The previous file was preserved above — ' +
+      'restore it before serving traffic if it held real data.',
+  )
+}
 
 function openDB(): Database {
+  if (DB_PATH === IN_MEMORY) return new Database(IN_MEMORY)
   try {
     const d = new Database(DB_PATH, { create: true })
     d.run('PRAGMA integrity_check')
     return d
   } catch {
-    console.warn('[db] Database corrupted — removing and starting fresh')
-    for (const ext of ['', '-shm', '-wal']) {
-      const p = DB_PATH + ext
-      if (existsSync(p)) unlinkSync(p)
-    }
+    quarantineCorruptDB(DB_PATH)
     return new Database(DB_PATH, { create: true })
   }
 }
 
 export const db = openDB()
+
+/** True when running against a throwaway in-process database (tests). */
+export const isInMemoryDB = DB_PATH === IN_MEMORY
+
+/** Close the handle. Safe to call more than once. */
+export function closeDB(): void {
+  try {
+    db.close()
+  } catch {
+    // already closed
+  }
+}
+
+/**
+ * One-off repair for submissions whose grade was computed but never visible.
+ *
+ * Auto-grading used to write `ai_score`/`ai_feedback` and set `released = 1`,
+ * while every read path returned `score`/`feedback`. Those rows render as
+ * "pending" to the student and as "published · null/100" to the teacher.
+ *
+ * Rather than guess that the AI's number was right, we hand them back to the
+ * teacher: un-release them so they surface as drafts awaiting review. No row is
+ * deleted and no score is overwritten.
+ */
+function repairInvisibleGrades(): void {
+  try {
+    const stale = db
+      .query(
+        `SELECT COUNT(*) AS c FROM assignment_submissions
+         WHERE released = 1 AND score IS NULL AND ai_score IS NOT NULL`,
+      )
+      .get() as { c: number }
+    if (stale.c === 0) return
+
+    db.run(
+      `UPDATE assignment_submissions
+       SET released = 0
+       WHERE released = 1 AND score IS NULL AND ai_score IS NOT NULL`,
+    )
+    console.warn(
+      `[db] Reparadas ${stale.c} entrega(s) con calificación invisible — ` +
+        'ahora aparecen como borrador para revisión del maestro.',
+    )
+  } catch (err) {
+    console.error('[db] No se pudo reparar entregas con calificación invisible:', err)
+  }
+}
 
 export function initDB() {
   db.run('PRAGMA journal_mode=WAL')
@@ -273,7 +389,21 @@ export function initDB() {
     `ALTER TABLE assignment_submissions ADD COLUMN grading_method TEXT`,
     `ALTER TABLE assignment_submissions ADD COLUMN released INTEGER NOT NULL DEFAULT 0`,
     `ALTER TABLE published_assignments ADD COLUMN assignment_number INTEGER NOT NULL DEFAULT 1`,
+    // Opt-in: publish the AI's grade the moment it is produced, skipping review.
+    // Defaults to 0 so a teacher always reviews unless they choose otherwise.
+    `ALTER TABLE published_assignments ADD COLUMN auto_release INTEGER NOT NULL DEFAULT 0`,
+    // Why auto-grading failed, so a provider outage is visible instead of the
+    // submission silently sitting as ungraded forever.
+    `ALTER TABLE assignment_submissions ADD COLUMN grading_error TEXT`,
+    `ALTER TABLE assignment_submissions ADD COLUMN grading_attempts INTEGER NOT NULL DEFAULT 0`,
+    // gradeSubmissionWithAI already computes a per-question breakdown (score,
+    // max points, feedback per question) — it was thrown away after grading
+    // instead of persisted, so neither the teacher's review UI nor the CSV
+    // export could ever show it.
+    `ALTER TABLE assignment_submissions ADD COLUMN question_breakdown TEXT`,
   ]) { try { db.run(col) } catch {} }
+
+  repairInvisibleGrades()
 
   // ── Bulk grading tables ──────────────────────────────────────────────────────
   db.run(`CREATE TABLE IF NOT EXISTS bulk_grading_sessions (
@@ -322,6 +452,45 @@ export function initDB() {
     `ALTER TABLE pdf_chunks ADD COLUMN school_type TEXT NOT NULL DEFAULT 'secundaria'`,
     `ALTER TABLE toc_items ADD COLUMN school_type TEXT NOT NULL DEFAULT 'secundaria'`,
   ]) { try { db.run(col) } catch {} }
+
+  // ── Curriculum hierarchy ────────────────────────────────────────────────────
+  // A SEP "subject" (campo formativo) is a container holding several academic
+  // disciplines: `Saberes y Pensamiento Científico` holds Matemáticas AND
+  // Biología; `Nuestro Libro de Proyectos` holds four campos formativos. The
+  // index JSONs model this in `book.subjects[].name`, but the importer used to
+  // read only `.units` and discard the name — so a Math request retrieved
+  // Biología chunks and the subject filter was powerless to stop it.
+  //
+  // `discipline` restores that axis. `parent_id`/`depth` replace encoding the
+  // tree as leading spaces inside `unit_name`, and `page_end` gives each node a
+  // page span so chunks can be bound to the unit they actually belong to.
+  for (const col of [
+    `ALTER TABLE toc_items  ADD COLUMN discipline       TEXT`,
+    `ALTER TABLE toc_items  ADD COLUMN parent_id        TEXT`,
+    `ALTER TABLE toc_items  ADD COLUMN depth            INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE toc_items  ADD COLUMN page_end         INTEGER`,
+    `ALTER TABLE toc_items  ADD COLUMN is_exact_science INTEGER`,
+    `ALTER TABLE pdf_chunks ADD COLUMN discipline       TEXT`,
+    `ALTER TABLE pdf_chunks ADD COLUMN unit_id          TEXT`,
+    // Per-question provenance survives publish (EXTRA-02).
+    `ALTER TABLE published_quizzes     ADD COLUMN sources TEXT`,
+    `ALTER TABLE published_assignments ADD COLUMN sources TEXT`,
+    `ALTER TABLE published_assignments ADD COLUMN unit_id TEXT`,
+    `ALTER TABLE published_quizzes     ADD COLUMN unit_id TEXT`,
+  ]) { try { db.run(col) } catch {} }
+
+  db.run(`CREATE INDEX IF NOT EXISTS idx_toc_items_discipline  ON toc_items(grade, subject, discipline)`)
+  db.run(`CREATE INDEX IF NOT EXISTS idx_toc_items_parent      ON toc_items(parent_id)`)
+  db.run(`CREATE INDEX IF NOT EXISTS idx_pdf_chunks_discipline ON pdf_chunks(grade, subject, discipline)`)
+  db.run(`CREATE INDEX IF NOT EXISTS idx_pdf_chunks_unit       ON pdf_chunks(unit_id)`)
+
+  // Tracks which structural rebuilds have run, so an existing database picks up
+  // a re-import instead of being skipped by the "grade has zero rows" gate.
+  db.run(`CREATE TABLE IF NOT EXISTS schema_meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at INTEGER DEFAULT (unixepoch())
+  )`)
 
   // Migrate users table: relax grade constraint (6,7,8 → 6,7,8,10,11,12) + add school_type
   try {

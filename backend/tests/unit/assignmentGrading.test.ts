@@ -1,0 +1,162 @@
+/**
+ * Grading must split by question type: mcq/true_false are checked by exact
+ * match (deterministic, no AI call — the student's answer is the literal
+ * option text, so comparing it to the stored correct option IS correctness).
+ * open/fill_blank still go through the AI rubric grader, and only for their
+ * own points.
+ */
+import { describe, expect, test, beforeEach } from 'bun:test'
+import { gradeSubmissionWithAI, type AssignmentQuestion } from '../../src/services/assignmentGrading'
+import { installFixedAI, installRecordingAI } from '../helpers/ai'
+
+const baseOpts = {
+  assignmentType: 'qa' as const,
+  instructions: 'Resuelve.',
+  rubric: 'Cada respuesta correcta vale su puntaje.',
+  subject: 'Matemáticas',
+  studentName: 'Ana López',
+}
+
+describe('gradeSubmissionWithAI — mcq/true_false are deterministic', () => {
+  const questions: AssignmentQuestion[] = [
+    { text: '¿Cuánto es 1+1?', type: 'mcq', points: 10, options: ['1', '2', '3', '4'], answer: '2' },
+    { text: 'La Tierra es redonda.', type: 'true_false', points: 10, options: ['Verdadero', 'Falso'], answer: 'Verdadero' },
+  ]
+
+  test('an all-correct submission scores full marks with no AI call', async () => {
+    const calls = installRecordingAI('{}')
+
+    const result = await gradeSubmissionWithAI({
+      ...baseOpts,
+      questions,
+      maxScore: 20,
+      submissionContent: JSON.stringify({ answers: ['2', 'Verdadero'] }),
+    })
+
+    expect(result.score).toBe(20)
+    expect(result.questionBreakdown).toHaveLength(2)
+    expect(result.questionBreakdown![0]).toMatchObject({ score: 10, maxPoints: 10 })
+    expect(result.questionBreakdown![1]).toMatchObject({ score: 10, maxPoints: 10 })
+    expect(calls).toHaveLength(0)
+  })
+
+  test('a wrong mcq answer scores zero on that question, names the correct option', async () => {
+    installRecordingAI('{}')
+    const result = await gradeSubmissionWithAI({
+      ...baseOpts,
+      questions,
+      maxScore: 20,
+      submissionContent: JSON.stringify({ answers: ['3', 'Verdadero'] }),
+    })
+    expect(result.score).toBe(10)
+    expect(result.questionBreakdown![0].score).toBe(0)
+    expect(result.questionBreakdown![0].feedback).toContain('2')
+  })
+
+  test('matching is case- and whitespace-insensitive', async () => {
+    const result = await gradeSubmissionWithAI({
+      ...baseOpts,
+      questions,
+      maxScore: 20,
+      submissionContent: JSON.stringify({ answers: ['  2 ', 'verdadero'] }),
+    })
+    expect(result.score).toBe(20)
+  })
+
+  test('a blank answer never accidentally matches', async () => {
+    const blankAnswerQuestion: AssignmentQuestion[] = [
+      { text: 'x', type: 'mcq', points: 10, options: ['', 'a', 'b', 'c'], answer: '' },
+    ]
+    const result = await gradeSubmissionWithAI({
+      ...baseOpts,
+      questions: blankAnswerQuestion,
+      maxScore: 10,
+      submissionContent: JSON.stringify({ answers: [''] }),
+    })
+    expect(result.score).toBe(0)
+  })
+})
+
+describe('gradeSubmissionWithAI — mixed types', () => {
+  test('AI is called only for the open/fill_blank subset, at their own point total', async () => {
+    const calls = installRecordingAI(JSON.stringify({ score: 4, feedback: 'Buen razonamiento.' }))
+
+    const questions: AssignmentQuestion[] = [
+      { text: '¿1+1?', type: 'mcq', points: 10, options: ['1', '2', '3', '4'], answer: '2' },
+      { text: 'Explica por qué el cielo es azul.', type: 'open', points: 5 },
+      { text: 'La capital de México es ___.', type: 'fill_blank', points: 5, answer: 'Ciudad de México' },
+    ]
+
+    const result = await gradeSubmissionWithAI({
+      ...baseOpts,
+      questions,
+      maxScore: 20,
+      submissionContent: JSON.stringify({
+        answers: ['2', 'Porque la atmósfera dispersa la luz azul.', 'Ciudad de México'],
+      }),
+    })
+
+    // One AI call, for the 2 non-deterministic questions only.
+    expect(calls).toHaveLength(1)
+    expect(calls[0].userMessage).toContain('Explica por qué el cielo es azul')
+    expect(calls[0].userMessage).toContain('La capital de México es')
+    expect(calls[0].userMessage).not.toContain('¿1+1?')
+    // fill_blank's expected answer reaches the grader as a hint.
+    expect(calls[0].userMessage).toContain('Respuesta esperada: Ciudad de México')
+
+    // 10 (deterministic, correct) + 4 (AI, out of 10 possible for the open pair)
+    expect(result.score).toBe(14)
+    expect(result.questionBreakdown).toHaveLength(3)
+    // Breakdown stays in original question order, not deterministic-first.
+    expect(result.questionBreakdown![0].question).toContain('1+1');
+    expect(result.questionBreakdown![1].question).toContain('cielo');
+  })
+
+  test('the combined score never exceeds maxScore', async () => {
+    installFixedAI(JSON.stringify({ score: 999, feedback: 'x' }))
+    const questions: AssignmentQuestion[] = [
+      { text: 'a', type: 'mcq', points: 10, options: ['1', '2', '3', '4'], answer: '1' },
+      { text: 'b', type: 'open', points: 10 },
+    ]
+    const result = await gradeSubmissionWithAI({
+      ...baseOpts,
+      questions,
+      maxScore: 20,
+      submissionContent: JSON.stringify({ answers: ['1', 'algo'] }),
+    })
+    expect(result.score).toBeLessThanOrEqual(20)
+  })
+})
+
+describe('gradeSubmissionWithAI — an unparseable AI response never becomes a silent zero', () => {
+  test('throws rather than returning a fabricated score for the AI subset', async () => {
+    installFixedAI('no soy json')
+    const questions: AssignmentQuestion[] = [
+      { text: 'a', type: 'mcq', points: 10, options: ['1', '2', '3', '4'], answer: '1' },
+      { text: 'b', type: 'open', points: 10 },
+    ]
+    await expect(
+      gradeSubmissionWithAI({
+        ...baseOpts,
+        questions,
+        maxScore: 20,
+        submissionContent: JSON.stringify({ answers: ['1', 'algo'] }),
+      }),
+    ).rejects.toThrow()
+  })
+})
+
+describe('gradeSubmissionWithAI — comprehension (no discrete questions)', () => {
+  test('unchanged: goes straight to the AI rubric grader', async () => {
+    const calls = installRecordingAI(JSON.stringify({ score: 18, feedback: 'Buen ensayo.' }))
+    const result = await gradeSubmissionWithAI({
+      ...baseOpts,
+      assignmentType: 'comprehension',
+      questions: [],
+      maxScore: 20,
+      submissionContent: 'Mi ensayo sobre el tema.',
+    })
+    expect(calls).toHaveLength(1)
+    expect(result.score).toBe(18)
+  })
+})

@@ -3,8 +3,27 @@
  *
  * Standalone generator: teacher fills in header info, picks a document
  * type (open-ended Q&A or MCQ quiz), generates questions with AI,
- * edits inline, then exports a print-ready PDF — no Arcadia class needed
- * for open-ended; class selection required for textbook-grounded MCQ.
+ * edits inline, then exports a print-ready PDF and/or publishes it to
+ * students.
+ *
+ * The "open-ended" path calls the exact same endpoint as Tareas → Nueva
+ * (`/api/teacher/assignments/generate`), but used to send only `subject` and
+ * `grade` — no class, no curriculum unit, no citations. Same route, none of
+ * the grounding UI. It now uses the same CurriculumPicker + sources panel as
+ * Tareas, so a topic here is exactly as verified as one created there.
+ *
+ * "Quiz MCQ" is a genuinely different endpoint (`/api/teacher/quiz`, its own
+ * topic validation and dedup) and is left as its own mode.
+ *
+ * Publish: this screen used to only export a PDF — there was no way to also
+ * assign the generated content to a class, so students never saw it. The
+ * question editor works off the print-shaped `PdfQuestion[]` (routes by
+ * `type`, collapses true_false/fill_blank into mcq/open for rendering), which
+ * would lose type/citation fidelity if publishing reconstructed the payload
+ * from it. So `genQuestions`/`quizQuestions` are kept as parallel,
+ * index-aligned, type-preserving state — every edit callback updates both the
+ * print shape and the raw shape — and publish reads from the raw shape,
+ * exactly like Tareas → Nueva and Quiz → Nuevo do.
  *
  * Layout: single scrolling page that progressively reveals sections.
  */
@@ -27,6 +46,10 @@ import { colors, input, radius, typography } from '@/constants/theme';
 import {
   teacher,
   type ClassRow,
+  type QuestionSource,
+  type AssignmentType,
+  type GeneratedQuestion,
+  type QuizQuestion,
   ApiError,
 } from '@/lib/api';
 import { useAuth } from '@/providers/AuthProvider';
@@ -40,7 +63,9 @@ import {
   type PdfOpenQuestion,
   type PdfMcqQuestion,
 } from '@/lib/exportPdf';
+import { buildEssayPromptQuestion, needsEssayFallback } from '@/lib/comprehensionPdf';
 import { ClassHierarchyPicker } from '@/components/ClassHierarchyPicker';
+import { CurriculumPicker, type SelectedUnit } from '@/components/teacher/CurriculumPicker';
 import { useLang } from '@/providers/LanguageProvider';
 import { gradeFullSecundariaLine } from '@/constants/spanishText';
 
@@ -323,13 +348,26 @@ export default function ExportarScreen() {
 
   // AI generation
   const [aiPrompt, setAiPrompt] = useState('');
+  const [unit, setUnit] = useState<SelectedUnit | null>(null);
+  const [sources, setSources] = useState<QuestionSource[]>([]);
   const [mcqTopic, setMcqTopic] = useState('');
   const [mcqCount, setMcqCount] = useState<3 | 5 | 8 | 10>(5);
   const [generating, setGenerating] = useState(false);
   const [generated, setGenerated] = useState(false);
 
-  // Questions (unified PdfQuestion[])
+  // Questions (unified PdfQuestion[]) — print-shaped, used for editing/PDF.
   const [questions, setQuestions] = useState<PdfQuestion[]>([]);
+
+  // Raw, type-preserving question data — index-aligned with `questions`,
+  // kept in sync by every edit callback. Publish reads from these, never
+  // from the print shape, so a true_false/fill_blank question or a citation
+  // can't be silently lost or corrupted on its way to being assigned.
+  const [assignmentType, setAssignmentType] = useState<AssignmentType>('qa');
+  const [genQuestions, setGenQuestions] = useState<GeneratedQuestion[]>([]);
+  const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>([]);
+  const [suggestedMaxScore, setSuggestedMaxScore] = useState(100);
+  const [publishing, setPublishing] = useState(false);
+  const [published, setPublished] = useState(false);
 
   // PDF options
   const [showAnswerKey, setShowAnswerKey] = useState(true);
@@ -360,6 +398,14 @@ export default function ExportarScreen() {
   // ── Generation ───────────────────────────────────────────────────────────────
 
   const generateOpen = async () => {
+    // Grounding needs a class to resolve grade + subject — this used to be
+    // "optional, only improves context," which is why this path never
+    // actually retrieved anything from the book. It matches Tareas → Nueva,
+    // which has required a class from the start.
+    if (!classId) {
+      Alert.alert('Elige una clase', 'El examen se genera a partir del libro de la clase.');
+      return;
+    }
     if (!aiPrompt.trim()) {
       Alert.alert('Describe la tarea', 'Escribe qué tipo de preguntas quieres generar.');
       return;
@@ -368,18 +414,28 @@ export default function ExportarScreen() {
     try {
       const result = await teacher.generateAssignment({
         prompt: aiPrompt.trim(),
-        subject: subject || undefined,
-        grade: selectedClass?.grade,
+        classId,
+        tocItemId: unit?.tocItemId,
       });
-      const pdfQs = assignmentQuestionsToPdf(result.questions, answerLines);
+      // A "comprehension" result has questions: [] by design — the student
+      // answers in one free-text box, not question by question. That used to
+      // leave `pdfQs` empty, which hides the whole editor/export UI below
+      // (gated on questions.length > 0) with no error and no explanation, so
+      // a correctly generated reading-comprehension assignment silently
+      // produced nothing exportable. Synthesize one essay-style question so
+      // it exports as the single free-response prompt the student will see.
+      const pdfQs = needsEssayFallback(result.questions.length)
+        ? [buildEssayPromptQuestion({ title: result.title, maxScore: result.suggestedMaxScore, answerLines })]
+        : assignmentQuestionsToPdf(result.questions, answerLines);
       setQuestions(pdfQs);
-      if (result.instructions && !instructions.startsWith('Lee cada')) {
-        setInstructions(result.instructions);
-      } else if (result.instructions) {
-        setInstructions(result.instructions);
-      }
+      setAssignmentType(result.assignmentType);
+      setGenQuestions(result.questions);
+      setSuggestedMaxScore(result.suggestedMaxScore || 100);
+      setSources(result.fuentes ?? []);
+      if (result.instructions) setInstructions(result.instructions);
       if (result.title && !title) setTitle(result.title);
       setGenerated(true);
+      setPublished(false);
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 300);
     } catch (e: unknown) {
       Alert.alert('Error', e instanceof Error ? e.message : 'No se pudo generar. Intenta con una descripción más específica.');
@@ -414,8 +470,10 @@ export default function ExportarScreen() {
       const ptsPer = Math.round(100 / result.questions.length);
       const pdfQs = quizQuestionsToPdf(result.questions, ptsPer);
       setQuestions(pdfQs);
+      setQuizQuestions(result.questions);
       if (!title) setTitle(`${selectedClass!.subject} – ${mcqTopic}`);
       setGenerated(true);
+      setPublished(false);
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 300);
     } catch (e: unknown) {
       if (e instanceof ApiError && (e.body as Record<string, unknown>)?.topicNotFound) {
@@ -447,6 +505,20 @@ export default function ExportarScreen() {
       next[idx] = q;
       return next;
     });
+    // OpenQuestionCard only ever renders open/fill_blank questions from the
+    // assignment path — quiz questions are always mcq-shaped.
+    setGenQuestions(prev => {
+      if (!prev[idx]) return prev;
+      const next = [...prev];
+      const q = { ...next[idx] };
+      if (field === 'text') q.text = val;
+      if (field === 'points') {
+        const n = Number(val);
+        if (!Number.isNaN(n) && n >= 0) q.points = n;
+      }
+      next[idx] = q;
+      return next;
+    });
   };
 
   const updateMcqQuestion = (idx: number, field: 'text' | 'option' | 'points', val: string, optIdx?: number) => {
@@ -468,30 +540,86 @@ export default function ExportarScreen() {
       next[idx] = q;
       return next;
     });
+    if (docType === 'open') {
+      setGenQuestions(prev => {
+        if (!prev[idx]) return prev;
+        const next = [...prev];
+        const q = { ...next[idx] };
+        if (field === 'text') q.text = val;
+        if (field === 'option' && optIdx !== undefined) {
+          const newOpts = [...(q.options ?? [])];
+          const wasCorrect = newOpts[optIdx] === q.answer;
+          newOpts[optIdx] = val;
+          q.options = newOpts;
+          if (wasCorrect) q.answer = val;
+        }
+        if (field === 'points') {
+          const n = Number(val);
+          if (!Number.isNaN(n) && n >= 0) q.points = n;
+        }
+        next[idx] = q;
+        return next;
+      });
+    } else {
+      setQuizQuestions(prev => {
+        if (!prev[idx]) return prev;
+        const next = [...prev];
+        const q = { ...next[idx] };
+        if (field === 'text') q.pregunta = val;
+        if (field === 'option' && optIdx !== undefined) {
+          const newOpts = [...q.opciones];
+          const wasCorrect = newOpts[optIdx] === q.respuesta;
+          newOpts[optIdx] = val;
+          q.opciones = newOpts;
+          if (wasCorrect) q.respuesta = val;
+        }
+        next[idx] = q;
+        return next;
+      });
+    }
   };
 
   const addQuestion = () => {
     if (docType === 'open') {
       setQuestions(prev => [...prev, { type: 'open', text: '', points: 5, answerLines }]);
+      setGenQuestions(prev => [...prev, { type: 'open', text: '', points: 5 }]);
     } else {
       setQuestions(prev => [...prev, {
         type: 'mcq', text: '', points: 10,
         options: ['Opción A', 'Opción B', 'Opción C', 'Opción D'],
         correctAnswer: 'Opción A',
       }]);
+      setQuizQuestions(prev => [...prev, {
+        pregunta: '', opciones: ['Opción A', 'Opción B', 'Opción C', 'Opción D'],
+        respuesta: 'Opción A', explicacion: '',
+      }]);
     }
   };
 
   const removeQuestion = (idx: number) => {
     setQuestions(prev => prev.filter((_, i) => i !== idx));
+    if (docType === 'open') {
+      setGenQuestions(prev => prev.filter((_, i) => i !== idx));
+    } else {
+      setQuizQuestions(prev => prev.filter((_, i) => i !== idx));
+    }
   };
 
   const reset = () => {
     setGenerated(false);
     setQuestions([]);
+    setGenQuestions([]);
+    setQuizQuestions([]);
+    setAssignmentType('qa');
+    setSuggestedMaxScore(100);
+    setPublished(false);
     setAiPrompt('');
     setMcqTopic('');
     setTitle('');
+    setSources([]);
+    // `unit` is not cleared here on purpose — the class + topic usually carry
+    // over to the next generation in the same session; the docType toggle
+    // already resets it via CurriculumPicker's own classId-keyed effect.
   };
 
   // ── Export ────────────────────────────────────────────────────────────────────
@@ -524,10 +652,81 @@ export default function ExportarScreen() {
     openExamPrintWindow(opts);
   };
 
+  // ── Publish ───────────────────────────────────────────────────────────────────
+  // Assigns the generated content to the class, same as Tareas → Nueva /
+  // Quiz → Nuevo — the step that was entirely missing from this screen, so
+  // nothing created here ever reached a student's dashboard.
+
+  const publish = async () => {
+    if (!classId) {
+      Alert.alert('Elige una clase', 'Selecciona una clase para publicar.');
+      return;
+    }
+    setPublishing(true);
+    try {
+      if (docType === 'open') {
+        const validQ = genQuestions.filter(q => q.text.trim().length > 0);
+        if (assignmentType === 'qa' && validQ.length === 0) {
+          Alert.alert('Sin preguntas', 'Genera o escribe al menos una pregunta.');
+          return;
+        }
+        if (!instructions.trim()) {
+          Alert.alert('Instrucciones requeridas', 'Las instrucciones no pueden estar vacías.');
+          return;
+        }
+        await teacher.createAssignment({
+          classId,
+          title: title.trim() || undefined,
+          instructions: instructions.trim(),
+          assignmentType,
+          questions: assignmentType === 'qa'
+            ? validQ.map(q => ({
+                text: q.text.trim(), points: q.points, type: q.type,
+                options: q.options, answer: q.answer, fuentes: q.fuentes,
+              }))
+            : undefined,
+          maxScore: suggestedMaxScore,
+        });
+        setPublished(true);
+        Alert.alert('Tarea publicada', 'Tus alumnos la verán en la pestaña Trabajo.');
+      } else {
+        const validQ = quizQuestions.filter(
+          q => q.pregunta.trim() && q.opciones.filter(o => o.trim()).length >= 2 && q.respuesta.trim(),
+        );
+        if (validQ.length === 0) {
+          Alert.alert('Quiz incompleto', 'Cada pregunta necesita texto, al menos 2 opciones y una respuesta correcta.');
+          return;
+        }
+        const meta = await teacher.publishQuiz({
+          classId,
+          questions: validQ.map(q => ({ ...q, opciones: q.opciones.map(o => o.trim()).filter(Boolean).slice(0, 4) })),
+          topic: mcqTopic.trim() || undefined,
+        });
+        setPublished(true);
+        Alert.alert('Quiz publicado', `Quiz ${meta.quiz_number} — tus alumnos lo verán en la pestaña Trabajo.`);
+      }
+    } catch (e: unknown) {
+      const msg = e instanceof ApiError ? e.message : e instanceof Error ? e.message : 'No se pudo publicar.';
+      Alert.alert('Error al publicar', msg);
+    } finally {
+      setPublishing(false);
+    }
+  };
+
   // ── Computed ──────────────────────────────────────────────────────────────────
 
   const totalPts = questions.reduce((s, q) => s + q.points, 0);
   const validQuestions = questions.filter(q => q.text.trim().length > 0);
+  // The single displayed "question" is a synthesized essay prompt, not a real
+  // genQuestions entry (a comprehension assignment publishes with no discrete
+  // questions at all) — adding a manual question here wouldn't have anywhere
+  // real to go, so the add button is hidden rather than silently dropping it.
+  const isComprehensionFallback = docType === 'open' && assignmentType === 'comprehension' && genQuestions.length === 0;
+  const canPublish = classId != null && !publishing && (
+    docType === 'open'
+      ? (assignmentType === 'comprehension' || genQuestions.some(q => q.text.trim().length > 0))
+      : quizQuestions.some(q => q.pregunta.trim().length > 0)
+  );
 
   // ── Render ────────────────────────────────────────────────────────────────────
 
@@ -708,10 +907,35 @@ export default function ExportarScreen() {
           <SectionTitle icon="sparkles" label="Generar preguntas con IA" />
 
           {docType === 'open' ? (
-            /* Open-ended: just a prompt */
+            /* Open-ended: same grounded flow as Tareas → Nueva — pick the
+               class (above) and the book topic, then just describe the format. */
             <>
+              {!selectedClass ? (
+                <View style={{
+                  flexDirection: 'row', alignItems: 'center', gap: 8,
+                  backgroundColor: `${colors.warning}10`,
+                  borderRadius: radius.md, borderWidth: 1, borderColor: `${colors.warning}33`,
+                  padding: 10, marginBottom: 12,
+                }}>
+                  <Ionicons name="alert-circle-outline" size={16} color={colors.warning} />
+                  <Text style={[typography.caption, { flex: 1, fontSize: 12 }]}>
+                    Selecciona una clase en «Información del encabezado» para continuar.
+                  </Text>
+                </View>
+              ) : null}
+
+              <Text style={[typography.captionBold, { marginBottom: 6 }]}>Tema del libro</Text>
               <Text style={[typography.caption, { marginBottom: 10, lineHeight: 17 }]}>
-                Describe qué tipo de preguntas quieres. La clase es opcional — solo mejora el contexto.
+                Elige la unidad del libro SEP. La IA sólo podrá usar el contenido de ese tema,
+                y cada pregunta indicará de qué página salió.
+              </Text>
+              <View style={{ marginBottom: 14 }}>
+                <CurriculumPicker classId={classId} value={unit} onSelect={setUnit} />
+              </View>
+
+              <Text style={[typography.captionBold, { marginBottom: 6 }]}>Formato</Text>
+              <Text style={[typography.caption, { marginBottom: 10, lineHeight: 17 }]}>
+                Describe el formato (cuántas preguntas, de qué tipo). El tema viene del libro.
               </Text>
 
               <TextInput
@@ -719,7 +943,11 @@ export default function ExportarScreen() {
                 onChangeText={setAiPrompt}
                 multiline
                 numberOfLines={3}
-                placeholder="Ej: 5 preguntas abiertas sobre la Revolución Francesa, 10 pts cada una. Incluye análisis de causas y consecuencias."
+                placeholder={
+                  unit
+                    ? `Ej: 5 preguntas sobre ${unit.title}, 10 pts cada una`
+                    : 'Ej: 5 preguntas abiertas, 10 pts cada una'
+                }
                 placeholderTextColor={colors.textMuted}
                 style={[input, { height: 88, textAlignVertical: 'top', paddingTop: 10, marginBottom: 10 }]}
               />
@@ -747,20 +975,51 @@ export default function ExportarScreen() {
 
               <TouchableOpacity
                 onPress={generateOpen}
-                disabled={generating || !aiPrompt.trim()}
+                disabled={generating || !aiPrompt.trim() || !classId}
                 style={{
                   flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
                   paddingVertical: 11, borderRadius: radius.md,
-                  backgroundColor: !aiPrompt.trim() ? colors.bgCardElevated : generating ? colors.accentSoft : colors.accent,
+                  backgroundColor: (!aiPrompt.trim() || !classId) ? colors.bgCardElevated : generating ? colors.accentSoft : colors.accent,
                 }}
               >
                 {generating
                   ? <ActivityIndicator size="small" color={colors.bg} />
-                  : <Ionicons name="sparkles" size={15} color={!aiPrompt.trim() ? colors.textMuted : colors.bg} />}
-                <Text style={{ fontWeight: '700', fontSize: 14, color: !aiPrompt.trim() ? colors.textMuted : colors.bg }}>
+                  : <Ionicons name="sparkles" size={15} color={(!aiPrompt.trim() || !classId) ? colors.textMuted : colors.bg} />}
+                <Text style={{ fontWeight: '700', fontSize: 14, color: (!aiPrompt.trim() || !classId) ? colors.textMuted : colors.bg }}>
                   {generating ? 'Generando…' : 'Generar preguntas'}
                 </Text>
               </TouchableOpacity>
+
+              {/* Sources — the same verification guarantee Tareas provides */}
+              {sources.length > 0 ? (
+                <View style={{
+                  marginTop: 14, padding: 12, borderRadius: radius.md,
+                  backgroundColor: colors.bgCardElevated, borderWidth: 1, borderColor: colors.border,
+                }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                    <Ionicons name="library-outline" size={14} color={colors.accent} />
+                    <Text style={[typography.captionBold, { fontSize: 12 }]}>
+                      Fuentes del libro ({sources.length})
+                    </Text>
+                  </View>
+                  {Object.entries(
+                    sources.reduce<Record<string, number[]>>((acc, f) => {
+                      const pages = acc[f.libro] ?? [];
+                      if (f.pagina != null && !pages.includes(f.pagina)) pages.push(f.pagina);
+                      acc[f.libro] = pages;
+                      return acc;
+                    }, {}),
+                  ).map(([libro, pages]) => {
+                    const sorted = [...pages].sort((a, b) => a - b);
+                    return (
+                      <Text key={libro} style={[typography.caption, { fontSize: 11, lineHeight: 17 }]}>
+                        📖 {libro}
+                        {sorted.length > 0 ? ` — ${sorted.length === 1 ? 'pág.' : 'págs.'} ${sorted.join(', ')}` : ''}
+                      </Text>
+                    );
+                  })}
+                </View>
+              ) : null}
             </>
           ) : (
             /* MCQ: class + topic */
@@ -905,10 +1164,12 @@ export default function ExportarScreen() {
                     Borrar todo
                   </Text>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={addQuestion} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                  <Ionicons name="add-circle-outline" size={15} color={colors.accent} />
-                  <Text style={[typography.link, { fontSize: 12 }]}>Agregar</Text>
-                </TouchableOpacity>
+                {!isComprehensionFallback && (
+                  <TouchableOpacity onPress={addQuestion} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                    <Ionicons name="add-circle-outline" size={15} color={colors.accent} />
+                    <Text style={[typography.link, { fontSize: 12 }]}>Agregar</Text>
+                  </TouchableOpacity>
+                )}
               </View>
             </View>
 
@@ -1023,6 +1284,51 @@ export default function ExportarScreen() {
               </View>
             </View>
 
+            {!classId && (
+              <View style={{
+                flexDirection: 'row', alignItems: 'center', gap: 8,
+                backgroundColor: `${colors.warning}10`,
+                borderRadius: radius.md, borderWidth: 1, borderColor: `${colors.warning}33`,
+                padding: 10,
+              }}>
+                <Ionicons name="alert-circle-outline" size={16} color={colors.warning} />
+                <Text style={[typography.caption, { flex: 1, fontSize: 12 }]}>
+                  Selecciona una clase para poder publicar esto a tus alumnos.
+                </Text>
+              </View>
+            )}
+
+            <TouchableOpacity
+              onPress={publish}
+              disabled={!canPublish}
+              style={{
+                flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+                paddingVertical: 14, borderRadius: radius.md,
+                backgroundColor: canPublish ? colors.accent : colors.bgCardElevated,
+              }}
+            >
+              {publishing
+                ? <ActivityIndicator size="small" color={colors.bg} />
+                : <Ionicons
+                    name="cloud-upload-outline"
+                    size={20}
+                    color={canPublish ? colors.bg : colors.textMuted}
+                  />}
+              <Text style={{
+                fontWeight: '800', fontSize: 15,
+                color: canPublish ? colors.bg : colors.textMuted,
+              }}>
+                {publishing ? 'Publicando…' : published ? 'Publicado ✓ — Publicar de nuevo' : 'Publicar para alumnos'}
+              </Text>
+            </TouchableOpacity>
+            {published && (
+              <Text style={[typography.caption, { textAlign: 'center', color: colors.success, fontSize: 12 }]}>
+                Tus alumnos ya pueden verlo en la pestaña Trabajo.
+              </Text>
+            )}
+
+            <View style={{ height: 1, backgroundColor: colors.border, marginVertical: 2 }} />
+
             <TouchableOpacity
               onPress={handleExport}
               disabled={validQuestions.length === 0}
@@ -1030,6 +1336,7 @@ export default function ExportarScreen() {
                 flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
                 paddingVertical: 14, borderRadius: radius.md,
                 backgroundColor: validQuestions.length > 0 ? colors.accent : colors.bgCardElevated,
+                opacity: validQuestions.length > 0 ? 0.85 : 1,
               }}
             >
               <Ionicons
