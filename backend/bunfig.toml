@@ -1,0 +1,4 @@
+[test]
+# Must run before any import so ARCADIA_DB_PATH / JWT_SECRET are visible to the
+# modules that read them at load time.
+preload = ["./tests/setup.ts"]

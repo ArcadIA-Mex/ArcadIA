@@ -1,0 +1,173 @@
+/**
+ * Canned AI responses.
+ *
+ * Installed through `setAIHandler`, which every `callAI` consults before the
+ * network path — so tests never depend on a key and never make a request.
+ */
+import { setAIHandler, type AICallOptions, type AIResult } from '../../src/services/openai'
+
+function ok(text: string): AIResult {
+  return { text, tokensUsed: 42, fromCache: false }
+}
+
+/** Seven pipe-delimited MCQ lines about triangles — matches the seeded chunk. */
+export const QUIZ_LINES = [
+  '¿Cuánto mide el ángulo faltante si un triángulo tiene ángulos de 47° y 83°?|30°|50°|70°|90°|50°|La suma de los ángulos interiores es 180°. 180 − 47 − 83 = 50°.',
+  '¿Cuánto mide el tercer ángulo de un triángulo con ángulos de 60° y 70°?|40°|50°|60°|70°|50°|180 − 60 − 70 = 50°.',
+  '¿Cuál es la suma de los ángulos interiores de un triángulo?|90°|180°|270°|360°|180°|Los ángulos interiores de un triángulo suman 180°.',
+  '¿Cuánto mide cada ángulo de un triángulo equilátero?|45°|60°|75°|90°|60°|180 ÷ 3 = 60°.',
+  '¿Cuánto mide el ángulo faltante si un triángulo tiene ángulos de 25° y 115°?|30°|40°|50°|60°|40°|180 − 25 − 115 = 40°.',
+  '¿Cuánto mide el segundo ángulo agudo de un triángulo rectángulo si uno mide 35°?|45°|55°|65°|75°|55°|90 − 35 = 55°.',
+  '¿Cuánto mide el ángulo faltante de un triángulo con ángulos de 90° y 30°?|50°|60°|70°|80°|60°|180 − 90 − 30 = 60°.',
+].join('\n')
+
+/** Every question cites a real handle, as the grounded generator requires. */
+export const ASSIGNMENT_JSON = JSON.stringify({
+  assignmentType: 'qa',
+  title: 'Tarea de triángulos',
+  instructions: 'Resuelve los siguientes problemas mostrando tu procedimiento.',
+  suggestedMaxScore: 20,
+  questions: [
+    { text: 'Calcula el ángulo faltante de un triángulo con ángulos de 47° y 83°.', points: 10, fuentes: ['F1'] },
+    { text: 'Determina si un triángulo con lados 3, 4 y 8 puede existir.', points: 10, fuentes: ['F1'] },
+  ],
+})
+
+/**
+ * A "2 MCQ + 1 open" response — the exact mix a teacher asked for in the bug
+ * report where every question came back as an open essay prompt regardless.
+ */
+export const ASSIGNMENT_JSON_MIXED_TYPES = JSON.stringify({
+  assignmentType: 'qa',
+  title: 'Tarea de triángulos',
+  instructions: 'Responde las siguientes preguntas.',
+  suggestedMaxScore: 30,
+  questions: [
+    {
+      type: 'mcq',
+      text: '¿Cuánto mide el ángulo faltante si un triángulo tiene ángulos de 47° y 83°?',
+      options: ['30°', '50°', '70°', '90°'],
+      answer: '50°',
+      points: 10,
+      fuentes: ['F1'],
+    },
+    {
+      type: 'mcq',
+      text: '¿Cuánto suman los ángulos interiores de cualquier triángulo?',
+      options: ['90°', '180°', '270°', '360°'],
+      answer: '180°',
+      points: 10,
+      fuentes: ['F1'],
+    },
+    {
+      type: 'open',
+      text: 'Explica por qué la desigualdad del triángulo determina si tres lados pueden formar un triángulo.',
+      points: 10,
+      fuentes: ['F1'],
+    },
+  ],
+})
+
+/**
+ * A "Comprensión lectora" response — no discrete questions, the student
+ * answers in one free-text box. Reproduces the bug where this used to come
+ * back as assignmentType 'qa' with mcq questions instead.
+ */
+export const ASSIGNMENT_JSON_COMPREHENSION = JSON.stringify({
+  assignmentType: 'comprehension',
+  title: 'Comprensión lectora: Construcción de triángulos',
+  instructions:
+    'Lee el fragmento del libro sobre la construcción de triángulos y escribe, en tus propias palabras, ' +
+    'un resumen de las condiciones necesarias para construir un triángulo. Justifica tu respuesta citando el texto.',
+  suggestedMaxScore: 100,
+  questions: [],
+})
+
+/**
+ * The correct response to "4 preguntas MCQ, comprensión lectora" — an
+ * explicit question count/type always wins over the word "comprensión",
+ * so this is "qa" with 4 mcq questions, not "comprehension" with zero.
+ */
+export const ASSIGNMENT_JSON_MCQ_PRIORITY = JSON.stringify({
+  assignmentType: 'qa',
+  title: 'Comprensión lectora: triángulos',
+  instructions: 'Selecciona la respuesta correcta para cada pregunta.',
+  suggestedMaxScore: 40,
+  questions: [1, 2, 3, 4].map((n) => ({
+    type: 'mcq',
+    text: `Pregunta de comprensión ${n} sobre triángulos.`,
+    options: ['30°', '50°', '70°', '90°'],
+    answer: '50°',
+    points: 10,
+    fuentes: ['F1'],
+  })),
+})
+
+/** One question cites a handle that was never offered — must be dropped. */
+export const ASSIGNMENT_JSON_BAD_SOURCE = JSON.stringify({
+  assignmentType: 'qa',
+  title: 'Tarea',
+  instructions: 'Resuelve.',
+  suggestedMaxScore: 20,
+  questions: [
+    { text: 'Calcula el ángulo faltante si los otros miden 47° y 83°.', points: 10, fuentes: ['F1'] },
+    { text: 'Pregunta inventada sin respaldo del libro.', points: 10, fuentes: ['F99'] },
+    { text: 'Otra pregunta sin fuente alguna.', points: 10 },
+  ],
+})
+
+export const GRADING_JSON = JSON.stringify({
+  score: 17,
+  feedback: 'Buen procedimiento. Revisa la justificación de la desigualdad del triángulo.',
+})
+
+/** Route by prompt shape so one handler serves every endpoint under test. */
+export function installDefaultAI(): void {
+  setAIHandler(async (opts: AICallOptions) => {
+    const p = opts.systemPrompt
+    if (p.includes('tareas ancladas') || p.includes('structured school assignments')) return ok(ASSIGNMENT_JSON)
+    if (p.includes('rúbrica') || p.includes('califica')) return ok(GRADING_JSON)
+    if (p.includes('generador de exámenes') || p.includes('multiple-choice quizzes')) {
+      return ok(QUIZ_LINES)
+    }
+    return ok('Respuesta de prueba.')
+  })
+}
+
+/** Always fails — exercises the grading-failure path. */
+export function installFailingAI(message = 'upstream unavailable'): void {
+  setAIHandler(async () => {
+    throw new Error(message)
+  })
+}
+
+/** Returns a fixed string regardless of prompt. */
+export function installFixedAI(text: string): void {
+  setAIHandler(async () => ok(text))
+}
+
+/** Records every call so tests can assert on the prompt that was sent. */
+export function installRecordingAI(text: string): AICallOptions[] {
+  const calls: AICallOptions[] = []
+  setAIHandler(async (opts) => {
+    calls.push(opts)
+    return ok(text)
+  })
+  return calls
+}
+
+/**
+ * Returns `texts[0]` on the first call, `texts[1]` on the second, etc. —
+ * repeats the last entry once exhausted. Exercises retry paths where the
+ * first AI response must differ from a later one (e.g. an empty first pass
+ * that a retry recovers).
+ */
+export function installSequencedAI(texts: string[]): AICallOptions[] {
+  const calls: AICallOptions[] = []
+  setAIHandler(async (opts) => {
+    const text = texts[Math.min(calls.length, texts.length - 1)]
+    calls.push(opts)
+    return ok(text)
+  })
+  return calls
+}

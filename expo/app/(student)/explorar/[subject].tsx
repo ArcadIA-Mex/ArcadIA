@@ -148,7 +148,12 @@ export default function SubjectDetail() {
                       </View>
                       <View style={{ gap: 6 }}>
                         {group.items.map((item, i) => {
-                          const isSection = item.unit_name.startsWith('  ');
+                          // Sub-level is a real column now; it used to be encoded as two leading
+                          // spaces inside the title. `depth` may be absent on rows
+                          // imported before that change, so fall back to the prefix.
+                          const isSection = item.depth != null
+                            ? item.depth > 1
+                            : item.unit_name.startsWith('  ');
                           const title = item.unit_name.trim();
                           if (!isSection) num++;
                           const unitNum = isSection ? null : num;
@@ -199,7 +204,12 @@ export default function SubjectDetail() {
               return (
                 <View style={{ gap: 6 }}>
                   {tocItems.map((item, i) => {
-                    const isSection = item.unit_name.startsWith('  ');
+                    // Sub-level is a real column now; it used to be encoded as
+                    // two leading spaces inside the title. `depth` may be absent
+                    // on rows imported before that change, so fall back.
+                    const isSection = item.depth != null
+                      ? item.depth > 1
+                      : item.unit_name.startsWith('  ');
                     const title = item.unit_name.trim();
                     if (!isSection) mainNum++;
                     const unitNum = isSection ? null : mainNum;

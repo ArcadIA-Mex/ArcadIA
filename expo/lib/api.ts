@@ -1,4 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ApiError, classifyFetchError, isAbortError } from './errors';
+
+// Re-exported so existing `import { ApiError } from '@/lib/api'` keeps working.
+export { ApiError, NetworkError, messageForError, isRetryable } from './errors';
 
 export const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3001';
 
@@ -16,9 +20,23 @@ export async function clearToken(): Promise<void> {
   await AsyncStorage.removeItem(TOKEN_KEY);
 }
 
+/**
+ * Client-side request budget.
+ *
+ * Deliberately below the server's 120s idleTimeout so a slow request surfaces
+ * as a clean typed timeout rather than a socket the server closed underneath
+ * us — the latter reaches the UI as an untranslated "Load failed". Generation
+ * legitimately takes tens of seconds, so this cannot be much tighter.
+ */
+const DEFAULT_TIMEOUT_MS = 90_000;
+
+export interface RequestOptions extends RequestInit {
+  timeoutMs?: number;
+}
+
 async function request<T = unknown>(
   path: string,
-  options: RequestInit = {},
+  options: RequestOptions = {},
 ): Promise<T> {
   const token = await getToken();
   const headers: Record<string, string> = {
@@ -27,19 +45,35 @@ async function request<T = unknown>(
   };
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
-  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  const { timeoutMs, signal: callerSignal, ...init } = options;
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs ?? DEFAULT_TIMEOUT_MS);
+
+  // Let a caller cancel too (navigating away, superseding an earlier request).
+  const onCallerAbort = () => controller.abort();
+  callerSignal?.addEventListener('abort', onCallerAbort);
+
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, { ...init, headers, signal: controller.signal });
+  } catch (err) {
+    // A caller-driven abort is not a failure — let it propagate untouched.
+    if (isAbortError(err) && !timedOut) throw err;
+    throw classifyFetchError(err, timedOut);
+  } finally {
+    clearTimeout(timer);
+    callerSignal?.removeEventListener('abort', onCallerAbort);
+  }
 
   if (!res.ok) {
-    const body = await res.json().catch(() => ({ error: 'Error de red' }));
+    const body = await res.json().catch(() => ({ error: 'Error de red' })) as { error?: string };
     throw new ApiError(body.error ?? 'Error desconocido', res.status, body);
   }
   return res.json() as Promise<T>;
-}
-
-export class ApiError extends Error {
-  constructor(message: string, public status: number, public body: unknown) {
-    super(message);
-  }
 }
 
 export function get<T = unknown>(path: string): Promise<T> {
@@ -96,7 +130,7 @@ export const student = {
     post<QuizSubmitResult>(`/api/student/quizzes/${id}/submit`, { answers }),
   assignment: (id: string) => get<StudentAssignmentDetail>(`/api/student/assignments/${id}`),
   submitAssignment: (id: string, data: { content?: string; answers?: string[] }) =>
-    post<{ id: string; status: string }>(`/api/student/assignments/${id}/submit`, data),
+    post<AssignmentSubmitResult>(`/api/student/assignments/${id}/submit`, data),
 };
 
 // Teacher endpoints
@@ -123,6 +157,8 @@ export const teacher = {
     get<BookContextResponse>(
       `/api/teacher/book-context?grade=${grade}&subject=${encodeURIComponent(subject)}`,
     ),
+  curriculum: (classId: string) =>
+    get<CurriculumResponse>(`/api/teacher/curriculum?classId=${encodeURIComponent(classId)}`),
   quiz: (
     topic: string,
     grade: number,
@@ -413,10 +449,40 @@ export interface QuizQuestion {
 }
 
 export interface BookTocItem {
+  id?: string;
   unit_name: string;
   page_number: number | null;
   book_title: string;
   item_order: number;
+  /** 0 = discipline, 1 = unit, 2 = section, 3 = subsection. */
+  depth?: number;
+  discipline?: string | null;
+}
+
+/** A curriculum node: discipline > unit > section > subsection. */
+export interface CurriculumNode {
+  id: string;
+  title: string;
+  depth: number;
+  pageStart: number | null;
+  pageEnd: number | null;
+  isExactScience: boolean;
+  children: CurriculumNode[];
+}
+
+export interface CurriculumDiscipline {
+  name: string | null;
+  chunkCount: number;
+  isExactScience: boolean;
+  units: CurriculumNode[];
+}
+
+export interface CurriculumResponse {
+  classId: string;
+  grade: number;
+  subject: string;
+  subjectChunkCount: number;
+  books: Array<{ title: string; disciplines: CurriculumDiscipline[] }>;
 }
 
 export interface BookContextResponse {
@@ -518,12 +584,47 @@ export interface StudentQuizHistoryItem {
 
 export type AssignmentType = 'comprehension' | 'qa';
 
+/**
+ * How a question is answered and graded.
+ * - open / fill_blank: free text, graded by AI against the rubric.
+ * - mcq: 4 options, exactly one correct.
+ * - true_false: 2 options ("Verdadero"/"Falso").
+ * mcq/true_false are graded by exact match, not by AI — see the backend's
+ * `gradeSubmissionWithAI` split.
+ */
+export type QuestionType = 'open' | 'mcq' | 'true_false' | 'fill_blank';
+
+/** Where a generated item came from, resolved from the chunk row server-side. */
+export interface QuestionSource {
+  chunkId: string;
+  libro: string;
+  materia: string;
+  pagina: number | null;
+  excerpt?: string;
+}
+
 export interface AssignmentQuestion {
   text: string;
+  points?: number;
+  type?: QuestionType;
+  /** mcq: 4 options. true_false: ["Verdadero","Falso"]. Absent for open/fill_blank. */
+  options?: string[];
+  /**
+   * Correct option (mcq/true_false) or expected text (fill_blank). The
+   * student-facing GET withholds this until the assignment is submitted —
+   * same rule quiz answers already follow — so it is absent before submitting
+   * and present when reviewing an already-graded attempt.
+   */
+  answer?: string;
+  fuentes?: QuestionSource[];
 }
 
 export interface GenerateAssignmentData {
   prompt: string;
+  /** Fixes grade + subject, and is what makes the result book-grounded. */
+  classId?: string;
+  /** Curriculum unit to anchor retrieval to. */
+  tocItemId?: string;
   subject?: string;
   grade?: number;
 }
@@ -531,6 +632,10 @@ export interface GenerateAssignmentData {
 export interface GeneratedQuestion {
   text: string;
   points: number;
+  type: QuestionType;
+  options?: string[];
+  answer?: string;
+  fuentes?: QuestionSource[];
 }
 
 export interface GenerateAssignmentResult {
@@ -539,6 +644,12 @@ export interface GenerateAssignmentResult {
   instructions: string;
   suggestedMaxScore: number;
   questions: GeneratedQuestion[];
+  /** Every passage the generation drew on, for teacher verification. */
+  fuentes: QuestionSource[];
+  books: string[];
+  unitId: string | null;
+  unitName: string | null;
+  discipline: string | null;
 }
 
 export interface ClassNoteFile {
@@ -696,6 +807,21 @@ export interface QuizSubmitResult {
   percent: number;
 }
 
+/**
+ * Response to submitting an assignment.
+ *
+ * `score`/`feedback` are only populated when the teacher enabled auto-release;
+ * otherwise the AI's draft is held for review and `grade_pending` is true.
+ */
+export interface AssignmentSubmitResult {
+  id: string;
+  status: 'pending' | 'graded';
+  released: boolean;
+  score: number | null;
+  feedback: string | null;
+  grade_pending: boolean;
+}
+
 export interface StudentAssignmentDetail {
   id: string;
   title: string;
@@ -790,11 +916,17 @@ export interface RagStatus {
 }
 
 export interface TocItem {
+  id?: string;
   unit_name: string;
   page_number: number | null;
   book_title: string;
   subject?: string;
   item_order: number;
+  /** 0 = discipline, 1 = unit, 2 = section, 3 = subsection. */
+  depth?: number;
+  /** Academic discipline within the campo formativo (e.g. Matemáticas). */
+  discipline?: string | null;
+  parent_id?: string | null;
 }
 
 export interface BookInfo {

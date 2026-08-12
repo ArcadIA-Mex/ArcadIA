@@ -127,6 +127,14 @@ studentRoutes.post('/agent', async (c) => {
     })
     return c.json({ ...result, promptsUsedToday: dailyTotal + 1, dailyLimit: limits.dailyLimit })
   } catch (err) {
+    // Log with enough context to diagnose. This was previously swallowed
+    // entirely, which made every student-facing agent failure invisible in
+    // production — there was no way to tell an outage from a quiet day.
+    console.error(
+      `[student/agent] agent=${agent} user=${user.sub} school=${user.schoolId} ` +
+        `grade=${user.grade ?? '?'} promptLen=${prompt.length} failed:`,
+      err,
+    )
     return c.json({ error: 'Error al procesar la solicitud. Intenta de nuevo.' }, 500)
   }
 })
@@ -148,26 +156,32 @@ studentRoutes.get('/limits', async (c) => {
 studentRoutes.get('/books', async (c) => {
   const user = c.get('user')
   const grade = user.grade ?? 7
+  // Group by file, not by title. Several books used to be titled "General"
+  // (the importer took the first discipline's name) and collapsed into a single
+  // row here, hiding real books from the student.
   const books = db.query(`
     SELECT book_title, file_name, subject,
            COUNT(*) as unit_count,
            MAX(page_number) as max_page
     FROM toc_items
     WHERE grade = ?
-    GROUP BY book_title
+    GROUP BY file_name, book_title
     ORDER BY subject, book_title
   `).all(grade) as any[]
   return c.json(books)
 })
 
+// `depth > 0` skips the discipline header rows. They carry no page and are not
+// navigable, so the student list stays a flat sequence of units as before; the
+// discipline itself travels on each unit row for grouping.
 studentRoutes.get('/toc-book/:bookTitle', async (c) => {
   const user = c.get('user')
   const grade = user.grade ?? 7
   const bookTitle = decodeURIComponent(c.req.param('bookTitle'))
   const items = db.query(`
-    SELECT unit_name, page_number, book_title, subject, item_order
+    SELECT id, unit_name, page_number, book_title, subject, item_order, depth, discipline, parent_id
     FROM toc_items
-    WHERE grade = ? AND book_title = ?
+    WHERE grade = ? AND book_title = ? AND depth > 0
     ORDER BY item_order ASC
   `).all(grade, bookTitle) as any[]
   return c.json(items)
@@ -178,9 +192,9 @@ studentRoutes.get('/toc/:subject', async (c) => {
   const grade = user.grade ?? 7
   const subject = decodeURIComponent(c.req.param('subject'))
   const items = db.query(`
-    SELECT unit_name, page_number, book_title, item_order
+    SELECT id, unit_name, page_number, book_title, item_order, depth, discipline, parent_id
     FROM toc_items
-    WHERE grade = ? AND subject = ?
+    WHERE grade = ? AND subject = ? AND depth > 0
     ORDER BY item_order ASC
   `).all(grade, subject) as any[]
   return c.json(items)
@@ -415,10 +429,23 @@ studentRoutes.get('/assignments/:id', async (c) => {
   `).get(user.sub, assignmentId, user.schoolId, user.grade, user.groupName) as any
   if (!row) return c.json({ error: 'Tarea no encontrada' }, 404)
 
-  let questions: Array<{ text: string }> = []
+  let rawQuestions: Array<{ text: string; points?: number; type?: string; options?: string[]; answer?: string }> = []
   if (row.questions) {
-    try { questions = JSON.parse(row.questions) } catch { questions = [] }
+    try { rawQuestions = JSON.parse(row.questions) } catch { rawQuestions = [] }
   }
+
+  // Withhold "answer" (the correct mcq/true_false/fill_blank option) until the
+  // student has submitted — the same rule quiz answers already follow. Without
+  // this, the JSON API response contains the answer key before the student
+  // even opens the question, visible to anyone who checks the network tab.
+  const attempted = !!row.submitted_at
+  const questions = rawQuestions.map((q) => ({
+    text: q.text,
+    points: q.points,
+    type: q.type,
+    options: q.options,
+    ...(attempted ? { answer: q.answer } : {}),
+  }))
 
   const released = row.released === 1
   return c.json({
@@ -481,16 +508,24 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
     VALUES (?, ?, ?, ?, 'pending')
   `, [id, assignmentId, user.sub, content])
 
-  // Auto-grade immediately so student sees feedback right away.
-  // Teacher can still review and adjust if needed via the confirm endpoint.
+  // Draft a grade immediately so the teacher has something to review, and so a
+  // teacher who opted into auto_release can hand it straight back.
+  //
+  // The result lands in ai_score/ai_feedback and stays unreleased by default.
+  // It used to be written there AND flagged released=1, but every read path
+  // returns score/feedback — so the grade existed in the database and was
+  // invisible to everyone. Releasing now means copying it into score/feedback.
   let aiScore: number | null = null
   let aiFeedback: string | null = null
-  try {
-    const assignment = db.query(`
-      SELECT instructions, assignment_type, max_score, subject, questions
-      FROM published_assignments WHERE id = ?
-    `).get(assignmentId) as any
+  let gradingError: string | null = null
+  let released = false
 
+  const assignment = db.query(`
+    SELECT instructions, assignment_type, max_score, subject, questions, rubric, auto_release
+    FROM published_assignments WHERE id = ?
+  `).get(assignmentId) as any
+
+  try {
     let questions: Array<{ text: string }> = []
     if (assignment?.questions) {
       try { questions = JSON.parse(assignment.questions) } catch { questions = [] }
@@ -501,7 +536,11 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
       assignmentType: assignment.assignment_type ?? 'comprehension',
       instructions: assignment.instructions ?? '',
       questions,
-      rubric: `Sé justo y proporciona retroalimentación constructiva. Puntuación máxima: ${assignment.max_score ?? 100} puntos.`,
+      // Use the teacher's own rubric. The grading prompt is built around rubric
+      // fidelity ("califica ÚNICAMENTE según la rúbrica del maestro"), so
+      // substituting a generic one made that instruction meaningless.
+      rubric: assignment.rubric?.trim()
+        || `Sé justo y proporciona retroalimentación constructiva. Puntuación máxima: ${assignment.max_score ?? 100} puntos.`,
       maxScore: assignment.max_score ?? 100,
       submissionContent: content,
       subject: assignment.subject ?? 'General',
@@ -509,16 +548,49 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
     })
     aiScore = gradeResult.score
     aiFeedback = gradeResult.feedback
+    released = assignment?.auto_release === 1
+    const breakdownJson = gradeResult.questionBreakdown
+      ? JSON.stringify(gradeResult.questionBreakdown)
+      : null
 
-    // Update with AI grade and mark as released so student immediately sees feedback
     db.run(`
       UPDATE assignment_submissions
-      SET ai_score = ?, ai_feedback = ?, grading_method = 'ai', status = 'graded', released = 1, graded_at = unixepoch()
+      SET ai_score = ?, ai_feedback = ?, grading_method = 'ai', status = 'graded',
+          released = ?, score = ?, feedback = ?, question_breakdown = ?,
+          grading_attempts = grading_attempts + 1, grading_error = NULL,
+          graded_at = unixepoch()
       WHERE id = ?
-    `, [aiScore, aiFeedback, id])
-  } catch {
-    // If auto-grading fails, leave it pending for teacher to grade manually
+    `, [
+      aiScore, aiFeedback,
+      released ? 1 : 0,
+      released ? aiScore : null,
+      released ? aiFeedback : null,
+      breakdownJson,
+      id,
+    ])
+  } catch (err) {
+    // Leave the row pending for the teacher, but record WHY. Swallowing this
+    // made a provider outage indistinguishable from nobody having submitted.
+    gradingError = err instanceof Error ? err.message : String(err)
+    console.error(
+      `[student/submit] auto-grade failed assignment=${assignmentId} student=${user.sub}:`,
+      err,
+    )
+    db.run(
+      `UPDATE assignment_submissions
+       SET grading_error = ?, grading_attempts = grading_attempts + 1
+       WHERE id = ?`,
+      [gradingError, id],
+    )
   }
 
-  return c.json({ id, status: 'graded', ai_score: aiScore, ai_feedback: aiFeedback }, 201)
+  return c.json({
+    id,
+    status: gradingError ? 'pending' : 'graded',
+    released,
+    // Only surface the grade when it has actually been released to the student.
+    score: released ? aiScore : null,
+    feedback: released ? aiFeedback : null,
+    grade_pending: !gradingError && !released,
+  }, 201)
 })

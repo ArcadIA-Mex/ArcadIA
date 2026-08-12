@@ -14,6 +14,7 @@ import {
 } from '@/lib/api';
 import { useLang } from '@/providers/LanguageProvider';
 import { gradeFullSecundariaLine } from '@/constants/spanishText';
+import { RubricQuickPrompts } from '@/components/teacher/RubricQuickPrompts';
 
 type GradingMode = 'manual' | 'ai' | null;
 
@@ -45,6 +46,13 @@ export default function TareaDetail() {
   const [gradingMode, setGradingMode] = useState<GradingMode>(null);
   const [rubric, setRubric] = useState('');
   const [aiGrading, setAiGrading] = useState(false);
+  // The rubric box collapses once drafts already exist (nothing new to enter),
+  // but must stay reachable — it used to be gated on "no submission has an
+  // ai_score yet", which is false for virtually every real assignment because
+  // every submission is auto-drafted with a fallback rubric the instant a
+  // student submits. That made this box, and the button inside it, permanently
+  // unreachable: the one thing the teacher opens this screen to do.
+  const [showRubric, setShowRubric] = useState(true);
 
   const load = useCallback(() => {
     if (!id) return;
@@ -53,8 +61,15 @@ export default function TareaDetail() {
       .then((res) => {
         setData(res);
         if (res.assignment.rubric) setRubric(res.assignment.rubric);
-        const hasAiDrafts = res.submissions.some((s) => s.ai_score !== null && s.status === 'pending');
-        if (hasAiDrafts) setGradingMode('ai');
+        // A draft is "graded but not released" (released !== 1) — not
+        // status === 'pending'. Grading always flips status to 'graded' the
+        // instant ai_score is set, so that combination could never be true;
+        // it silently hid every already-computed AI draft from this screen.
+        const hasAiDrafts = res.submissions.some((s) => s.ai_score !== null && s.released !== 1);
+        if (hasAiDrafts) {
+          setGradingMode('ai');
+          setShowRubric(false);
+        }
       })
       .catch(() => setData(null))
       .finally(() => setLoading(false));
@@ -178,7 +193,11 @@ export default function TareaDetail() {
   }
 
   const { assignment, submissions } = data;
-  const pendingSubmissions = submissions.filter((s) => s.status === 'pending');
+  // "Needs the teacher's attention" means not yet released — not literally
+  // status === 'pending', which flips to 'graded' the moment any grading
+  // (auto-draft or explicit) succeeds, well before the teacher has reviewed
+  // or published anything.
+  const pendingSubmissions = submissions.filter((s) => s.released !== 1);
   const pendingCount = pendingSubmissions.length;
   const needsModeChoice = pendingCount > 0 && gradingMode === null;
 
@@ -187,7 +206,7 @@ export default function TareaDetail() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <TopBar title="Calificar tarea" showBack />
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         <Text style={typography.agentName}>{assignment.title}</Text>
         <Text style={[typography.caption, { marginTop: 6 }]}>
           {gradeFullSecundariaLine(assignment.grade, lt)} · {assignment.subject} · Grupo {assignment.group_name}
@@ -236,49 +255,75 @@ export default function TareaDetail() {
           </View>
         ) : null}
 
-        {gradingMode === 'ai' && pendingCount > 0 && !pendingSubmissions.some((s) => s.ai_score !== null) ? (
-          <View style={{
-            marginTop: needsModeChoice ? 0 : 20,
-            padding: 16,
-            borderRadius: 12,
-            backgroundColor: colors.bgCard,
-            borderWidth: 1,
-            borderColor: colors.border,
-          }}>
-            <Text style={typography.bodyBold}>Rúbrica para la IA</Text>
-            <Text style={[typography.caption, { marginTop: 8, marginBottom: 12 }]}>
-              La IA calificará estrictamente según estos criterios (máx. {maxScore} pts). Incluye pesos o puntos por criterio.
-            </Text>
-            <TextInput
-              value={rubric}
-              onChangeText={setRubric}
-              placeholder="Ej: Comprensión del texto 40pts, vocabulario 30pts, ortografía 30pts. Resta puntos si falta evidencia del texto."
-              placeholderTextColor={colors.textMuted}
-              multiline
-              numberOfLines={6}
-              style={[input, { height: 130, textAlignVertical: 'top', paddingTop: 10 }]}
-            />
+        {gradingMode === 'ai' && pendingCount > 0 ? (
+          <View style={{ marginTop: needsModeChoice ? 0 : 20 }}>
             <TouchableOpacity
-              onPress={runAiGrade}
-              disabled={aiGrading}
+              onPress={() => setShowRubric((v) => !v)}
               style={{
-                marginTop: 14,
-                padding: 14,
-                borderRadius: 10,
-                backgroundColor: colors.accent,
-                alignItems: 'center',
-                opacity: aiGrading ? 0.6 : 1,
+                flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+                paddingVertical: 8,
               }}
             >
-              <Text style={{ fontWeight: '800', color: '#000' }}>
-                {aiGrading ? 'Evaluando con IA…' : 'Evaluar entregas con IA'}
-              </Text>
+              <Text style={typography.bodyBold}>Rúbrica para la IA</Text>
+              <Ionicons name={showRubric ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => setGradingMode(null)} style={{ marginTop: 12 }}>
-              <Text style={[typography.caption, { textAlign: 'center', color: colors.textMuted }]}>
-                Cambiar método
-              </Text>
-            </TouchableOpacity>
+
+            {showRubric ? (
+              <View style={{
+                padding: 16,
+                borderRadius: 12,
+                backgroundColor: colors.bgCard,
+                borderWidth: 1,
+                borderColor: colors.border,
+              }}>
+                <Text style={[typography.caption, { marginBottom: 12 }]}>
+                  La IA calificará estrictamente según estos criterios (máx. {maxScore} pts). Incluye pesos o puntos por criterio.
+                </Text>
+                <RubricQuickPrompts onPick={setRubric} />
+                <TextInput
+                  value={rubric}
+                  onChangeText={setRubric}
+                  placeholder="Ej: Comprensión del texto 40pts, vocabulario 30pts, ortografía 30pts. Resta puntos si falta evidencia del texto."
+                  placeholderTextColor={colors.textMuted}
+                  multiline
+                  numberOfLines={6}
+                  style={[input, { height: 130, textAlignVertical: 'top', paddingTop: 10 }]}
+                />
+                <TouchableOpacity
+                  onPress={runAiGrade}
+                  disabled={aiGrading}
+                  style={{
+                    marginTop: 14,
+                    padding: 14,
+                    borderRadius: 10,
+                    backgroundColor: colors.accent,
+                    alignItems: 'center',
+                    opacity: aiGrading ? 0.6 : 1,
+                  }}
+                >
+                  <Text style={{ fontWeight: '800', color: '#000' }}>
+                    {aiGrading ? 'Evaluando con IA…' : 'Evaluar entregas con IA'}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => setGradingMode(null)} style={{ marginTop: 12 }}>
+                  <Text style={[typography.caption, { textAlign: 'center', color: colors.textMuted }]}>
+                    Cambiar método
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <TouchableOpacity
+                onPress={() => setShowRubric(true)}
+                style={{
+                  padding: 12, borderRadius: 10, borderWidth: 1, borderStyle: 'dashed',
+                  borderColor: colors.border, alignItems: 'center',
+                }}
+              >
+                <Text style={[typography.caption, { color: colors.accent, fontWeight: '600' }]}>
+                  Volver a calificar con otra rúbrica
+                </Text>
+              </TouchableOpacity>
+            )}
           </View>
         ) : null}
 
@@ -303,7 +348,7 @@ export default function TareaDetail() {
               assignment.assignment_type,
               assignment.questions,
             );
-            const hasAiDraft = s.ai_score !== null && s.status === 'pending';
+            const hasAiDraft = s.ai_score !== null && s.released !== 1;
             const isReleased = s.released === 1 && s.status === 'graded';
             const isPending = s.status === 'pending' && !hasAiDraft;
 

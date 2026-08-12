@@ -1,7 +1,8 @@
 import { SignJWT, jwtVerify } from 'jose'
+import { env } from './env'
 
 const secret = new TextEncoder().encode(
-  process.env.JWT_SECRET || 'arcadia-dev-secret-change-in-production-now'
+  env('JWT_SECRET') || 'arcadia-dev-secret-change-in-production-now'
 )
 
 export interface JWTPayload {

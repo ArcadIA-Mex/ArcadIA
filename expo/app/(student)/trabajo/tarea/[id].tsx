@@ -6,9 +6,56 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { TopBar } from '@/components/TopBar';
 import { colors, input, typography } from '@/constants/theme';
-import { student, type StudentAssignmentDetail } from '@/lib/api';
+import { student, type AssignmentQuestion, type AssignmentSubmitResult, type StudentAssignmentDetail } from '@/lib/api';
 import { gradeFullSecundariaLine } from '@/constants/spanishText';
 import { useLang } from '@/providers/LanguageProvider';
+
+function isChoiceQuestion(q: AssignmentQuestion): boolean {
+  return q.type === 'mcq' || q.type === 'true_false';
+}
+
+/**
+ * mcq/true_false render as tappable options — a free-text box for these was
+ * the whole bug: a teacher who asked for "4 preguntas MCQ" got four writing
+ * prompts because the app had no way to present or capture a chosen option.
+ */
+function OptionPicker({
+  options, value, onSelect,
+}: {
+  options: string[];
+  value: string;
+  onSelect: (opt: string) => void;
+}) {
+  return (
+    <View style={{ gap: 8 }}>
+      {options.map((opt, i) => {
+        const selected = value === opt;
+        return (
+          <TouchableOpacity
+            key={i}
+            onPress={() => onSelect(opt)}
+            style={{
+              flexDirection: 'row', alignItems: 'center', gap: 10,
+              padding: 12, borderRadius: 10,
+              borderWidth: 1.5,
+              borderColor: selected ? colors.accent : colors.border,
+              backgroundColor: selected ? colors.accentBg : colors.bgCard,
+            }}
+          >
+            <View style={{
+              width: 20, height: 20, borderRadius: 10, borderWidth: 2,
+              borderColor: selected ? colors.accent : colors.border,
+              alignItems: 'center', justifyContent: 'center',
+            }}>
+              {selected ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent }} /> : null}
+            </View>
+            <Text style={[typography.body, { flex: 1, fontSize: 14 }]}>{opt}</Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
 
 function parseAnswers(content: string | null, count: number): string[] {
   if (!content) return Array(count).fill('');
@@ -58,6 +105,22 @@ export default function StudentTarea() {
     return parseAnswers(item.content, item.questions.length);
   }, [item, isQA]);
 
+  /**
+   * Tell the student what actually happened.
+   *
+   * The old copy always promised "tu maestro calificará…", which was wrong in
+   * every branch: the grade may already be released, or grading may have failed.
+   */
+  const announceSubmission = (res: AssignmentSubmitResult) => {
+    if (res.released && res.score !== null) {
+      Alert.alert('Entregada y calificada', 'Ya puedes ver tu calificación y los comentarios.');
+    } else if (res.grade_pending) {
+      Alert.alert('Entregada', 'Tu maestro revisará tu calificación antes de publicarla.');
+    } else {
+      Alert.alert('Entregada', 'Tu maestro calificará la tarea cuando revise las entregas.');
+    }
+  };
+
   const submit = async () => {
     if (!id) return;
     if (isQA) {
@@ -68,8 +131,8 @@ export default function StudentTarea() {
       }
       setSubmitting(true);
       try {
-        await student.submitAssignment(id, { answers: trimmed });
-        Alert.alert('Entregada', 'Tu maestro calificará la tarea cuando revise las entregas.');
+        const res = await student.submitAssignment(id, { answers: trimmed });
+        announceSubmission(res);
         load();
       } catch (e: unknown) {
         Alert.alert('Error', e instanceof Error ? e.message : 'No se pudo entregar.');
@@ -82,8 +145,8 @@ export default function StudentTarea() {
       }
       setSubmitting(true);
       try {
-        await student.submitAssignment(id, { content: content.trim() });
-        Alert.alert('Entregada', 'Tu maestro calificará la tarea cuando revise las entregas.');
+        const res = await student.submitAssignment(id, { content: content.trim() });
+        announceSubmission(res);
         load();
       } catch (e: unknown) {
         Alert.alert('Error', e instanceof Error ? e.message : 'No se pudo entregar.');
@@ -116,7 +179,7 @@ export default function StudentTarea() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
       <TopBar title="Tarea" showBack />
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         <Text style={typography.bodyBold}>{item.title}</Text>
         <Text style={[typography.caption, { marginTop: 4 }]}>
           {gradeFullSecundariaLine(item.grade, lt)} · {item.subject} · {item.teacher_nombre} {item.teacher_apellido}
@@ -137,14 +200,34 @@ export default function StudentTarea() {
           <View style={{ marginTop: 16 }}>
             <Text style={[typography.captionBold, { marginBottom: 8 }]}>Tu entrega</Text>
             {isQA ? (
-              item.questions.map((q, i) => (
-                <View key={i} style={{ marginBottom: 12 }}>
-                  <Text style={typography.captionBold}>{i + 1}. {q.text}</Text>
-                  <Text style={[typography.body, { marginTop: 4, lineHeight: 22 }]}>
-                    {displayAnswers[i] || '(sin respuesta)'}
-                  </Text>
-                </View>
-              ))
+              item.questions.map((q, i) => {
+                const given = displayAnswers[i];
+                // Correctness (and the correct answer, for a miss) only shows
+                // once the grade is released — the same gate the overall score
+                // sits behind. mcq/true_false are graded deterministically and
+                // that result exists the moment the student submits, but
+                // surfacing it before the teacher releases the grade would
+                // reveal grading ahead of that release for these questions
+                // while everything else stayed hidden — an inconsistent leak
+                // rather than a deliberate exception.
+                const graded = item.score !== null;
+                const isCorrect = graded && isChoiceQuestion(q) && q.answer
+                  ? given?.trim().toLowerCase() === q.answer.trim().toLowerCase()
+                  : null;
+                return (
+                  <View key={i} style={{ marginBottom: 12 }}>
+                    <Text style={typography.captionBold}>{i + 1}. {q.text}</Text>
+                    <Text style={[typography.body, { marginTop: 4, lineHeight: 22 }]}>
+                      {given || '(sin respuesta)'}
+                    </Text>
+                    {isCorrect !== null ? (
+                      <Text style={[typography.caption, { marginTop: 2, color: isCorrect ? colors.accent : colors.danger }]}>
+                        {isCorrect ? 'Correcta' : `Incorrecta — la respuesta correcta era: "${q.answer}"`}
+                      </Text>
+                    ) : null}
+                  </View>
+                );
+              })
             ) : (
               <Text style={[typography.body, { lineHeight: 22 }]}>{item.content}</Text>
             )}
@@ -170,21 +253,35 @@ export default function StudentTarea() {
                 <Text style={[typography.captionBold, { marginBottom: 8 }]}>
                   {i + 1}. {q.text}
                 </Text>
-                <TextInput
-                  value={answers[i] ?? ''}
-                  onChangeText={(v) => {
-                    setAnswers((prev) => {
-                      const next = [...prev];
-                      next[i] = v;
-                      return next;
-                    });
-                  }}
-                  placeholder="Escribe tu respuesta..."
-                  placeholderTextColor={colors.textMuted}
-                  multiline
-                  numberOfLines={4}
-                  style={[input, { minHeight: 100, textAlignVertical: 'top', paddingTop: 12 }]}
-                />
+                {isChoiceQuestion(q) ? (
+                  <OptionPicker
+                    options={q.options ?? []}
+                    value={answers[i] ?? ''}
+                    onSelect={(opt) => {
+                      setAnswers((prev) => {
+                        const next = [...prev];
+                        next[i] = opt;
+                        return next;
+                      });
+                    }}
+                  />
+                ) : (
+                  <TextInput
+                    value={answers[i] ?? ''}
+                    onChangeText={(v) => {
+                      setAnswers((prev) => {
+                        const next = [...prev];
+                        next[i] = v;
+                        return next;
+                      });
+                    }}
+                    placeholder={q.type === 'fill_blank' ? 'Completa el espacio…' : 'Escribe tu respuesta...'}
+                    placeholderTextColor={colors.textMuted}
+                    multiline
+                    numberOfLines={4}
+                    style={[input, { minHeight: 100, textAlignVertical: 'top', paddingTop: 12 }]}
+                  />
+                )}
               </View>
             ))}
             <TouchableOpacity

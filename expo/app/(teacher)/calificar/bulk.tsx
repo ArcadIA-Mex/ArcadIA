@@ -35,6 +35,7 @@ import {
   type BulkGradeSession,
   type TeacherAssignmentListItem,
 } from '@/lib/api';
+import { RubricQuickPrompts } from '@/components/teacher/RubricQuickPrompts';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -725,7 +726,7 @@ export default function BulkGradeScreen() {
         />
       )}
 
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
 
         {/* ── Step indicator ─────────────────────────────────────────── */}
         <View style={{ flexDirection: 'row', gap: 6, marginBottom: 20 }}>
@@ -854,6 +855,7 @@ export default function BulkGradeScreen() {
                 penalizaciones, o incluso decir "1 punto por cada respuesta correcta". La IA seguirá
                 exactamente lo que indiques.
               </Text>
+              <RubricQuickPrompts onPick={setRubric} />
               <TextInput
                 value={rubric}
                 onChangeText={setRubric}
