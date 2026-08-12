@@ -1,5 +1,6 @@
 import { callAI } from '../openai'
 import { quickSearchChunks, buildContext } from '../rag'
+import { looksEnglish, translateToSpanish } from '../queryExpander'
 import { sanitizePrompt } from '../../utils/crypto'
 
 export async function runBusca(params: {
@@ -40,9 +41,13 @@ ${hasContext ? `EXTRACTOS DEL LIBRO:\n${context}` : 'No hay contexto disponible.
 
 Responde en máximo 100 palabras en español.`
 
+  // See explica.ts for why the message itself is translated rather than
+  // relying on the system prompt's "always respond in Spanish" instruction.
+  const userMessage = looksEnglish(clean) ? await translateToSpanish(clean) : clean
+
   const result = await callAI({
     systemPrompt,
-    userMessage: clean,
+    userMessage,
     maxTokens: 200,
     temperature: 0.2,
   })

@@ -1,5 +1,6 @@
 import { callAI } from '../openai'
-import { searchChunks, searchChunksForSubject, buildContext } from '../rag'
+import { searchChunks, searchChunksForSubject, searchChunksWithTranslation, hasRelevantOverlap, buildContext } from '../rag'
+import { looksEnglish, translateToSpanish } from '../queryExpander'
 import { sanitizePrompt } from '../../utils/crypto'
 
 export async function runResumia(params: {
@@ -13,9 +14,23 @@ export async function runResumia(params: {
   let chunks = params.subject
     ? searchChunksForSubject(searchQuery, params.grade, params.subject, 6)
     : searchChunks(searchQuery, params.grade, 6)
-  if (chunks.length === 0 && params.subject) {
-    console.log(`[resumia] subject="${params.subject}" 0 results — falling back to grade-wide search`)
+  // See explica.ts for why translated results are trusted directly (not
+  // re-checked against the original, possibly-English query) and why
+  // translation is tried before widening scope unscoped.
+  let relevant = hasRelevantOverlap(chunks, searchQuery)
+  if (!relevant && params.subject) {
+    console.log(`[resumia] subject="${params.subject}" no relevant results — trying translated search`)
+    const translated = await searchChunksWithTranslation(searchQuery, params.grade, 10, params.subject)
+    if (translated.length > 0) { chunks = translated; relevant = true }
+  }
+  if (!relevant && params.subject) {
+    console.log(`[resumia] subject="${params.subject}" still nothing — falling back to grade-wide search`)
     chunks = searchChunks(searchQuery, params.grade, 6)
+    relevant = hasRelevantOverlap(chunks, searchQuery)
+  }
+  if (!relevant) {
+    const translated = await searchChunksWithTranslation(searchQuery, params.grade, 10)
+    if (translated.length > 0) chunks = translated
   }
   const context = buildContext(chunks)
 
@@ -53,9 +68,13 @@ ${hasContext ? `EXTRACTOS DEL LIBRO:\n${context}` : 'No hay contexto disponible.
 
 Responde directamente con el resumen en español.`
 
+  // See explica.ts for why the message itself is translated rather than
+  // relying on the system prompt's "always respond in Spanish" instruction.
+  const userMessage = looksEnglish(clean) ? await translateToSpanish(clean) : clean
+
   const result = await callAI({
     systemPrompt,
-    userMessage: clean,
+    userMessage,
     maxTokens: 600,
     temperature: 0.2,
   })

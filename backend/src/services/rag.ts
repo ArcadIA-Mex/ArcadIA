@@ -224,6 +224,52 @@ export function searchChunksForSubject(
   return runSearch(query, grade, limit, { subject, discipline })
 }
 
+/**
+ * Last-resort fallback when plain keyword search finds nothing: translates
+ * the query to Spanish and extracts book-style keywords via AI, then
+ * re-searches with those. Book content is entirely in Spanish, but the app
+ * UI (and some students) run in English — a question like "How did the
+ * alliance system influence the start of World War I?" shares zero keywords
+ * with the Spanish source and previously always fell through to "no
+ * encontré información" even when the book covers it. Reuses
+ * expandQuizTopic() (already translation-aware) rather than duplicating
+ * that prompt for what is functionally the same job: pull Spanish
+ * book-search terms out of a possibly-English, possibly-loose query.
+ */
+export async function searchChunksWithTranslation(
+  query: string,
+  grade: number,
+  limit: number,
+  subject?: string,
+): Promise<RagChunk[]> {
+  const expanded = await expandQuizTopic(query)
+  if (expanded.length === 0) return []
+  const joined = expanded.join(' ')
+  return subject
+    ? runSearch(joined, grade, limit, { subject })
+    : runSearch(joined, grade, limit)
+}
+
+/**
+ * True when at least one chunk actually contains a real word from the
+ * query. `runSearch`'s LIKE tier degrades gracefully to loose substring
+ * matching, so an English (or garbled) query can come back with a non-empty
+ * but entirely irrelevant result set — silently defeating any `chunks.length
+ * === 0` fallback check downstream, since the array was never actually
+ * empty. Query words are normalized (accent-stripped) since chunk content
+ * is Spanish; an all-English query legitimately returns false here, which
+ * is exactly the "try translation next" signal callers need.
+ */
+export function hasRelevantOverlap(chunks: RagChunk[], query: string): boolean {
+  if (chunks.length === 0) return false
+  const terms = normalizeText(query).split(' ').filter((w) => w.length >= 4)
+  if (terms.length === 0) return true
+  return chunks.some((c) => {
+    const content = normalizeText(c.content)
+    return terms.some((t) => content.includes(t))
+  })
+}
+
 function searchChunksViaToc(
   query: string,
   grade: number,
@@ -411,10 +457,17 @@ export async function quickSearchChunks(query: string, grade: number, limit = 5)
 
   const results = mergeResults([s1, s2, s3], limit)
 
-  // If still empty, fall back to the plain searchChunks with original query
-  if (results.length === 0) return searchChunks(query, grade, limit)
+  // Checked by relevance, not just emptiness — the LIKE tier can return a
+  // non-empty but irrelevant set for an English query, silently skipping
+  // both fallbacks below.
+  if (hasRelevantOverlap(results, query)) return results
+  const plain = searchChunks(query, grade, limit)
+  if (hasRelevantOverlap(plain, query)) return plain
 
-  return results
+  // Still nothing relevant — expandQuery() assumes Spanish input and skips
+  // AI expansion for anything over 4 words, so a longer English question
+  // never gets a translation attempt. Last resort before giving up.
+  return searchChunksWithTranslation(query, grade, limit)
 }
 
 export function buildContext(chunks: RagChunk[]): string {
