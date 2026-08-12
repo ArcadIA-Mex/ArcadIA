@@ -1,7 +1,10 @@
 import { callAI } from '../openai'
-import { searchChunks, buildContext } from '../rag'
+import { robustSubjectSearch, buildContext } from '../rag'
+import { looksEnglish, translateToSpanish } from '../queryExpander'
 import { sanitizePrompt } from '../../utils/crypto'
 import { db } from '../../db/client'
+
+const STEM_SUBJECTS = /matemat|matemát|quimica|química|fisica|física|biolog|calculo|cálculo|algebra|álgebra|trigon|estadist|ecolog|pensamiento cient/i
 
 export async function runDestaca(params: {
   prompt: string
@@ -27,7 +30,9 @@ export async function runDestaca(params: {
     ? `${concepts.slice(0, 3).join(' ')} ${clean}`
     : clean
 
-  const chunks = searchChunks(searchQuery, params.grade, 6)
+  // `params.subject` used to be accepted but never passed to search — every
+  // query ran grade-wide unscoped. See robustSubjectSearch's docstring.
+  const chunks = await robustSubjectSearch(searchQuery, params.grade, 6, params.subject)
   const context = buildContext(chunks)
 
   const conceptosMaestro = concepts.length > 0
@@ -36,7 +41,7 @@ export async function runDestaca(params: {
 
   const hasContext = context.length > 0
   const isPrepa = params.grade >= 10
-  const isStem = /matemat|quimica|química|fisica|física|biolog|calculo|cálculo|algebra|álgebra|trigon|estadist/i.test(params.subject ?? '')
+  const isStem = STEM_SUBJECTS.test(params.subject ?? '')
 
   const gradeLabel = isPrepa
     ? { 10: 'Cuarto semestre de preparatoria', 11: 'Quinto semestre de preparatoria', 12: 'Sexto semestre de preparatoria' }[params.grade] ?? 'preparatoria'
@@ -60,9 +65,13 @@ ${hasContext ? `EXTRACTOS DEL LIBRO:\n${context}` : 'No hay contexto disponible 
 Responde con los 5 puntos destacados en español. Formato:
 **[Concepto]**: [Explicación breve de 1-2 oraciones]`
 
+  // See explica.ts for why the message itself is translated rather than
+  // relying on the system prompt's "always respond in Spanish" instruction.
+  const userMessage = looksEnglish(clean) ? await translateToSpanish(clean) : clean
+
   const result = await callAI({
     systemPrompt,
-    userMessage: clean,
+    userMessage,
     maxTokens: 600,
     temperature: 0.2,
   })
