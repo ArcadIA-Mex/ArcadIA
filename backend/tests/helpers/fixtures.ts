@@ -9,6 +9,7 @@
 import { db, initDB, isInMemoryDB } from '../../src/db/client'
 import { __resetRateLimit } from '../../src/middleware/rateLimit'
 import { __resetAIState } from '../../src/services/openai'
+import { __resetDraftStemCache } from '../../src/routes/teacher'
 
 /**
  * Refuse to touch a real database.
@@ -303,4 +304,5 @@ export function resetAll(): void {
   seedTestData()
   __resetRateLimit()
   __resetAIState()
+  __resetDraftStemCache()
 }

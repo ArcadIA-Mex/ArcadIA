@@ -15,6 +15,9 @@ const GRADE_COLOR: Record<number, string> = {
   6: '#F59E0B',
   7: '#10B981',
   8: '#6366F1',
+  10: '#EC4899',
+  11: '#8B5CF6',
+  12: '#0EA5E9',
 };
 
 function timeAgo(ts: number): string {

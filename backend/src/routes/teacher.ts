@@ -22,6 +22,7 @@ import {
 import {
   buildQuizSystemPrompt,
   dropDuplicateStems,
+  duplicateSignature,
   filterOffTopicQuestions,
   isExactScience,
   parseQuizLines,
@@ -33,6 +34,47 @@ import {
 export const teacherRoutes = new Hono<AppEnv>()
 teacherRoutes.use('*', authMiddleware)
 teacherRoutes.use('*', requireRole('docente', 'admin'))
+
+// Draft-level cross-generation dedup: dropDuplicateStems() only checks stems
+// from *published* quizzes, which is empty for a class with no published quiz
+// yet — so a teacher regenerating a draft a few times before publishing (the
+// common flow, especially combined with the no-refresh-needed fix) kept seeing
+// the same question (e.g. the "8, 15, 17 triangle" example) every time. This
+// remembers stems from unpublished /quiz calls too, per teacher+grade+subject.
+const draftStemCache = new Map<string, { stems: Set<string>; expiresAt: number }>()
+const DRAFT_STEM_TTL_MS = 30 * 60 * 1000
+
+function draftStemKey(teacherId: string, grade: number, subject: string): string {
+  return `${teacherId}:${grade}:${subject}`
+}
+
+function getDraftStems(teacherId: string, grade: number, subject: string): Set<string> {
+  const entry = draftStemCache.get(draftStemKey(teacherId, grade, subject))
+  if (!entry || Date.now() > entry.expiresAt) return new Set()
+  return entry.stems
+}
+
+function addDraftStems(teacherId: string, grade: number, subject: string, questions: QuizQuestion[]): void {
+  const key = draftStemKey(teacherId, grade, subject)
+  const stems = getDraftStems(teacherId, grade, subject)
+  for (const q of questions) stems.add(duplicateSignature(q.pregunta))
+  draftStemCache.set(key, { stems, expiresAt: Date.now() + DRAFT_STEM_TTL_MS })
+}
+
+const draftStemCleanup = setInterval(() => {
+  const now = Date.now()
+  for (const [key, entry] of draftStemCache) {
+    if (now > entry.expiresAt) draftStemCache.delete(key)
+  }
+}, 5 * 60 * 1000)
+draftStemCleanup.unref?.()
+
+/** Test-only: clear all counters. Without this, draft stems from an earlier
+ * test's /quiz calls leak into a later test using the same teacher+grade+subject,
+ * over-filtering its results — the same class of problem __resetRateLimit() solves. */
+export function __resetDraftStemCache(): void {
+  draftStemCache.clear()
+}
 
 // Classes
 teacherRoutes.get('/classes', async (c) => {
@@ -1059,13 +1101,26 @@ teacherRoutes.post('/quiz', async (c) => {
     try {
       const qs = JSON.parse(row.questions) as Array<{ pregunta: string }>
       for (const q of qs) {
-        if (q?.pregunta) publishedStems.add(normalizeText(q.pregunta))
+        if (q?.pregunta) publishedStems.add(duplicateSignature(q.pregunta))
       }
     } catch {}
   }
+  for (const stem of getDraftStems(user.sub, grade, subject)) publishedStems.add(stem)
 
   const deduplicateAgainstPublished = (qs: QuizQuestion[]) =>
     dropDuplicateStems(qs, publishedStems)
+
+  // filterOffTopicQuestions builds its vocabulary from the Spanish source
+  // chunks and checks generated questions for word overlap — a real defense
+  // against contamination in Spanish output, but it has zero overlap with
+  // English-translated questions by construction (different language
+  // entirely), so it silently rejected every English question regardless of
+  // topic. The pre-generation checks above (topic-in-TOC, on-topic chunk
+  // count) already validate against the Spanish source before generation
+  // even runs, so English output isn't left unguarded — just skip this
+  // Spanish-specific post-check for it.
+  const applyOffTopicFilter = (qs: QuizQuestion[]) =>
+    lang === 'en' ? qs : filterOffTopicQuestions(qs, chunks, topicTerms)
 
   const result = await callAI({
     systemPrompt: buildQuizSystemPrompt(askFor, topic, subject, grade, context, lang),
@@ -1076,10 +1131,8 @@ teacherRoutes.post('/quiz', async (c) => {
     temperature: 0.35,
   })
 
-  let questions = deduplicateAgainstPublished(filterOffTopicQuestions(
+  let questions = deduplicateAgainstPublished(applyOffTopicFilter(
     sanitizeQuizQuestions(parseQuizLines(result.text), topic, lang, subject),
-    chunks,
-    topicTerms,
   ))
 
   if (questions.length < numQ) {
@@ -1094,17 +1147,15 @@ Generate ${askFor} distinct questions. Output language: ${retryLang} only.`,
       maxTokens: maxTok,
       temperature: 0.3,
     })
-    const retryQuestions = deduplicateAgainstPublished(filterOffTopicQuestions(
+    const retryQuestions = deduplicateAgainstPublished(applyOffTopicFilter(
       sanitizeQuizQuestions(parseQuizLines(retry.text), topic, lang, subject),
-      chunks,
-      topicTerms,
     ))
     // Merge: keep valid questions from both passes (retry fills gaps, first pass isn't discarded)
-    const seen = new Set(questions.map((q) => normalizeText(q.pregunta)))
+    const seen = new Set(questions.map((q) => duplicateSignature(q.pregunta)))
     for (const q of retryQuestions) {
-      if (!seen.has(normalizeText(q.pregunta))) {
+      if (!seen.has(duplicateSignature(q.pregunta))) {
         questions = [...questions, q]
-        seen.add(normalizeText(q.pregunta))
+        seen.add(duplicateSignature(q.pregunta))
       }
       if (questions.length >= numQ) break
     }
@@ -1121,6 +1172,10 @@ Generate ${askFor} distinct questions. Output language: ${retryLang} only.`,
   // Trim to the count the teacher actually requested (the buffer may have
   // produced more after filtering losses are absorbed by the extra questions).
   questions = questions.slice(0, numQ)
+
+  // Remember these stems so the next draft regeneration for this teacher +
+  // grade + subject (before anything is published) doesn't repeat them.
+  addDraftStems(user.sub, grade, subject, questions)
 
   return c.json({
     questions,

@@ -75,7 +75,9 @@ export default function Monitor() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [agentFilter, setAgentFilter] = useState<string | null>(null);
-  const [expandedGrades, setExpandedGrades] = useState<Set<number>>(new Set([7]));
+  const [selectedGrade, setSelectedGrade] = useState<number | null>(null);
+  const [selectedGroup, setSelectedGroup] = useState<string | null>(null);
+  const [expandedGrades, setExpandedGrades] = useState<Set<number>>(new Set());
   const [expandedStudents, setExpandedStudents] = useState<Set<string>>(new Set());
 
   const toggleGrade = (grade: number) => {
@@ -84,6 +86,21 @@ export default function Monitor() {
       if (next.has(grade)) next.delete(grade); else next.add(grade);
       return next;
     });
+  };
+
+  const handleGradeSelect = (grade: number) => {
+    if (selectedGrade === grade) {
+      setSelectedGrade(null);
+      setSelectedGroup(null);
+    } else {
+      setSelectedGrade(grade);
+      setSelectedGroup(null);
+      setExpandedGrades(new Set([grade]));
+    }
+  };
+
+  const handleGroupSelect = (group: string) => {
+    setSelectedGroup(selectedGroup === group ? null : group);
   };
 
   const load = async (isRefresh = false) => {
@@ -95,6 +112,11 @@ export default function Monitor() {
       ]);
       setRows(monitorRows);
       setClasses(cls);
+      if (!selectedGrade && cls.length > 0) {
+        const first = cls[0].grade;
+        setSelectedGrade(first);
+        setExpandedGrades(new Set([first]));
+      }
     } catch {}
     setLoading(false);
     setRefreshing(false);
@@ -110,7 +132,16 @@ export default function Monitor() {
     });
   };
 
-  const gradeGroups = buildGradeHierarchy(classes, rows);
+  const allGrades = [...new Set(classes.map((c) => c.grade))].sort((a, b) => a - b);
+  const groupsForGrade = selectedGrade
+    ? [...new Set(classes.filter((c) => c.grade === selectedGrade).map((c) => c.group_name))].sort()
+    : [];
+  const visibleGradeGroups = buildGradeHierarchy(classes, rows).filter(
+    (gg) => selectedGrade == null || gg.grade === selectedGrade,
+  ).map((gg) => ({
+    ...gg,
+    sections: selectedGroup ? gg.sections.filter((s) => s.group_name === selectedGroup) : gg.sections,
+  }));
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -119,7 +150,58 @@ export default function Monitor() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={colors.accent} />}
       >
         <View style={{ padding: 16, paddingBottom: 8 }}>
-          <Text style={[typography.screenTitle, { marginBottom: 12 }]}>Monitor en vivo</Text>
+          <Text style={[typography.screenTitle, { marginBottom: 14 }]}>Monitor en vivo</Text>
+
+          {/* Grade selector */}
+          {allGrades.length > 0 && (
+            <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+              {allGrades.map((g) => {
+                const active = selectedGrade === g;
+                return (
+                  <TouchableOpacity
+                    key={g}
+                    onPress={() => handleGradeSelect(g)}
+                    style={{
+                      paddingHorizontal: 12, paddingVertical: 10, borderRadius: 8,
+                      backgroundColor: active ? colors.accent : colors.bgCardElevated,
+                      borderWidth: 1, borderColor: active ? colors.accent : colors.border,
+                      minWidth: 100,
+                    }}
+                  >
+                    <Text style={{ color: active ? '#fff' : colors.textSecondary, fontWeight: '700', fontSize: 10, textAlign: 'center' }} numberOfLines={3}>
+                      {gradeFullSecundariaLine(g, lt)}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
+
+          {/* Group selector — only if selected grade has multiple groups */}
+          {selectedGrade != null && groupsForGrade.length > 1 && (
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+              {groupsForGrade.map((grp) => {
+                const active = selectedGroup === grp;
+                return (
+                  <TouchableOpacity
+                    key={grp}
+                    onPress={() => handleGroupSelect(grp)}
+                    style={{
+                      paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8,
+                      backgroundColor: active ? colors.accentBg : colors.bgCardElevated,
+                      borderWidth: 1, borderColor: active ? colors.accent : colors.border,
+                    }}
+                  >
+                    <Text style={{ color: active ? colors.accent : colors.textSecondary, fontWeight: '600', fontSize: 13 }}>
+                      {grp}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
+
+          {/* Agent filter */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
             <TouchableOpacity
               onPress={() => setAgentFilter(null)}
@@ -151,7 +233,7 @@ export default function Monitor() {
           <ActivityIndicator style={{ marginTop: 40 }} color={colors.accent} />
         ) : (
           <View style={{ paddingHorizontal: 16, gap: 16 }}>
-            {gradeGroups.map((gradeGroup) => {
+            {visibleGradeGroups.map((gradeGroup) => {
               const totalActive = gradeGroup.sections.reduce((sum, s) => sum + s.students.length, 0);
               const hasClasses = gradeGroup.sections.length > 0;
               const isExpanded = expandedGrades.has(gradeGroup.grade);

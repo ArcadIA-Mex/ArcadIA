@@ -80,6 +80,22 @@ function hasInlineMath(text: string): boolean {
   return INLINE_MATH_RE.test(text);
 }
 
+// Splits **bold** spans out of a plain-text run so InlineMathText can render
+// them without losing the markdown bold markers the model still emits here.
+function renderBoldSpans(text: string, key: number) {
+  const parts = text.split(/(\*\*[^*\n]+\*\*)/g);
+  if (parts.length === 1) return <Text key={key}>{text}</Text>;
+  return (
+    <Text key={key}>
+      {parts.map((p, i) =>
+        p.startsWith('**') && p.endsWith('**') && p.length > 4
+          ? <Text key={i} style={{ fontWeight: '700' }}>{p.slice(2, -2)}</Text>
+          : <Text key={i}>{p}</Text>
+      )}
+    </Text>
+  );
+}
+
 function InlineMathText({ text, fontSize }: { text: string; fontSize: number }) {
   const runs = parseInlineMath(text);
   // Render as a paragraph: alternate text and inline math spans
@@ -88,7 +104,7 @@ function InlineMathText({ text, fontSize }: { text: string; fontSize: number }) 
       {runs.map((run, i) =>
         run.kind === 'math'
           ? <MathInline key={i} latex={run.latex} />
-          : <Text key={i}>{run.text}</Text>
+          : renderBoldSpans(run.text, i)
       )}
     </Text>
   );
@@ -154,5 +170,5 @@ export function SciMathRenderer({ content, fontSize = 14, accentColor }: Props) 
 
 export function isSciMathSubject(subject?: string | null): boolean {
   if (!subject) return false;
-  return /matemat|quimica|química|fisica|física|biolog|calculo|cálculo|algebra|álgebra|trigon|estadist|ecolog|ciencia/i.test(subject);
+  return /matemat|matemát|quimica|química|fisica|física|biolog|calculo|cálculo|algebra|álgebra|trigon|estadist|ecolog|ciencia|pensamiento cient/i.test(subject);
 }

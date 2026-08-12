@@ -303,9 +303,10 @@ export function sanitizeQuizQuestions(
     .filter((q) => !exactScience || looksLikeNumericalQuestion(q.pregunta, q.opciones, lang))
     // Reject elementary arithmetic drills (7+5, 9×6) — primary school, not secondary
     .filter((q) => !exactScience || !isTooSimpleForSecondarySchool(q.pregunta, q.opciones))
-    // Deduplicate within this generation pass (prevents "7+5" appearing twice)
+    // Deduplicate within this generation pass (prevents "7+5" appearing twice,
+    // or the same exercise resurfacing reworded within the same batch)
     .filter((q) => {
-      const key = normalizeText(q.pregunta)
+      const key = duplicateSignature(q.pregunta)
       if (seenKeys.has(key)) return false
       seenKeys.add(key)
       return true
@@ -383,16 +384,37 @@ export function filterOffTopicQuestions(
 }
 
 /**
+ * Dedup key for a question. Plain normalized text misses paraphrases of the
+ * same underlying exercise (e.g. "Resuelve el perímetro de un triángulo con
+ * lados 8, 15 y 17 cm" vs. "Si un triángulo tiene lados de 8 cm, 15 cm y 17
+ * cm, ¿cuál es su perímetro?" — same numbers, different phrasing, so plain
+ * text matching treats them as distinct). When a question has 2+ numbers,
+ * key on the sorted number set instead — the same operands showing up again
+ * is what a teacher actually notices as "the same question", regardless of
+ * how it's worded. Falls back to normalized text for non-numeric questions.
+ */
+export function duplicateSignature(pregunta: string): string {
+  // Strip a leading ordinal ("1.", "2)", "3:") — it's the question's position
+  // in the batch, not part of the exercise, and would otherwise make the same
+  // "8, 15, 17 triangle" example hash differently depending on whether it
+  // landed as question 1 or question 2.
+  const withoutOrdinal = pregunta.replace(/^\s*\d+[.):]\s*/, '')
+  const numbers = withoutOrdinal.match(/\d+(?:\.\d+)?/g)
+  if (numbers && numbers.length >= 2) {
+    return numbers.map((n) => parseFloat(n)).sort((a, b) => a - b).join(',')
+  }
+  return normalizeText(withoutOrdinal)
+}
+
+/**
  * Drop questions whose stem was already published.
  *
- * `stems` holds normalized `pregunta` text from previously published quizzes.
- * Matching is exact-after-normalization, so paraphrases still slip through —
- * see docs/implementation/TASK-05 for the semantic replacement.
+ * `stems` holds duplicateSignature() output from previously published quizzes.
  */
 export function dropDuplicateStems(
   questions: QuizQuestion[],
   stems: Set<string>,
 ): QuizQuestion[] {
   if (stems.size === 0) return questions
-  return questions.filter((q) => !stems.has(normalizeText(q.pregunta)))
+  return questions.filter((q) => !stems.has(duplicateSignature(q.pregunta)))
 }

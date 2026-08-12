@@ -27,14 +27,14 @@ export async function runResumia(params: {
 
   const hasContext = context.length > 0
   const isPrepa = params.grade >= 10
-  const isStem = /matemat|quimica|química|fisica|física|biolog|calculo|cálculo|algebra|álgebra|trigon|estadist/i.test(params.subject ?? '')
+  const isStem = /matemat|matemát|quimica|química|fisica|física|biolog|calculo|cálculo|algebra|álgebra|trigon|estadist|pensamiento cient/i.test(params.subject ?? '')
 
   const gradeLabel = isPrepa
     ? { 10: 'Cuarto semestre de preparatoria', 11: 'Quinto semestre de preparatoria', 12: 'Sexto semestre de preparatoria' }[params.grade] ?? 'preparatoria'
     : `${params.grade}° grado de secundaria`
 
   const stemNote = isStem
-    ? `- Para fórmulas y ecuaciones usa: $$formula$$\n- Usa notación científica estándar`
+    ? `- Para fórmulas y ecuaciones usa: $$formula$$ (nunca \\( \\) ni \\[ \\])\n- Usa notación científica estándar`
     : ''
 
   const systemPrompt = `Eres ResumIA, un asistente de resumen de ArcadIA para alumnos de ${gradeLabel} en México.

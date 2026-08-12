@@ -2,7 +2,7 @@ import { callAI } from '../openai'
 import { searchChunks, searchChunksForSubject, buildContext } from '../rag'
 import { sanitizePrompt } from '../../utils/crypto'
 
-const STEM_SUBJECTS = /matemat|quimica|química|fisica|física|biolog|calculo|cálculo|algebra|álgebra|trigon|estadist|ecolog/i
+const STEM_SUBJECTS = /matemat|matemát|quimica|química|fisica|física|biolog|calculo|cálculo|algebra|álgebra|trigon|estadist|ecolog|pensamiento cient/i
 
 export async function runExplica(params: {
   prompt: string
@@ -33,7 +33,8 @@ export async function runExplica(params: {
 
   const stemNote = isStem
     ? `FORMATO PARA CIENCIAS/MATEMÁTICAS:
-- Encierra fórmulas y ecuaciones entre signos de dólar dobles: $$formula$$
+- Encierra fórmulas y ecuaciones entre signos de dólar dobles: $$formula$$ (para fórmulas en su propia línea) o $formula$ (para fórmulas dentro de una oración)
+- NUNCA uses \\( \\), \\[ \\] ni ningún otro delimitador de LaTeX — el signo de dólar es el único formato compatible
 - Para procesos o ciclos (fotosíntesis, ciclo del agua, etc.) usa pasos numerados claros
 - Usa símbolos científicos estándar (H₂O, CO₂, m/s², etc.)`
     : ''
@@ -48,6 +49,7 @@ REGLAS ESTRICTAS:
 5. ${audienceNote}
 6. Al final de tu respuesta menciona el nombre del libro y el número de página exacto donde encontraste la información
 7. Máximo 400 palabras en tu respuesta
+8. EXCEPCIÓN a la regla 2/3: si el estudiante pide un ejercicio, ejemplo o ecuación de práctica sobre el tema ya cubierto en el contexto, sí puedes construir un ejemplo original apropiado para su grado — esto es aplicar el tema, no inventar información nueva. En ese caso resuelve el ejemplo paso a paso y NO uses la respuesta de la regla 3.
 ${stemNote ? '\n' + stemNote : ''}
 
 ${hasContext ? `EXTRACTOS DEL LIBRO:\n${context}` : 'No hay contexto disponible en los libros para este tema.'}
