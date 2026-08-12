@@ -1,0 +1,25 @@
+{
+  "name": "e2e",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "task01": "playwright test task01 --headed",
+    "task02": "playwright test task02 --headed",
+    "task03": "playwright test task03 --headed",
+    "task04": "playwright test task04 --headed",
+    "task05": "playwright test task05 --headed",
+    "task06": "playwright test task06 --headed",
+    "task07": "playwright test task07 --headed",
+    "task08": "playwright test task08 --headed",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.62.1",
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  }
+}

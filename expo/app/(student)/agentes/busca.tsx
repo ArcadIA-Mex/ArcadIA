@@ -8,7 +8,7 @@ import { MarkdownText } from '@/components/MarkdownText';
 import { SciMathRenderer, isSciMathSubject } from '@/components/SciMathRenderer';
 import { localizeCatalogText } from '@/constants/catalog';
 import { colors, input, typography } from '@/constants/theme';
-import { student } from '@/lib/api';
+import { student, isRetryable, messageForError } from '@/lib/api';
 import { useAuth } from '@/providers/AuthProvider';
 import { useLang } from '@/providers/LanguageProvider';
 
@@ -62,16 +62,26 @@ export default function Busca() {
   const [fuente, setFuente] = useState<{ libro: string; materia: string; pagina: number | null } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [lastQuery, setLastQuery] = useState('');
+  const [canRetry, setCanRetry] = useState(false);
   const [buscaUsed, setBuscaUsed] = useState(0);
-  const [buscaLimit, setBuscaLimit] = useState(3);
+  // Must match the server default (prompt_limits.busca_daily_limit). It read 3
+  // here, so a failed fetch below silently showed a limit that was never real.
+  const [buscaLimit, setBuscaLimit] = useState(10);
+  const [limitsLoaded, setLimitsLoaded] = useState(false);
 
   useEffect(() => {
     student.limits()
       .then((l) => {
         setBuscaUsed(l.buscaUsedToday);
         setBuscaLimit(l.buscaDailyLimit);
+        setLimitsLoaded(true);
       })
-      .catch(() => {});
+      .catch((e) => {
+        // Don't invent a number the server never sent — hide the counter
+        // instead, and leave a trace so the failure is diagnosable.
+        console.warn('[busca] no se pudieron cargar los límites:', e?.message ?? e);
+      });
   }, []);
 
   const remaining = Math.max(0, buscaLimit - buscaUsed);
@@ -84,14 +94,20 @@ export default function Busca() {
       return;
     }
     setError(''); setResult(''); setLoading(true);
+    setLastQuery(query);
     try {
       const res = await student.agent('busca', query);
       setResult(res.respuesta);
       setFuente((res as any).fuente ?? null);
       setBuscaUsed((c) => c + 1);
       setPrompt('');
-    } catch (e: any) {
-      setError(e.message ?? t('student.quickSearchError'));
+      setCanRetry(false);
+    } catch (e: unknown) {
+      // Never render e.message directly: a blocked or dropped request rejects
+      // with the platform's own string ("Load failed"), which is English and
+      // meaningless to a student. messageForError maps it to Spanish copy.
+      setError(messageForError(e, t('student.quickSearchError')));
+      setCanRetry(isRetryable(e));
     } finally {
       setLoading(false);
     }
@@ -101,7 +117,11 @@ export default function Busca() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <TopBar
         title={localizeCatalogText('Busca', lang)}
-        subtitle={t('student.searchesRemainingToday').replace('{count}', String(remaining))}
+        subtitle={
+          limitsLoaded
+            ? t('student.searchesRemainingToday').replace('{count}', String(remaining))
+            : undefined
+        }
         showBack
         onBack={() => router.replace('/(student)/agentes')}
       />
@@ -115,7 +135,14 @@ export default function Busca() {
             </Text>
           </View>
 
-          {error ? <View style={{ marginBottom: 12 }}><ErrorCard message={error} /></View> : null}
+          {error ? (
+            <View style={{ marginBottom: 12 }}>
+              <ErrorCard
+                message={error}
+                onRetry={canRetry && lastQuery ? () => run(lastQuery) : undefined}
+              />
+            </View>
+          ) : null}
 
           {result ? (
             <View style={{ backgroundColor: colors.bgCard, borderRadius: 12, padding: 16, borderWidth: 1, borderColor: colors.accent + '40', marginBottom: 16 }}>

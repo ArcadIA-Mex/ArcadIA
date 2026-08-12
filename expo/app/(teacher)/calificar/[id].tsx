@@ -17,6 +17,7 @@ import { colors, input, radius, typography } from '@/constants/theme';
 import { teacher, type AssignmentSubmissionsResponse, type AssignmentType } from '@/lib/api';
 import { gradeFullSecundariaLine } from '@/constants/spanishText';
 import { useLang } from '@/providers/LanguageProvider';
+import { RubricQuickPrompts } from '@/components/teacher/RubricQuickPrompts';
 
 type Submission = AssignmentSubmissionsResponse['submissions'][number];
 type OverrideMap = Record<string, { score: string; feedback: string }>;
@@ -42,7 +43,14 @@ function StatusBadge({ sub, maxScore }: { sub: Submission; maxScore: number }) {
       </View>
     );
   }
-  if (sub.ai_score !== null && sub.status === 'pending') {
+  // A draft is "graded but not released" — NOT status === 'pending'. Grading
+  // (auto-draft on submit, or this screen's own "Calificar con IA") always
+  // flips status to 'graded' the moment ai_score is set, so ai_score !== null
+  // && status === 'pending' can never be true. That impossible condition was
+  // the actual bug: it meant a real, already-computed AI draft could never be
+  // detected or shown, and looked exactly like "grading did nothing" even
+  // though the backend had graded it (repeatedly, on every retry).
+  if (sub.ai_score !== null && sub.released !== 1) {
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
         <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.warning }} />
@@ -84,7 +92,7 @@ export default function GradeCenterScreen() {
           setRubric(res.assignment.rubric);
           setShowRubric(false);
         }
-        const hasDrafts = res.submissions.some((s) => s.ai_score !== null && s.status === 'pending');
+        const hasDrafts = res.submissions.some((s) => s.ai_score !== null && s.released !== 1);
         if (hasDrafts) setShowRubric(false);
       })
       .catch(() => setData(null))
@@ -189,7 +197,7 @@ export default function GradeCenterScreen() {
   const maxScore = assignment.max_score;
   const submitted = submissions;
   const gradedCount = submissions.filter((s) => s.released === 1).length;
-  const draftCount = submissions.filter((s) => s.ai_score !== null && s.status === 'pending').length;
+  const draftCount = submissions.filter((s) => s.ai_score !== null && s.released !== 1).length;
   const hasDrafts = draftCount > 0;
   const allPublished = submissions.length > 0 && gradedCount === submissions.length;
 
@@ -202,7 +210,7 @@ export default function GradeCenterScreen() {
         rightAction={exportCsv}
       />
 
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 100 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 100 }} keyboardShouldPersistTaps="handled">
 
         {/* Assignment header */}
         <Text style={typography.agentName}>{assignment.title}</Text>
@@ -276,6 +284,7 @@ export default function GradeCenterScreen() {
             <Text style={[typography.caption, { marginBottom: 8, lineHeight: 17 }]}>
               Escribe una rúbrica con criterios y puntajes. La IA evaluará todas las entregas pendientes y generará una nota y observaciones por alumno.
             </Text>
+            <RubricQuickPrompts onPick={setRubric} />
             <TextInput
               value={rubric}
               onChangeText={setRubric}
@@ -340,7 +349,7 @@ export default function GradeCenterScreen() {
           submitted.map((sub) => {
             const isExpanded = expanded[sub.id] ?? false;
             const isReleased = sub.released === 1 && sub.status === 'graded';
-            const hasDraft = sub.ai_score !== null && sub.status === 'pending';
+            const hasDraft = sub.ai_score !== null && sub.released !== 1;
             const displayScore = overrides[sub.id]?.score ?? (hasDraft ? String(sub.ai_score) : (sub.score !== null ? String(sub.score) : ''));
             const displayFeedback = overrides[sub.id]?.feedback ?? sub.ai_feedback ?? sub.feedback ?? '';
             const pairs = parseAnswers(sub.content, assignment.assignment_type, assignment.questions);

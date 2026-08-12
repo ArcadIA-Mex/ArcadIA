@@ -347,7 +347,12 @@ export default function QuizGenerator() {
                   contentContainerStyle={{ gap: 6, paddingBottom: 4 }}
                 >
                   {bookContext.toc
-                    .filter((item) => !item.unit_name.startsWith(' '))
+                    // Top-level units only. `depth` replaces the old
+                    // leading-space convention; rows imported before that
+                    // change fall back to the string check.
+                    .filter((item) =>
+                      item.depth != null ? item.depth === 1 : !item.unit_name.startsWith(' '),
+                    )
                     .slice(0, 20)
                     .map((item, i) => {
                       const name = item.unit_name.trim();

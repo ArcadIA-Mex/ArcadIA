@@ -6,6 +6,8 @@
 
 import { db, initDB } from '../db/client'
 import { newId } from '../utils/id'
+import { normalizeText } from '../services/queryExpander'
+import { env } from '../utils/env'
 import { readdirSync, readFileSync, existsSync } from 'fs'
 import { join, basename } from 'path'
 
@@ -14,12 +16,12 @@ import { join, basename } from 'path'
 const BUNDLED = join(import.meta.dir, '../../indices')
 
 const INDEX_PATHS: Record<number, string> = {
-  6:  process.env.INDEX_GRADE6_PATH  ?? join(BUNDLED, 'grade-6'),
-  7:  process.env.INDEX_GRADE7_PATH  ?? join(BUNDLED, 'grade-7'),
-  8:  process.env.INDEX_GRADE8_PATH  ?? join(BUNDLED, 'grade-8'),
-  10: process.env.INDEX_GRADE10_PATH ?? join(BUNDLED, 'grade-10'),
-  11: process.env.INDEX_GRADE11_PATH ?? join(BUNDLED, 'grade-11'),
-  12: process.env.INDEX_GRADE12_PATH ?? join(BUNDLED, 'grade-12'),
+  6:  env('INDEX_GRADE6_PATH') ?? join(BUNDLED, 'grade-6'),
+  7:  env('INDEX_GRADE7_PATH') ?? join(BUNDLED, 'grade-7'),
+  8:  env('INDEX_GRADE8_PATH') ?? join(BUNDLED, 'grade-8'),
+  10: env('INDEX_GRADE10_PATH') ?? join(BUNDLED, 'grade-10'),
+  11: env('INDEX_GRADE11_PATH') ?? join(BUNDLED, 'grade-11'),
+  12: env('INDEX_GRADE12_PATH') ?? join(BUNDLED, 'grade-12'),
 }
 
 const SUBJECT_PATTERNS: Array<{ pattern: RegExp; subject: string }> = [
@@ -102,37 +104,195 @@ function detectSubject(filename: string): string {
   return 'General'
 }
 
-interface TocEntry { title: string; page: number | null }
+/**
+ * Discipline names that are not curriculum content. `Créditos` holds the
+ * bibliographic and iconographic credit pages; `General` is the placeholder a
+ * single-discipline book carries. Neither should be selectable as a topic.
+ */
+const NON_CURRICULUM_DISCIPLINES = new Set([
+  'creditos', 'credito', 'guia docente', 'libro para el maestro',
+])
 
-function extractEntries(json: any): TocEntry[] {
+/**
+ * Back-matter that appears as an ordinary unit rather than as its own discipline
+ * — "Créditos bibliográficos", "Créditos iconográficos", colophons, indexes.
+ * Without this they become selectable quiz topics.
+ */
+const NON_CURRICULUM_TITLE_RE =
+  /^(creditos?|bibliografia|bibliograficas?|indice|glosario|colofon|directorio|agradecimientos|anexos?|apendice|fuentes de consulta|referencias|presentacion del libro)\b/
+
+function isCurriculumTitle(title: string): boolean {
+  return !NON_CURRICULUM_TITLE_RE.test(normalizeText(title))
+}
+
+/** Disciplines whose content is operational rather than descriptive (TASK-04). */
+const EXACT_SCIENCE_DISCIPLINE_RE = /matemat|fisic|quimic|estadist|probabilidad|calculo/
+
+export interface TocEntry {
+  id: string
+  parentId: string | null
+  /** 0 = discipline, 1 = unit, 2 = section, 3 = subsection. */
+  depth: number
+  discipline: string | null
+  title: string
+  page: number | null
+  isExactScience: boolean
+}
+
+/**
+ * Flatten a book index into an ordered node list that preserves the tree.
+ *
+ * Two things changed versus the original:
+ *
+ *  1. `subject.name` is captured as the **discipline**. It used to be read only
+ *     to reach `.units` and then discarded, which is what collapsed Matemáticas
+ *     and Biología into one indistinguishable pile under a single subject.
+ *  2. Depth is a field, not two leading spaces inside the title, and
+ *     `sections[].subsections[]` are finally descended into — they were dropped
+ *     entirely, so the finest-grained SEP topics never reached the database.
+ *
+ * Order is a flat pre-order walk; the caller assigns `item_order` from it,
+ * because several queries and the student Explorar numbering depend on a single
+ * global sequence.
+ */
+export function extractEntries(json: any): TocEntry[] {
   const results: TocEntry[] = []
-
   if (!json.book?.subjects) return results
 
-  for (const subject of json.book.subjects) {
-    if (!Array.isArray(subject.units)) continue
-    for (const unit of subject.units) {
-      if (!unit.title) continue
-      const hasSections = Array.isArray(unit.sections) && unit.sections.length > 0
-      // Skip pure container units (no page number + has sections) — they're just grouping
-      // wrappers that shouldn't appear as numbered entries (e.g. "General", "Bloque 0")
-      const isContainer = unit.page == null && hasSections
-      if (!isContainer) {
-        results.push({ title: unit.title.trim(), page: unit.page ?? null })
-      }
-      if (hasSections) {
-        for (const s of unit.sections) {
-          if (!s.title) continue
-          // Sections under a real unit get a leading-space prefix to indicate sub-level
-          // Sections promoted from a container go in without indent (they ARE the main entries)
-          const prefix = isContainer ? '' : '  '
-          results.push({ title: `${prefix}${s.title.trim()}`, page: s.page ?? null })
+  const push = (
+    parentId: string | null,
+    depth: number,
+    discipline: string | null,
+    title: string,
+    page: number | null,
+  ): string => {
+    const id = newId()
+    results.push({
+      id,
+      parentId,
+      depth,
+      discipline,
+      title: title.trim(),
+      page: page ?? null,
+      isExactScience: discipline
+        ? EXACT_SCIENCE_DISCIPLINE_RE.test(normalizeText(discipline))
+        : false,
+    })
+    return id
+  }
+
+  for (const subjectNode of json.book.subjects) {
+    if (!Array.isArray(subjectNode.units)) continue
+
+    const rawName = typeof subjectNode.name === 'string' ? subjectNode.name.trim() : ''
+    const norm = normalizeText(rawName)
+
+    // Credit pages and teacher guides are not teachable content — skip the whole
+    // branch rather than letting "Créditos bibliográficos" become a quiz topic.
+    if (norm && NON_CURRICULUM_DISCIPLINES.has(norm)) continue
+
+    // "General" is the placeholder a single-discipline book carries. Treat it as
+    // "no discipline" so those books keep their existing flat shape.
+    const discipline = norm && norm !== 'general' ? rawName : null
+    const disciplineId = discipline ? push(null, 0, discipline, discipline, null) : null
+
+    for (const unit of subjectNode.units) {
+      if (!unit.title || !isCurriculumTitle(unit.title)) continue
+
+      // A unit with no page but with children is a grouping wrapper ("Bloque 0").
+      // Keep it as a node so the tree is complete — it used to be dropped, which
+      // orphaned its sections up to the top level.
+      const unitId = push(disciplineId, 1, discipline, unit.title, unit.page ?? null)
+
+      const sections = Array.isArray(unit.sections) ? unit.sections : []
+      for (const section of sections) {
+        if (!section.title || !isCurriculumTitle(section.title)) continue
+        const sectionId = push(unitId, 2, discipline, section.title, section.page ?? null)
+
+        const subsections = Array.isArray(section.subsections) ? section.subsections : []
+        for (const sub of subsections) {
+          if (!sub.title || !isCurriculumTitle(sub.title)) continue
+          push(sectionId, 3, discipline, sub.title, sub.page ?? null)
         }
       }
     }
   }
 
   return results
+}
+
+/**
+ * Give every node a page span so a chunk's `page_approx` can be resolved to the
+ * unit it belongs to.
+ *
+ * For a node that has its own page, `page_end` is one before the next node that
+ * starts a later page. A container with no page of its own inherits the span of
+ * its deepest descendant. The final node runs to the end of the book, which the
+ * index cannot tell us — left NULL and treated as open-ended by the binder.
+ */
+export function derivePageRanges(entries: TocEntry[]): Map<string, number | null> {
+  const ends = new Map<string, number | null>()
+
+  // A node runs until the next thing that displaces it — the next entry at the
+  // SAME depth or shallower with a later page. Scanning all nodes flat instead
+  // would end a unit at its own first section, so selecting "Ángulos" would
+  // retrieve only its title page rather than the whole topic.
+  for (let i = 0; i < entries.length; i++) {
+    const node = entries[i]
+    if (node.page == null) continue
+
+    let end: number | null = null
+    for (let j = i + 1; j < entries.length; j++) {
+      const next = entries[j]
+      if (next.page == null) continue
+      if (next.depth <= node.depth && next.page > node.page) {
+        end = next.page - 1
+        break
+      }
+    }
+    ends.set(node.id, end)
+  }
+
+  const childrenOf = new Map<string, TocEntry[]>()
+  for (const e of entries) {
+    if (!e.parentId) continue
+    const list = childrenOf.get(e.parentId) ?? []
+    list.push(e)
+    childrenOf.set(e.parentId, list)
+  }
+
+  // Containers (a discipline, or a unit with no page of its own) span their
+  // descendants. Resolved depth-first so a parent sees settled child ranges.
+  const resolve = (node: TocEntry): number | null => {
+    const known = ends.get(node.id)
+    if (known !== undefined) return known
+
+    let last: number | null = null
+    for (const child of childrenOf.get(node.id) ?? []) {
+      const childEnd = resolve(child)
+      if (childEnd != null && (last == null || childEnd > last)) last = childEnd
+      if (child.page != null && (last == null || child.page > last)) last = child.page
+    }
+    ends.set(node.id, last)
+    return last
+  }
+
+  for (const e of entries) resolve(e)
+
+  // A node whose own range is open-ended inherits its parent's end, so the last
+  // section of a unit stops at the unit boundary instead of running to the book's end.
+  const byId = new Map(entries.map((e) => [e.id, e]))
+  for (const e of entries) {
+    if (ends.get(e.id) != null || e.page == null) continue
+    let parent = e.parentId ? byId.get(e.parentId) : undefined
+    while (parent) {
+      const parentEnd = ends.get(parent.id)
+      if (parentEnd != null) { ends.set(e.id, parentEnd); break }
+      parent = parent.parentId ? byId.get(parent.parentId) : undefined
+    }
+  }
+
+  return ends
 }
 
 function importIndexFile(filePath: string, grade: number): number {
@@ -147,57 +307,63 @@ function importIndexFile(filePath: string, grade: number): number {
   const filename = basename(filePath)
   const subject = detectSubject(filename)
   const rawFileTitle = filename.replace(/\.json$/i, '').replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim()
-  const jsonTitle = (json.book?.subjects?.[0]?.name as string | undefined)?.trim()
 
-  let bookTitle: string
-  if (grade >= 10) {
-    // HS: always derive from filename — JSON metadata can have wrong titles (e.g. Ética y Valores I
-    // JSON says "II"). Strip folder-level suffixes and apply accent/numeral restoration.
-    bookTitle = toTitleCase(
-      restoreAccents(rawFileTitle)
-        .replace(/\s+(cuarto|quinto|sexto)\s+de\s+prepa\w*/gi, '')
-        .trim()
-    )
-  } else {
-    // MS: SEP filenames are long codes → prefer the cleaner JSON display name
-    bookTitle = jsonTitle || rawFileTitle
-  }
+  // Always derive the book title from the filename, for MS as well as HS.
+  //
+  // MS used to take `json.book.subjects[0].name`, which is the *first
+  // discipline* — so the grade-6 "Saberes y pensamiento científico" book was
+  // stored with the title "Matemáticas", the Ética book as "Geografía", and the
+  // five single-discipline books all as "General", where they then collided in
+  // the student book list. The discipline now lives in its own column.
+  const bookTitle = toTitleCase(
+    restoreAccents(rawFileTitle)
+      .replace(/\s+(cuarto|quinto|sexto)\s+de\s+prepa\w*/gi, '')
+      .replace(/\s+-\s+Colecci[oó]n\s+\S+/gi, '')
+      .trim(),
+  )
 
   const entries = extractEntries(json)
   if (entries.length === 0) return 0
 
+  const pageEnds = derivePageRanges(entries)
   const schoolType = grade >= 10 ? 'preparatoria' : 'secundaria'
 
   // Delete only this file's existing entries — avoids overwriting other books that share a subject
   db.run('DELETE FROM toc_items WHERE grade = ? AND file_name = ?', [grade, filename])
 
   const insert = db.prepare(`
-    INSERT INTO toc_items (id, grade, book_title, file_name, subject, unit_name, page_number, item_order, school_type)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO toc_items (
+      id, grade, book_title, file_name, subject, unit_name, page_number, item_order, school_type,
+      discipline, parent_id, depth, page_end, is_exact_science
+    )
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
 
   for (let i = 0; i < entries.length; i++) {
-    insert.run(newId(), grade, bookTitle, filename, subject, entries[i].title, entries[i].page ?? null, i, schoolType)
+    const e = entries[i]
+    insert.run(
+      e.id, grade, bookTitle, filename, subject, e.title, e.page ?? null, i, schoolType,
+      e.discipline, e.parentId, e.depth, pageEnds.get(e.id) ?? null, e.isExactScience ? 1 : 0,
+    )
   }
 
   return entries.length
 }
 
-async function main() {
-  console.log('🔧 Inicializando base de datos...')
-  initDB()
+export async function importAllIndices(grades?: number[]): Promise<number> {
+  const gradesToRun = grades ?? Object.keys(INDEX_PATHS).map(Number)
 
   // Wipe only the grades we're about to re-import (preserves other grades)
-  const gradesToImport = Object.keys(INDEX_PATHS).map(Number).filter(g => existsSync(INDEX_PATHS[g]))
+  const gradesToImport = gradesToRun.filter(g => existsSync(INDEX_PATHS[g]))
   for (const g of gradesToImport) {
     db.run('DELETE FROM toc_items WHERE grade = ?', [g])
   }
 
   let totalImported = 0
 
-  for (const [gradeStr, indexPath] of Object.entries(INDEX_PATHS)) {
-    const grade = Number(gradeStr)
-    if (!existsSync(indexPath)) {
+  for (const grade of gradesToRun) {
+    const indexPath = INDEX_PATHS[grade]
+    if (!indexPath || !existsSync(indexPath)) {
       console.log(`⏭️  Grado ${grade}: carpeta no encontrada`)
       continue
     }
@@ -222,6 +388,15 @@ async function main() {
   console.log(`\n✨ Total: ${totalImported} entradas importadas`)
   const stats = db.query('SELECT grade, subject, COUNT(*) as cnt FROM toc_items GROUP BY grade, subject ORDER BY grade, subject').all() as any[]
   for (const s of stats) console.log(`   Grado ${s.grade} · ${s.subject}: ${s.cnt} entradas`)
+  return totalImported
 }
 
-main().catch(err => { console.error(err); process.exit(1) })
+async function main() {
+  console.log('🔧 Inicializando base de datos...')
+  initDB()
+  await importAllIndices()
+}
+
+if (import.meta.main) {
+  main().catch(err => { console.error(err); process.exit(1) })
+}

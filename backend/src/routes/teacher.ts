@@ -6,6 +6,7 @@ import { callAI } from '../services/openai'
 import { normalizeText } from '../services/queryExpander'
 import { renumberPublishedQuizzes } from '../services/publishedQuizzes'
 import { renumberPublishedAssignments } from '../services/publishedAssignments'
+import { validateTypedQuestion } from '../services/questionTypes'
 import {
   defaultAssignmentType,
   gradeSubmissionWithAI,
@@ -18,6 +19,16 @@ import {
   extractTextFromDocument,
   truncateForAI,
 } from '../services/documentParser'
+import {
+  buildQuizSystemPrompt,
+  dropDuplicateStems,
+  filterOffTopicQuestions,
+  isExactScience,
+  parseQuizLines,
+  sanitizeQuizQuestions,
+  type QuizLang,
+  type QuizQuestion,
+} from '../services/quizPipeline'
 
 export const teacherRoutes = new Hono<AppEnv>()
 teacherRoutes.use('*', authMiddleware)
@@ -707,371 +718,6 @@ teacherRoutes.put('/concepts', async (c) => {
   return c.json({ ok: true })
 })
 
-/** Parse pipe-delimited MCQ lines from AI; fixes "PREGUNTA 1" shifted into opciones. */
-function parseQuizLines(raw: string) {
-  const results: Array<{
-    pregunta: string
-    opciones: string[]
-    respuesta: string
-    explicacion: string
-  }> = []
-
-  for (const line of raw.split('\n')) {
-    if (!line.includes('|')) continue
-    const parts = line.split('|').map((p) => p.trim()).filter((p) => p.length > 0)
-    if (parts.length < 6) continue
-
-    const first = parts[0]
-    const labelOnly = /^(pregunta|question)\s*\d*[.:)]*$/i.test(first) || /^\d+[.:)]?$/.test(first)
-
-    let pregunta: string
-    let opciones: string[]
-    let respuesta: string
-    let explicacion: string
-
-    if (labelOnly && parts.length >= 7) {
-      pregunta = parts[1]
-      opciones = parts.slice(2, 6)
-      respuesta = parts[6] ?? ''
-      explicacion = parts.slice(7).join(' | ') || ''
-    } else {
-      pregunta = first.replace(/^(?:pregunta|question)\s*\d+[.:)\s]*/i, '').trim() || first
-      opciones = parts.slice(1, 5)
-      respuesta = parts[5] ?? ''
-      explicacion = parts.slice(6).join(' | ') || ''
-    }
-
-    opciones = opciones
-      .map((o) => o.replace(/^[A-Da-d][.)]\s*/, '').trim())
-      .filter((o) => o.length > 0)
-
-    // Drop options that repeat the question text
-    const qNorm = pregunta.toLowerCase()
-    opciones = opciones.filter((o) => {
-      const oNorm = o.toLowerCase()
-      if (oNorm === qNorm) return false
-      if (oNorm.length > 10 && (qNorm.includes(oNorm) || oNorm.includes(qNorm))) return false
-      return true
-    })
-
-    const letter = respuesta.replace(/^[A-Da-d][.)]\s*/, '').trim()
-    if (/^[A-D]$/i.test(letter)) {
-      const idx = letter.toUpperCase().charCodeAt(0) - 65
-      if (opciones[idx]) respuesta = opciones[idx]
-    } else if (/^[A-D]$/i.test(respuesta.trim())) {
-      const idx = respuesta.trim().toUpperCase().charCodeAt(0) - 65
-      if (opciones[idx]) respuesta = opciones[idx]
-    }
-
-    while (opciones.length < 4) opciones.push('Opción ' + String.fromCharCode(65 + opciones.length))
-    opciones = opciones.slice(0, 4)
-
-    if (!respuesta && opciones[0]) respuesta = opciones[0]
-    if (pregunta.length > 5 && opciones.every((o) => o.length > 0)) {
-      results.push({ pregunta, opciones, respuesta, explicacion })
-    }
-  }
-  return results
-}
-
-function isTopicAsQuestion(pregunta: string, topic: string): boolean {
-  const p = normalizeText(pregunta)
-  const t = normalizeText(topic)
-  if (!p || !t) return false
-  if (p === t) return true
-  if (p.length <= t.length + 3 && (p.includes(t) || t.includes(p))) return true
-  const topicWords = t.split(' ').filter((w) => w.length > 3)
-  if (topicWords.length > 0 && topicWords.every((w) => p.includes(w)) && !/[?]/.test(pregunta) && p.split(' ').length <= topicWords.length + 1) {
-    return true
-  }
-  return false
-}
-
-type QuizLang = 'es' | 'en'
-
-function looksLikeRealQuestion(pregunta: string, lang: QuizLang): boolean {
-  const t = pregunta.trim()
-  if (t.length < 12) return false
-  if (/^(pregunta|question)\s*\d/i.test(t)) return false
-  if (/[¿?]/.test(t)) return true
-  if (lang === 'en') {
-    if (/^(what|which|who|whom|whose|how|why|when|where|according|does|do|did|is|are|was|were|can|could|should|would|true or false|in the textbook)/i.test(t)) {
-      return true
-    }
-    return t.split(/\s+/).length >= 5
-  }
-  if (/^(qué|que|cuál|cual|cómo|como|por qué|por que|quién|quien|en qué|para qué|cuánto|cuanto|dónde|donde|cuándo|cuando|verdadero|falso|según|de acuerdo)/i.test(t)) {
-    return true
-  }
-  return t.split(/\s+/).length >= 6
-}
-
-// Subjects requiring numerical/operational exercises rather than definitional questions.
-// Tested on normalizeText() output so accents never block a match.
-const EXACT_SCIENCE_SUBJECT_RE = /matem|fisic|quimic|estadist|probabilidad|calculo/
-// Topics that are inherently mathematical/scientific (fractions, angles, geometry, etc.)
-// catches these regardless of how the subject is named (e.g. "Saberes y Pensamiento Científico")
-const EXACT_SCIENCE_TOPIC_RE = /fracci|número|calculo|geometr|perímetro|área|ángulo|ecuaci|fórmula|operaci|potenci|raiz|logaritm|trigon|integral|derivad/
-
-function isExactScience(subject: string, topic?: string): boolean {
-  const subjectMatch = EXACT_SCIENCE_SUBJECT_RE.test(normalizeText(subject))
-  const topicMatch = topic ? EXACT_SCIENCE_TOPIC_RE.test(normalizeText(topic)) : false
-  return subjectMatch || topicMatch
-}
-
-// Definitional openings that are never acceptable for exact-science MCQs
-// Catches: "Qué es", "De qué manera", "Para qué", "Cómo se", "Qué se debe", etc.
-const DESCRIPTIVE_OPEN_ES = /^(qué es |que es |qué son |que son |cuál es la definición|cual es la definicion|describe |explica |menciona |cuáles son las caract|cuales son las caract|en qué consiste|en que consiste|qué diferencia|que diferencia|de qué manera|para qué |cómo se |como se |qué se debe|que se debe)/i
-const DESCRIPTIVE_OPEN_EN = /^(what is |what are |describe |explain |which of the following describes|mention |define |how is |how to |why is |why do )/i
-const OPERATIONAL_VERB_ES = /\b(calcula|resuelve|encuentra|determina|halla|simplifica|evalúa|evalua|obtén|obten|expresa|convierte|factoriza|despeja)\b/i
-const OPERATIONAL_VERB_EN = /\b(calculate|compute|solve|find|determine|simplify|evaluate|convert|factor|expand|derive)\b/i
-
-/**
- * For exact-science subjects, validates that a generated question is operational
- * (contains real numeric data and asks for a computation) rather than descriptive
- * (asks for a definition, explanation, or conceptual comparison).
- *
- * Stage 1: reject definitional openings.
- * Stage 2: accept if any digit appears in question + options (numeric exercise).
- * Stage 3: accept if the stem contains an operational verb (Calcula, Solve, …).
- * Stage 4: reject — no numbers, no operational verb, not a computation exercise.
- */
-function looksLikeNumericalQuestion(pregunta: string, opciones: string[], lang: QuizLang): boolean {
-  const pLower = pregunta.toLowerCase()
-  if (lang === 'es' && DESCRIPTIVE_OPEN_ES.test(pLower)) return false
-  if (lang === 'en' && DESCRIPTIVE_OPEN_EN.test(pLower)) return false
-  if (/\d/.test([pregunta, ...opciones].join(' '))) return true
-  if (lang === 'es' && OPERATIONAL_VERB_ES.test(pLower)) return true
-  if (lang === 'en' && OPERATIONAL_VERB_EN.test(pLower)) return true
-  return false
-}
-
-// Single-digit direct arithmetic (addition/multiplication tables) that is primary-school content.
-// Pattern: digit op digit with no secondary-school indicator anywhere in the question.
-const TRIVIAL_ARITHMETIC_RE = /\b[1-9]\s*[+\-×xX*÷]\s*[1-9]\b/
-
-/**
- * Returns true when a question is nothing more than an elementary arithmetic drill
- * (e.g. "7+5", "9×6") with no secondary-school complexity.
- *
- * Passes (not trivial) when any of these are present:
- * - A two-digit number in the question (implies ≥10, beyond multiplication tables)
- * - Fraction notation (a/b) — fraction arithmetic is secondary-school content
- * - Measurement units (°, cm, km, kg) — geometry/physics context
- *
- * The check is intentionally narrow: it only blocks the specific reported pattern
- * of single-digit operands with one arithmetic operator and nothing else.
- */
-function isTooSimpleForSecondarySchool(pregunta: string, opciones: string[]): boolean {
-  if (!TRIVIAL_ARITHMETIC_RE.test(pregunta)) return false
-  if (/\b\d{2,}\b/.test(pregunta)) return false          // two-digit numbers → not trivial
-  if (/\d\s*\/\s*\d/.test(pregunta)) return false         // fraction → not trivial
-  if (/°|cm\b|km\b|mm\b|kg\b|\bml\b/i.test(pregunta)) return false  // units → not trivial
-  return true
-}
-
-function buildQuizSystemPrompt(
-  numQ: number,
-  topic: string,
-  subject: string,
-  grade: number,
-  context: string,
-  lang: QuizLang,
-): string {
-  const exactScience = isExactScience(subject, topic)
-
-  if (lang === 'en') {
-    const exactScienceBlock = exactScience ? `
-EXACT SCIENCES — OPERATIONAL EXERCISES REQUIRED:
-- FORBIDDEN question types: "What is…?", "Describe…", "Explain…", "What is the difference between…?"
-- REQUIRED: every question must contain specific numeric values and ask the student to calculate or solve.
-- SECONDARY SCHOOL LEVEL REQUIRED: NEVER generate elementary arithmetic drills (e.g. 7+5, 9×6, 3×4). All exercises must require secondary-school knowledge: algebra, fractions, geometry, ratios, multi-step reasoning, or numbers greater than 20.
-- Use verbs: Calculate, Solve, Find, Determine, Compute, Simplify.
-- All four options must be NUMBERS or MATHEMATICAL EXPRESSIONS — never text definitions.
-- Every question must present a DIFFERENT exercise with distinct numeric data (no repeated arithmetic).
-- Valid example: If a triangle has angles of 47° and 83°, what is the missing angle?|30°|50°|70°|90°|50°|Interior angles sum to 180°. 180 − 47 − 83 = 50°.
-` : ''
-
-    return `You create multiple-choice quizzes for Mexican secondary school (grades 6-8).
-SUBJECT LOCK: ${subject} — every question MUST be about this subject only. Do NOT generate questions about any other subject, even if other topics appear in the source text.
-${exactScienceBlock}
-The SOURCE below is in Spanish from the official textbook. Generate exactly ${numQ} questions in ENGLISH only.
-
-RULES:
-- Use ONLY facts from the Spanish SOURCE (translate faithfully; do not invent).
-- Every question must be directly about ${subject}. Reject any question that belongs to a different subject area.
-- The topic "${topic}" is a hint only — NEVER use the topic alone as the question text.
-- Each question must be a complete English interrogative sentence ending with ?
-- One line per question, fields separated by |
-- Column 1: question text in English
-- Columns 2-5: four distinct English options
-- Column 6: exact text of the correct option (copied from columns 2-5)
-- Column 7: brief explanation citing the book${exactScience ? ' (include the calculation steps)' : ''}
-
-${exactScience
-  ? 'Valid example line:\nIf a triangle has angles of 47° and 83°, what is the third angle?|30°|50°|70°|90°|50°|Interior angles sum to 180°. 180 − 47 − 83 = 50°.'
-  : 'Valid example line:\nWhat is reading comprehension according to the textbook?|Only reading aloud|Memorizing without understanding|Interpreting ideas using prior knowledge|Ignoring context|Interpreting ideas using prior knowledge|The textbook defines it as interpreting the text using ideas from the text and the reader.'}
-
-Format: question|optionA|optionB|optionC|optionD|correct_answer|explanation
-
-SPANISH TEXTBOOK SOURCE (${subject}, grade ${grade}):
-${context}`
-  }
-
-  const exactScienceBlockEs = exactScience ? `
-CIENCIAS EXACTAS — EJERCICIOS OPERACIONALES OBLIGATORIOS:
-- PROHIBIDO: "¿Qué es…?", "Describe…", "Explica…", "¿Cuál es la diferencia entre…?"
-- OBLIGATORIO: cada pregunta debe contener valores numéricos concretos y pedir un cálculo o resolución.
-- NIVEL SECUNDARIA OBLIGATORIO: NUNCA generes ejercicios de aritmética elemental de primaria (ej. 7+5, 9×6, 3×4). Todos los problemas deben requerir conocimiento de secundaria: álgebra, fracciones, geometría, proporciones, razonamiento en varios pasos, o números mayores de 20.
-- Usa verbos como: Calcula, Resuelve, Encuentra, Determina, Halla, Simplifica.
-- Las cuatro opciones deben ser NÚMEROS o EXPRESIONES MATEMÁTICAS, nunca definiciones en texto.
-- Las ${numQ} preguntas deben plantear ejercicios DISTINTOS con datos numéricos diferentes entre sí.
-- Ejemplo válido: ¿Cuánto mide el ángulo que falta si un triángulo tiene ángulos de 47° y 83°?|30°|50°|70°|90°|50°|La suma de ángulos interiores es 180°. 180 − 47 − 83 = 50°.
-` : ''
-
-  return `Eres un generador de exámenes para secundaria en México.
-MATERIA EXCLUSIVA: ${subject} — TODAS las preguntas deben ser de esta materia únicamente. Está PROHIBIDO generar preguntas de cualquier otra materia aunque aparezcan palabras relacionadas en el texto.
-${exactScienceBlockEs}
-Genera exactamente ${numQ} preguntas de opción múltiple en español.
-
-REGLAS OBLIGATORIAS:
-- Usa ÚNICAMENTE información del CONTEXTO del libro (no inventes datos ajenos al texto).
-- Cada pregunta debe ser claramente sobre ${subject}. Descarta cualquier pregunta que pertenezca a otra materia.
-- El tema "${topic}" es solo referencia: NUNCA lo pongas como pregunta.${exactScience ? '' : ' Cada pregunta debe ser una oración interrogativa completa en español (ej. ¿Qué es la comprensión lectora según el texto?).'}
-- Una línea por pregunta, campos separados por |
-- Columna 1: enunciado de la pregunta${exactScience ? ' (con valores numéricos específicos)' : ' (con signos ¿? o forma interrogativa clara)'}
-- Columnas 2-5: cuatro opciones DISTINTAS${exactScience ? ', todas valores numéricos o expresiones matemáticas' : ' y plausibles'}
-- Columna 6: texto EXACTO de la opción correcta (copiado de columnas 2-5)
-- Columna 7: ${exactScience ? 'procedimiento de cálculo paso a paso' : 'explicación breve en español según el libro'}
-
-Formato: pregunta|opciónA|opciónB|opciónC|opciónD|respuesta_correcta|${exactScience ? 'procedimiento' : 'explicación'}
-
-CONTEXTO DEL LIBRO (${subject}, grado ${grade}):
-${context}`
-}
-
-function fixCorrectAnswer(q: {
-  pregunta: string
-  opciones: string[]
-  respuesta: string
-  explicacion: string
-}) {
-  const respNorm = q.respuesta.trim().toLowerCase()
-  const idx = q.opciones.findIndex((o) => o.trim().toLowerCase() === respNorm)
-  if (idx >= 0) return q
-
-  const expl = q.explicacion.toLowerCase()
-  let best = -1
-  let bestLen = 0
-  for (let i = 0; i < q.opciones.length; i++) {
-    const opt = q.opciones[i].trim().toLowerCase()
-    if (opt.length < 8) continue
-    if (expl.includes(opt) && opt.length > bestLen) {
-      best = i
-      bestLen = opt.length
-    }
-  }
-  if (best >= 0) return { ...q, respuesta: q.opciones[best] }
-  return q
-}
-
-function sanitizeQuizQuestions(
-  questions: Array<{ pregunta: string; opciones: string[]; respuesta: string; explicacion: string }>,
-  topic: string,
-  lang: QuizLang,
-  subject?: string,
-) {
-  const exactScience = subject ? isExactScience(subject, topic) : false
-  const seenKeys = new Set<string>()
-
-  return questions
-    .filter((q) => !isTopicAsQuestion(q.pregunta, topic))
-    .filter((q) => looksLikeRealQuestion(q.pregunta, lang))
-    .map(fixCorrectAnswer)
-    .filter((q) => q.opciones.some((o) => o.trim().toLowerCase() === q.respuesta.trim().toLowerCase()))
-    // For Math/Physics/Chemistry: reject descriptive questions, require numeric exercises
-    .filter((q) => !exactScience || looksLikeNumericalQuestion(q.pregunta, q.opciones, lang))
-    // Reject elementary arithmetic drills (7+5, 9×6) — primary school, not secondary
-    .filter((q) => !exactScience || !isTooSimpleForSecondarySchool(q.pregunta, q.opciones))
-    // Deduplicate within this generation pass (prevents "7+5" appearing twice)
-    .filter((q) => {
-      const key = normalizeText(q.pregunta)
-      if (seenKeys.has(key)) return false
-      seenKeys.add(key)
-      return true
-    })
-}
-
-// Words too generic to serve as subject-relevance signals
-const VOCAB_STOP_WORDS = new Set([
-  'de','la','el','en','que','y','a','los','del','se','las','un','por','con','una','su','para','es','al','lo',
-  'como','pero','sus','le','ya','o','este','si','porque','esta','entre','cuando','muy','sin','sobre',
-  'cual','donde','quien','tanto','cada','todo','algo','nada','poco','mucho','mismo','otros','otras',
-  'segun','texto','libro','parte','forma','tipo','tipos','clase','clases','mismo','manera','lugar',
-  'the','and','for','with','from','this','that','its','are','was','were','have','has','had',
-  'according','which','what','how','why','when','where','who','text','book','using','used',
-])
-
-type QuizQuestion = { pregunta: string; opciones: string[]; respuesta: string; explicacion: string }
-
-/**
- * Build a vocabulary set from the PDF chunks retrieved for this topic+subject.
- * Uses ALL retrieved chunks — the RAG has already filtered these for topic
- * relevance via scoreChunksForTopic(). A second vocabulary-based filter would
- * be redundant and breaks edge cases where the teacher's terminology doesn't
- * exactly match the book's (e.g., "ángulo recto" vs. chunks that say "ángulos").
- */
-function buildContextVocabulary(
-  chunks: import('../services/rag').RagChunk[],
-  _topicTerms?: string[],
-): Set<string> {
-  const vocab = new Set<string>()
-  for (const chunk of chunks) {
-    const words = normalizeText(chunk.content)
-      .split(/\s+/)
-      .filter((w) => w.length >= 5 && !VOCAB_STOP_WORDS.has(w))
-    for (const w of words) vocab.add(w)
-  }
-  return vocab
-}
-
-/**
- * Remove questions whose content has zero overlap with the topic-scoped vocabulary.
- * topicTerms (normalized words from the teacher's query) further restrict the
- * vocabulary oracle to only chunks relevant to the specific topic, closing the
- * loophole where a contaminating chunk's terms laundered off-topic questions through.
- */
-function filterOffTopicQuestions(
-  questions: QuizQuestion[],
-  chunks: import('../services/rag').RagChunk[],
-  topicTerms?: string[],
-): QuizQuestion[] {
-  if (chunks.length === 0) return questions
-
-  // When topic terms are provided, verify at least one retrieved chunk actually
-  // contains content about this topic. If none do, every question was generated
-  // from wrong context — reject all of them rather than letting contaminated
-  // questions through.
-  if (topicTerms && topicTerms.length > 0) {
-    const relevantChunks = chunks.filter((c) => {
-      const content = normalizeText(c.content)
-      return topicTerms.some((t) => content.includes(t))
-    })
-    if (relevantChunks.length === 0) return []
-  }
-
-  const vocab = buildContextVocabulary(chunks, topicTerms)
-  if (vocab.size < 15) return questions
-
-  return questions.filter((q) => {
-    const combined = [q.pregunta, ...q.opciones, q.explicacion].join(' ')
-    const words = normalizeText(combined)
-      .split(/\s+/)
-      .filter((w) => w.length >= 5 && !VOCAB_STOP_WORDS.has(w))
-    return words.some((w) => vocab.has(w))
-  })
-}
-
 // ── Class notes & materials ───────────────────────────────────────────────
 
 // GET /api/teacher/class-notes/:classId?date=YYYY-MM-DD
@@ -1195,13 +841,112 @@ teacherRoutes.get('/book-context', async (c) => {
   const chunkCount = getSubjectChunkCount(grade, subject)
   const books = getSubjectBooks(grade, subject)
   const toc = db.query(`
-    SELECT unit_name, page_number, book_title, item_order
+    SELECT id, unit_name, page_number, book_title, item_order, depth, discipline
     FROM toc_items
-    WHERE grade = ? AND subject = ?
+    WHERE grade = ? AND subject = ? AND depth > 0
     ORDER BY item_order ASC
   `).all(grade, subject) as Array<{ unit_name: string; page_number: number | null; book_title: string; item_order: number }>
 
   return c.json({ chunkCount, books, toc })
+})
+
+/**
+ * The curriculum tree for a class, grouped by discipline.
+ *
+ * A SEP campo formativo holds several disciplines — `Saberes y Pensamiento
+ * Científico` covers Matemáticas AND Biología — so a flat unit list ordered by
+ * `item_order` shows a biology teacher twenty maths topics before reaching any
+ * of theirs. Grouping is the point of this endpoint.
+ *
+ * Availability is reported per DISCIPLINE, not per unit. Chunk→unit binding
+ * relies on page numbers recorded at PDF ingest, which are unreliable for many
+ * books, so a per-unit count would read 0 almost everywhere and grey out topics
+ * that actually have content behind them.
+ */
+teacherRoutes.get('/curriculum', async (c) => {
+  const user = c.get('user')
+  const classId = c.req.query('classId')
+  if (!classId) return c.json({ error: 'classId requerido' }, 400)
+
+  const cls = getTeacherClass(user.sub, classId)
+  if (!cls) return c.json({ error: 'Clase no encontrada' }, 404)
+
+  const { getSubjectChunkCount } = await import('../services/rag')
+  const subjectChunkCount = getSubjectChunkCount(cls.grade, cls.subject)
+
+  const rows = db.query(`
+    SELECT id, unit_name, page_number, page_end, book_title, item_order,
+           depth, discipline, parent_id, is_exact_science
+    FROM toc_items
+    WHERE grade = ? AND subject = ? AND depth > 0
+    ORDER BY item_order ASC
+  `).all(cls.grade, cls.subject) as Array<{
+    id: string; unit_name: string; page_number: number | null; page_end: number | null
+    book_title: string; item_order: number; depth: number
+    discipline: string | null; parent_id: string | null; is_exact_science: number | null
+  }>
+
+  // How much ingested content sits behind each discipline. Used to disable a
+  // whole branch when its book was never ingested, which is the case a teacher
+  // can actually act on ("ask the administrator to load this book").
+  const perDiscipline = db.query(`
+    SELECT COALESCE(discipline, '') AS d, COUNT(*) AS c
+    FROM pdf_chunks WHERE grade = ? AND subject = ? GROUP BY 1
+  `).all(cls.grade, cls.subject) as Array<{ d: string; c: number }>
+  const unresolvedChunks = perDiscipline.find((r) => r.d === '')?.c ?? 0
+  const chunksByDiscipline = new Map(perDiscipline.filter((r) => r.d !== '').map((r) => [r.d, r.c]))
+
+  interface Node {
+    id: string; title: string; depth: number
+    pageStart: number | null; pageEnd: number | null
+    isExactScience: boolean
+    children: Node[]
+  }
+
+  const nodeOf = (r: (typeof rows)[number]): Node => ({
+    id: r.id,
+    title: r.unit_name.trim(),
+    depth: r.depth,
+    pageStart: r.page_number,
+    pageEnd: r.page_end,
+    isExactScience: r.is_exact_science === 1,
+    children: [],
+  })
+
+  const byId = new Map<string, Node>()
+  for (const r of rows) byId.set(r.id, nodeOf(r))
+
+  // Group by book, then discipline, attaching each node under its parent.
+  const books = new Map<string, Map<string, Node[]>>()
+  for (const r of rows) {
+    const node = byId.get(r.id)!
+    const parent = r.parent_id ? byId.get(r.parent_id) : undefined
+    if (parent) { parent.children.push(node); continue }
+
+    const disciplineKey = r.discipline ?? ''
+    if (!books.has(r.book_title)) books.set(r.book_title, new Map())
+    const disciplines = books.get(r.book_title)!
+    if (!disciplines.has(disciplineKey)) disciplines.set(disciplineKey, [])
+    disciplines.get(disciplineKey)!.push(node)
+  }
+
+  return c.json({
+    classId: cls.id,
+    grade: cls.grade,
+    subject: cls.subject,
+    subjectChunkCount,
+    books: [...books.entries()].map(([title, disciplines]) => ({
+      title,
+      disciplines: [...disciplines.entries()].map(([name, units]) => ({
+        name: name || null,
+        // Unresolved chunks count toward every discipline: they belong to this
+        // subject and we simply do not know which half of the book they are in.
+        chunkCount: (chunksByDiscipline.get(name) ?? 0) + unresolvedChunks,
+        isExactScience: units.some((u) => u.isExactScience),
+        units,
+      })),
+    })),
+  })
 })
 
 // Quiz generation — grounded in ingested textbook for grade + subject
@@ -1231,8 +976,9 @@ teacherRoutes.post('/quiz', async (c) => {
   // Zero overlap means the topic is out of scope: return 422 with the actual
   // unit list so the teacher can pick a valid topic from the same response body.
   const allTocUnits = db.query(
-    'SELECT unit_name FROM toc_items WHERE grade = ? AND subject = ? ORDER BY item_order',
-  ).all(grade, subject) as { unit_name: string }[]
+    `SELECT unit_name, depth, discipline FROM toc_items
+     WHERE grade = ? AND subject = ? AND depth > 0 ORDER BY item_order`,
+  ).all(grade, subject) as { unit_name: string; depth: number; discipline: string | null }[]
 
   if (allTocUnits.length > 0) {
     const topicNorm = normalizeText(topic)
@@ -1245,9 +991,12 @@ teacherRoutes.post('/quiz', async (c) => {
       })
 
       if (!topicInToc) {
+        // Top-level units only. This used to filter on a leading space AFTER
+        // trimming, so the filter never matched and section titles leaked into
+        // the suggestions. `depth` makes the intent explicit.
         const availableTopics = allTocUnits
+          .filter((r) => r.depth === 1)
           .map((r) => r.unit_name.trim())
-          .filter((n) => !n.startsWith(' '))
           .slice(0, 15)
         return c.json({
           error: `"${topic}" no está en el índice del libro de ${subject}. Elige un tema de la lista.`,
@@ -1316,9 +1065,7 @@ teacherRoutes.post('/quiz', async (c) => {
   }
 
   const deduplicateAgainstPublished = (qs: QuizQuestion[]) =>
-    publishedStems.size > 0
-      ? qs.filter((q) => !publishedStems.has(normalizeText(q.pregunta)))
-      : qs
+    dropDuplicateStems(qs, publishedStems)
 
   const result = await callAI({
     systemPrompt: buildQuizSystemPrompt(askFor, topic, subject, grade, context, lang),
@@ -1514,68 +1261,312 @@ teacherRoutes.delete('/quiz-attempts/:id', async (c) => {
   return c.json({ ok: true })
 })
 
-// Generate assignment structure from a natural language teacher prompt
+/**
+ * Generate an assignment grounded in the class's textbook.
+ *
+ * This used to be a bare `callAI` on the teacher's free-text prompt: no
+ * retrieval, no subject filter, no book context of any kind. Whatever the model
+ * associated with "assignment, grade 8, Matemáticas" came back — which is why a
+ * teacher asking for homework got generic primary-school arithmetic that had
+ * nothing to do with the unit they were teaching.
+ *
+ * Now the class fixes grade + subject, an optional curriculum unit fixes the
+ * topic, and every question must cite the source it came from. When the book
+ * has nothing for the requested unit we fail with an explicit error instead of
+ * falling back to the model's own knowledge — that fallback IS the bug.
+ */
 teacherRoutes.post('/assignments/generate', async (c) => {
+  const user = c.get('user')
   const body = await c.req.json().catch(() => null)
   if (!body?.prompt) {
     return c.json({ error: 'Se requiere un prompt descriptivo.' }, 400)
   }
   const prompt = String(body.prompt).trim()
-  const subject = body.subject ? String(body.subject).trim() : ''
-  const grade = body.grade ? Number(body.grade) : null
 
-  const systemPrompt = `You are an expert teacher assistant that generates structured school assignments.
-The teacher will describe in natural language what kind of assignment they want.
-You must return a JSON object (and nothing else) with this structure:
+  // The class is the source of truth for grade and subject. `subject`/`grade`
+  // in the body are accepted only as a legacy fallback while clients update.
+  const classId = body.classId ? String(body.classId) : ''
+  const cls = classId ? getTeacherClass(user.sub, classId) : null
+  if (classId && !cls) return c.json({ error: 'Clase no encontrada' }, 404)
+
+  const subject = cls?.subject ?? (body.subject ? String(body.subject).trim() : '')
+  const grade = cls?.grade ?? (body.grade ? Number(body.grade) : null)
+
+  if (!subject || !grade) {
+    return c.json({
+      error: 'Selecciona una clase para generar una tarea basada en el libro.',
+      classRequired: true,
+    }, 400)
+  }
+
+  // Resolve the curriculum unit, when one was chosen.
+  let unit: { id: string; unit_name: string; discipline: string | null; is_exact_science: number | null } | null = null
+  if (body.tocItemId) {
+    unit = db.query(
+      `SELECT id, unit_name, discipline, is_exact_science FROM toc_items
+       WHERE id = ? AND grade = ? AND subject = ?`,
+    ).get(String(body.tocItemId), grade, subject) as typeof unit
+    if (!unit) {
+      return c.json({ error: 'La unidad no corresponde a la clase seleccionada.' }, 400)
+    }
+  }
+
+  const { searchChunksForSubjectQuiz, buildCitedContext, resolveCitations, getSubjectChunkCount } =
+    await import('../services/rag')
+
+  if (getSubjectChunkCount(grade, subject) === 0) {
+    return c.json({
+      error: `No hay contenido del libro para ${subject} en este grado. Pide al administrador que ingrese los PDF de la materia.`,
+      noBookContent: true,
+    }, 400)
+  }
+
+  // The free-text prompt is the only place a question count shows up (there's
+  // no separate numQuestions field like the quiz generator has) — parse it so
+  // a "20 preguntas" request retrieves enough chunks and gets enough output
+  // budget to actually support 20 distinct grounded questions, instead of
+  // silently capping at whatever a flat limit of 10 chunks / 1800 tokens can hold.
+  const countMatch = prompt.match(/(\d+)\s*(pregunta|question)/i)
+  const requestedCount = countMatch ? Math.min(Math.max(Number(countMatch[1]), 1), 40) : null
+
+  // The unit name carries the topic; the teacher's prompt describes the format.
+  const retrievalQuery = [unit?.unit_name, prompt].filter(Boolean).join(' ')
+  const chunkLimit = requestedCount ? Math.min(Math.max(requestedCount + 5, 10), 40) : 10
+  const chunks = await searchChunksForSubjectQuiz(retrievalQuery, grade, subject, chunkLimit, {
+    unitId: unit?.id,
+    discipline: unit?.discipline ?? undefined,
+  })
+
+  if (chunks.length === 0) {
+    return c.json({
+      error: unit
+        ? `El libro no tiene contenido sobre "${unit.unit_name}". No se puede generar una tarea verificada para esta unidad.`
+        : 'No se encontró contenido del libro para esa descripción. Elige una unidad del índice.',
+      unitEmpty: true,
+    }, 422)
+  }
+
+  const { context, byHandle } = buildCitedContext(chunks)
+  const topicLine = unit ? `UNIDAD: ${unit.unit_name}` : 'UNIDAD: (no especificada)'
+  const exactScience = unit?.is_exact_science === 1 || isExactScience(subject, unit?.unit_name)
+
+  const exactScienceBlock = exactScience ? `
+CIENCIAS EXACTAS — EJERCICIOS OBLIGATORIOS:
+- Cada pregunta debe plantear un ejercicio con valores numéricos concretos tomados o derivados del libro.
+- PROHIBIDO: "¿Qué es…?", "Describe…", "Explica…". Usa: Calcula, Resuelve, Encuentra, Determina.
+- NIVEL SECUNDARIA: nunca aritmética elemental (7+5, 9×6). Usa fracciones, álgebra, geometría o varios pasos.
+` : ''
+
+  const systemPrompt = `Eres un asistente para maestros de secundaria en México.
+Generas tareas ancladas EXCLUSIVAMENTE en el libro de texto SEP proporcionado.
+
+MATERIA: ${subject}
+${topicLine}
+${exactScienceBlock}
+REGLAS OBLIGATORIAS:
+1. Usa ÚNICAMENTE información del CONTEXTO DEL LIBRO. No uses conocimiento externo.
+2. Cada pregunta debe poder responderse con el contenido del contexto.
+3. Cada pregunta debe indicar en "fuentes" las etiquetas (F1, F2, …) de donde proviene.
+4. Si el contexto no alcanza para el número pedido, genera MENOS preguntas —
+   NUNCA inventes contenido, pero TAMPOCO devuelvas "questions": [] cuando el
+   contexto SÍ tiene contenido aprovechable. Menos preguntas siempre es mejor
+   que ninguna: si el maestro pidió 20 y el contexto solo sostiene 8
+   preguntas distintas y verificables, genera esas 8. Un arreglo vacío solo
+   es válido cuando el contexto no tiene NINGÚN contenido relevante al tema.
+5. Escribe todo en español, salvo que la materia sea Inglés.
+6. Sigue EXACTAMENTE el formato que pidió el maestro. Si dijo "opción múltiple",
+   usa mcq; si dijo "verdadero/falso", usa true_false; si dijo "completar
+   espacios", usa fill_blank; si dijo "abiertas" o "de análisis", usa open. NO
+   sustituyas el formato pedido por otro — en particular, no conviertas una
+   solicitud de preguntas abiertas, de completar espacios o de comprensión
+   lectora en preguntas de opción múltiple.
+
+TIPO DE TAREA — elige "assignmentType" ANTES de escribir las preguntas:
+
+- "comprehension": el maestro pidió comprensión lectora, un ensayo, o una
+  respuesta de formato libre y extenso, SIN mencionar un número o tipo de
+  preguntas. En este caso "questions" debe ser exactamente [] (arreglo
+  vacío); el alumno responderá en un solo cuadro de texto libre, no pregunta
+  por pregunta.
+
+- "qa": el maestro pidió una LISTA de preguntas — de cualquier tipo
+  individual (opción múltiple, verdadero/falso, completar espacios, o
+  preguntas abiertas numeradas). Usa "qa" incluso si TODAS las preguntas son
+  de tipo "open"; "qa" describe la estructura (una lista numerada), no el
+  tipo de cada pregunta.
+
+REGLA DE PRIORIDAD cuando el prompt menciona AMBAS cosas — por ejemplo
+"4 preguntas MCQ, comprensión lectora" o "comprensión lectora con 3 preguntas
+de opción múltiple": un número o tipo de pregunta explícito SIEMPRE gana sobre
+la palabra "comprensión lectora". En ese caso "comprensión lectora" describe
+el TEMA o la HABILIDAD a evaluar (comprensión de un texto del libro), no la
+estructura del documento — usa "qa" con esa cantidad y tipo de preguntas,
+basadas en la lectura del texto. NUNCA descartes en silencio la parte de la
+petición que pedía preguntas — si el maestro pidió preguntas, siempre debe
+recibir preguntas.
+
+Ejemplos:
+- "Comprensión lectora" (sola, sin número ni tipo) → { "assignmentType": "comprehension", "questions": [] }
+- "5 preguntas abiertas" → { "assignmentType": "qa", "questions": [ 5× tipo "open" ] }
+- "3 preguntas de análisis" → { "assignmentType": "qa", "questions": [ 3× tipo "open" ] }
+- "Completa los espacios" → { "assignmentType": "qa", "questions": [ tipo "fill_blank" ] }
+- "4 preguntas MCQ" → { "assignmentType": "qa", "questions": [ 4× tipo "mcq" ] }
+- "4 preguntas MCQ, comprensión lectora" → { "assignmentType": "qa", "questions": [ 4× tipo "mcq", sobre la comprensión del texto ] }
+  (NO "comprehension" — el maestro pidió preguntas explícitas, así que las recibe.)
+
+TIPOS DE PREGUNTA (solo aplica cuando assignmentType es "qa") — lee la
+descripción del maestro y asigna "type" según lo que pidió. Si no especifica
+un tipo, usa "open" — NUNCA "mcq" por defecto. Una misma tarea puede mezclar
+tipos: por ejemplo "2 de opción múltiple y 1 abierta" produce dos preguntas
+"mcq" y una "open".
+
+- "open" (abierta / de análisis / ensayo / "completa los espacios" narrativo):
+  { "type": "open", "text": "…", "points": N, "fuentes": ["F1"] }
+
+- "mcq" (opción múltiple): EXACTAMENTE 4 opciones. "answer" debe copiar
+  textualmente una de las opciones, sin cambiar ni una letra. Las 3 opciones
+  incorrectas deben ser del mismo tema y verosímiles — NUNCA datos inventados
+  que contradigan el libro, y nunca "Opción A/B/C/D" como texto de relleno.
+  { "type": "mcq", "text": "…", "options": ["…","…","…","…"], "answer": "…", "points": N, "fuentes": ["F1"] }
+
+- "true_false" (verdadero/falso): la afirmación completa va en "text".
+  "options" es siempre ["Verdadero","Falso"] y "answer" es una de esas dos
+  palabras, exactamente.
+  { "type": "true_false", "text": "La suma de los ángulos internos de un triángulo es 180°.", "options": ["Verdadero","Falso"], "answer": "Verdadero", "points": N, "fuentes": ["F1"] }
+
+- "fill_blank" (completar espacios en blanco): escribe "___" en "text" donde
+  va el espacio; "answer" es la palabra o frase exacta que lo completa.
+  { "type": "fill_blank", "text": "La fórmula del perímetro del cuadrado es P = 4 × ___.", "answer": "lado", "points": N, "fuentes": ["F1"] }
+
+Devuelve SOLO JSON válido, sin markdown:
 {
   "assignmentType": "qa" | "comprehension",
-  "title": "short descriptive title (optional, can be empty string)",
-  "instructions": "clear instructions for students in Spanish",
-  "suggestedMaxScore": number (1-100, based on number of questions × points each),
-  "questions": [
-    { "text": "question text in Spanish", "points": number }
-  ]
+  "title": "título breve",
+  "instructions": "instrucciones claras para el alumno",
+  "suggestedMaxScore": number,
+  "questions": [ /* ver TIPOS DE PREGUNTA arriba — mezcla los tipos que pidió el maestro */ ]
 }
 
-Rules:
-- Use "qa" for structured questions (MCQ, open-ended, fill-in, short answer, analysis).
-- Use "comprehension" for reading comprehension or essay-style assignments (questions array can be empty).
-- Write all content in Spanish unless the subject is English/Inglés.
-- For MCQ questions, include the 4 options in the question text like: "¿Cuál es...? A) ... B) ... C) ... D) ..."
-- Make questions age-appropriate for the grade level${grade ? ` (grade ${grade})` : ''}.
-${subject ? `- Subject: ${subject}.` : ''}
-- Points per question should reflect difficulty (default 5 each if not specified).
-- suggestedMaxScore = sum of all question points.
-- Return ONLY valid JSON. No markdown, no explanation.`
+CONTEXTO DEL LIBRO (${subject}${unit ? `, ${unit.unit_name}` : ''}):
+${context}`
+
+  const maxTok = Math.max(1800, (requestedCount ?? 8) * 220)
+
+  // Parses one AI response into typed, cited questions — shared by the first
+  // attempt and the retry below so both go through identical validation.
+  const parseAssignment = (
+    text: string,
+  ): { assignmentType: 'qa' | 'comprehension'; questions: any[]; title: string; instructions: string; suggestedMaxScore: number } | null => {
+    let parsed: any
+    try {
+      const cleaned = text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim()
+      parsed = JSON.parse(cleaned)
+    } catch {
+      return null
+    }
+    const assignmentType = parsed.assignmentType === 'comprehension' ? 'comprehension' : 'qa'
+    const rawQuestions = Array.isArray(parsed.questions) ? parsed.questions : []
+    const questions = rawQuestions
+      .map((q: any) => {
+        // A malformed mcq/true_false/fill_blank (wrong option count, an answer
+        // that matches no option) is dropped here rather than shown broken —
+        // same rule the quiz pipeline applies to its own parser.
+        const typed = validateTypedQuestion(q)
+        if (!typed) return null
+
+        const fuentes = resolveCitations(q?.fuentes, byHandle)
+        const points = Number(q?.points)
+        return {
+          type: typed.type,
+          text: String(q?.text ?? '').trim(),
+          points: Number.isFinite(points) && points > 0 ? points : 5,
+          ...(typed.options ? { options: typed.options } : {}),
+          ...(typed.answer !== undefined ? { answer: typed.answer } : {}),
+          fuentes: fuentes.map((f) => ({
+            chunkId: f.chunkId, libro: f.libro, materia: f.materia, pagina: f.pagina,
+          })),
+          _excerpts: fuentes.map((f) => f.excerpt),
+        }
+      })
+      // A question with no resolvable source was not written from the book.
+      .filter(
+        (q: any): q is NonNullable<typeof q> =>
+          q !== null && q.text.length > 0 && (assignmentType === 'comprehension' || q.fuentes.length > 0),
+      )
+    return { assignmentType, questions, title: parsed.title, instructions: parsed.instructions, suggestedMaxScore: parsed.suggestedMaxScore }
+  }
 
   const result = await callAI({
     systemPrompt,
     userMessage: prompt,
-    maxTokens: 1800,
+    maxTokens: maxTok,
     temperature: 0.4,
   })
 
-  let parsed: any
-  try {
-    const cleaned = result.text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim()
-    parsed = JSON.parse(cleaned)
-  } catch {
+  let attempt = parseAssignment(result.text)
+  if (!attempt) {
+    // Previously silent — a parse failure gave zero diagnostic signal, so
+    // there was no way to tell "the model refused" from "the model produced
+    // malformed JSON" from "the model hit a length limit mid-object" without
+    // reproducing the request by hand.
+    console.error(
+      `[assignments/generate] JSON parse failed for prompt="${prompt.slice(0, 80)}":`,
+      '\nRaw model output:', result.text.slice(0, 2000),
+    )
     return c.json({ error: 'La IA no pudo generar una tarea válida. Intenta con una descripción más específica.' }, 422)
   }
 
-  if (!parsed.questions || !Array.isArray(parsed.questions)) {
-    return c.json({ error: 'La respuesta generada no tiene el formato esperado.' }, 422)
+  // Prompt instructions alone don't reliably stop the model from returning
+  // "questions": [] on a large ask it judges it can't fully satisfy — proven
+  // by testing (N=20+ against a 500+ chunk unit still came back empty). One
+  // retry, explicitly forbidding an empty array, recovers most of these.
+  if (attempt.assignmentType === 'qa' && attempt.questions.length === 0) {
+    const retryResult = await callAI({
+      systemPrompt: `${systemPrompt}
+
+IMPORTANTE: tu intento anterior devolvió "questions": [] — eso NO es aceptable
+cuando el CONTEXTO DEL LIBRO tiene contenido relevante al tema, como en este
+caso. Genera TANTAS preguntas distintas y verificables como el contexto
+permita, aunque sean muchas menos de las pedidas. Incluso 1 pregunta es mejor
+que un arreglo vacío.`,
+      userMessage: prompt,
+      maxTokens: maxTok,
+      temperature: 0.5,
+    })
+    const retryAttempt = parseAssignment(retryResult.text)
+    if (retryAttempt && retryAttempt.questions.length > 0) {
+      attempt = retryAttempt
+    }
   }
 
+  const { assignmentType, questions } = attempt
+
+  if (assignmentType === 'qa' && questions.length === 0) {
+    const tooMany = requestedCount !== null && requestedCount > 15
+    return c.json({
+      error: tooMany
+        ? `La IA no pudo generar ${requestedCount} preguntas verificables contra el libro. Pide un número menor (10-15) o inténtalo de nuevo.`
+        : 'La IA no generó preguntas verificables contra el libro. Intenta de nuevo o elige otra unidad.',
+    }, 422)
+  }
+
+  const allSources = [...byHandle.values()].map((f) => ({
+    chunkId: f.chunkId, libro: f.libro, materia: f.materia, pagina: f.pagina, excerpt: f.excerpt,
+  }))
+
   return c.json({
-    assignmentType: parsed.assignmentType === 'comprehension' ? 'comprehension' : 'qa',
-    title: parsed.title ?? '',
-    instructions: parsed.instructions ?? '',
-    suggestedMaxScore: Math.min(100, Math.max(1, Number(parsed.suggestedMaxScore) || 100)),
-    questions: (parsed.questions as any[]).map((q) => ({
-      text: String(q.text ?? '').trim(),
-      points: Number(q.points) || 5,
-    })).filter((q) => q.text.length > 0),
+    assignmentType,
+    title: attempt.title ?? '',
+    instructions: attempt.instructions ?? '',
+    suggestedMaxScore: Math.min(100, Math.max(1, Number(attempt.suggestedMaxScore) || 100)),
+    questions,
+    // Everything the generation drew on, so the teacher can verify without
+    // opening the book — the guarantee the student side already provides.
+    fuentes: allSources,
+    books: [...new Set(chunks.map((ch) => ch.bookTitle))],
+    unitId: unit?.id ?? null,
+    unitName: unit?.unit_name ?? null,
+    discipline: unit?.discipline ?? null,
   })
 })
 
@@ -1596,8 +1587,46 @@ teacherRoutes.post('/assignments', async (c) => {
 
   let questionsJson: string | null = null
   if (assignmentType === 'qa') {
+    // Keep `points`. The generator produces them and the grading prompt renders
+    // "[N pts]" per question, but they used to be dropped here — so the grader
+    // was told every question was worth the default regardless of difficulty.
+    // `fuentes` rides along too. This mapping rebuilds each object from scratch,
+    // so any field not named here is silently dropped — which is exactly how
+    // `points` was lost before. Sources must survive publish or the teacher's
+    // verification disappears the moment the assignment is saved.
     const questions = Array.isArray(body.questions)
-      ? body.questions.map((q: unknown) => ({ text: String((q as any)?.text ?? q ?? '').trim() })).filter((q: { text: string }) => q.text)
+      ? body.questions
+          .map((q: unknown) => {
+            const raw = q as any
+            const points = Number(raw?.points)
+            const fuentes = Array.isArray(raw?.fuentes)
+              ? raw.fuentes
+                  .map((f: any) => ({
+                    chunkId: String(f?.chunkId ?? ''),
+                    libro: String(f?.libro ?? ''),
+                    materia: String(f?.materia ?? ''),
+                    pagina: f?.pagina == null ? null : Number(f.pagina),
+                  }))
+                  .filter((f: { libro: string }) => f.libro)
+              : []
+            // The teacher may have hand-edited a generated question (e.g.
+            // retyped an option without updating "answer"). Unlike at
+            // generation time — where a malformed mcq is dropped because it
+            // came from an untrusted model — here the question is something
+            // the teacher reviewed and approved, so a broken mcq/true_false
+            // shape downgrades to a plain open question instead of vanishing
+            // from the assignment the teacher thought they were publishing.
+            const typed = validateTypedQuestion(raw) ?? { type: 'open' as const }
+            return {
+              type: typed.type,
+              text: String(raw?.text ?? raw ?? '').trim(),
+              points: Number.isFinite(points) && points > 0 ? points : 5,
+              ...(typed.options ? { options: typed.options } : {}),
+              ...(typed.answer !== undefined ? { answer: typed.answer } : {}),
+              ...(fuentes.length > 0 ? { fuentes } : {}),
+            }
+          })
+          .filter((q: { text: string }) => q.text)
       : []
     if (questions.length === 0) {
       return c.json({ error: 'Agrega al menos una pregunta para tareas de preguntas y respuestas' }, 400)
@@ -1606,6 +1635,14 @@ teacherRoutes.post('/assignments', async (c) => {
   }
 
   const maxScore = Math.min(100, Math.max(1, Number(body.maxScore) || 100))
+  // Persisted at creation so auto-grading on submit can honour it. Previously
+  // it could only be set later, via the ai-grade endpoint.
+  const rubric = body?.rubric ? String(body.rubric).trim() : null
+  const autoRelease = body?.autoRelease === true ? 1 : 0
+  const sourcesJson = Array.isArray(body?.fuentes) && body.fuentes.length > 0
+    ? JSON.stringify(body.fuentes)
+    : null
+  const unitId = body?.unitId ? String(body.unitId) : null
 
   renumberPublishedAssignments(user.sub, cls.grade, cls.group_name, cls.subject)
   const numRow = db.query(`
@@ -1624,16 +1661,19 @@ teacherRoutes.post('/assignments', async (c) => {
   db.run(`
     INSERT INTO published_assignments (
       id, teacher_id, school_id, class_id, grade, group_name, subject,
-      title, instructions, due_at, assignment_type, questions, max_score, assignment_number
+      title, instructions, due_at, assignment_type, questions, max_score, assignment_number,
+      rubric, auto_release, sources, unit_id
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `, [id, user.sub, cls.school_id, cls.id, cls.grade, cls.group_name, cls.subject,
       numberedTitle, finalInstructions,
-      body.dueAt ?? null, assignmentType, questionsJson, maxScore, assignmentNumber])
+      body.dueAt ?? null, assignmentType, questionsJson, maxScore, assignmentNumber,
+      rubric, autoRelease, sourcesJson, unitId])
   return c.json({
     id, assignment_number: assignmentNumber,
     grade: cls.grade, group_name: cls.group_name, subject: cls.subject,
     assignment_type: assignmentType,
+    auto_release: autoRelease === 1,
   }, 201)
 })
 
@@ -1658,7 +1698,9 @@ teacherRoutes.get('/assignments', async (c) => {
     SELECT pa.id, pa.grade, pa.group_name, pa.subject, pa.title, pa.instructions, pa.due_at, pa.created_at,
            pa.assignment_type, pa.max_score, pa.assignment_number,
            (SELECT COUNT(*) FROM assignment_submissions s WHERE s.assignment_id = pa.id) as submission_count,
-           (SELECT COUNT(*) FROM assignment_submissions s WHERE s.assignment_id = pa.id AND s.status = 'pending') as pending_count
+           (SELECT COUNT(*) FROM assignment_submissions s
+             WHERE s.assignment_id = pa.id
+               AND (s.status = 'pending' OR s.released = 0)) as pending_count
     FROM published_assignments pa WHERE pa.teacher_id = ?
     ORDER BY pa.created_at DESC
   `).all(user.sub) as any[]
@@ -1712,34 +1754,55 @@ teacherRoutes.post('/assignments/:id/ai-grade', async (c) => {
   db.run('UPDATE published_assignments SET rubric = ?, max_score = ? WHERE id = ?', [rubric, maxScore, assignmentId])
 
   const questions = parseQuestions(assignment.questions)
+  // Anything the teacher has not yet released is fair game: never-graded rows
+  // AND existing AI drafts. Restricting this to status='pending' made the
+  // endpoint a permanent no-op once submissions were auto-drafted on submit —
+  // the teacher was always told "0 entregas evaluadas". Re-running with a
+  // revised rubric is the whole point of the button.
   const pending = db.query(`
     SELECT s.id, s.content, u.nombre, u.apellido
     FROM assignment_submissions s
     JOIN users u ON u.id = s.student_id
-    WHERE s.assignment_id = ? AND s.status = 'pending'
+    WHERE s.assignment_id = ? AND s.released = 0
   `).all(assignmentId) as any[]
 
   const results: Array<{ submissionId: string; ai_score: number; ai_feedback: string }> = []
+  const failures: Array<{ submissionId: string; error: string }> = []
   for (const sub of pending) {
-    const graded = await gradeSubmissionWithAI({
-      assignmentType: assignment.assignment_type,
-      instructions: assignment.instructions,
-      questions,
-      rubric,
-      maxScore,
-      submissionContent: sub.content,
-      subject: assignment.subject,
-      studentName: `${sub.nombre} ${sub.apellido}`,
-    })
-    db.run(`
-      UPDATE assignment_submissions
-      SET ai_score = ?, ai_feedback = ?, grading_method = 'ai'
-      WHERE id = ?
-    `, [graded.score, graded.feedback, sub.id])
-    results.push({ submissionId: sub.id, ai_score: graded.score, ai_feedback: graded.feedback })
+    try {
+      const graded = await gradeSubmissionWithAI({
+        assignmentType: assignment.assignment_type,
+        instructions: assignment.instructions,
+        questions,
+        rubric,
+        maxScore,
+        submissionContent: sub.content,
+        subject: assignment.subject,
+        studentName: `${sub.nombre} ${sub.apellido}`,
+      })
+      const breakdownJson = graded.questionBreakdown ? JSON.stringify(graded.questionBreakdown) : null
+      db.run(`
+        UPDATE assignment_submissions
+        SET ai_score = ?, ai_feedback = ?, grading_method = 'ai', status = 'graded',
+            question_breakdown = ?, grading_error = NULL, grading_attempts = grading_attempts + 1
+        WHERE id = ?
+      `, [graded.score, graded.feedback, breakdownJson, sub.id])
+      results.push({ submissionId: sub.id, ai_score: graded.score, ai_feedback: graded.feedback })
+    } catch (err) {
+      // One bad submission must not abort the batch.
+      const message = err instanceof Error ? err.message : String(err)
+      console.error(`[teacher/ai-grade] submission=${sub.id} failed:`, err)
+      db.run(
+        `UPDATE assignment_submissions
+         SET grading_error = ?, grading_attempts = grading_attempts + 1
+         WHERE id = ?`,
+        [message, sub.id],
+      )
+      failures.push({ submissionId: sub.id, error: message })
+    }
   }
 
-  return c.json({ graded: results.length, results })
+  return c.json({ graded: results.length, failed: failures.length, results, failures })
 })
 
 // Confirm AI draft (or manual) grade and release to student
@@ -1848,21 +1911,60 @@ teacherRoutes.get('/assignments/:id/csv', async (c) => {
   const assignmentId = c.req.param('id')
 
   const assignment = db.query(`
-    SELECT id, title, subject, grade, group_name, max_score, assignment_number
+    SELECT id, title, subject, grade, group_name, max_score, assignment_number,
+           assignment_type, questions
     FROM published_assignments WHERE id = ? AND teacher_id = ?
   `).get(assignmentId, user.sub) as any
   if (!assignment) return c.json({ error: 'Tarea no encontrada' }, 404)
 
   const submissions = db.query(`
-    SELECT u.nombre, u.apellido, s.score, s.feedback, s.status, s.released
+    SELECT u.nombre, u.apellido, s.content, s.score, s.feedback, s.status, s.released,
+           s.ai_score, s.ai_feedback, s.grading_method, s.grading_error,
+           s.question_breakdown, s.submitted_at
     FROM assignment_submissions s
     JOIN users u ON u.id = s.student_id
     WHERE s.assignment_id = ?
     ORDER BY u.apellido, u.nombre
   `).all(assignmentId) as any[]
 
-  const esc = (v: string) => `"${String(v ?? '').replace(/"/g, '""')}"`
+  let questions: Array<{ text: string }> = []
+  if (assignment.questions) {
+    try { questions = JSON.parse(assignment.questions) } catch { questions = [] }
+  }
+
+  const esc = (v: string | number | null | undefined) => `"${String(v ?? '').replace(/"/g, '""')}"`
   const today = new Date().toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' })
+  const fmtDate = (unix: number | null) =>
+    unix ? new Date(unix * 1000).toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''
+
+  // The teacher's own review UI reads score/feedback only once released and
+  // ai_score/ai_feedback as the draft — a CSV built the same way exported a
+  // blank cell for every ungraded-but-drafted submission, which is most of
+  // them, since drafting happens automatically on submit. Export whatever
+  // grade actually exists, released or not, and say which kind it is.
+  const answerText = (s: any) => {
+    if (assignment.assignment_type !== 'qa') return s.content ?? ''
+    try {
+      const { answers } = JSON.parse(s.content) as { answers: string[] }
+      return questions
+        .map((q, i) => `P${i + 1}: ${q.text} → ${answers[i]?.trim() || '(sin respuesta)'}`)
+        .join(' | ')
+    } catch {
+      return s.content ?? ''
+    }
+  }
+
+  const breakdownText = (json: string | null) => {
+    if (!json) return ''
+    try {
+      const qs = JSON.parse(json) as Array<{ question: string; score: number; maxPoints: number }>
+      return qs.map((q) => `${q.question}: ${q.score}/${q.maxPoints}`).join(' | ')
+    } catch {
+      return ''
+    }
+  }
+
+  const hasBreakdown = submissions.some((s) => s.question_breakdown)
 
   const header = [
     `Clase:,${esc(`${assignment.grade}° de secundaria - Sección ${assignment.group_name}`)}`,
@@ -1871,16 +1973,39 @@ teacherRoutes.get('/assignments/:id/csv', async (c) => {
     `Puntaje máximo:,${assignment.max_score}`,
     `Fecha de exportación:,${today}`,
     '',
-    'Alumno,Calificación,Puntaje máximo,Porcentaje,Estado,Observaciones',
+    [
+      'Alumno', 'Calificación', 'Puntaje máximo', 'Porcentaje', 'Estado',
+      'Método', 'Fecha de entrega', 'Respuesta del alumno',
+      ...(hasBreakdown ? ['Desglose por pregunta'] : []),
+      'Observaciones',
+    ].join(','),
   ]
 
   const rows = submissions.map((s: any) => {
     const name = esc(`${s.apellido}, ${s.nombre}`)
-    const score = s.score !== null ? s.score : ''
-    const pct = s.score !== null ? `${Math.round((s.score / assignment.max_score) * 100)}%` : ''
-    const status = s.released === 1 ? 'Publicado' : s.status === 'graded' ? 'Calificado (sin publicar)' : 'Pendiente'
-    const fb = s.feedback ? esc(s.feedback) : ''
-    return `${name},${score},${assignment.max_score},${pct},${esc(status)},${fb}`
+    const effectiveScore = s.score !== null ? s.score : s.ai_score
+    const effectiveFeedback = s.feedback !== null ? s.feedback : s.ai_feedback
+    const score = effectiveScore !== null ? effectiveScore : ''
+    const pct = effectiveScore !== null ? `${Math.round((effectiveScore / assignment.max_score) * 100)}%` : ''
+    const status = s.released === 1
+      ? 'Publicado'
+      : s.score !== null
+        ? 'Calificado manualmente (sin publicar)'
+        : s.ai_score !== null
+          ? 'Borrador IA (sin publicar)'
+          : s.grading_error
+            ? 'Error de calificación'
+            : 'Pendiente'
+    const method = s.grading_method === 'ai' ? 'IA' : s.grading_method === 'manual' ? 'Manual' : ''
+    const date = fmtDate(s.submitted_at)
+    const answer = esc(answerText(s))
+    const fb = esc(effectiveFeedback)
+    const cols = [
+      name, score, assignment.max_score, pct, esc(status), esc(method), esc(date), answer,
+      ...(hasBreakdown ? [esc(breakdownText(s.question_breakdown))] : []),
+      fb,
+    ]
+    return cols.join(',')
   })
 
   const filename = `calificaciones_${assignment.subject.replace(/\s+/g, '_')}_${assignment.group_name}_${assignment.grade}grado.csv`
@@ -1900,12 +2025,7 @@ teacherRoutes.get('/pedagogy', async (c) => {
   const since = Math.floor(Date.now() / 1000) - days * 86400
   const gradeGroupKey = gradeQ && groupQ ? `${gradeQ}-${groupQ}` : 'all'
 
-  const classFilter = `EXISTS (
-    SELECT 1 FROM classes c
-    WHERE c.teacher_id = ? AND c.grade = u.grade AND c.group_name = u.group_name AND c.is_active = 1
-  )`
-
-  // ── Silent students (SQL, unchanged logic) ──
+  // ── Silent students — students in this class with no recent activity ──
   const silentCutoff7 = Math.floor(Date.now() / 1000) - 7 * 86400
   const silentCutoff21 = Math.floor(Date.now() / 1000) - 21 * 86400
   const silentParams: any[] = [user.schoolId, user.sub]
@@ -1913,7 +2033,12 @@ teacherRoutes.get('/pedagogy', async (c) => {
     SELECT u.id, u.nombre, u.apellido, u.grade, u.group_name, MAX(p.created_at) as last_seen
     FROM users u
     LEFT JOIN prompt_logs p ON p.user_id = u.id AND p.school_id = u.school_id
-    WHERE u.school_id = ? AND u.role = 'estudiante' AND u.is_active = 1 AND ${classFilter}`
+    JOIN classes cls ON cls.teacher_id = ? AND cls.school_id = u.school_id
+      AND cls.grade = u.grade AND cls.group_name = u.group_name AND cls.is_active = 1
+    WHERE u.school_id = ? AND u.role = 'estudiante' AND u.is_active = 1`
+  // reorder params: teacher first (for JOIN), then school (for WHERE)
+  silentParams.length = 0
+  silentParams.push(user.sub, user.schoolId)
   if (gradeQ) { silentSQL += ' AND u.grade = ?'; silentParams.push(Number(gradeQ)) }
   if (groupQ) { silentSQL += ' AND u.group_name = ?'; silentParams.push(groupQ) }
   silentParams.push(silentCutoff7, silentCutoff21)
@@ -1928,11 +2053,12 @@ teacherRoutes.get('/pedagogy', async (c) => {
   const teacherSubjectRows = db.query(subjectSQL).all(...subjectParams) as any[]
   const teacherSubjectNames = [...new Set(teacherSubjectRows.map((r: any) => r.subject as string))]
 
-  const activeSubjectParams: any[] = [user.schoolId, user.sub, since]
+  // Active subjects — same direct approach: school+grade+group, no classes join
+  const activeSubjectParams: any[] = [user.schoolId, since]
   let activeSubjectSQL = `
     SELECT DISTINCT p.subject, u.grade, u.group_name
     FROM prompt_logs p JOIN users u ON p.user_id = u.id
-    WHERE p.school_id = ? AND ${classFilter} AND p.created_at >= ? AND p.subject IS NOT NULL`
+    WHERE p.school_id = ? AND u.role = 'estudiante' AND p.created_at >= ? AND p.subject IS NOT NULL`
   if (gradeQ) { activeSubjectSQL += ' AND u.grade = ?'; activeSubjectParams.push(Number(gradeQ)) }
   if (groupQ) { activeSubjectSQL += ' AND u.group_name = ?'; activeSubjectParams.push(groupQ) }
   const activeSubjects = db.query(activeSubjectSQL).all(...activeSubjectParams) as any[]
@@ -1988,6 +2114,41 @@ teacherRoutes.get('/pedagogy', async (c) => {
   })
 })
 
+// GET /api/teacher/pedagogy/debug — temporary diagnostic endpoint
+teacherRoutes.get('/pedagogy/debug', async (c) => {
+  const user = c.get('user')
+  const gradeQ = c.req.query('grade')
+  const groupQ = c.req.query('group')
+  const days = Math.min(Number(c.req.query('days') ?? 7), 30)
+  const since = Math.floor(Date.now() / 1000) - days * 86400
+
+  const myClasses = db.query(`SELECT id, grade, group_name, subject, is_active FROM classes WHERE teacher_id = ?`).all(user.sub) as any[]
+  const schoolPromptCount = db.query(`SELECT COUNT(*) as cnt FROM prompt_logs WHERE school_id = ?`).get(user.schoolId) as any
+  const gradeGroupPrompts = gradeQ && groupQ ? db.query(`
+    SELECT COUNT(*) as cnt FROM prompt_logs p JOIN users u ON p.user_id = u.id
+    WHERE p.school_id = ? AND u.grade = ? AND u.group_name = ? AND p.created_at >= ?
+  `).get(user.schoolId, Number(gradeQ), groupQ, since) as any : null
+  const directJoin = gradeQ && groupQ && myClasses.length > 0 ? db.query(`
+    SELECT COUNT(*) as cnt FROM prompt_logs p
+    JOIN users u ON p.user_id = u.id
+    JOIN classes cls ON cls.teacher_id = ? AND cls.grade = u.grade AND cls.group_name = u.group_name AND cls.is_active = 1
+    WHERE p.school_id = ? AND p.created_at >= ? AND u.grade = ? AND u.group_name = ?
+  `).get(user.sub, user.schoolId, since, Number(gradeQ), groupQ) as any : null
+
+  return c.json({
+    teacher_id: user.sub,
+    school_id: user.schoolId,
+    grade_param: gradeQ,
+    group_param: groupQ,
+    since_epoch: since,
+    days,
+    my_classes: myClasses,
+    school_prompt_total: schoolPromptCount?.cnt,
+    grade_group_prompts_no_class_filter: gradeGroupPrompts?.cnt,
+    grade_group_prompts_with_join: directJoin?.cnt,
+  })
+})
+
 // POST /api/teacher/pedagogy/refresh
 // 3-step pipeline: (1) AI concept labeling → (2) in-code clustering with accurate counts →
 // (3) AI misconception articulation + RAG prescriptions. AI never counts students.
@@ -1999,37 +2160,52 @@ teacherRoutes.post('/pedagogy/refresh', async (c) => {
   const since = Math.floor(Date.now() / 1000) - days * 86400
   const gradeGroupKey = gradeQ && groupQ ? `${gradeQ}-${groupQ}` : 'all'
 
-  const classFilter = `EXISTS (
-    SELECT 1 FROM classes c
-    WHERE c.teacher_id = ? AND c.grade = u.grade AND c.group_name = u.group_name AND c.is_active = 1
-  )`
-
-  // Fetch prompts with full student info
-  const promptParams: any[] = [user.schoolId, user.sub, since]
+  // Fetch prompts — same approach as the class card: no classes JOIN, just school+role+grade+group
+  const promptParams: any[] = [user.schoolId, since]
   let promptSQL = `
     SELECT p.id, p.user_id as student_id, p.subject, p.prompt, p.response_preview,
            u.grade, u.group_name, u.nombre, u.apellido
-    FROM prompt_logs p JOIN users u ON p.user_id = u.id
-    WHERE p.school_id = ? AND ${classFilter} AND p.created_at >= ?`
+    FROM prompt_logs p
+    JOIN users u ON p.user_id = u.id
+    WHERE p.school_id = ? AND u.role = 'estudiante' AND p.created_at >= ?`
   if (gradeQ) { promptSQL += ' AND u.grade = ?'; promptParams.push(Number(gradeQ)) }
   if (groupQ) { promptSQL += ' AND u.group_name = ?'; promptParams.push(groupQ) }
   promptSQL += ' ORDER BY p.created_at DESC LIMIT 100'
 
   const rawPrompts = db.query(promptSQL).all(...promptParams) as any[]
 
-  const classes = db.query(`SELECT grade, group_name, subject FROM classes WHERE teacher_id = ? AND is_active = 1`).all(user.sub) as any[]
-  const contextStr = classes.map((cls: any) => `Grado ${cls.grade}° ${cls.group_name} — ${cls.subject}`).join(', ')
-  const teacherSubjectNames = [...new Set(classes.map((cls: any) => cls.subject as string))]
+  // All classes for this teacher (for contextStr and full subject list)
+  const allClasses = db.query(`SELECT grade, group_name, subject FROM classes WHERE teacher_id = ? AND is_active = 1`).all(user.sub) as any[]
+  const contextStr = allClasses.map((cls: any) => `Grado ${cls.grade}° ${cls.group_name} — ${cls.subject}`).join(', ')
 
-  // Subject-scope: keep only prompts whose subject maps to one of this teacher's subjects.
-  // A History teacher should only see History prompts; a Science teacher only Science prompts.
-  // Prompts with no subject are excluded — they can't be routed to a specific teacher.
+  // Scope subject names to this specific class; fall back to all if no filter provided
+  const classSubjects = allClasses.filter((cls: any) =>
+    (!gradeQ || cls.grade === Number(gradeQ)) && (!groupQ || cls.group_name === groupQ)
+  )
+  const teacherSubjectNames = classSubjects.length > 0
+    ? [...new Set(classSubjects.map((cls: any) => cls.subject as string))]
+    : [...new Set(allClasses.map((cls: any) => cls.subject as string))]
+
+  // Include prompts with no subject (standalone agent use) OR whose subject matches this class.
+  // Prompts from Explica/Resumia/Busca pages don't carry a subject, so excluding them would
+  // silently drop all standalone usage and make the analysis appear empty.
   const subjectScopedPrompts = rawPrompts.filter(p =>
-    p.subject && normalizeSubject(p.subject, teacherSubjectNames) !== null
+    !p.subject || normalizeSubject(p.subject, teacherSubjectNames) !== null
   )
 
-  if (subjectScopedPrompts.length < 3) {
-    return c.json({ ok: true, message: 'Sin consultas suficientes de tus materias en este período', prompt_count: 0 })
+  console.log(`[pedagogy/refresh] teacher=${user.sub} grade=${gradeQ} group=${groupQ} days=${days}`)
+  console.log(`  rawPrompts=${rawPrompts.length} subjectScoped=${subjectScopedPrompts.length} teacherSubjects=${JSON.stringify(teacherSubjectNames)}`)
+  if (rawPrompts.length > 0) {
+    const uniqueSubjects = [...new Set(rawPrompts.map((p: any) => p.subject).filter(Boolean))]
+    console.log(`  prompt subjects: ${JSON.stringify(uniqueSubjects)}`)
+  }
+
+  if (subjectScopedPrompts.length === 0) {
+    const hasOtherActivity = rawPrompts.length > 0
+    const msg = hasOtherActivity
+      ? `Tus alumnos usaron la app ${rawPrompts.length} ${rawPrompts.length === 1 ? 'vez' : 'veces'} este período, pero para otras materias, no para ${teacherSubjectNames.join(' o ')}. Anima a tus alumnos a usar ArcadIA cuando estudien tu materia.`
+      : 'Sin actividad de tus alumnos en este período.'
+    return c.json({ ok: true, message: msg, prompt_count: 0 })
   }
 
   // Attach short IDs for clean AI input (avoids UUID confusion in labeling)
@@ -2048,11 +2224,11 @@ teacherRoutes.post('/pedagogy/refresh', async (c) => {
     const { clusters: allClusters, itemsMap } = buildConceptClusters(prompts, conceptLabels, teacherSubjectNames)
 
     const topClusters = allClusters
-      .filter(c => c.prompt_count >= 2)
+      .filter(c => c.prompt_count >= 1)
       .sort((a, b) => {
         const order = { high: 0, medium: 1, low: 2 }
         if (order[a.severity] !== order[b.severity]) return order[a.severity] - order[b.severity]
-        return b.reask_rate - a.reask_rate || b.student_count - a.student_count
+        return b.reask_rate - a.reask_rate || b.prompt_count - a.prompt_count || b.student_count - a.student_count
       })
       .slice(0, 6)
 

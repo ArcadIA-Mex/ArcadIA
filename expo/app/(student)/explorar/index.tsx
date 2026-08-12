@@ -49,6 +49,7 @@ export default function Explorar() {
     return grado.materias.flatMap((m) =>
       m.asignaturas.map((asig) => ({
         nombre: asig,
+        parentNombre: m.nombre,
         localName: localizeCatalogText(asig, lang),
         emoji: m.emoji,
         unitCount: 0,
@@ -109,7 +110,7 @@ export default function Explorar() {
 
   const subjectCard = (item: typeof catalogSubjects[0], idx: number) => {
     const palette = SUBJECT_COLOR_PALETTE[idx % SUBJECT_COLOR_PALETTE.length];
-    const image = getSubjectImage(item.nombre);
+    const image = getSubjectImage(item.nombre, item.parentNombre);
     return (
       <TouchableOpacity
         onPress={() =>

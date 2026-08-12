@@ -14,7 +14,9 @@ import { Alert, Platform } from 'react-native';
 export interface PdfMcqQuestion {
   type: 'mcq';
   text: string;
-  options: string[];      // exactly 4 options
+  // Any option count — 4 for multiple choice, 2 for true/false. Rendered as
+  // A), B), C)… in the order given.
+  options: string[];
   correctAnswer: string;  // used only in answer key
   points: number;
 }
@@ -60,10 +62,15 @@ function esc(s: string | null | undefined): string {
     .replace(/\n/g, '<br>');
 }
 
-/** Pad an option array to exactly 4, filling gaps with empty strings. */
-function normalizeOptions(opts: string[]): [string, string, string, string] {
-  const letters = ['A', 'B', 'C', 'D'];
-  return letters.map((l, i) => opts[i] ?? `Opción ${l}`) as [string, string, string, string];
+/**
+ * Fill any genuinely empty option with a labeled placeholder. Does NOT pad to
+ * a fixed count — true/false has exactly 2 options, mcq has 4, and forcing
+ * true/false through a 4-slot version of this used to manufacture two fake
+ * "Opción C" / "Opción D" answers that were never part of the question.
+ */
+function normalizeOptions(opts: string[]): string[] {
+  const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+  return opts.map((o, i) => (o?.trim() ? o : `Opción ${letters[i] ?? i + 1}`));
 }
 
 /** Find which letter (A-D) matches the correct answer. */
@@ -83,11 +90,11 @@ function totalPoints(questions: PdfQuestion[]): number {
 
 function buildMcqQuestion(q: PdfMcqQuestion, num: number, showPts: boolean): string {
   const opts = normalizeOptions(q.options);
-  const optLetters = ['A', 'B', 'C', 'D'];
+  const optLetters = ['A', 'B', 'C', 'D', 'E', 'F'];
   const optionsHtml = opts.map((o, i) => `
     <div class="option">
       <div class="option-bubble"></div>
-      <span class="option-letter">${optLetters[i]})</span>
+      <span class="option-letter">${optLetters[i] ?? i + 1})</span>
       <span class="option-text">${esc(o)}</span>
     </div>`).join('');
 
@@ -438,17 +445,44 @@ export function openExamPrintWindow(opts: ExamPdfOptions): boolean {
   return true;
 }
 
-/** Convert GeneratedQuestion[] (from assignment generate API) → PdfOpenQuestion[] */
+/**
+ * Convert assignment questions (from generate/publish) into the PDF's own
+ * question shape, routed by type.
+ *
+ * This used to force EVERY question through PdfOpenQuestion — blank answer
+ * lines regardless of type — which is why a teacher asking for MCQ got an
+ * exported worksheet with essay-style ruled lines instead of lettered options.
+ */
 export function assignmentQuestionsToPdf(
-  questions: Array<{ text: string; points: number }>,
+  questions: Array<{
+    text: string;
+    points: number;
+    type?: 'open' | 'mcq' | 'true_false' | 'fill_blank';
+    options?: string[];
+    answer?: string;
+  }>,
   defaultLines = 3,
-): PdfOpenQuestion[] {
-  return questions.map(q => ({
-    type: 'open' as const,
-    text: q.text,
-    points: q.points || 5,
-    answerLines: defaultLines,
-  }));
+): PdfQuestion[] {
+  return questions.map((q): PdfQuestion => {
+    if ((q.type === 'mcq' || q.type === 'true_false') && q.options && q.options.length >= 2) {
+      return {
+        type: 'mcq',
+        text: q.text,
+        options: q.options,
+        correctAnswer: q.answer ?? '',
+        points: q.points || 5,
+      };
+    }
+    // open and fill_blank both get ruled answer lines. fill_blank's blank
+    // already lives inline in the question text ("___"), so no special layout
+    // is needed beyond a shorter answer area.
+    return {
+      type: 'open',
+      text: q.text,
+      points: q.points || 5,
+      answerLines: q.type === 'fill_blank' ? 1 : defaultLines,
+    };
+  });
 }
 
 /** Convert QuizQuestion[] (from quiz API) → PdfMcqQuestion[] */

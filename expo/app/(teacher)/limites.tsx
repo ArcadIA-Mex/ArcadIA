@@ -13,7 +13,9 @@ export default function Limites() {
   const [grade, setGrade] = useState<number>(7);
   const [groupName, setGroupName] = useState('');
   const [dailyLimit, setDailyLimit] = useState(10);
-  const [buscaLimit, setBuscaLimit] = useState(3);
+  // Must match the server default (prompt_limits.busca_daily_limit). It read 3
+  // here, so a failed limits fetch silently displayed a limit that was never real.
+  const [buscaLimit, setBuscaLimit] = useState(10);
   const [isEnabled, setIsEnabled] = useState(true);
   const [loading, setLoading] = useState(false);
   const [saved, setSaved] = useState(false);

@@ -1,31 +1,52 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { secureHeaders } from 'hono/secure-headers'
-import { initDB } from './db/client'
+import { db, initDB } from './db/client'
+import { importAllIndices } from './scripts/import-indices'
+import { importHsChunks } from './scripts/import-hs-chunks'
 import { authRoutes } from './routes/auth'
 import { adminRoutes } from './routes/admin'
 import { teacherRoutes } from './routes/teacher'
 import { studentRoutes } from './routes/student'
 import { ipRateLimit } from './middleware/rateLimit'
+import { env, envList, envNumber } from './utils/env'
 
 const app = new Hono()
 
 const allowedOrigins = [
+  'https://arcadialearning.org',
+  'https://www.arcadialearning.org',
   'http://localhost:8081',
   'http://localhost:19006',
   'http://localhost:3000',
   'http://localhost:3001',
   'http://127.0.0.1:8081',
-  ...(process.env.ALLOWED_ORIGINS?.split(',').map(o => o.trim()) ?? []),
+  ...envList('ALLOWED_ORIGINS'),
 ]
+
+// Origins already reported, so one misconfigured deploy doesn't flood the log.
+const rejectedOrigins = new Set<string>()
 
 app.use('*', cors({
   origin: (origin) => {
-    if (!origin) return allowedOrigins[0]
+    if (!origin) return undefined
     if (allowedOrigins.includes(origin)) return origin
     // Allow Expo tunnel URLs (*.exp.direct) for local development
     if (origin.endsWith('.exp.direct')) return origin
-    return allowedOrigins[0]
+
+    // Fail closed. This used to return allowedOrigins[0] — so an unknown origin
+    // got `Access-Control-Allow-Origin: http://localhost:8081`, which never
+    // matches the caller. The browser rejects the response and surfaces a bare
+    // "Load failed", while the server logs a perfectly successful request.
+    // Omitting the header blocks it just the same, but the cause is now visible.
+    if (!rejectedOrigins.has(origin)) {
+      rejectedOrigins.add(origin)
+      console.error(
+        `[cors] Origen RECHAZADO: ${origin} — agrégalo a ALLOWED_ORIGINS ` +
+          `si es legítimo. Permitidos: ${allowedOrigins.join(', ')}`,
+      )
+    }
+    return undefined
   },
   allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowHeaders: ['Content-Type', 'Authorization'],
@@ -41,7 +62,7 @@ app.use('*', ipRateLimit(200, 60 * 1000))
 app.get('/health', (c) => c.json({
   status: 'ok',
   timestamp: Date.now(),
-  hasAI: !!(process.env.OPENROUTER_API_KEY ?? process.env.OPENAI_API_KEY),
+  hasAI: !!(env('OPENROUTER_API_KEY') ?? env('OPENAI_API_KEY')),
 }))
 
 app.route('/api/auth', authRoutes)
@@ -55,13 +76,96 @@ app.onError((err, c) => {
   return c.json({ error: 'Error interno del servidor' }, 500)
 })
 
-initDB()
-console.log('✅ Base de datos lista')
-console.log(`🚀 Servidor ArcadIA corriendo en http://localhost:${process.env.PORT ?? 3001}`)
-const aiKey = process.env.OPENROUTER_API_KEY ?? process.env.OPENAI_API_KEY
-console.log(`🤖 IA: ${aiKey ? '✅ Activa' : '⚠️  Sin API key — configura OPENROUTER_API_KEY en .env'}`)
+/**
+ * Load bundled curriculum content into an empty database.
+ *
+ * Reads every SEP index JSON and gunzips a ~4.5 MB chunk archive, so it must
+ * never run as an import side effect — tests would race against it writing
+ * rows mid-assertion. `bootstrap()` awaits it; only the server entrypoint calls it.
+ */
+/**
+ * Bumped whenever the index import produces a structurally different row shape.
+ * A database whose marker is behind gets re-imported once, even though it
+ * already has rows — the "grade has zero rows" gate below would otherwise skip
+ * it forever and it would never gain disciplines, depths or page spans.
+ */
+const CURRICULUM_SCHEMA_VERSION = '2'
+
+function getMeta(key: string): string | null {
+  try {
+    const row = db.query('SELECT value FROM schema_meta WHERE key = ?').get(key) as { value: string } | null
+    return row?.value ?? null
+  } catch {
+    return null
+  }
+}
+
+function setMeta(key: string, value: string): void {
+  db.run(
+    `INSERT INTO schema_meta (key, value, updated_at) VALUES (?, ?, unixepoch())
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = unixepoch()`,
+    [key, value],
+  )
+}
+
+export async function importBundledContent(): Promise<void> {
+  const HS_GRADES = [10, 11, 12]
+  const MS_GRADES = [6, 7, 8]
+  const allGrades = [...MS_GRADES, ...HS_GRADES]
+
+  const stale = getMeta('curriculum_version') !== CURRICULUM_SCHEMA_VERSION
+  const missing = allGrades.filter(g => {
+    const row = db.query('SELECT COUNT(*) as cnt FROM toc_items WHERE grade = ?').get(g) as { cnt: number }
+    return row.cnt === 0
+  })
+
+  const toImport = stale ? allGrades : missing
+  if (toImport.length > 0) {
+    console.log(
+      stale
+        ? `📚 Reimportando índices (estructura v${CURRICULUM_SCHEMA_VERSION}) para grados: ${toImport.join(', ')}...`
+        : `📚 Importando índices para grados: ${toImport.join(', ')}...`,
+    )
+    await importAllIndices(toImport)
+    setMeta('curriculum_version', CURRICULUM_SCHEMA_VERSION)
+  }
+
+  // Auto-import HS pdf_chunks from bundled file if missing
+  const hsChunkCount = (db.query('SELECT COUNT(*) as cnt FROM pdf_chunks WHERE grade >= 10').get() as { cnt: number }).cnt
+  if (hsChunkCount === 0) {
+    console.log('📦 Importando fragmentos PDF de preparatoria...')
+    await importHsChunks()
+  }
+
+  // Resolve chunks to units. Cheap and idempotent, and it has to re-run whenever
+  // either side changed, so it is not gated on the marker.
+  const { bindChunksToUnits } = await import('./scripts/bind-chunks')
+  bindChunksToUnits({ verbose: true })
+}
+
+/** Prepare the database and load bundled content. Server entrypoint only. */
+export async function bootstrap(): Promise<void> {
+  initDB()
+  console.log('✅ Base de datos lista')
+  await importBundledContent()
+}
+
+// Only bootstrap when run as the server entrypoint. Importing this module for
+// tests gives you `app` with routes mounted and nothing else.
+if (import.meta.main) {
+  await bootstrap()
+  console.log(`🚀 Servidor ArcadIA corriendo en http://localhost:${envNumber('PORT', 3001)}`)
+  const aiKey = env('OPENROUTER_API_KEY') ?? env('OPENAI_API_KEY')
+  console.log(`🤖 IA: ${aiKey ? '✅ Activa' : '⚠️  Sin API key — configura OPENROUTER_API_KEY en .env'}`)
+}
+
+export { app }
 
 export default {
-  port: Number(process.env.PORT ?? 3001),
+  port: envNumber('PORT', 3001),
+  // Generation chains multiple LLM calls behind an 8-slot gate; Bun's 10s
+  // default closes the socket mid-flight, which surfaces in the browser as a
+  // bare "Load failed". Client budget is 90s, deliberately below this.
+  idleTimeout: 120,
   fetch: app.fetch,
 }

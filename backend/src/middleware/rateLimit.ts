@@ -19,13 +19,24 @@ function check(key: string, limit: number, windowMs: number): boolean {
   return true
 }
 
-// Clean up old entries every 5 minutes
-setInterval(() => {
+// Clean up old entries every 5 minutes. Unref'd so this timer alone never
+// keeps the process alive — otherwise `bun test` hangs after the last test.
+const cleanupTimer = setInterval(() => {
   const now = Date.now()
   for (const [key, entry] of store) {
     if (now > entry.resetAt) store.delete(key)
   }
 }, 5 * 60 * 1000)
+cleanupTimer.unref?.()
+
+/**
+ * Clear all counters. Test-only: `app.request()` sends no IP headers, so every
+ * request shares the `ip:unknown` bucket and suites would trip the 200/min
+ * global limit (or the 10/15min login limit) partway through.
+ */
+export function __resetRateLimit(): void {
+  store.clear()
+}
 
 export function ipRateLimit(limit: number, windowMs: number) {
   return async (c: Context, next: Next) => {

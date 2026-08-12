@@ -10,9 +10,13 @@ export async function runResumia(params: {
 }) {
   const clean = sanitizePrompt(params.prompt)
   const searchQuery = clean
-  const chunks = params.subject
+  let chunks = params.subject
     ? searchChunksForSubject(searchQuery, params.grade, params.subject, 6)
     : searchChunks(searchQuery, params.grade, 6)
+  if (chunks.length === 0 && params.subject) {
+    console.log(`[resumia] subject="${params.subject}" 0 results — falling back to grade-wide search`)
+    chunks = searchChunks(searchQuery, params.grade, 6)
+  }
   const context = buildContext(chunks)
 
   const tipoInstruccion = {
