@@ -1018,19 +1018,28 @@ teacherRoutes.post('/quiz', async (c) => {
   // Zero overlap means the topic is out of scope: return 422 with the actual
   // unit list so the teacher can pick a valid topic from the same response body.
   const allTocUnits = db.query(
-    `SELECT unit_name, depth, discipline FROM toc_items
+    `SELECT unit_name, depth, discipline, is_exact_science FROM toc_items
      WHERE grade = ? AND subject = ? AND depth > 0 ORDER BY item_order`,
-  ).all(grade, subject) as { unit_name: string; depth: number; discipline: string | null }[]
+  ).all(grade, subject) as { unit_name: string; depth: number; discipline: string | null; is_exact_science: number | null }[]
+
+  // Whether the topic matches a unit the ingest pipeline already flagged as
+  // exact-science — a far more reliable signal than the keyword regexes in
+  // isExactScience() for subjects like "Saberes y Pensamiento Científico",
+  // where a topic such as "El teorema de Pitágoras" shares no keyword with
+  // either regex but is unambiguously math per the book's own TOC metadata.
+  let unitIsExactScience = false
 
   if (allTocUnits.length > 0) {
     const topicNorm = normalizeText(topic)
     const topicWords = topicNorm.split(/\s+/).filter((w) => w.length >= 4)
 
     if (topicWords.length > 0) {
-      const topicInToc = allTocUnits.some((row) => {
+      const matchedUnits = allTocUnits.filter((row) => {
         const unitNorm = normalizeText(row.unit_name)
         return topicWords.some((w) => unitNorm.includes(w))
       })
+      const topicInToc = matchedUnits.length > 0
+      unitIsExactScience = matchedUnits.some((row) => row.is_exact_science === 1)
 
       if (!topicInToc) {
         // Top-level units only. This used to filter on a leading space AFTER
@@ -1123,7 +1132,7 @@ teacherRoutes.post('/quiz', async (c) => {
     lang === 'en' ? qs : filterOffTopicQuestions(qs, chunks, topicTerms)
 
   const result = await callAI({
-    systemPrompt: buildQuizSystemPrompt(askFor, topic, subject, grade, context, lang),
+    systemPrompt: buildQuizSystemPrompt(askFor, topic, subject, grade, context, lang, unitIsExactScience),
     userMessage: lang === 'en'
       ? `Book topic / unit: ${topic}`
       : `Tema o unidad del libro: ${topic}`,
@@ -1132,13 +1141,13 @@ teacherRoutes.post('/quiz', async (c) => {
   })
 
   let questions = deduplicateAgainstPublished(applyOffTopicFilter(
-    sanitizeQuizQuestions(parseQuizLines(result.text), topic, lang, subject),
+    sanitizeQuizQuestions(parseQuizLines(result.text), topic, lang, subject, unitIsExactScience),
   ))
 
   if (questions.length < numQ) {
     const retryLang = lang === 'en' ? 'English' : 'español'
     const retry = await callAI({
-      systemPrompt: `${buildQuizSystemPrompt(askFor, topic, subject, grade, context, lang)}
+      systemPrompt: `${buildQuizSystemPrompt(askFor, topic, subject, grade, context, lang, unitIsExactScience)}
 
 Generate ${askFor} distinct questions. Output language: ${retryLang} only.`,
       userMessage: lang === 'en'
@@ -1148,7 +1157,7 @@ Generate ${askFor} distinct questions. Output language: ${retryLang} only.`,
       temperature: 0.3,
     })
     const retryQuestions = deduplicateAgainstPublished(applyOffTopicFilter(
-      sanitizeQuizQuestions(parseQuizLines(retry.text), topic, lang, subject),
+      sanitizeQuizQuestions(parseQuizLines(retry.text), topic, lang, subject, unitIsExactScience),
     ))
     // Merge: keep valid questions from both passes (retry fills gaps, first pass isn't discarded)
     const seen = new Set(questions.map((q) => duplicateSignature(q.pregunta)))

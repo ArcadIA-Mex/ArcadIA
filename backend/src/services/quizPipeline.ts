@@ -123,7 +123,18 @@ const EXACT_SCIENCE_SUBJECT_RE = /matem|fisic|quimic|estadist|probabilidad|calcu
 // science and skipped numeric-exercise enforcement entirely.
 const EXACT_SCIENCE_TOPIC_RE = /fracci|numero|calculo|geometr|perimetro|area|angulo|ecuaci|formula|operaci|potenci|raiz|logaritm|trigon|integral|derivad/
 
-export function isExactScience(subject: string, topic?: string): boolean {
+/**
+ * `unitFlag` is the ingested `toc_items.is_exact_science` value for whichever
+ * unit(s) matched the teacher's topic — set at ingest time per book unit, so
+ * it catches topics like "El teorema de Pitágoras" or "Congruencia de
+ * triángulos" that are unambiguously math but share no keyword with either
+ * regex below (a real gap: these produced only descriptive questions under
+ * "Saberes y Pensamiento Científico" until this was wired in). Pass it
+ * whenever the caller already resolved a matching TOC row; the regexes below
+ * remain the fallback for callers that haven't (or the TOC has no flag set).
+ */
+export function isExactScience(subject: string, topic?: string, unitFlag?: boolean): boolean {
+  if (unitFlag) return true
   const subjectMatch = EXACT_SCIENCE_SUBJECT_RE.test(normalizeText(subject))
   const topicMatch = topic ? EXACT_SCIENCE_TOPIC_RE.test(normalizeText(topic)) : false
   return subjectMatch || topicMatch
@@ -187,8 +198,9 @@ export function buildQuizSystemPrompt(
   grade: number,
   context: string,
   lang: QuizLang,
+  unitIsExactScience?: boolean,
 ): string {
-  const exactScience = isExactScience(subject, topic)
+  const exactScience = isExactScience(subject, topic, unitIsExactScience)
 
   if (lang === 'en') {
     const exactScienceBlock = exactScience ? `
@@ -199,6 +211,7 @@ EXACT SCIENCES — OPERATIONAL EXERCISES REQUIRED:
 - Use verbs: Calculate, Solve, Find, Determine, Compute, Simplify.
 - All four options must be NUMBERS or MATHEMATICAL EXPRESSIONS — never text definitions.
 - Every question must present a DIFFERENT exercise with distinct numeric data (no repeated arithmetic).
+- For expressions beyond plain numbers (fractions, powers, roots), wrap them in single dollar signs: $3^4 \times 3^2$ — NEVER use \( \) or \[ \], which the app cannot render.
 - Valid example: If a triangle has angles of 47° and 83°, what is the missing angle?|30°|50°|70°|90°|50°|Interior angles sum to 180°. 180 − 47 − 83 = 50°.
 ` : ''
 
@@ -236,6 +249,7 @@ CIENCIAS EXACTAS — EJERCICIOS OPERACIONALES OBLIGATORIOS:
 - Usa verbos como: Calcula, Resuelve, Encuentra, Determina, Halla, Simplifica.
 - Las cuatro opciones deben ser NÚMEROS o EXPRESIONES MATEMÁTICAS, nunca definiciones en texto.
 - Las ${numQ} preguntas deben plantear ejercicios DISTINTOS con datos numéricos diferentes entre sí.
+- Para expresiones más allá de números simples (fracciones, potencias, raíces), enciérralas entre signos de dólar: $3^4 \times 3^2$ — NUNCA uses \( \) ni \[ \], la app no puede mostrarlos.
 - Ejemplo válido: ¿Cuánto mide el ángulo que falta si un triángulo tiene ángulos de 47° y 83°?|30°|50°|70°|90°|50°|La suma de ángulos interiores es 180°. 180 − 47 − 83 = 50°.
 ` : ''
 
@@ -290,8 +304,9 @@ export function sanitizeQuizQuestions(
   topic: string,
   lang: QuizLang,
   subject?: string,
+  unitIsExactScience?: boolean,
 ) {
-  const exactScience = subject ? isExactScience(subject, topic) : false
+  const exactScience = subject ? isExactScience(subject, topic, unitIsExactScience) : false
   const seenKeys = new Set<string>()
 
   return questions

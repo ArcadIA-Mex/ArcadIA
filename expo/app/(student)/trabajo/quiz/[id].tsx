@@ -10,6 +10,18 @@ import { colors, typography } from '@/constants/theme';
 import { student, type StudentQuizDetail } from '@/lib/api';
 import { useLang } from '@/providers/LanguageProvider';
 import { gradeFullSecundariaLine, quizNumberLabel } from '@/constants/spanishText';
+import { SciMathRenderer, isSciMathSubject } from '@/components/SciMathRenderer';
+import { MathInline } from '@/components/MathBlock';
+
+// Quiz options are short strings (e.g. "$2^7$") — SciMathRenderer's card/
+// paragraph layout is built for full answer text, not a single MCQ option,
+// so render a fully $-wrapped option straight through MathInline instead.
+function OptionText({ text, style }: { text: string; style: object }) {
+  const trimmed = text.trim();
+  const m = trimmed.match(/^\$([^$]+)\$$/);
+  if (m) return <MathInline latex={m[1]} />;
+  return <Text style={style}>{text}</Text>;
+}
 
 function normAnswer(s: string) {
   return s.trim().toLowerCase();
@@ -139,7 +151,13 @@ export default function TakeQuiz() {
                   </View>
                 ) : null}
               </View>
-              <Text style={[typography.bodyBold, { marginBottom: 10 }]}>{q.pregunta}</Text>
+              {isSciMathSubject(quiz.subject) ? (
+                <View style={{ marginBottom: 10 }}>
+                  <SciMathRenderer content={q.pregunta} fontSize={typography.bodyBold.fontSize} />
+                </View>
+              ) : (
+                <Text style={[typography.bodyBold, { marginBottom: 10 }]}>{q.pregunta}</Text>
+              )}
               {q.opciones.map((opt, oi) => {
                 const selected = !done && answers[qi] === opt;
                 const isCorrect = done && !!correct && answersMatch(opt, correct);
@@ -195,14 +213,23 @@ export default function TakeQuiz() {
                         </Text>
                       )}
                     </View>
-                    <Text style={{ flex: 1, color: textColor, fontWeight: isCorrect || isWrongPick ? '600' : '400' }}>
-                      {opt}
-                    </Text>
+                    <View style={{ flex: 1 }}>
+                      <OptionText
+                        text={opt}
+                        style={{ color: textColor, fontWeight: isCorrect || isWrongPick ? '600' : '400' }}
+                      />
+                    </View>
                   </TouchableOpacity>
                 );
               })}
               {done && q.explicacion ? (
-                <Text style={[typography.caption, { marginTop: 8, fontStyle: 'italic' }]}>{q.explicacion}</Text>
+                isSciMathSubject(quiz.subject) ? (
+                  <View style={{ marginTop: 8 }}>
+                    <SciMathRenderer content={q.explicacion} fontSize={typography.caption.fontSize} />
+                  </View>
+                ) : (
+                  <Text style={[typography.caption, { marginTop: 8, fontStyle: 'italic' }]}>{q.explicacion}</Text>
+                )
               ) : null}
             </View>
           );
