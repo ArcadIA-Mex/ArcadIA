@@ -99,6 +99,43 @@ Si la consulta no tiene sentido educativo, devuelve las palabras más cercanas p
   }
 }
 
+// Distinctive English function words that essentially never appear in a
+// Spanish query, used only to decide whether raw input words are safe to
+// merge back in as a same-language fallback (see below) — not a general
+// language detector, just enough to catch "this query is English."
+const ENGLISH_MARKER_WORDS = /\b(the|how|what|does|is|are|and|of|in|to|was|were)\b/
+
+/** Same "is this English" signal as expandQuizTopic's internal check, exposed for callers that need to decide whether to translate the full message (not just search keywords). */
+export function looksEnglish(text: string): boolean {
+  return ENGLISH_MARKER_WORDS.test(normalizeText(text))
+}
+
+/**
+ * Full-sentence translation, distinct from expandQuizTopic's keyword
+ * extraction. The explain/summary agents' system prompt already instructs
+ * "always respond in Spanish," but a model given an English *user message*
+ * alongside that instruction consistently produced the "no encontré
+ * información" refusal even when the retrieved Spanish context directly
+ * answered the question (confirmed: identical context, only the message
+ * language changed, changed the outcome every time). Translating the
+ * message itself — not just adding another instruction — sidesteps that
+ * behavior instead of trying to prompt around it.
+ */
+export async function translateToSpanish(text: string): Promise<string> {
+  try {
+    const result = await callAI({
+      systemPrompt: 'Traduce el siguiente mensaje al español de forma natural y fiel, sin agregar ni quitar información. Responde SOLO con la traducción, sin comillas ni explicación.',
+      userMessage: text.slice(0, 500),
+      maxTokens: 300,
+      temperature: 0.1,
+    })
+    const translated = result.text.trim()
+    return translated.length > 0 ? translated : text
+  } catch {
+    return text
+  }
+}
+
 /** Translate / expand teacher quiz topics (incl. English) → Spanish book keywords. */
 export async function expandQuizTopic(rawQuery: string): Promise<string[]> {
   const normalized = normalizeText(rawQuery)
@@ -133,7 +170,21 @@ Responde SOLO con palabras separadas por comas.`,
       .map((t) => normalizeText(t.trim()))
       .filter((t) => t.length > 2)
 
-    const merged = [...new Set([...aiTerms, ...baseTerms])]
+    // baseTerms is a same-language safety net (catches an AI expansion that
+    // came back too narrow or slightly off for typo-laden Spanish input) —
+    // genuinely useful there, since the corrected and original words share
+    // a language and often overlap. But for an English query it does the
+    // opposite: even after a correct translation, the original English
+    // words (content words like "alliance"/"war", not just "how"/"the")
+    // rode along in the merge and diluted ranking with terms that can never
+    // match Spanish book content — which is what broke retrieval for full
+    // English questions. Only skip the merge in that specific case.
+    const isEnglishQuery = ENGLISH_MARKER_WORDS.test(normalized)
+    const merged = aiTerms.length === 0
+      ? [...new Set(baseTerms)]
+      : isEnglishQuery
+        ? [...new Set(aiTerms)]
+        : [...new Set([...aiTerms, ...baseTerms])]
     setCached(cacheKey, merged)
     return merged
   } catch {
