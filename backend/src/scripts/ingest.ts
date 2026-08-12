@@ -176,6 +176,29 @@ function chunkPages(pageTexts: PageText[], chunkSize = 900, overlap = 150): Arra
 
 interface TocItem { unit: string; page: number }
 
+// Front-matter/administrative section titles that show up in almost every
+// book's index (foreword, symbol legend, cover, credits...) but have no real
+// lesson content behind them — a student clicking "Explica Presentación"
+// gets a bare TOC listing as the only retrievable chunk and the agent
+// correctly has nothing to explain. Excluding these at extraction time means
+// they never become a clickable topic anywhere (student browsing, teacher
+// quiz-topic suggestions, assignment topic picker) instead of patching each
+// surface separately.
+const NON_LESSON_TITLES = new Set([
+  'presentacion', 'introduccion', 'indice', 'portada', 'creditos', 'prologo',
+  'contenido', 'tabla de contenido', 'simbologia', 'bienvenida', 'agradecimientos',
+  'como esta estructurado este libro', 'con que conocimientos cuento',
+])
+
+function isNonLessonTitle(unit: string): boolean {
+  const norm = unit
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .trim()
+  return NON_LESSON_TITLES.has(norm)
+}
+
 function extractTOC(pageTexts: PageText[]): TocItem[] {
   // Only look at the first 12 pages (where the índice/contenido almost always lives)
   const firstPages = pageTexts.filter(p => p.page <= 12)
@@ -207,9 +230,10 @@ function extractTOC(pageTexts: PageText[]): TocItem[] {
     }
   }
 
-  // Deduplicate by unit name
+  // Deduplicate by unit name, and drop front-matter titles with no lesson content
   const seen = new Set<string>()
   return items.filter(item => {
+    if (isNonLessonTitle(item.unit)) return false
     const key = item.unit.toLowerCase()
     if (seen.has(key)) return false
     seen.add(key)
