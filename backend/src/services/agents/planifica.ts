@@ -10,13 +10,17 @@ export async function runPlanifica(params: {
   grade: number
   subject?: string
   sesiones?: number
+  topic?: string
 }) {
   const clean = sanitizePrompt(params.prompt)
   // `params.subject` used to be accepted but never passed to search —
   // every query ran grade-wide unscoped, so a study-cards request on a
   // Matemáticas page could return English-class or any other subject's
   // content from the same grade. See robustSubjectSearch's docstring.
-  const chunks = await robustSubjectSearch(clean, params.grade, 6, params.subject)
+  // `topic` (the specific unit page, not just the free-text prompt) further
+  // anchors retrieval — see explica.ts.
+  const searchQuery = params.topic ? `${params.topic} ${clean}` : clean
+  const chunks = await robustSubjectSearch(searchQuery, params.grade, 6, params.subject)
   const context = buildContext(chunks)
 
   const hasContext = context.length > 0
@@ -31,8 +35,12 @@ export async function runPlanifica(params: {
     ? '\n7. Para fórmulas y ecuaciones usa: $$formula$$ o $formula$ (nunca \\( \\) ni \\[ \\])'
     : ''
 
-  const systemPrompt = `Eres Planifica, un asistente de estudio de ArcadIA para alumnos de ${gradeLabel} en México.
+  const topicAnchor = params.topic
+    ? `\nTEMA ACTUAL DE LA PÁGINA: "${params.topic}". El estudiante está viendo esta página específica — todas las tarjetas deben tratar sobre este tema, interpretando la petición en ese contexto en lugar de su sentido más genérico posible. Ejemplo: si pide "dame unas sumas para practicar" en la página de "Notación científica", las tarjetas deben ser sobre sumas en notación científica, no aritmética genérica.`
+    : ''
 
+  const systemPrompt = `Eres Planifica, un asistente de estudio de ArcadIA para alumnos de ${gradeLabel} en México.
+${topicAnchor}
 REGLAS ESTRICTAS:
 1. Responde SIEMPRE en español
 2. Usa SOLO la información del contexto del libro proporcionado

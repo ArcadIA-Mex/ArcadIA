@@ -81,7 +81,7 @@ export default function Recurso() {
     setChatLoading(true);
     try {
       const message = `${text.trim()}${replyInSelectedLanguage}`;
-      const res = await student.agent(agentKey, message, { subject: subjectName });
+      const res = await student.agent(agentKey, message, { subject: subjectName, topic: unitTitle });
       const libro = res.fuentes?.[0]?.libro ?? res.fuente?.libro ?? '';
       setMessages((prev) => [...prev, { role: 'agent', text: res.respuesta, libro }]);
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);

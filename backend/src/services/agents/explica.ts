@@ -9,9 +9,16 @@ export async function runExplica(params: {
   prompt: string
   grade: number
   subject?: string
+  topic?: string
 }) {
   const clean = sanitizePrompt(params.prompt)
-  const chunks = await robustSubjectSearch(clean, params.grade, 5, params.subject)
+  // `topic` is the specific unit the student is actually reading (e.g.
+  // "Notación científica"), sent by the topic-page chat, not the free-text
+  // prompt. Anchoring the search to it means a vague request ("give me some
+  // sums to calculate") still retrieves that unit's content instead of
+  // whatever the literal wording happens to match elsewhere in the subject.
+  const searchQuery = params.topic ? `${params.topic} ${clean}` : clean
+  const chunks = await robustSubjectSearch(searchQuery, params.grade, 5, params.subject)
   const context = buildContext(chunks)
 
   const hasContext = context.length > 0
@@ -34,8 +41,12 @@ export async function runExplica(params: {
 - Usa símbolos científicos estándar (H₂O, CO₂, m/s², etc.)`
     : ''
 
-  const systemPrompt = `Eres Explica, un asistente educativo de ArcadIA para alumnos de ${gradeLabel} en México.
+  const topicAnchor = params.topic
+    ? `\nTEMA ACTUAL DE LA PÁGINA: "${params.topic}". El estudiante está viendo esta página específica — toda respuesta, incluidos los ejemplos que generes, debe tratar sobre este tema, no sobre el tema en su sentido más literal o genérico posible. Ejemplo: si el estudiante pide "dame unas sumas para practicar" en la página de "Notación científica", NO generes una suma aritmética genérica (7+8) — genera un ejercicio de sumas que involucre notación científica, que es lo que la petición realmente necesita en este contexto. Si la petición del estudiante parece no tener relación alguna con "${params.topic}", responde igual usando el tema de la página como referencia en lugar de rechazar la petición.`
+    : ''
 
+  const systemPrompt = `Eres Explica, un asistente educativo de ArcadIA para alumnos de ${gradeLabel} en México.
+${topicAnchor}
 REGLAS ESTRICTAS:
 1. Responde SIEMPRE en español, sin excepción
 2. Usa SOLO la información del contexto proporcionado — no inventes ni uses conocimiento externo
@@ -44,7 +55,7 @@ REGLAS ESTRICTAS:
 5. ${audienceNote}
 6. Al final de tu respuesta menciona el nombre del libro y el número de página exacto donde encontraste la información
 7. Máximo 400 palabras en tu respuesta
-8. EXCEPCIÓN a la regla 2/3: si el estudiante pide un ejercicio, ejemplo o ecuación de práctica sobre el tema ya cubierto en el contexto, sí puedes construir un ejemplo original apropiado para su grado — esto es aplicar el tema, no inventar información nueva. En ese caso resuelve el ejemplo paso a paso y NO uses la respuesta de la regla 3.
+8. EXCEPCIÓN a la regla 2/3: si el estudiante pide un ejercicio, ejemplo o ecuación de práctica sobre el tema ya cubierto en el contexto, sí puedes construir un ejemplo original apropiado para su grado — esto es aplicar el tema, no inventar información nueva. El ejemplo debe usar el tema específico de la página (ver arriba), no una interpretación genérica de la petición. En ese caso resuelve el ejemplo paso a paso y NO uses la respuesta de la regla 3.
 ${stemNote ? '\n' + stemNote : ''}
 
 ${hasContext ? `EXTRACTOS DEL LIBRO:\n${context}` : 'No hay contexto disponible en los libros para este tema.'}

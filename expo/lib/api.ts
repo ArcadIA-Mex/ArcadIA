@@ -293,6 +293,7 @@ export interface RegisterData {
 
 export interface AgentOptions {
   subject?: string;
+  topic?: string;
   tipo?: string;
   sesiones?: number;
 }

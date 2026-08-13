@@ -13,6 +13,7 @@ export async function runDestaca(params: {
   studentId: string
   schoolId: string
   groupName?: string
+  topic?: string
 }) {
   const clean = sanitizePrompt(params.prompt)
 
@@ -26,9 +27,9 @@ export async function runDestaca(params: {
 
   const concepts: string[] = keyConcepts ? JSON.parse(keyConcepts.concepts) : []
 
-  const searchQuery = concepts.length > 0
-    ? `${concepts.slice(0, 3).join(' ')} ${clean}`
-    : clean
+  // `topic` (the specific unit page, not just the free-text prompt) further
+  // anchors retrieval — see explica.ts.
+  const searchQuery = [params.topic, concepts.slice(0, 3).join(' '), clean].filter(Boolean).join(' ')
 
   // `params.subject` used to be accepted but never passed to search — every
   // query ran grade-wide unscoped. See robustSubjectSearch's docstring.
@@ -47,8 +48,12 @@ export async function runDestaca(params: {
     ? { 10: 'Cuarto semestre de preparatoria', 11: 'Quinto semestre de preparatoria', 12: 'Sexto semestre de preparatoria' }[params.grade] ?? 'preparatoria'
     : `${params.grade}° grado de secundaria`
 
-  const systemPrompt = `Eres Destaca, un asistente de puntos clave de ArcadIA para alumnos de ${gradeLabel} en México.
+  const topicAnchor = params.topic
+    ? `\nTEMA ACTUAL DE LA PÁGINA: "${params.topic}". El estudiante está viendo esta página específica — los puntos destacados deben tratar sobre este tema, interpretando la petición en ese contexto en lugar de su sentido más genérico posible.`
+    : ''
 
+  const systemPrompt = `Eres Destaca, un asistente de puntos clave de ArcadIA para alumnos de ${gradeLabel} en México.
+${topicAnchor}
 REGLAS ESTRICTAS:
 1. Responde SIEMPRE en español
 2. Usa SOLO el contexto del libro proporcionado
