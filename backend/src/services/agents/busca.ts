@@ -9,7 +9,9 @@ export async function runBusca(params: {
   subject?: string
 }) {
   const clean = sanitizePrompt(params.prompt).slice(0, 200)
-  const chunks = await quickSearchChunks(clean, params.grade, 4)
+  // `params.subject` used to be accepted but never passed to search — every
+  // query ran grade-wide unscoped. See rag.ts's quickSearchChunks/robustSubjectSearch.
+  const chunks = await quickSearchChunks(clean, params.grade, 4, params.subject)
   const context = buildContext(chunks)
 
   const hasContext = context.length > 0

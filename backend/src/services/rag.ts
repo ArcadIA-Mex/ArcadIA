@@ -270,6 +270,48 @@ export function hasRelevantOverlap(chunks: RagChunk[], query: string): boolean {
   })
 }
 
+/**
+ * The full retrieval strategy shared by explica/resumia/planifica/destaca:
+ * subject-scoped search, then subject-scoped translation (for a non-Spanish
+ * or garbled query), then only as a last resort widen to an unscoped
+ * grade-wide search — deliberately the *last* tier, not the first, since an
+ * unscoped search can return a same-grade-different-subject chunk that
+ * happens to share a word with the query. Search chunks are grade-wide by
+ * construction (one book can cover several disciplines), so subject
+ * scoping is the only thing standing between "explain this" on a Matemáticas
+ * page and getting back an Inglés grammar chunk.
+ *
+ * Extracted after that exact failure mode shipped in `planifica` and
+ * `destaca`, which called searchChunks(query, grade, limit) directly and
+ * never passed `subject` through at all despite receiving it — silently
+ * unscoped from day one. Centralizing this here means the next new agent
+ * can't reintroduce the same gap by hand-rolling its own fallback chain.
+ */
+export async function robustSubjectSearch(
+  query: string,
+  grade: number,
+  limit: number,
+  subject?: string,
+): Promise<RagChunk[]> {
+  let chunks = subject
+    ? searchChunksForSubject(query, grade, subject, limit)
+    : searchChunks(query, grade, limit)
+  let relevant = hasRelevantOverlap(chunks, query)
+  if (!relevant && subject) {
+    const translated = await searchChunksWithTranslation(query, grade, limit * 2, subject)
+    if (translated.length > 0) { chunks = translated; relevant = true }
+  }
+  if (!relevant && subject) {
+    chunks = searchChunks(query, grade, limit)
+    relevant = hasRelevantOverlap(chunks, query)
+  }
+  if (!relevant) {
+    const translated = await searchChunksWithTranslation(query, grade, limit * 2)
+    if (translated.length > 0) chunks = translated
+  }
+  return chunks
+}
+
 function searchChunksViaToc(
   query: string,
   grade: number,
@@ -439,21 +481,26 @@ export async function searchChunksForSubjectQuiz(
   return scoreChunksForTopic(chunks, scoringTerms)
 }
 
-// Quick search — used by busca agent; runs AI expansion for short/typo queries
-export async function quickSearchChunks(query: string, grade: number, limit = 5): Promise<RagChunk[]> {
+// Quick search — used by busca agent; runs AI expansion for short/typo queries.
+// `subject` used to be silently unscoped (busca searched the whole grade
+// regardless of which subject page it was asked from) — same cross-subject
+// contamination class as robustSubjectSearch's docstring describes.
+export async function quickSearchChunks(query: string, grade: number, limit = 5, subject?: string): Promise<RagChunk[]> {
   if (!query.trim()) return []
 
   const expandedTerms = await expandQuery(query)
   if (expandedTerms.length === 0) return []
 
+  const scope: SearchScope | undefined = subject ? { subject } : undefined
+
   // S1: FTS with AI-expanded (corrected) terms — highest confidence
-  const s1 = ftsSearch(expandedTerms, grade, limit)
+  const s1 = ftsSearch(expandedTerms, grade, limit, scope)
 
   // S2: FTS with accent-normalized expanded terms
-  const s2 = ftsNormalizedSearch(expandedTerms, grade, limit)
+  const s2 = ftsNormalizedSearch(expandedTerms, grade, limit, scope)
 
   // S3: LIKE per expanded term
-  const s3 = likeSearch(expandedTerms, grade, limit)
+  const s3 = likeSearch(expandedTerms, grade, limit, scope)
 
   const results = mergeResults([s1, s2, s3], limit)
 
@@ -461,13 +508,18 @@ export async function quickSearchChunks(query: string, grade: number, limit = 5)
   // non-empty but irrelevant set for an English query, silently skipping
   // both fallbacks below.
   if (hasRelevantOverlap(results, query)) return results
-  const plain = searchChunks(query, grade, limit)
+  const plain = subject ? searchChunksForSubject(query, grade, subject, limit) : searchChunks(query, grade, limit)
   if (hasRelevantOverlap(plain, query)) return plain
 
   // Still nothing relevant — expandQuery() assumes Spanish input and skips
   // AI expansion for anything over 4 words, so a longer English question
-  // never gets a translation attempt. Last resort before giving up.
-  return searchChunksWithTranslation(query, grade, limit)
+  // never gets a translation attempt. Stays subject-scoped for the same
+  // cross-subject-contamination reason as robustSubjectSearch; only widens
+  // to grade-wide if that subject-scoped translation attempt also fails.
+  const translated = await searchChunksWithTranslation(query, grade, limit * 2, subject)
+  if (translated.length > 0) return translated
+  if (!subject) return []
+  return searchChunksWithTranslation(query, grade, limit * 2)
 }
 
 export function buildContext(chunks: RagChunk[]): string {

@@ -1,5 +1,5 @@
 import { callAI } from '../openai'
-import { searchChunks, searchChunksForSubject, searchChunksWithTranslation, hasRelevantOverlap, buildContext } from '../rag'
+import { robustSubjectSearch, buildContext } from '../rag'
 import { looksEnglish, translateToSpanish } from '../queryExpander'
 import { sanitizePrompt } from '../../utils/crypto'
 
@@ -11,44 +11,7 @@ export async function runExplica(params: {
   subject?: string
 }) {
   const clean = sanitizePrompt(params.prompt)
-  let chunks = params.subject
-    ? searchChunksForSubject(clean, params.grade, params.subject, 5)
-    : searchChunks(clean, params.grade, 5)
-  // Relevance is checked by content overlap against the original query, not
-  // just emptiness: the LIKE fallback tier can return a non-empty but
-  // irrelevant set for an English query (or one with heavy typos), which
-  // would otherwise silently skip every fallback below. That check only
-  // applies to chunks found via the original query text, though — once a
-  // translated search succeeds, `translated` is trusted directly and
-  // further tiers are skipped, since re-checking Spanish-translated chunks
-  // against the original English query would almost always read as
-  // "irrelevant" even when the translation worked correctly.
-  let relevant = hasRelevantOverlap(chunks, clean)
-  if (!relevant && params.subject) {
-    // Try translation while still scoped to the subject, before widening
-    // scope — widening first (searching the whole grade unscoped) risks
-    // pulling in a same-grade-different-subject chunk that happens to share
-    // a word with the query (e.g. an English quote inside a Geografía or
-    // Economía chunk matching an English question), which is exactly the
-    // cross-subject contamination this app otherwise guards against.
-    console.log(`[explica] subject="${params.subject}" no relevant results — trying translated search`)
-    // Wider limit than the direct search above: translated-term matches
-    // rank less precisely (keywords are AI-inferred, not the student's own
-    // wording), so the genuinely relevant chunk is more likely to land
-    // just past a tight top-5 cutoff, edged out by TOC/worksheet chunks
-    // that happen to share a keyword.
-    const translated = await searchChunksWithTranslation(clean, params.grade, 10, params.subject)
-    if (translated.length > 0) { chunks = translated; relevant = true }
-  }
-  if (!relevant && params.subject) {
-    console.log(`[explica] subject="${params.subject}" still nothing — falling back to grade-wide search`)
-    chunks = searchChunks(clean, params.grade, 5)
-    relevant = hasRelevantOverlap(chunks, clean)
-  }
-  if (!relevant) {
-    const translated = await searchChunksWithTranslation(clean, params.grade, 10)
-    if (translated.length > 0) chunks = translated
-  }
+  const chunks = await robustSubjectSearch(clean, params.grade, 5, params.subject)
   const context = buildContext(chunks)
 
   const hasContext = context.length > 0

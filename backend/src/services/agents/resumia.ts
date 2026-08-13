@@ -1,5 +1,5 @@
 import { callAI } from '../openai'
-import { searchChunks, searchChunksForSubject, searchChunksWithTranslation, hasRelevantOverlap, buildContext } from '../rag'
+import { robustSubjectSearch, buildContext } from '../rag'
 import { looksEnglish, translateToSpanish } from '../queryExpander'
 import { sanitizePrompt } from '../../utils/crypto'
 
@@ -10,28 +10,7 @@ export async function runResumia(params: {
   tipo?: 'resumen' | 'ideas_clave' | 'antes_examen'
 }) {
   const clean = sanitizePrompt(params.prompt)
-  const searchQuery = clean
-  let chunks = params.subject
-    ? searchChunksForSubject(searchQuery, params.grade, params.subject, 6)
-    : searchChunks(searchQuery, params.grade, 6)
-  // See explica.ts for why translated results are trusted directly (not
-  // re-checked against the original, possibly-English query) and why
-  // translation is tried before widening scope unscoped.
-  let relevant = hasRelevantOverlap(chunks, searchQuery)
-  if (!relevant && params.subject) {
-    console.log(`[resumia] subject="${params.subject}" no relevant results — trying translated search`)
-    const translated = await searchChunksWithTranslation(searchQuery, params.grade, 10, params.subject)
-    if (translated.length > 0) { chunks = translated; relevant = true }
-  }
-  if (!relevant && params.subject) {
-    console.log(`[resumia] subject="${params.subject}" still nothing — falling back to grade-wide search`)
-    chunks = searchChunks(searchQuery, params.grade, 6)
-    relevant = hasRelevantOverlap(chunks, searchQuery)
-  }
-  if (!relevant) {
-    const translated = await searchChunksWithTranslation(searchQuery, params.grade, 10)
-    if (translated.length > 0) chunks = translated
-  }
+  const chunks = await robustSubjectSearch(clean, params.grade, 6, params.subject)
   const context = buildContext(chunks)
 
   const tipoInstruccion = {
