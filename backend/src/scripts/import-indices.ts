@@ -118,8 +118,14 @@ const NON_CURRICULUM_DISCIPLINES = new Set([
  * — "Créditos bibliográficos", "Créditos iconográficos", colophons, indexes.
  * Without this they become selectable quiz topics.
  */
+// "Simbología," bare "Presentación," "Portada," etc. used to slip through
+// here — this list only caught "presentacion del libro" specifically, not
+// the far more common bare "Presentación" a book's own index uses. Since
+// this runs on every backend startup (see index.ts), any front-matter title
+// missing from this list keeps reappearing as a dead-end clickable topic on
+// every restart/deploy, even after being manually cleaned from the DB once.
 const NON_CURRICULUM_TITLE_RE =
-  /^(creditos?|bibliografia|bibliograficas?|indice|glosario|colofon|directorio|agradecimientos|anexos?|apendice|fuentes de consulta|referencias|presentacion del libro)\b/
+  /^(creditos?|bibliografia|bibliograficas?|indice|tabla de contenido|contenido|glosario|colofon|directorio|agradecimientos|anexos?|apendice|fuentes de consulta|referencias|presentacion(?: del libro)?|introduccion|portada|simbologia|bienvenida|prologo|como esta estructurado este libro|con que conocimientos cuento)\b/
 
 function isCurriculumTitle(title: string): boolean {
   return !NON_CURRICULUM_TITLE_RE.test(normalizeText(title))
