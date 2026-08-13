@@ -8,9 +8,13 @@ export async function runResumia(params: {
   grade: number
   subject?: string
   tipo?: 'resumen' | 'ideas_clave' | 'antes_examen'
+  topic?: string
 }) {
   const clean = sanitizePrompt(params.prompt)
-  const chunks = await robustSubjectSearch(clean, params.grade, 6, params.subject)
+  // See explica.ts for why `topic` (the specific unit page, not just the
+  // free-text prompt) anchors the search.
+  const searchQuery = params.topic ? `${params.topic} ${clean}` : clean
+  const chunks = await robustSubjectSearch(searchQuery, params.grade, 6, params.subject)
   const context = buildContext(chunks)
 
   const tipoInstruccion = {
@@ -31,8 +35,12 @@ export async function runResumia(params: {
     ? `- Para fórmulas y ecuaciones usa: $$formula$$ (nunca \\( \\) ni \\[ \\])\n- Usa notación científica estándar`
     : ''
 
-  const systemPrompt = `Eres ResumIA, un asistente de resumen de ArcadIA para alumnos de ${gradeLabel} en México.
+  const topicAnchor = params.topic
+    ? `\nTEMA ACTUAL DE LA PÁGINA: "${params.topic}". El estudiante está viendo esta página específica — el resumen debe tratar sobre este tema, interpretando la petición en ese contexto en lugar de su sentido más genérico posible.`
+    : ''
 
+  const systemPrompt = `Eres ResumIA, un asistente de resumen de ArcadIA para alumnos de ${gradeLabel} en México.
+${topicAnchor}
 REGLAS ESTRICTAS:
 1. Responde SIEMPRE en español
 2. Usa SOLO la información del contexto proporcionado

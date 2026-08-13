@@ -7,11 +7,14 @@ export async function runBusca(params: {
   prompt: string
   grade: number
   subject?: string
+  topic?: string
 }) {
   const clean = sanitizePrompt(params.prompt).slice(0, 200)
   // `params.subject` used to be accepted but never passed to search — every
   // query ran grade-wide unscoped. See rag.ts's quickSearchChunks/robustSubjectSearch.
-  const chunks = await quickSearchChunks(clean, params.grade, 4, params.subject)
+  // `topic` (the specific unit page) further anchors retrieval — see explica.ts.
+  const searchQuery = params.topic ? `${params.topic} ${clean}` : clean
+  const chunks = await quickSearchChunks(searchQuery, params.grade, 4, params.subject)
   const context = buildContext(chunks)
 
   const hasContext = context.length > 0
@@ -23,8 +26,12 @@ export async function runBusca(params: {
 
   const nivelRef = isPrepa ? `${gradeLabel}` : `${params.grade}° de secundaria`
 
-  const systemPrompt = `Eres Busca, el asistente de búsqueda rápida de ArcadIA para alumnos de ${gradeLabel} en México.
+  const topicAnchor = params.topic
+    ? `\nTEMA ACTUAL DE LA PÁGINA: "${params.topic}". El estudiante está viendo esta página específica — responde en ese contexto en lugar del sentido más genérico posible de la consulta.`
+    : ''
 
+  const systemPrompt = `Eres Busca, el asistente de búsqueda rápida de ArcadIA para alumnos de ${gradeLabel} en México.
+${topicAnchor}
 REGLAS ESTRICTAS:
 1. Responde SIEMPRE en español
 2. Respuesta MÁXIMA: 100 palabras — sé muy conciso y directo

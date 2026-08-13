@@ -60,17 +60,18 @@ function logPrompt(params: {
 
 async function dispatchAgent(agent: string, body: any, user: any) {
   const grade = user.grade ?? 7
+  const topic = body.topic ? String(body.topic).trim() : undefined
   switch (agent) {
     case 'explica':
-      return runExplica({ prompt: body.prompt, grade, subject: body.subject })
+      return runExplica({ prompt: body.prompt, grade, subject: body.subject, topic })
     case 'resumia':
-      return runResumia({ prompt: body.prompt, grade, subject: body.subject, tipo: body.tipo })
+      return runResumia({ prompt: body.prompt, grade, subject: body.subject, tipo: body.tipo, topic })
     case 'destaca':
-      return runDestaca({ prompt: body.prompt, grade, subject: body.subject ?? '', studentId: user.sub, schoolId: user.schoolId, groupName: user.groupName })
+      return runDestaca({ prompt: body.prompt, grade, subject: body.subject ?? '', studentId: user.sub, schoolId: user.schoolId, groupName: user.groupName, topic })
     case 'planifica':
-      return runPlanifica({ prompt: body.prompt, grade, subject: body.subject, sesiones: body.sesiones })
+      return runPlanifica({ prompt: body.prompt, grade, subject: body.subject, sesiones: body.sesiones, topic })
     case 'busca':
-      return runBusca({ prompt: body.prompt, grade, subject: body.subject })
+      return runBusca({ prompt: body.prompt, grade, subject: body.subject, topic })
     default:
       throw new Error('Agente no válido')
   }
