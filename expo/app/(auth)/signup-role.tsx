@@ -1,16 +1,15 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Backpack, BookOpen, Building, Check, ChevronLeft } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { TopBar } from '@/components/TopBar';
-import { PrimaryButton, ProgressBar } from '@/components/ui';
-import { colors, typography } from '@/constants/theme';
+import { ProgressBar } from '@/components/ui';
+import { surface, ink, line, accent, type } from '@/constants/theme';
 import type { UserRole } from '@/providers/AuthProvider';
 
-const roles: { key: UserRole; emoji: string; title: string; desc: string }[] = [
-  { key: 'estudiante', emoji: '🎒', title: 'Estudiante', desc: 'Accede a los 7 agentes de IA y recursos SEP' },
-  { key: 'docente', emoji: '📚', title: 'Docente', desc: 'Gestiona clases y monitorea el progreso de tus alumnos' },
-  { key: 'director', emoji: '🏫', title: 'Administrador', desc: 'Analítica de toda la escuela en tiempo real' },
+const roles: { key: UserRole; Icon: React.ElementType; title: string; desc: string }[] = [
+  { key: 'estudiante', Icon: Backpack, title: 'Estudiante', desc: 'Accede a los agentes de IA y recursos SEP' },
+  { key: 'docente', Icon: BookOpen, title: 'Docente', desc: 'Gestiona clases y monitorea el progreso de tus alumnos' },
+  { key: 'admin', Icon: Building, title: 'Administrador', desc: 'Analítica de toda la escuela en tiempo real' },
 ];
 
 export default function SignupRole() {
@@ -19,55 +18,90 @@ export default function SignupRole() {
   const [role, setRole] = useState<UserRole | null>(null);
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar title="Crear cuenta" showBack rightLabel="2 de 3" />
-      <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
+    <View style={{ flex: 1, backgroundColor: surface.page }}>
+      {/* Header */}
+      <View style={{
+        height: 56,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 24,
+        borderBottomWidth: 1,
+        borderBottomColor: line.default,
+      }}>
+        <TouchableOpacity onPress={() => router.back()} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <ChevronLeft size={16} color={ink[500]} strokeWidth={1.75} />
+          <Text style={{ fontSize: 14, color: ink[500] }}>Atrás</Text>
+        </TouchableOpacity>
+        <Text style={{ fontSize: 16, fontWeight: '700', color: ink[900] }}>
+          Arcad<Text style={{ color: accent.default }}>IA</Text>
+        </Text>
+        <Text style={{ fontSize: 13, color: ink[300] }}>2 de 3</Text>
+      </View>
+
+      <View style={{ paddingHorizontal: 24, paddingTop: 12 }}>
         <ProgressBar pct={66} />
       </View>
-      <ScrollView contentContainerStyle={{ padding: 20 }}>
-        <Text style={[typography.screenTitle, { marginBottom: 20 }]}>¿Cuál es tu rol?</Text>
+
+      <ScrollView contentContainerStyle={{ padding: 24, maxWidth: 500, width: '100%', alignSelf: 'center' }}>
+        <Text style={[type.pageTitle, { marginBottom: 20 }]}>¿Cuál es tu rol?</Text>
         <View style={{ gap: 12 }}>
-          {roles.map((r) => {
-            const active = role === r.key;
+          {roles.map(({ key, Icon, title, desc }) => {
+            const active = role === key;
             return (
               <TouchableOpacity
-                key={r.key}
-                onPress={() => setRole(r.key)}
+                key={key}
+                onPress={() => setRole(key)}
                 style={{
-                  backgroundColor: active ? colors.accentBg : colors.bgCard,
-                  borderWidth: 1.5,
-                  borderColor: active ? colors.accent : colors.border,
-                  borderRadius: 16,
+                  backgroundColor: active ? accent.wash : surface.card,
+                  borderWidth: 1,
+                  borderColor: active ? accent.default : line.default,
+                  borderRadius: 6,
                   padding: 20,
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: 16,
                 }}
-                testID={`role-${r.key}`}
+                testID={`role-${key}`}
               >
-                <Text style={{ fontSize: 36 }}>{r.emoji}</Text>
-                <View style={{ flex: 1 }}>
-                  <Text style={[typography.agentName, { fontSize: 18 }]}>{r.title}</Text>
-                  <Text style={[typography.body, { marginTop: 4, fontSize: 13 }]}>{r.desc}</Text>
+                <View style={{
+                  width: 40, height: 40, borderRadius: 6,
+                  backgroundColor: active ? accent.wash : surface.raised,
+                  alignItems: 'center', justifyContent: 'center',
+                }}>
+                  <Icon size={20} color={active ? accent.default : ink[400]} strokeWidth={1.75} />
                 </View>
-                {active ? <Ionicons name="checkmark-circle" size={24} color={colors.accent} /> : null}
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 16, fontWeight: '600', color: ink[900] }}>{title}</Text>
+                  <Text style={{ fontSize: 14, color: ink[500], marginTop: 2 }}>{desc}</Text>
+                </View>
+                {active ? <Check size={20} color={accent.default} strokeWidth={2} /> : null}
               </TouchableOpacity>
             );
           })}
         </View>
 
         <View style={{ height: 28 }} />
-        <PrimaryButton
-          label="Continuar"
-          disabled={!role}
+        <TouchableOpacity
           onPress={() =>
             router.push({
               pathname: '/(auth)/signup-school',
               params: { ...params, role: role as string },
             })
           }
+          disabled={!role}
+          style={{
+            backgroundColor: accent.default,
+            borderRadius: 6,
+            height: 34,
+            alignItems: 'center',
+            justifyContent: 'center',
+            opacity: !role ? 0.5 : 1,
+          }}
           testID="role-continue"
-        />
+        >
+          <Text style={{ color: '#ffffff', fontWeight: '600', fontSize: 14 }}>Continuar</Text>
+        </TouchableOpacity>
       </ScrollView>
     </View>
   );
