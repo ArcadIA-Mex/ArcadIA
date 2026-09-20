@@ -1,0 +1,57 @@
+services:
+  backend:
+    image: oven/bun:1.2
+    working_dir: /app/backend
+    volumes:
+      - ./backend:/app/backend
+      - arcadia-data:/app/data
+    env_file:
+      - ./.env.base44-defaults
+      - /run/base44/app.env
+    environment:
+      - PORT=3001
+      - DATA_DIR=/app/data
+      - ALLOWED_ORIGINS=https://3000-${BASE44_PUBLIC_HOST_SUFFIX}
+    ports:
+      - "3001:3001"
+    command: sh -c "bun install && bun run dev"
+    healthcheck:
+      test: ["CMD-SHELL", "bun -e 'fetch(\"http://localhost:3001/health\").then(r=>r.ok?process.exit(0):process.exit(1)).catch(()=>process.exit(1))'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+    restart: unless-stopped
+
+  seed:
+    image: oven/bun:1.2
+    working_dir: /app/backend
+    volumes:
+      - ./backend:/app/backend
+      - arcadia-data:/app/data
+    environment:
+      - DATA_DIR=/app/data
+    command: sh -c "bun install && bun run seed:test"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: "no"
+
+  frontend:
+    image: oven/bun:1.2
+    working_dir: /app/expo
+    volumes:
+      - ./expo:/app/expo
+    environment:
+      - EXPO_PUBLIC_API_URL=https://3001-${BASE44_PUBLIC_HOST_SUFFIX}
+      - __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS
+    ports:
+      - "3000:8081"
+    command: sh -c "bun install && bunx rork start -p i8j4tt76ahp95xeev2dr3 --web"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  arcadia-data:

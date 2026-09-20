@@ -1,0 +1,18 @@
+{
+  "previewPort": 3000,
+  "healthPath": "/",
+  "startCommand": "docker compose -f docker-compose.base44.yml up -d",
+  "secrets": [
+    {
+      "name": "JWT_SECRET",
+      "description": "Signing secret for JWT auth tokens. Generate with: openssl rand -hex 32",
+      "requiredAtBoot": false,
+      "generatedForDevelopment": true
+    },
+    {
+      "name": "OPENROUTER_API_KEY",
+      "description": "OpenRouter API key for AI features (quiz generation, agents, grading). Get from https://openrouter.ai/keys",
+      "requiredAtBoot": false
+    }
+  ]
+}
