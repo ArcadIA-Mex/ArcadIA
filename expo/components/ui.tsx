@@ -1,7 +1,11 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, StyleProp, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { btnPrimary, btnSecondary, chipActive, chipStyle, colors, typography } from '@/constants/theme';
+import { AlertCircle, AlertTriangle, BookOpen, GraduationCap, Bot } from 'lucide-react-native';
+import {
+  btnPrimary, btnSecondary, chipActive, chipStyle, colors, typography,
+  surface, ink, line, accent, danger, warn,
+} from '@/constants/theme';
 
 export function Chip({
   label,
@@ -28,7 +32,7 @@ export function Chip({
         <Text
           style={[
             typography.chipLabel,
-            { color: active ? colors.textInverse : colors.textPrimary },
+            { color: active ? accent.text : ink[900] },
           ]}
         >
           {label}
@@ -83,7 +87,7 @@ export function PrimaryButton({
       testID={testID}
     >
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-        <Text style={{ color: colors.textInverse, fontWeight: '800', fontSize: 16 }}>{label}</Text>
+        <Text style={{ color: '#ffffff', fontWeight: '600', fontSize: 14 }}>{label}</Text>
       </View>
     </TouchableOpacity>
   );
@@ -113,7 +117,7 @@ export function SecondaryButton({
       testID={testID}
     >
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-        <Text style={{ color: colors.textPrimary, fontWeight: '700', fontSize: 15 }}>{label}</Text>
+        <Text style={{ color: ink[900], fontWeight: '600', fontSize: 14 }}>{label}</Text>
       </View>
     </TouchableOpacity>
   );
@@ -126,9 +130,9 @@ export function DisclaimerBar() {
         paddingVertical: 14,
         paddingHorizontal: 16,
         borderTopWidth: 1,
-        borderTopColor: colors.border,
+        borderTopColor: line.default,
         gap: 6,
-        backgroundColor: colors.bg,
+        backgroundColor: surface.page,
       }}
     >
       <Text style={typography.caption}>La IA no entrega tareas; te guía paso a paso.</Text>
@@ -167,21 +171,21 @@ export function SepCitationBadge({
     <View
       style={{
         borderTopWidth: 1,
-        borderTopColor: colors.border,
+        borderTopColor: line.default,
         paddingTop: 10,
         marginTop: 10,
         gap: 2,
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Text style={{ fontSize: 13, color: colors.accent }}>📚</Text>
-        <Text style={[typography.captionBold, { color: colors.textPrimary }]} numberOfLines={2}>{bookTitle}</Text>
+        <BookOpen size={14} color={accent.default} strokeWidth={1.75} />
+        <Text style={[typography.captionBold, { color: ink[900] }]} numberOfLines={2}>{bookTitle}</Text>
       </View>
       <Text style={typography.caption}>{collection} · {grade}</Text>
       <Text style={typography.caption}>SEP-CONALITEG · Ciclo 2025-2026</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
-        <Text style={{ fontSize: 12, color: colors.gold }}>🏫</Text>
-        <Text style={[typography.caption, { color: colors.goldSoft }]}>Alineado al Plan NEM · Fase 6</Text>
+        <GraduationCap size={14} color={warn.default} strokeWidth={1.75} />
+        <Text style={[typography.caption, { color: warn.default }]}>Alineado al Plan NEM · Fase 6</Text>
       </View>
     </View>
   );
@@ -202,11 +206,11 @@ export function LoadingCard({ lines = 5 }: { lines?: number }) {
   return (
     <View
       style={{
-        backgroundColor: colors.bgCardElevated,
-        borderRadius: 12,
-        padding: 16,
+        backgroundColor: surface.raised,
+        borderRadius: 6,
+        padding: 20,
         borderWidth: 1,
-        borderColor: colors.border,
+        borderColor: line.default,
         gap: 10,
       }}
     >
@@ -215,8 +219,8 @@ export function LoadingCard({ lines = 5 }: { lines?: number }) {
           key={i}
           style={{
             height: 12,
-            borderRadius: 6,
-            backgroundColor: '#F1F5F9',
+            borderRadius: 3,
+            backgroundColor: line.default,
             width: `${70 + (i % 3) * 10}%`,
             opacity: v,
           }}
@@ -230,21 +234,21 @@ export function ErrorCard({ message, onRetry }: { message: string; onRetry?: () 
   return (
     <View
       style={{
-        backgroundColor: '#FEF2F2',
-        borderRadius: 12,
+        backgroundColor: danger.wash,
+        borderRadius: 6,
         padding: 16,
         borderWidth: 1,
-        borderColor: colors.danger,
+        borderColor: danger.default,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
       }}
     >
-      <Text style={{ fontSize: 22, color: colors.danger }}>⚠️</Text>
-      <Text style={{ flex: 1, color: colors.textPrimary, fontSize: 14 }}>{message}</Text>
+      <AlertCircle size={20} color={danger.default} strokeWidth={1.75} />
+      <Text style={{ flex: 1, color: danger.default, fontSize: 14 }}>{message}</Text>
       {onRetry ? (
         <TouchableOpacity onPress={onRetry}>
-          <Text style={[typography.link, { color: colors.danger }]}>Reintentar</Text>
+          <Text style={[typography.link, { color: danger.default }]}>Reintentar</Text>
         </TouchableOpacity>
       ) : null}
     </View>
@@ -265,27 +269,16 @@ export function EmptyState({
   onAction?: () => void;
 }) {
   return (
-    <View style={{ alignItems: 'center', paddingVertical: 40, paddingHorizontal: 24 }}>
-      <View
-        style={{
-          width: 72,
-          height: 72,
-          borderRadius: 36,
-          backgroundColor: colors.bgCardElevated,
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginBottom: 16,
-          borderWidth: 1,
-          borderColor: colors.border,
-        }}
-      >
-        <Text style={{ fontSize: 32 }}>{icon ?? '📄'}</Text>
-      </View>
-      <Text style={[typography.agentName, { textAlign: 'center', marginBottom: 6 }]}>{title}</Text>
+    <View style={{ padding: 20, gap: 8, alignItems: 'flex-start' }}>
+      <Text style={{ fontSize: 16, fontWeight: '600', color: ink[900] }}>{title}</Text>
       {subtitle ? (
-        <Text style={[typography.body, { textAlign: 'center', marginBottom: 16 }]}>{subtitle}</Text>
+        <Text style={{ fontSize: 14, color: ink[500] }}>{subtitle}</Text>
       ) : null}
-      {actionLabel ? <PrimaryButton label={actionLabel} onPress={onAction} /> : null}
+      {actionLabel ? (
+        <View style={{ marginTop: 4 }}>
+          <SecondaryButton label={actionLabel} onPress={onAction} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -296,18 +289,18 @@ export function PromptLimitBanner({ used, limit }: { used: number; limit: number
   return (
     <View
       style={{
-        backgroundColor: reached ? '#FEF2F2' : '#FFFBEB',
-        borderRadius: 10,
+        backgroundColor: reached ? danger.wash : warn.wash,
+        borderRadius: 6,
         padding: 10,
         flexDirection: 'row',
         gap: 8,
         alignItems: 'center',
         borderWidth: 1,
-        borderColor: reached ? colors.danger : colors.warning,
+        borderColor: reached ? danger.default : warn.default,
       }}
     >
-      <Text style={{ fontSize: 16 }}>{reached ? '🚨' : '⚠️'}</Text>
-      <Text style={[typography.caption, { color: colors.textPrimary, flex: 1 }]}>
+      <AlertTriangle size={16} color={reached ? danger.default : warn.default} strokeWidth={1.75} />
+      <Text style={[typography.caption, { color: ink[900], flex: 1 }]}>
         {reached ? 'Alcanzaste el límite diario de prompts.' : `Usaste ${used}/${limit} prompts hoy`}
       </Text>
     </View>
@@ -315,43 +308,44 @@ export function PromptLimitBanner({ used, limit }: { used: number; limit: number
 }
 
 export function DifficultyBadge({ level }: { level: 'Básico' | 'Intermedio' | 'Avanzado' }) {
-  const bg = level === 'Básico' ? colors.accent : level === 'Intermedio' ? colors.warning : colors.danger;
+  const bg = level === 'Básico' ? accent.wash : level === 'Intermedio' ? warn.wash : danger.wash;
+  const fg = level === 'Básico' ? accent.text : level === 'Intermedio' ? warn.default : danger.default;
   return (
     <View
       style={{
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: 999,
-        backgroundColor: bg + '22',
-        borderWidth: 1,
-        borderColor: bg,
+        height: 20,
+        paddingHorizontal: 8,
+        borderRadius: 3,
+        backgroundColor: bg,
+        alignItems: 'center',
+        justifyContent: 'center',
         alignSelf: 'flex-start',
       }}
     >
-      <Text style={{ color: bg, fontSize: 11, fontWeight: '700' }}>{level}</Text>
+      <Text style={{ color: fg, fontSize: 11, fontWeight: '600' }}>{level}</Text>
     </View>
   );
 }
 
 export function StatusDot({ status }: { status: 'active' | 'inactive' | 'disconnected' }) {
-  const c = status === 'active' ? colors.accent : status === 'inactive' ? colors.warning : colors.textMuted;
+  const c = status === 'active' ? accent.default : status === 'inactive' ? warn.default : ink[300];
   return <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c }} />;
 }
 
 export function ScoreBar({ score, maxScore = 100 }: { score: number; maxScore?: number }) {
   const pct = Math.max(0, Math.min(1, score / maxScore));
-  const color = pct >= 0.6 ? colors.accent : colors.danger;
+  const c = pct >= 0.6 ? accent.default : danger.default;
   return (
-    <View style={{ height: 10, backgroundColor: colors.border, borderRadius: 5, overflow: 'hidden' }}>
-      <View style={{ height: '100%', width: `${pct * 100}%`, backgroundColor: color, borderRadius: 5 }} />
+    <View style={{ height: 10, backgroundColor: line.default, borderRadius: 5, overflow: 'hidden' }}>
+      <View style={{ height: '100%', width: `${pct * 100}%`, backgroundColor: c, borderRadius: 5 }} />
     </View>
   );
 }
 
-export function ProgressBar({ pct, color = colors.accent, height = 6 }: { pct: number; color?: string; height?: number }) {
+export function ProgressBar({ pct, color, height = 6 }: { pct: number; color?: string; height?: number }) {
   return (
-    <View style={{ height, backgroundColor: colors.border, borderRadius: height / 2, overflow: 'hidden' }}>
-      <View style={{ height: '100%', width: `${Math.max(0, Math.min(100, pct))}%`, backgroundColor: color, borderRadius: height / 2 }} />
+    <View style={{ height, backgroundColor: line.default, borderRadius: height / 2, overflow: 'hidden' }}>
+      <View style={{ height: '100%', width: `${Math.max(0, Math.min(100, pct))}%`, backgroundColor: color ?? accent.default, borderRadius: height / 2 }} />
     </View>
   );
 }
@@ -362,16 +356,15 @@ export function AgentIcon({ icon, size = 40 }: { icon?: string; size?: number })
       style={{
         width: size,
         height: size,
-        borderRadius: 10,
-        backgroundColor: colors.accentBg,
+        borderRadius: 6,
+        backgroundColor: accent.wash,
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 1,
-        borderColor: colors.border,
+        borderColor: line.default,
       }}
     >
-      <Text style={{ fontSize: size * 0.55 }}>{icon ?? '🤖'}</Text>
+      <Bot size={size * 0.5} color={accent.default} strokeWidth={1.75} />
     </View>
   );
 }
-
