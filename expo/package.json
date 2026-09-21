@@ -7,7 +7,9 @@
     "start-web": "bunx rork start -p i8j4tt76ahp95xeev2dr3 --web --tunnel",
     "start-web-local": "bunx rork start -p i8j4tt76ahp95xeev2dr3 --web",
     "start-web-dev": "DEBUG=expo* bunx rork start -p i8j4tt76ahp95xeev2dr3 --web --tunnel",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "test": "bun test",
+    "build:web": "expo export --platform web"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
