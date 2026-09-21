@@ -13,7 +13,13 @@ create classes, publish assignments and quizzes, and review/grade student work.
 backend/    Hono + Bun API server (TypeScript), SQLite database
 expo/       React Native / Expo app (student + teacher UI)
 e2e/        Playwright end-to-end tests
+docs/       Target architecture, migration contract, and PostgreSQL schema
 ```
+
+Planning documents: [architecture decisions](docs/ARCHITECTURE_DECISIONS.md),
+[migration contract](docs/MIGRATION_CONTRACT.md), and
+[PostgreSQL schema](docs/POSTGRES_SCHEMA.md). These describe the target migration;
+the current runtime remains documented below.
 
 ## Prerequisites
 

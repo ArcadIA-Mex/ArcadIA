@@ -6,6 +6,8 @@ Status: Agreed target architecture; migration has not been implemented.
 
 This document records the structural decisions made during the architecture discussion, the changes they imply for the existing system, and a possible growth path. It does not describe the current production deployment as already migrated. Future capabilities and infrastructure changes below are proposals, not commitments to build them immediately.
 
+The detailed table definitions and migration mappings are in [the PostgreSQL schema contract](POSTGRES_SCHEMA.md). Existing SQLite tables retain their structure and stored representations through the documented PostgreSQL engine translations. New membership, file, catalog/version, mapping, and job tables are additive; they do not replace existing columns or tables.
+
 ## 1. Context and goals
 
 ArcadIA is a curriculum-grounded learning platform for students, teachers, and school administrators. Its core value is connecting learning activities and AI assistance to the correct textbook, subject, grade, and school context.
@@ -95,7 +97,7 @@ The worker can share backend modules while deploying independently from the HTTP
 
 ### Database boundary
 
-PostgreSQL is the system of record for users, schools, memberships, classes, assignments, quizzes, submissions, textbook metadata, searchable chunks, and durable processing status.
+PostgreSQL is the system of record for users, schools, memberships, classes, assignments, quizzes, submissions, textbook metadata, searchable chunks, and durable processing status. The migration first preserves the existing table schemas. New tables add explicit memberships, version links, object references, and job state without restructuring the legacy tables; backfill and coordinate application reads/writes before enabling these capabilities.
 
 The browser never connects directly to PostgreSQL. Background tasks access it through the same application rules and data-access boundary as the API.
 
@@ -129,7 +131,7 @@ The API and workers use this same boundary. A future move to direct OpenAI, Anth
 | Existing frontend entry and rendering | Separate public homepage SSR from the client-rendered authenticated application | Branding, public content, and role-specific navigation concepts |
 | `backend/`: Bun + Hono | Keep the framework and runtime; introduce clearer data, file, AI, and job boundaries | Route behavior and existing business rules where correct |
 | `backend/src/db/client.ts` and direct SQLite access across routes/services | Replace SQLite-specific access, schema handling, and search with PostgreSQL-backed equivalents and versioned migrations | Existing records, identifiers, relationships, and historical results |
-| File content stored in database fields or local paths | Move durable files to R2 and retain object references in PostgreSQL | Ownership and attachment relationships |
+| File content stored in database fields or local paths | Copy durable files to R2 and add object-reference tables; serve verified objects through the file adapter | Existing attachment table schema, imported payloads, identifiers, and ownership relationships |
 | SQLite FTS and related retrieval logic | Use PostgreSQL full-text search while retaining grade, subject, discipline, and unit scope | Curriculum filtering and source-grounding intent |
 | Startup imports and ingestion scripts | Move heavy processing toward explicit, recoverable background tasks | Parsing and content transformation logic that remains applicable |
 | In-process AI concurrency queue | Keep request-level throttling as needed; introduce durable jobs for asynchronous workloads | Existing AI task logic and OpenRouter integration |
@@ -171,16 +173,17 @@ Preserve the existing separation between AI-generated draft results and released
 
 ## 6. Migration approach
 
-The following sequence is a proposed delivery plan, not work completed by this document:
+The [migration contract](MIGRATION_CONTRACT.md) provides the implementation checklist, interface boundaries, two-engineer split, and completion criteria. This is proposed work, not a completed migration.
 
-1. **Establish boundaries and inventory production.** Confirm the actual hosting topology, active database, file locations, and operational behavior. Identify API contracts and data that must survive migration.
-2. **Migrate persistence.** Introduce PostgreSQL access and migrations, transfer existing relational/textbook data, and verify relationships, authorization, retrieval, and grading behavior. Arrange a controlled cutover rather than assuming dual writes are necessary.
-3. **Move durable files to R2.** Preserve object ownership and source references; account for existing database-stored attachments and local files.
-4. **Establish Render background execution.** Move ingestion and bulk processing onto durable jobs with progress, retry, and recovery semantics.
-5. **Build and cut over the React DOM frontend.** Validate a complete student/teacher workflow first, then migrate the remaining routes and introduce public homepage SSR on Cloudflare.
-6. **Verify recovery and production readiness.** Confirm backups can be restored, application access remains isolated by school, and both interactive and background flows work with the target deployment.
+Production data is little to none, as clarified on September 21. Start frontend and PostgreSQL work in parallel; no extended audit phase or dual-write system is needed. Preserve any useful existing records with a snapshot and small import.
 
-Frontend and persistence development may overlap, but separating their production cutovers makes failures easier to diagnose and rollback. OpenRouter remains in place during these migrations.
+1. Build the React DOM foundation and PostgreSQL foundation in parallel.
+2. Connect one complete teacher/student workflow early, then finish remaining working features and textbook retrieval.
+3. Move durable files to R2 and ingestion/bulk grading to Render background execution.
+4. Finish the public homepage SSR, Cloudflare deployment, and responsive browser behavior.
+5. Verify the core workflows, perform the small data import, and switch production routing with a recoverable previous deployment.
+
+Plan for 4–6 weeks with two full-time engineers, with 6–8 weeks if redesign or existing defects expand scope. Bun + Hono and OpenRouter remain in place. Prototype completion and unrelated product changes are excluded.
 
 ## 7. Growth plan
 
