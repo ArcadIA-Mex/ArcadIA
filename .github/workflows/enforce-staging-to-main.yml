@@ -1,0 +1,25 @@
+name: Enforce Staging to Main
+
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened, edited]
+
+permissions: {}
+
+jobs:
+  check-source-branch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify PR is coming from staging
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPOSITORY: ${{ github.repository }}
+        run: |
+          if [[ "$HEAD_REF" != "staging" || "$HEAD_REPOSITORY" != "$BASE_REPOSITORY" ]]; then
+            echo "ERROR: Merges to 'main' are only allowed from this repository's 'staging' branch."
+            printf "Your PR is trying to merge from '%s:%s'.\n" "$HEAD_REPOSITORY" "$HEAD_REF"
+            exit 1
+          fi
