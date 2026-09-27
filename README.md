@@ -94,6 +94,44 @@ cp .env.example .env   # fill in real teacher/student test account credentials
 bun run test
 ```
 
+## Pull request CI
+
+GitHub Actions runs `.github/workflows/ci.yml` for every pull request, regardless
+of its source or target branch. This includes development branches, `staging`, and
+`main`, and reruns when commits are pushed or a PR is reopened or retargeted.
+You can also run it manually from the Actions tab. Superseded runs are cancelled.
+
+The pipeline uses Bun 1.3.3 and Node 22 and checks:
+
+- **Backend tests:** unit, integration, and assignment lifecycle tests using an
+  in-memory SQLite database and mocked AI. No API keys or seed database are needed.
+- **Frontend tests and web build:** Bun unit tests and a production Expo web export.
+- **CI required:** succeeds only when both jobs succeed. Use this stable check name
+  in branch protection rules.
+
+Dependencies are installed from `backend/bun.lock` and `expo/package-lock.json`.
+To reproduce the checks locally:
+
+```bash
+(cd backend && bun install --frozen-lockfile && bun run test)
+(cd expo && npm ci && npm run test && npm run build:web)
+```
+
+After committing and pushing the workflow to the branches used for PRs, let it run
+once, then configure branch protection or rulesets for development branches,
+`staging`, and `main`: require pull requests and require **CI required** to pass.
+On `main`, also require **check-source-branch** from the separate staging-to-main
+workflow. The workflow files alone do not configure GitHub's merge restrictions.
+
+Initial scope: lint and TypeScript checks are not CI gates yet. The initial local
+audit found 14 frontend lint errors (plus 90 warnings) and 39 TypeScript errors;
+these need cleanup before enabling those gates. The `e2e/` suite remains manual
+because it is a diagnostic suite requiring running services, real accounts, and AI
+calls. The web export does not validate native iOS/Android builds.
+
+This pipeline does not deploy or publish anything. Existing Render deployment
+settings are managed separately.
+
 ## Production
 
 The live site runs on Render, connected to this repo's `main` branch. Production
