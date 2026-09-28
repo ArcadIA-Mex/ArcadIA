@@ -67,6 +67,67 @@ Other useful scripts (see `backend/package.json`):
 - `bun run ingest` — re-ingest source PDFs into the DB (requires `PDF_GRADE*_PATH` /
   `PDF_HS_*_PATH` env vars pointing at your local textbook folders)
 
+## PostgreSQL migration foundation
+
+The API still uses SQLite. Setting `DATABASE_URL` does not switch persistence.
+The migration commands use Bun's native PostgreSQL driver and require PostgreSQL
+15+ and Bun 1.3+. They do not import the SQLite client or start the API.
+
+From `backend/`, with `DATABASE_URL` set in the environment or ignored `.env`:
+
+```bash
+bun run db:check     # read-only connectivity/version check
+bun run db:status    # read-only migration history/checksum check
+bun run db:migrate   # explicitly apply pending SQL migrations
+bun run db:status    # confirm both migrations are applied
+```
+
+Use Render's internal URL from a Render service in the same account and region;
+use its external URL from your laptop. Keep credentials out of Git and logs.
+On Render, these commands run from the backend working directory in the service
+Shell **after the commit containing them has been deployed**. Do not add them to
+the start command: migration execution is a separate deployment step.
+
+Migration 001 creates the 20 compatibility tables from `docs/POSTGRES_SCHEMA.md`;
+002 creates the existing indexes and the PostgreSQL full-text expression index.
+They preserve legacy data representations and do not import, seed, or repair data.
+Memberships, R2, catalog versions, jobs, and ported HTTP routes are later tasks.
+The separate `arcadia_schema_migrations` ledger records ordered file checksums;
+never edit an applied migration. Add a new numbered migration instead.
+Pending migrations and ledger writes commit atomically under a database lock.
+Existing unmanaged tables or changed migration history cause failure rather than
+being silently adopted. A status result reports history, not a full schema audit.
+The first application requires an empty `public` schema. All migration objects
+explicitly target that schema. For history errors the CLI prints a safe explanation;
+database-driver error details are withheld because they can contain credentials.
+Unknown command arguments are rejected; there is no `--dry-run` mode. Use
+`db:status` to inspect pending migrations without applying them.
+
+Matching `.down.sql` files support reviewed recovery on disposable databases;
+there is deliberately no automatic production downgrade command. Dropping baseline
+tables loses their data. Preserve/restore a snapshot and reconcile any subsequent
+writes when planning production recovery.
+
+New data-access code uses `src/db/postgres.ts` with parameterized `$1` queries and
+transaction-scoped clients. Safe PostgreSQL bigint values become JSON numbers;
+values outside JavaScript's safe integer range and non-finite numbers fail explicitly. Serialized text
+payloads stay strings. SQLite SQL must be ported deliberately in each repository.
+
+To verify against a **disposable local** PostgreSQL database named `arcadia_test`:
+
+```bash
+ARCADIA_TEST_DATABASE_URL=postgresql://postgres:password@localhost:5432/arcadia_test bun run test:postgres
+```
+
+The tests never use `DATABASE_URL`. Integration cases skip without the separate
+test URL; unit checks still run. Test URLs cannot contain query parameters that
+could override the local connection target. They cover every column, primary and
+unique key, legacy CHECK constraint, foreign key, and named index, plus repeat
+application, partial-history failure, CLI behavior, migration history drift, and
+numeric handling. The runner and schema have been verified on Bun 1.3.0 and 1.4.2
+against disposable local PostgreSQL; Render connectivity and actual retained data
+have not been verified.
+
 ## Frontend setup (expo)
 
 ```bash
@@ -123,15 +184,33 @@ these need cleanup before enabling those gates. The `e2e/` suite remains manual
 because it is a diagnostic suite requiring running services, real accounts, and AI
 calls. The web export does not validate native iOS/Android builds.
 
-This pipeline does not deploy or publish anything. Existing Render deployment
-settings are managed separately.
+This pipeline does not deploy or publish anything. Cloudflare frontend and Render
+backend deployment settings are managed separately.
 
 ## Production
 
-The live site runs on Render, connected to this repo's `main` branch. Production
-environment variables (API keys, JWT secret, admin seed credentials) and the ingested
-book database live directly in Render — not in this repo — and are managed separately
-from local development.
+The frontend is hosted on Cloudflare at https://arcadialearning.org, following the
+project owner's hosting clarification. The Bun + Hono backend runs on Render.
+The specific Cloudflare product (Pages or Workers), build settings, and deployment
+branch are managed in Cloudflare and are not established by this repository.
+
+Backend production environment variables (API keys, JWT secret, admin seed
+credentials) and the current ingested book database live in Render — not in this
+repo — and are managed separately from local development. The API still uses
+SQLite; the PostgreSQL foundation above does not switch production persistence.
+
+### Planned frontend changes
+
+Keep Cloudflare as the frontend host. Replace the current Expo / React Native Web
+frontend with React DOM + TypeScript built with Rsbuild. The target authenticated
+application is client-rendered, with server-side rendering for the public homepage.
+This is a frontend implementation and deployment-configuration change on the
+existing host, not a move from Render to Cloudflare. Homepage SSR is planned, not
+confirmed as part of the current deployment.
+
+The backend remains on Render. PostgreSQL, private R2 file storage, and Render
+background processing are separate migration work; retaining Cloudflare frontend
+hosting does not imply those changes have already been deployed.
 
 ## Notes for new contributors
 

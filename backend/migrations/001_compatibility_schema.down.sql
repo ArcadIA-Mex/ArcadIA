@@ -1,0 +1,21 @@
+-- Destructive: use only on a disposable database or after preserving data.
+DROP TABLE public.schema_meta;
+DROP TABLE public.bulk_grading_documents;
+DROP TABLE public.bulk_grading_sessions;
+DROP TABLE public.assignment_submissions;
+DROP TABLE public.published_assignments;
+DROP TABLE public.quiz_attempts;
+DROP TABLE public.published_quizzes;
+DROP TABLE public.pedagogy_cache;
+DROP TABLE public.toc_items;
+DROP TABLE public.class_note_files;
+DROP TABLE public.class_notes;
+DROP TABLE public.classes;
+DROP TABLE public.key_concepts;
+DROP TABLE public.prompt_limits;
+DROP TABLE public.prompt_logs;
+DROP TABLE public.pdf_chunks;
+DROP TABLE public.sessions;
+DROP TABLE public.invite_codes;
+DROP TABLE public.users;
+DROP TABLE public.schools;
