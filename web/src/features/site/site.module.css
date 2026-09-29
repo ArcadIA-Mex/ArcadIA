@@ -1,0 +1,468 @@
+/* Figma homepage 145:4. Section paddings follow the 80px desktop gutter. */
+.page {
+  min-height: 100vh;
+  background: var(--color-cream);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-20);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-cream);
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 12px var(--space-6);
+  border: 1.5px solid var(--color-primary);
+  border-radius: var(--radius-xl);
+  font-family: var(--font-heading);
+  font-size: var(--text-button);
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.pillOutline {
+  background: transparent;
+  color: var(--color-text);
+}
+
+.pillSolid {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.pillSolid:hover {
+  background: var(--color-primary-hover);
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 656px) minmax(0, 560px);
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-16);
+  padding: 100px var(--space-20);
+}
+
+.heroText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.headline {
+  font-family: var(--font-display);
+  font-size: var(--text-hero);
+  font-weight: 800;
+  line-height: 1.02;
+}
+
+.headline span {
+  display: block;
+}
+
+.green {
+  color: var(--color-primary);
+}
+
+.heroCta {
+  align-self: flex-start;
+  padding: 14px 38px;
+  border-radius: var(--radius-lg);
+  font-size: var(--text-lead);
+}
+
+.heroBody {
+  font-size: var(--text-lead);
+  line-height: 1.29;
+  color: var(--color-text-muted);
+}
+
+.props {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.props li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-heading);
+  font-size: var(--text-button);
+  font-weight: 700;
+}
+
+.propIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 18px;
+}
+
+.heroImage {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 560 / 440;
+  object-fit: cover;
+}
+
+.levels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  padding: 75px var(--space-20) 120px;
+  border-radius: 48px 44px 0 0;
+  background: var(--color-sage);
+}
+
+.center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  text-align: center;
+}
+
+.overline {
+  font-family: var(--font-heading);
+  font-size: var(--text-overline);
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--color-primary-strong);
+}
+
+.displayTitle {
+  font-family: var(--font-display);
+  font-size: var(--text-display);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.lead {
+  max-width: 640px;
+  font-size: var(--text-lead-lg);
+  color: var(--color-text-muted);
+}
+
+.levelCards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-8);
+}
+
+.levelCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  padding: var(--space-10);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-cream);
+  box-shadow: var(--shadow-md);
+  text-align: center;
+}
+
+.levelName {
+  font-family: var(--font-heading);
+  font-size: var(--text-h2);
+  font-weight: 800;
+}
+
+.gradesPill {
+  padding: var(--space-1) var(--space-3);
+  border-radius: 100px;
+  background: var(--color-cream);
+  font-family: var(--font-heading);
+  font-size: var(--text-overline);
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.levelBody {
+  color: var(--color-text-muted);
+}
+
+.levelCta {
+  padding: 14px 28px;
+  border-radius: 28px;
+  font-weight: 800;
+}
+
+.mascot {
+  height: 215px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.tools {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  padding: 65px var(--space-20);
+  background: var(--color-sand);
+}
+
+.sectionTitle {
+  font-family: var(--font-heading);
+  font-size: var(--text-section);
+  font-weight: 800;
+}
+
+.toolGrid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tool {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  text-align: center;
+}
+
+.toolName {
+  font-family: var(--font-heading);
+  font-size: var(--text-lead);
+  font-weight: 700;
+}
+
+.toolDesc {
+  font-size: var(--text-label);
+  line-height: 1.4;
+  color: var(--color-text-muted);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-6);
+  padding: 50px var(--space-20);
+  border-top: 1px solid var(--color-border);
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.statNumber {
+  font-family: var(--font-heading);
+  font-size: var(--text-stat);
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.statLabel {
+  font-family: var(--font-heading);
+  font-size: var(--text-overline);
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--color-primary-strong);
+}
+
+.statBody {
+  font-size: var(--text-button);
+  color: var(--color-text-muted);
+}
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  padding: var(--space-16) var(--space-20);
+  background: var(--color-navy);
+  color: var(--color-text-inverse);
+}
+
+.footerLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.footerLinks a {
+  font-family: var(--font-heading);
+  font-size: var(--text-button);
+  font-weight: 600;
+  color: var(--color-text-inverse);
+  text-decoration: none;
+}
+
+.footerLinks a:hover {
+  text-decoration: underline;
+}
+
+.footerRule {
+  height: 1px;
+  border: 0;
+  background: rgba(253, 247, 225, 0.15);
+}
+
+.footerBottom {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-4);
+  font-size: var(--text-label);
+  /* Figma uses #4b5b66 here, which fails contrast on navy; cream at 75% passes. */
+  color: rgba(253, 247, 225, 0.75);
+}
+
+.footerSep {
+  color: var(--color-brand);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  max-width: 960px;
+  margin: 0 auto;
+  padding: var(--space-16) var(--space-6);
+}
+
+.prose {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  line-height: 1.6;
+}
+
+.prose h2 {
+  margin-top: var(--space-4);
+  font-size: var(--text-lead-lg);
+}
+
+.draft {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--color-warning-tint);
+  color: var(--color-warning);
+}
+
+.plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-5);
+}
+
+.checkList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checkList li {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+@media (max-width: 1100px) {
+  .toolGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .header,
+  .hero,
+  .levels,
+  .tools,
+  .stats,
+  .footer {
+    padding-left: var(--space-5);
+    padding-right: var(--space-5);
+  }
+
+  .hero {
+    grid-template-columns: 1fr;
+    padding-top: var(--space-12);
+    padding-bottom: var(--space-12);
+  }
+
+  .headline {
+    font-size: 44px;
+  }
+
+  .displayTitle {
+    font-size: 40px;
+  }
+
+  .sectionTitle {
+    font-size: 30px;
+  }
+
+  .levelCards,
+  .stats {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 599px) {
+  .headerActions {
+    gap: var(--space-2);
+  }
+
+  .headerActions .pillOutline {
+    display: none;
+  }
+
+  .toolGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .headline {
+    font-size: 38px;
+  }
+
+  .mascot {
+    height: 160px;
+  }
+}

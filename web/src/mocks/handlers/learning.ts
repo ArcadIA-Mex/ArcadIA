@@ -1,0 +1,221 @@
+import { http, HttpResponse } from 'msw';
+import type { AgentName, BookInfo, ScheduleClassRow, StudentQuizDetail, TocItem } from '@/api';
+import type { AgentResponseExtras, QuizAttemptSession, StudentQuizExtras } from '@/api/proposed';
+import { db } from '../db';
+import { mockPrompts } from '../prompts';
+import { api, badRequest, isResponse, latency, newId, notFound, nowS, requireRole } from './util';
+
+const LIBRO = 'Saberes y pensamiento científico. Segundo grado';
+const GRACE_SECONDS = 30;
+
+function capFor(studentId: string) {
+  const override = db.aiSettings.class_overrides.find((o) => db.classes.find((c) => c.id === o.class_id)?.student_ids.includes(studentId));
+  return { daily: override?.daily_cap ?? db.aiSettings.daily_cap, busca: db.aiSettings.busca_daily_cap };
+}
+
+function studentQuizzes(studentId: string) {
+  const classIds = db.classes.filter((c) => c.student_ids.includes(studentId)).map((c) => c.id);
+  return db.quizzes.filter((q) => classIds.includes(q.class_id));
+}
+
+const OFF_TOPIC = /f[uú]tbol|videojuego|pel[ií]cula|novia|novio|tiktok|minecraft/i;
+const HOMEWORK = /tarea|despej|resuelv|3x \+ 5|2x − 4|2x - 4/i;
+
+function answerFor(agent: AgentName, _prompt: string, extra: { tipo?: string; sesiones?: number; topic?: string }) {
+  const topic = extra.topic ?? 'Ecuaciones lineales';
+  switch (agent) {
+    case 'explica':
+      return `## ${topic}\n\nUna **ecuación** es una igualdad con un valor desconocido, la **incógnita**. Para encontrarla usamos operaciones inversas en ambos lados, como en una balanza.\n\n$$3x + 5 = 20 \\Rightarrow 3x = 15 \\Rightarrow x = 5$$\n\n1. Resta 5 en ambos lados.\n2. Divide entre 3.\n3. Comprueba: $3(5) + 5 = 20$.`;
+    case 'resumia':
+      return `## Resumen${extra.tipo ? ` (${extra.tipo})` : ''}\n\n- Una ecuación lineal tiene una sola incógnita con exponente 1.\n- Se resuelve aplicando la misma operación en ambos lados.\n- Siempre conviene comprobar el resultado sustituyendo.`;
+    case 'destaca':
+      return `## Conceptos clave\n\n- **Ecuación**: igualdad con una incógnita.\n- **Incógnita**: valor que buscamos.\n- **Operación inversa**: la que deshace otra (suma ↔ resta).\n- **Igualdad**: ambos lados valen lo mismo.`;
+    case 'planifica':
+      return `## Plan de estudio (${extra.sesiones ?? 3} sesiones)\n\n1. **Sesión 1**: repasa qué es una ecuación (págs. 78–80).\n2. **Sesión 2**: practica despejes de un paso (págs. 80–85).\n3. **Sesión 3**: resuelve problemas con ecuaciones (págs. 86–96).`;
+    case 'busca':
+      return `Una incógnita es el valor desconocido de una ecuación. Tu libro lo explica en la página 80.`;
+  }
+}
+
+export const learningHandlers = [
+  http.get(api('/student/limits'), ({ request }) => {
+    const u = requireRole(request, 'estudiante');
+    if (isResponse(u)) return u;
+    const cap = capFor(u.id);
+    return HttpResponse.json({
+      dailyLimit: cap.daily,
+      buscaDailyLimit: cap.busca,
+      promptsUsedToday: db.promptCounts[u.id] ?? 0,
+      buscaUsedToday: db.promptCounts[`${u.id}:busca`] ?? 0,
+      isEnabled: true,
+    });
+  }),
+
+  http.post(api('/student/agent'), async ({ request }) => {
+    const u = requireRole(request, 'estudiante');
+    if (isResponse(u)) return u;
+    await latency(900);
+    const body = (await request.json()) as { agent: AgentName; prompt: string; subject?: string; topic?: string; tipo?: string; sesiones?: number };
+    if (!body.prompt?.trim()) return badRequest('Escribe tu pregunta');
+    const cap = capFor(u.id);
+    const key = body.agent === 'busca' ? `${u.id}:busca` : u.id;
+    const used = db.promptCounts[key] ?? 0;
+    const limit = body.agent === 'busca' ? cap.busca : cap.daily;
+    if (used >= limit) {
+      return HttpResponse.json({ error: 'Llegaste a tu límite de preguntas de hoy. Se reinicia a las 00:00.', code: 'daily_limit' }, { status: 429 });
+    }
+    db.promptCounts[key] = used + 1;
+
+    const fuentes = [
+      { libro: LIBRO, materia: 'Matemáticas', pagina: 80, seccion: 'Despejar una incógnita' },
+      { libro: LIBRO, materia: 'Matemáticas', pagina: 84, seccion: 'Problemas con ecuaciones' },
+    ];
+    let respuesta: string;
+    let extras: AgentResponseExtras;
+    if (OFF_TOPIC.test(body.prompt)) {
+      respuesta = 'No encontré ese tema en tu libro de esta materia. Pregúntame algo sobre lo que estás estudiando en clase, por ejemplo ecuaciones o proporcionalidad.';
+      extras = { modo: 'sin_fuente', fuentes_detalle: [] };
+    } else if (HOMEWORK.test(body.prompt) && body.agent !== 'busca') {
+      respuesta = '## Una pista para empezar\n\nNo te daré el resultado, pero sí el camino:\n\n- ¿Qué número está **sumando** a la $x$? ¿Cuál es la operación inversa?\n- Después de quitarlo, ¿qué número **multiplica** a la $x$?\n\nRevisa el ejemplo de la página 84 y compara tus pasos.';
+      extras = { modo: 'pista', fuentes_detalle: fuentes };
+    } else {
+      respuesta = answerFor(body.agent, body.prompt, body);
+      extras = { modo: 'respuesta', fuentes_detalle: body.agent === 'busca' ? fuentes.slice(0, 1) : fuentes };
+    }
+    return HttpResponse.json({
+      respuesta,
+      fuentes: (extras.fuentes_detalle ?? []).map(({ libro, materia, pagina }) => ({ libro, materia, pagina })),
+      fuente: extras.fuentes_detalle?.[0] ?? null,
+      promptsUsedToday: db.promptCounts[u.id] ?? 0,
+      dailyLimit: cap.daily,
+      ...extras,
+    });
+  }),
+
+  http.get(api('/student/books'), async ({ request }) => {
+    const u = requireRole(request, 'estudiante');
+    if (isResponse(u)) return u;
+    await latency();
+    const books: BookInfo[] = [
+      { book_title: LIBRO, file_name: 'saberes-2.pdf', subject: 'Saberes y pensamiento científico', unit_count: 5, max_page: 240 },
+      { book_title: 'Ética, naturaleza y sociedades. Segundo grado', file_name: 'etica-2.pdf', subject: 'Ética, naturaleza y sociedades', unit_count: 4, max_page: 220 },
+      { book_title: 'Lenguajes. Segundo grado', file_name: 'lenguajes-2.pdf', subject: 'Lenguajes', unit_count: 6, max_page: 260 },
+    ];
+    return HttpResponse.json(books);
+  }),
+
+  http.get(api('/student/toc-book/:book'), async ({ request, params }) => {
+    const u = requireRole(request, 'estudiante');
+    if (isResponse(u)) return u;
+    await latency();
+    const book = decodeURIComponent(String(params.book));
+    const cur = db.curriculum['c-1']!;
+    let order = 0;
+    const items: TocItem[] = [];
+    if (book === LIBRO) {
+      for (const d of cur.books[0]!.disciplines) {
+        const dId = `d-${d.name}`;
+        items.push({ id: dId, unit_name: d.name ?? '', page_number: null, book_title: book, subject: cur.subject, item_order: order++, depth: 0, discipline: d.name, parent_id: null });
+        for (const u1 of d.units) {
+          items.push({ id: u1.id, unit_name: u1.title, page_number: u1.pageStart, book_title: book, subject: cur.subject, item_order: order++, depth: 1, discipline: d.name, parent_id: dId });
+          for (const s of u1.children) {
+            items.push({ id: s.id, unit_name: s.title, page_number: s.pageStart, book_title: book, subject: cur.subject, item_order: order++, depth: 2, discipline: d.name, parent_id: u1.id });
+          }
+        }
+      }
+    } else {
+      ['Unidad 1. Identidad y convivencia', 'Unidad 2. La Independencia de México', 'Unidad 3. Derechos humanos'].forEach((title, i) =>
+        items.push({ id: `${book}-${i}`, unit_name: title, page_number: 10 + i * 40, book_title: book, subject: book.split('.')[0], item_order: i, depth: 1, discipline: null, parent_id: null }),
+      );
+    }
+    return HttpResponse.json(items);
+  }),
+
+  http.get(api('/student/schedule'), ({ request }) => {
+    const u = requireRole(request, 'estudiante');
+    if (isResponse(u)) return u;
+    const rows: ScheduleClassRow[] = db.classes
+      .filter((c) => c.student_ids.includes(u.id) && c.is_active)
+      .map((c) => {
+        const tch = db.teachers.find((t) => t.id === c.teacher_ids[0]);
+        return { ...c, student_count: c.student_ids.length, teacher_nombre: tch?.nombre, teacher_apellido: tch?.apellido };
+      });
+    return HttpResponse.json(rows);
+  }),
+
+  http.get(api('/student/history'), ({ request }) => {
+    const u = requireRole(request, 'estudiante');
+    if (isResponse(u)) return u;
+    return HttpResponse.json(
+      mockPrompts.filter((p) => p.student_id === u.id).map((p) => ({ id: p.id, agent: p.agent, subject: p.subject, prompt: p.prompt, response_preview: p.response_preview, created_at: p.created_at })),
+    );
+  }),
+
+  // ── Timed, mixed quizzes (US-05) ──────────────────────────────────────────
+  http.get(api('/student/quizzes/:id'), async ({ request, params }) => {
+    const u = requireRole(request, 'estudiante');
+    if (isResponse(u)) return u;
+    await latency();
+    const q = studentQuizzes(u.id).find((x) => x.id === params.id);
+    if (!q) return notFound();
+    const cls = db.classes.find((c) => c.id === q.class_id)!;
+    const attempt = db.attempts.find((a) => a.quiz_id === q.id && a.student_id === u.id);
+    const submitted = !!attempt?.submitted_at;
+    const body: StudentQuizDetail & StudentQuizExtras = {
+      id: q.id,
+      title: q.title,
+      grade: cls.grade,
+      subject: cls.subject,
+      quiz_number: q.quiz_number,
+      questions: q.questions.map((x, i) => ({
+        pregunta: x.pregunta,
+        opciones: x.opciones,
+        ...(submitted ? { respuesta: x.respuesta, explicacion: x.explicacion, student_answer: attempt?.answers?.[i] } : {}),
+      })),
+      attempt: submitted ? { score: attempt!.score ?? 0, total: attempt!.total ?? 0, submitted_at: attempt!.submitted_at!, answers: attempt!.answers ?? [] } : null,
+      time_limit_minutes: q.time_limit_minutes,
+      question_types: q.questions.map((x) => x.type),
+      session: attempt && !submitted ? { started_at: attempt.started_at, deadline_at: attempt.deadline_at, server_now: nowS() } : null,
+      open_pending: submitted && q.questions.some((x) => x.type === 'open'),
+    };
+    return HttpResponse.json(body);
+  }),
+
+  http.post(api('/student/quizzes/:id/start'), ({ request, params }) => {
+    const u = requireRole(request, 'estudiante');
+    if (isResponse(u)) return u;
+    const q = studentQuizzes(u.id).find((x) => x.id === params.id);
+    if (!q) return notFound();
+    let attempt = db.attempts.find((a) => a.quiz_id === q.id && a.student_id === u.id);
+    if (attempt?.submitted_at) return badRequest('Ya entregaste este quiz');
+    if (!attempt) {
+      const started = nowS();
+      attempt = { id: newId('att'), quiz_id: q.id, student_id: u.id, started_at: started, deadline_at: q.time_limit_minutes ? started + q.time_limit_minutes * 60 : null, answers: null, score: null, total: null, submitted_at: null };
+      db.attempts.push(attempt);
+    }
+    const session: QuizAttemptSession = { started_at: attempt.started_at, deadline_at: attempt.deadline_at, server_now: nowS() };
+    return HttpResponse.json(session);
+  }),
+
+  http.post(api('/student/quizzes/:id/submit'), async ({ request, params }) => {
+    const u = requireRole(request, 'estudiante');
+    if (isResponse(u)) return u;
+    await latency();
+    const q = studentQuizzes(u.id).find((x) => x.id === params.id);
+    if (!q) return notFound();
+    const { answers } = (await request.json()) as { answers: string[] };
+    let attempt = db.attempts.find((a) => a.quiz_id === q.id && a.student_id === u.id);
+    if (attempt?.submitted_at) return badRequest('Ya entregaste este quiz');
+    if (!attempt) {
+      attempt = { id: newId('att'), quiz_id: q.id, student_id: u.id, started_at: nowS(), deadline_at: null, answers: null, score: null, total: null, submitted_at: null };
+      db.attempts.push(attempt);
+    }
+    if (attempt.deadline_at && nowS() > attempt.deadline_at + GRACE_SECONDS) {
+      return HttpResponse.json({ error: 'El tiempo del quiz terminó.', code: 'quiz_expired' }, { status: 409 });
+    }
+    const closed = q.questions.map((x, i) => ({ x, i })).filter(({ x }) => x.type === 'mcq');
+    const score = closed.filter(({ x, i }) => (answers[i] ?? '') === x.respuesta).length;
+    Object.assign(attempt, { answers, score, total: closed.length, submitted_at: nowS() });
+    return HttpResponse.json({ score, total: closed.length, percent: closed.length ? Math.round((score / closed.length) * 100) : 0 });
+  }),
+];
