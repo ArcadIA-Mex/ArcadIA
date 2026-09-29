@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import { BarChart3, BookCheck, BookOpen, Brain, ClipboardList, FileDown, FolderOpen, Gauge, House, Library, Lightbulb, ListChecks, MessageCircleQuestion, NotebookPen, NotebookTabs, NotebookText, Radio, School, SlidersHorizontal, Sparkles, TrendingUp, UserRound, Users } from 'lucide-react';
+import type { FeatureKey } from '@/api/proposed';
 import type { Role } from '@/auth';
 import type { MessageKey } from '@/i18n';
 
@@ -10,9 +11,14 @@ export interface NavItem {
   icon: LucideIcon;
   /** Only shown to ArcadIA platform staff. */
   staffOnly?: boolean;
+  /** Behind a per-school flag: hidden when 'off', muted with "Próximamente" when 'soon'. */
+  feature?: FeatureKey;
 }
 
-/** Navigation per role. The first four appear in the mobile bottom bar; the rest go under "Más". */
+/**
+ * Navigation per role. On mobile the first four core items fill the bottom bar; the rest, and
+ * every 'soon' item, go under "Más".
+ */
 export const NAV: Record<Role, NavItem[]> = {
   estudiante: [
     { path: '', label: 'nav.home', icon: House },
@@ -26,11 +32,11 @@ export const NAV: Record<Role, NavItem[]> = {
     { path: 'clases', label: 'nav.myClasses', icon: School },
     { path: 'tareas', label: 'nav.assignments', icon: ClipboardList },
     { path: 'quizzes', label: 'nav.quizzes', icon: ListChecks },
-    { path: 'materiales', label: 'nav.materials', icon: FolderOpen },
+    { path: 'materiales', label: 'nav.materials', icon: FolderOpen, feature: 'materials' },
     { path: 'notas', label: 'nav.notes', icon: NotebookText },
-    { path: 'lecciones', label: 'nav.lessons', icon: NotebookTabs },
-    { path: 'preguntas', label: 'nav.topics', icon: MessageCircleQuestion },
-    { path: 'tendencias', label: 'nav.trends', icon: TrendingUp },
+    { path: 'lecciones', label: 'nav.lessons', icon: NotebookTabs, feature: 'lessons' },
+    { path: 'preguntas', label: 'nav.topics', icon: MessageCircleQuestion, feature: 'topics' },
+    { path: 'tendencias', label: 'nav.trends', icon: TrendingUp, feature: 'trends' },
     { path: 'monitor', label: 'nav.monitor', icon: Radio },
     { path: 'conceptos', label: 'nav.concepts', icon: Lightbulb },
     { path: 'limites', label: 'nav.limits', icon: SlidersHorizontal },
@@ -43,7 +49,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { path: 'clases', label: 'nav.classes', icon: School },
     { path: 'limites', label: 'nav.caps', icon: Gauge },
     { path: 'analitica', label: 'nav.analytics', icon: BarChart3 },
-    { path: 'aprendizaje', label: 'nav.insights', icon: Brain },
+    { path: 'aprendizaje', label: 'nav.insights', icon: Brain, feature: 'learning_insights' },
     { path: 'libros', label: 'nav.books', icon: Library },
     { path: 'libros/revision', label: 'nav.bookReview', icon: BookCheck, staffOnly: true },
     { path: 'cuenta', label: 'nav.account', icon: UserRound },

@@ -1,5 +1,5 @@
 import type { RouteObject } from 'react-router';
-import { page } from './lazy';
+import { gatedPage, page } from './lazy';
 
 const assignments = () => import('@/features/assignments/AssignmentsPage');
 const newAssignment = () => import('@/features/assignments/NewAssignmentPage');
@@ -36,13 +36,13 @@ export const teacherRoutes: RouteObject[] = [
   { path: 'quizzes', ...page(quizzes, 'QuizzesPage') },
   { path: 'quizzes/nuevo', ...page(newQuiz, 'NewQuizPage') },
   { path: 'conceptos', ...page(concepts, 'ConceptsPage') },
-  { path: 'materiales', ...page(materials, 'MaterialsPage') },
+  { path: 'materiales', ...gatedPage('materials', materials, 'MaterialsPage') },
   { path: 'notas', ...page(notes, 'NotesPage') },
   { path: 'monitor', ...page(monitor, 'MonitorPage') },
-  { path: 'tendencias', ...page(trends, 'TrendsPage') },
-  { path: 'preguntas', ...page(topics, 'TopicsPage') },
+  { path: 'tendencias', ...gatedPage('trends', trends, 'TrendsPage') },
+  { path: 'preguntas', ...gatedPage('topics', topics, 'TopicsPage') },
   { path: 'limites', ...page(limits, 'TeacherLimitsPage') },
-  { path: 'lecciones', ...page(lessons, 'LessonsPage') },
-  { path: 'lecciones/:id', ...page(lessonEditor, 'LessonEditorPage') },
+  { path: 'lecciones', ...gatedPage('lessons', lessons, 'LessonsPage') },
+  { path: 'lecciones/:id', ...gatedPage('lessons', lessonEditor, 'LessonEditorPage') },
   { path: 'exportar', ...page(exporter, 'ExportPage') },
 ];

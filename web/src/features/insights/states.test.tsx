@@ -3,8 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { api } from '@/mocks/handlers/util';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/render';
+import { enableFeatures, renderApp, signIn } from '@/test/render';
 
+// These screens are 'soon' for pilot schools; test them as a school that has them on.
+beforeEach(() => enableFeatures());
 
 // #40: pages whose data waits on the class list must not hang on a skeleton.
 const PAGES = ['/docente/preguntas', '/docente/tendencias', '/docente/monitor', '/docente/limites'];

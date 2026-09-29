@@ -1,10 +1,11 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { renderApp, signIn } from '@/test/render';
+import { enableFeatures, renderApp, signIn } from '@/test/render';
 
 const file = (name: string, type = 'application/pdf') => new File(['contenido de prueba'], name, { type });
 
 describe('teacher materials (US-04)', () => {
+  beforeEach(() => enableFeatures('materials'));
   it('uploads a tagged material, searches it, and respects the quota', async () => {
     signIn('docente@demo.mx');
     renderApp('/docente/materiales');

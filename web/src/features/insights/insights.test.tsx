@@ -3,8 +3,10 @@ import { http, HttpResponse } from 'msw';
 import { API_URL } from '@/lib/env';
 import { server } from '@/mocks/server';
 import userEvent from '@testing-library/user-event';
-import { renderApp, signIn } from '@/test/render';
+import { enableFeatures, renderApp, signIn } from '@/test/render';
 
+// Most of these screens are 'soon' for pilot schools; test them as a school that has them on.
+beforeEach(() => enableFeatures());
 
 describe('teacher trends and pedagogy', () => {
   it('shows the daily chart with a table view and the friction clusters', async () => {
