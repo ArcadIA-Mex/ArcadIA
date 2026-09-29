@@ -1,0 +1,46 @@
+import { Link } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { teacher } from '@/api';
+import { gradeKey, useI18n } from '@/i18n';
+import { Card, CardHeader, EmptyState, Muted, PageHeader, QueryState, Stack } from '@/ui';
+import { WeeklySchedule } from '../profile/WeeklySchedule';
+import { useScheduleLabel } from '../admin/ClassesPage';
+import styles from './classes.module.css';
+
+export function TeacherClassesPage() {
+  const { t } = useI18n();
+  const classes = useQuery({ queryKey: ['teacher', 'classes'], queryFn: () => teacher.classes() });
+  const scheduleLabel = useScheduleLabel();
+
+  return (
+    <Stack>
+      <PageHeader title={t('tclass.title')} subtitle={t('tclass.subtitle')} />
+      <QueryState query={classes}>
+        {(rows) =>
+          rows.length === 0 ? (
+            <EmptyState title={t('tclass.empty')} text={t('tclass.emptyText')} />
+          ) : (
+            <>
+            <div className={styles.cards}>
+              {rows.map((c) => (
+                <Link key={c.id} to={`/docente/clases/${c.id}`} className={styles.classCard}>
+                  <span className={styles.classTitle}>
+                    {t(gradeKey(c.grade))} · {c.group_name}
+                  </span>
+                  <span>{c.subject}</span>
+                  <Muted>{t('tclass.card', { students: c.student_count })}</Muted>
+                  <Muted>{scheduleLabel({ day_of_week: c.day_of_week ?? null, start_time: c.start_time ?? null, end_time: c.end_time ?? null })}</Muted>
+                </Link>
+              ))}
+            </div>
+            <Card>
+              <CardHeader title={t('profile.schedule')} />
+              <WeeklySchedule classes={rows} caption={t('profile.scheduleCaption')} empty={t('profile.noSchedule')} />
+            </Card>
+            </>
+          )
+        }
+      </QueryState>
+    </Stack>
+  );
+}
