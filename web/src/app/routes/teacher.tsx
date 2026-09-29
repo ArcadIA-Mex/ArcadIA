@@ -12,7 +12,14 @@ const studentDetail = () => import('@/features/classes/StudentDetailPage');
 const quizzes = () => import('@/features/quizzes/QuizzesPage');
 const newQuiz = () => import('@/features/quizzes/NewQuizPage');
 const concepts = () => import('@/features/concepts/ConceptsPage');
+const materials = () => import('@/features/materials/MaterialsPage');
 const notes = () => import('@/features/notes/NotesPage');
+const monitor = () => import('@/features/insights/MonitorPage');
+const trends = () => import('@/features/insights/TrendsPage');
+const topics = () => import('@/features/insights/TopicsPage');
+const limits = () => import('@/features/insights/TeacherLimitsPage');
+const lessons = () => import('@/features/lessons/LessonsPage');
+const lessonEditor = () => import('@/features/lessons/LessonEditorPage');
 const exporter = () => import('@/features/exporter/ExportPage');
 const home = () => import('@/features/home/TeacherHome');
 
@@ -29,6 +36,13 @@ export const teacherRoutes: RouteObject[] = [
   { path: 'quizzes', ...page(quizzes, 'QuizzesPage') },
   { path: 'quizzes/nuevo', ...page(newQuiz, 'NewQuizPage') },
   { path: 'conceptos', ...page(concepts, 'ConceptsPage') },
+  { path: 'materiales', ...page(materials, 'MaterialsPage') },
   { path: 'notas', ...page(notes, 'NotesPage') },
+  { path: 'monitor', ...page(monitor, 'MonitorPage') },
+  { path: 'tendencias', ...page(trends, 'TrendsPage') },
+  { path: 'preguntas', ...page(topics, 'TopicsPage') },
+  { path: 'limites', ...page(limits, 'TeacherLimitsPage') },
+  { path: 'lecciones', ...page(lessons, 'LessonsPage') },
+  { path: 'lecciones/:id', ...page(lessonEditor, 'LessonEditorPage') },
   { path: 'exportar', ...page(exporter, 'ExportPage') },
 ];
