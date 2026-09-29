@@ -1,0 +1,108 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { renderApp, signIn } from '@/test/render';
+
+describe('teacher assignments', () => {
+  it('lists published assignments with pending counts', async () => {
+    signIn('docente@demo.mx');
+    renderApp('/docente/tareas');
+    const table = await screen.findByRole('table', { name: 'Tareas publicadas' });
+    expect(within(table).getByRole('link', { name: 'Ecuaciones lineales: práctica' })).toBeInTheDocument();
+  });
+
+  it('generates, edits and publishes an assignment', async () => {
+    signIn('docente@demo.mx');
+    const { router } = renderApp('/docente/tareas/nueva');
+    await userEvent.click(await screen.findByRole('button', { name: /Despejar una incógnita/ }));
+    await userEvent.type(screen.getByLabelText('¿Qué tarea quieres crear?'), 'Practicar ecuaciones');
+    await userEvent.click(screen.getByRole('button', { name: 'Generar con IA' }));
+    expect(await screen.findByRole('heading', { name: '3. Revisa y publica' })).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem', { name: /Pregunta \d/ })).toHaveLength(4);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Quitar pregunta 4' }));
+    expect(screen.getAllByRole('listitem', { name: /Pregunta \d/ })).toHaveLength(3);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Publicar tarea' }));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/docente\/tareas\/a-\d+$/));
+    expect(await screen.findByRole('heading', { name: 'Despejar una incógnita: práctica guiada' })).toBeInTheDocument();
+  });
+
+  it('asks for a description before generating', async () => {
+    signIn('docente@demo.mx');
+    renderApp('/docente/tareas/nueva');
+    await userEvent.click(await screen.findByRole('button', { name: 'Generar con IA' }));
+    expect(screen.getByText('Describe la tarea que quieres crear.')).toBeInTheDocument();
+  });
+});
+
+describe('grade review (US-03)', () => {
+  it('approves a draft with bonus, releases it, and the student sees it', async () => {
+    signIn('docente@demo.mx');
+    renderApp('/docente/tareas/a-1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Revisar Diego Martínez López' }));
+    const panel = await screen.findByLabelText('Entrega de Diego Martínez López');
+    expect(within(panel).getByText('Borrador de la IA: 76 de 100')).toBeInTheDocument();
+
+    const bonus = within(panel).getByLabelText('Puntos extra (máx. 20)');
+    await userEvent.clear(bonus);
+    await userEvent.type(bonus, '10');
+    expect(within(panel).getByText('Final: 86 de 100')).toBeInTheDocument();
+    await userEvent.click(within(panel).getByRole('button', { name: 'Aprobar' }));
+    expect(await screen.findByText('Calificación aprobada.')).toBeInTheDocument();
+
+    const approvedPanel = await screen.findByLabelText('Entrega de Diego Martínez López');
+    await userEvent.click(await within(approvedPanel).findByRole('button', { name: 'Publicar al estudiante' }));
+    expect(await screen.findByText('Calificación publicada.')).toBeInTheDocument();
+    expect(await within(await screen.findByLabelText('Entrega de Diego Martínez López')).findByText('Publicación')).toBeInTheDocument();
+  });
+
+  it('rejects a bonus above 20% of the max score', async () => {
+    signIn('docente@demo.mx');
+    renderApp('/docente/tareas/a-1?entrega=sub-1');
+    const panel = await screen.findByLabelText('Entrega de Diego Martínez López');
+    const bonus = within(panel).getByLabelText('Puntos extra (máx. 20)');
+    await userEvent.clear(bonus);
+    await userEvent.type(bonus, '25');
+    await userEvent.click(within(panel).getByRole('button', { name: 'Aprobar' }));
+    expect(within(panel).getByRole('alert')).toHaveTextContent('La calificación debe estar entre 0 y 100.');
+  });
+
+  it('AI-grades ungraded work, then approves and releases in bulk', async () => {
+    signIn('docente@demo.mx');
+    renderApp('/docente/tareas/a-1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Calificar con IA' }));
+    expect(await screen.findByText('La IA calificó 1 entregas como borrador.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Aprobar borradores' }));
+    expect(await screen.findByText('2 calificaciones aprobadas.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Publicar aprobadas' }));
+    expect(await screen.findByText('¿Publicar 3 calificaciones?')).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole('button', { name: 'Publicar aprobadas' }).at(-1)!);
+    expect(await screen.findByText('3 calificaciones publicadas.')).toBeInTheDocument();
+  });
+});
+
+describe('rubric (US-02)', () => {
+  it('parses typed criteria and requires them to add up to the max score', async () => {
+    signIn('docente@demo.mx');
+    renderApp('/docente/tareas/a-0');
+    await userEvent.click(await screen.findByRole('button', { name: 'Agregar rúbrica' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Escribir criterios' }));
+    await userEvent.type(screen.getByLabelText('Criterios'), 'Procedimiento (40){enter}Resultado (40)');
+    await userEvent.click(screen.getByRole('button', { name: 'Leer criterios' }));
+    expect(await screen.findByDisplayValue('Procedimiento')).toBeInTheDocument();
+    expect(screen.getByText('Total: 80 de 100 puntos')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar rúbrica' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Los criterios deben sumar 100 puntos.');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Agregar criterio' }));
+    const names = screen.getAllByLabelText('Criterio');
+    await userEvent.type(names.at(-1)!, 'Comunicación');
+    const points = screen.getAllByLabelText('Puntos');
+    await userEvent.clear(points.at(-1)!);
+    await userEvent.type(points.at(-1)!, '20');
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar rúbrica' }));
+    expect(await screen.findByText('Rúbrica guardada.')).toBeInTheDocument();
+    expect(await screen.findByText('Comunicación')).toBeInTheDocument();
+  });
+});
