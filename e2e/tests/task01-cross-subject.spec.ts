@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { goToQuiz, pickClass } from '../helpers/nav';
+import { goToQuiz, pickClass, pickUnit } from '../helpers/nav';
 import { scrapeInputValues, printBlock, clickText } from '../helpers/scrape';
 
 test.use({ storageState: 'auth/teacher.json' });
@@ -22,7 +22,6 @@ test.use({ storageState: 'auth/teacher.json' });
  * has zero matching book content for its grade, a related but distinct bug.
  */
 test('TASK-01: math-topic generation stays on-subject, repeated 3x', async ({ page }) => {
-  await page.goto('/home');
   await goToQuiz(page);
   await pickClass(page, 'Segundo de secundaria', 'A'); // Saberes y Pensamiento Científico, 7/A
 
@@ -38,7 +37,7 @@ test('TASK-01: math-topic generation stays on-subject, repeated 3x', async ({ pa
     // free text for an unlisted topic correctly 422s (see TASK-02), so we
     // pick a topic that's actually indexed for this book to test retrieval,
     // not the already-working rejection path.
-    await clickText(page, 'Construcción a escala de triángulos, cuadriláteros y polígonos regulares o irregulares');
+    await pickUnit(page, 'Construcción a escala de triángulos, cuadriláteros y polígonos regulares o irregulares');
     await page.waitForTimeout(500);
     await page.screenshot({ path: `test-results/task01-run${run}-before.png`, fullPage: true });
 
@@ -60,20 +59,17 @@ test('TASK-01: math-topic generation stays on-subject, repeated 3x', async ({ pa
       console.log('\n✅ No off-topic subject markers found in this run.');
     }
 
-    // Reset for the next run without a page reload — also doubles as an
-    // early look at TASK-06 (does the UI allow generating again cleanly?).
-    await clickText(page, 'Crear otro quiz').catch(() => console.log('(no "Crear otro quiz" reset button found — see TASK-06)'));
+    // The web generator keeps the form after a result, so the next run simply
+    // generates again (TASK-06 checks that path explicitly).
     await page.waitForTimeout(1000);
   }
 
   console.log('\n\n########## Related finding: a class literally named "Matemáticas" ##########');
-  await clickText(page, 'Segundo de secundaria');
-  await page.waitForTimeout(400);
-  await clickText(page, 'B');
+  await pickClass(page, 'Segundo de secundaria', 'B');
   await page.waitForTimeout(1000);
   await page.screenshot({ path: 'test-results/task01-matematicas-class.png', fullPage: true });
   const bodyText = await page.locator('body').innerText();
-  if (bodyText.includes('No hay libro cargado')) {
+  if (bodyText.includes('Esta clase aún no tiene contenido del libro.')) {
     console.log('CONFIRMED: the "Matemáticas" class (grade 7/B) has zero indexed book content.');
     console.log('This is a related but distinct bug from contamination — a teacher who names a class');
     console.log('"Matemáticas" for secundaria hits a dead end, because SEP\'s actual books bundle math');

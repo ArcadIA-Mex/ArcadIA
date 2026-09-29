@@ -25,8 +25,9 @@ export function printBlock(title: string, lines: string[]) {
   }
 }
 
-/** RNW renders an invisible text-measurement clone before the real element for
- * some Text nodes — always prefer .last() for text-based click targets. */
+/** Clicks a button or link by its accessible name, falling back to visible text. */
 export async function clickText(page: Page, text: string, opts: { exact?: boolean } = { exact: true }) {
-  await page.getByText(text, opts).last().click();
+  const byRole = page.getByRole('button', { name: text, exact: opts.exact }).or(page.getByRole('link', { name: text, exact: opts.exact }));
+  if (await byRole.count()) return byRole.first().click();
+  await page.getByText(text, opts).first().click();
 }

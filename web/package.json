@@ -15,6 +15,9 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "e2e": "playwright test",
+    "e2e:headed": "playwright test --headed --project=desktop",
+    "e2e:report": "playwright show-report",
     "preview:worker": "rsbuild build && wrangler dev",
     "check:worker": "wrangler deploy --dry-run --outdir .wrangler/dry-run",
     "deploy:staging": "rsbuild build && wrangler deploy --env staging",
@@ -32,7 +35,9 @@
     "react-router": "^7.18.4"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.13.0",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "~1.63.0",
     "@rsbuild/core": "^2.2.10",
     "@rsbuild/plugin-react": "^2.1.1",
     "@testing-library/jest-dom": "^7.0.1",

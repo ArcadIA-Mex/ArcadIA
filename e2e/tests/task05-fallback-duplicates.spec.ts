@@ -26,12 +26,11 @@ test.use({ storageState: 'auth/teacher.json' });
  * quiet. We watch the network response directly since the UI gives no signal.
  */
 test('TASK-05: a vague prompt with no chosen unit must not fall back to trivial/repeated arithmetic', async ({ page }) => {
-  await page.goto('/home');
   await goToTareasNueva(page);
   await pickClass(page, 'Segundo de secundaria', 'A');
 
   const ELEMENTARY_PATTERNS = [/\b7\s*\+\s*5\b/, /\b9\s*[x×]\s*6\b/, /\b\d\s*\+\s*\d\s*=/];
-  const formatBox = page.getByPlaceholder('Ej: 4 preguntas de opción múltiple, 5 puntos cada una');
+  const formatBox = page.getByLabel('¿Qué tarea quieres crear?');
   const allRuns: string[][] = [];
 
   for (let run = 1; run <= 2; run++) {

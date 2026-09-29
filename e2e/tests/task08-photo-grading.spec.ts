@@ -13,76 +13,60 @@ test.use({ storageState: 'auth/teacher.json' });
  * everything. Either (a) improve OCR accuracy and show confidence scores,
  * or (b) reposition as 'grading assistance' rather than 'automatic grading'."
  *
- * This walks the bulk-upload grading wizard (Calificar Trabajo → bulk mode),
- * uploads a stand-in text file (a real handwriting photo isn't available in
+ * This walks batch grading (Tareas → an assignment → Subir entregas en lote),
+ * uploads a stand-in image (a real handwriting photo isn't available in
  * this environment — the upload/review mechanics are identical regardless
  * of file type; only OCR quality itself would differ), and reports on the
  * exact language and any confidence/review signals the UI currently shows.
  */
-test('TASK-08: observe the bulk photo/document grading flow and its messaging', async ({ page }) => {
-  await page.goto('/home');
+test('TASK-08: observe the batch photo/document grading flow and its messaging', async ({ page }) => {
   await goToCalificar(page);
-  await page.waitForTimeout(1000);
-  await page.screenshot({ path: 'test-results/task08-01-calificar-home.png', fullPage: true });
+  await page.screenshot({ path: 'test-results/task08-01-assignments.png', fullPage: true });
 
-  await clickText(page, 'Calificación masiva con IA');
-  await page.waitForTimeout(1500);
-  await page.screenshot({ path: 'test-results/task08-02-bulk-entry.png', fullPage: true });
+  // Batch grading hangs off each assignment: open the most recent one, then its batch page.
+  await page.getByRole('table', { name: 'Tareas publicadas' }).getByRole('link').first().click();
+  await clickText(page, 'Subir entregas en lote');
+  await page.getByRole('heading', { name: 'Calificación en lote' }).waitFor();
+  await page.screenshot({ path: 'test-results/task08-02-batch-entry.png', fullPage: true });
 
-  const setupText = await page.locator('body').innerText();
-  console.log('\n--- Copy on the bulk-grading setup screen ---');
+  const setupText = await page.locator('main').innerText();
+  console.log('\n--- Copy on the batch-grading screen ---');
   console.log(setupText.slice(0, 1500));
 
-  const mentionsPhoto = /foto|photo|fotografía|imagen/i.test(setupText);
+  const mentionsPhoto = /foto|photo|fotografía|imagen|JPG|PNG/i.test(setupText);
   const mentionsAutomatic = /automátic|automatic/i.test(setupText);
-  const mentionsAssistance = /asistencia|ayuda|borrador|revisa|revisar/i.test(setupText);
+  const mentionsAssistance = /borrador|revisa|revisar|propone/i.test(setupText);
   console.log(`\nMentions photo/image explicitly: ${mentionsPhoto}`);
   console.log(`Frames it as "automatic": ${mentionsAutomatic}`);
   console.log(`Frames it as assistance / requiring review: ${mentionsAssistance}`);
 
-  // Fill the rubric (required before upload becomes available) and continue.
-  const rubricBox = page.locator('textarea').first();
-  if (await rubricBox.count() > 0) {
-    await rubricBox.fill('Otorga 10 puntos si la respuesta menciona la desigualdad del triángulo correctamente.');
-    await clickText(page, 'Continuar: subir documentos').catch(() => {});
-    await page.waitForTimeout(1000);
-    await page.screenshot({ path: 'test-results/task08-03-upload-step.png', fullPage: true });
-
-    const uploadStepText = await page.locator('body').innerText();
-    console.log('\n--- Copy on the upload step ---');
-    console.log(uploadStepText.slice(0, 1000));
-
-    // Try to actually push a file through, to see the review/confidence UI.
-    const filePath = '/tmp/task08-stand-in-answer.txt';
-    writeFileSync(filePath, 'La suma de dos lados de un triangulo debe ser mayor que el tercer lado.');
-    const fileInput = page.locator('input[type="file"]');
-    if (await fileInput.count() > 0) {
-      await fileInput.first().setInputFiles(filePath);
-      await page.waitForTimeout(2000);
-      await page.screenshot({ path: 'test-results/task08-04-file-added.png', fullPage: true });
-
-      const gradeNowBtn = page.getByText(/Calificar|Iniciar calificación/i);
-      if (await gradeNowBtn.count() > 0) {
-        await gradeNowBtn.last().click();
-        console.log('Grading uploaded document... (~10-20s)');
-        await page.waitForTimeout(15_000);
-        await page.screenshot({ path: 'test-results/task08-05-graded.png', fullPage: true });
-        const resultText = await page.locator('body').innerText();
-        console.log('\n--- Copy after grading ---');
-        console.log(resultText.slice(0, 1500));
-        const hasConfidence = /confianza|confidence|precisión/i.test(resultText);
-        console.log(`\nShows a confidence/accuracy signal for the teacher to know what to double-check: ${hasConfidence}`);
-      }
-    } else {
-      console.log('(no file input found on this step — see screenshot)');
-    }
+  // Push a stand-in file through to see the grading table and any confidence signal.
+  // A 1×1 PNG: batch grading accepts PDF, JPG, PNG and DOCX only.
+  const filePath = '/tmp/task08-stand-in-answer.png';
+  writeFileSync(filePath, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'));
+  const fileInput = page.locator('input[type="file"]');
+  if (await fileInput.count() > 0) {
+    await fileInput.first().setInputFiles(filePath);
+    await page.waitForTimeout(2000);
+    await page.screenshot({ path: 'test-results/task08-03-file-added.png', fullPage: true });
+    const start = page.getByRole('button', { name: /^Calificar \d+ archivos?$/ });
+    if (await start.count() > 0) await start.click();
+    console.log('Grading uploaded document... (~10-20s)');
+    await page.waitForTimeout(15_000);
+    await page.screenshot({ path: 'test-results/task08-04-graded.png', fullPage: true });
+    const resultText = await page.locator('main').innerText();
+    console.log('\n--- Copy after grading ---');
+    console.log(resultText.slice(0, 1500));
+    const hasConfidence = /confianza|confidence|difícil de leer|precisión/i.test(resultText);
+    console.log(`\nShows a confidence/legibility signal for the teacher to know what to double-check: ${hasConfidence}`);
+  } else {
+    console.log('(no file input found on this step — see screenshot)');
   }
 
   printBlock('TASK-08 — summary', [
     'This test observed the UI copy and flow only — a human should judge whether',
-    'the current messaging already reads as "assistance" (item b in the action',
-    'required) or still implies fully automatic grading, and whether any',
-    'confidence signal exists (item a). See the printed copy above and the',
-    'screenshots in test-results/task08-*.png.',
+    'the current messaging reads as "assistance" (drafts the teacher reviews) rather',
+    'than fully automatic grading, and whether the legibility flag is enough of a',
+    'confidence signal. See the printed copy above and test-results/task08-*.png.',
   ]);
 });

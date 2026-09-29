@@ -1,49 +1,62 @@
 import type { Page } from '@playwright/test';
 
-/** Quiz, Tareas, and Calificar are hidden tabs — reached via Perfil → "Acceso rápido". */
-async function viaQuickAccess(page: Page, label: string) {
-  await page.getByText('Perfil', { exact: true }).last().click();
-  await page.waitForTimeout(800);
-  await page.getByText(label, { exact: true }).last().click();
-  await page.waitForTimeout(1500);
-}
-
+/** The web app (web/) has real, role-prefixed routes, so every screen is a direct URL. */
 export async function goToQuiz(page: Page) {
-  await viaQuickAccess(page, 'Crear Quiz');
+  await page.goto('/docente/quizzes/nuevo');
+  await page.getByRole('heading', { name: 'Nuevo quiz' }).waitFor();
 }
 
 export async function goToTareasNueva(page: Page) {
-  await viaQuickAccess(page, 'Crear Tarea');
+  await page.goto('/docente/tareas/nueva');
+  await page.getByRole('heading', { name: 'Nueva tarea' }).waitFor();
 }
 
+/** Grading starts from the assignment list; each assignment has review and batch upload. */
 export async function goToCalificar(page: Page) {
-  await viaQuickAccess(page, 'Calificar Trabajo');
+  await page.goto('/docente/tareas');
+  await page.getByRole('heading', { name: 'Tareas', level: 1 }).waitFor();
 }
 
 export async function goToExportar(page: Page) {
-  await page.getByText('Exportar', { exact: true }).last().click();
-  await page.waitForTimeout(1000);
+  await page.goto('/docente/exportar');
 }
 
 export async function goToTrabajo(page: Page) {
-  // Student bottom tab, visible after student login.
-  await page.getByText('Trabajo', { exact: true }).last().click();
-  await page.waitForTimeout(1000);
+  await page.goto('/estudiante/trabajo');
+  await page.getByRole('list', { name: 'Tareas y quizzes' }).waitFor();
 }
 
+const GRADE_LABEL = {
+  'Primero de secundaria': '1° de secundaria',
+  'Segundo de secundaria': '2° de secundaria',
+  'Tercero de secundaria': '3° de secundaria',
+} as const;
+
 /**
- * Selects Año / Sección on the Quiz / Exportar class picker. Materia is
- * derived automatically once Año+Sección narrow to one class, matching
- * ClassHierarchyPicker's cascading behaviour.
- *
- * `.last()` is deliberate: React Native Web renders an invisible, zero-layout
- * text clone before the real pressable one (used for its own text-measurement),
- * so `getByText(...).first()` silently clicks a clone that does nothing —
- * the picker looks unresponsive even though Playwright reports success.
+ * Picks the class in the "Clase" select. Options read "2° de secundaria · Grupo A · Materia";
+ * the Expo names (Primero/Segundo/Tercero de secundaria) are kept so specs read the same.
  */
-export async function pickClass(page: Page, anio: 'Primero de secundaria' | 'Segundo de secundaria', seccion: string) {
-  await page.getByText(anio, { exact: true }).last().click();
-  await page.waitForTimeout(400);
-  await page.getByText(seccion, { exact: true }).last().click();
+export async function pickClass(page: Page, anio: keyof typeof GRADE_LABEL, seccion: string) {
+  const select = page.getByRole('combobox', { name: 'Clase', exact: true });
+  const wanted = (o: string) => o.startsWith(GRADE_LABEL[anio]) && o.includes(`Grupo ${seccion} `);
+  // The page header renders before the class list loads, so wait for the option itself.
+  let options: string[] = [];
+  for (let i = 0; i < 60 && !options.some(wanted); i++) {
+    options = await select.locator('option').allTextContents().catch(() => []);
+    if (!options.some(wanted)) await page.waitForTimeout(250);
+  }
+  const match = options.find(wanted);
+  if (!match) throw new Error(`No class "${anio} ${seccion}" in: ${options.join(' | ')}`);
+  await select.selectOption({ label: match });
   await page.waitForTimeout(600);
+}
+
+/** Selects a unit in the curriculum picker (replaces Expo's suggested-topic chips). */
+export async function pickUnit(page: Page, title: string) {
+  await page.getByLabel('Buscar unidad').fill(title.slice(0, 40));
+  await page.getByRole('list', { name: 'Unidad del libro' }).getByRole('button', { name: new RegExp(escape(title)) }).first().click();
+}
+
+function escape(s: string) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

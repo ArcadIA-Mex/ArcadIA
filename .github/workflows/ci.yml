@@ -90,6 +90,41 @@ jobs:
       - name: Production build
         run: npm run build
 
+  # Smoke, accessibility (axe) and responsive tests for web/, against the MSW mocks: no
+  # backend, database or AI calls. Not in ci-required yet: add it once it has a record of
+  # green runs on pull requests (it was 3/3 green locally when added).
+  web-e2e:
+    name: Web app (web/) smoke and accessibility tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Smoke, accessibility and responsive tests
+        run: npm run e2e
+      - name: Upload the Playwright report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-e2e-report
+          path: |
+            web/playwright-report
+            web/test-results
+          retention-days: 7
+
   ci-required:
     name: CI required
     if: ${{ always() }}

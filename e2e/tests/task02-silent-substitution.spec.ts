@@ -16,14 +16,10 @@ test.use({ storageState: 'auth/teacher.json' });
  * and an explicit "unavailable" message instead of silent substitution.
  */
 test('TASK-02: an out-of-curriculum topic must error explicitly, not silently substitute', async ({ page }) => {
-  await page.goto('/home');
   await goToQuiz(page);
   await pickClass(page, 'Segundo de secundaria', 'A');
 
-  const topicInput = page.locator(
-    'input[placeholder="e.g. reading comprehension, text commentary"], ' +
-    'textarea[placeholder="e.g. reading comprehension, text commentary"]',
-  );
+  const topicInput = page.getByLabel('Tema (opcional)');
 
   for (const topic of ['Artificial Intelligence', 'Inteligencia Artificial', 'Fracciones']) {
     console.log(`\n\n########## Topic: "${topic}" ##########`);
