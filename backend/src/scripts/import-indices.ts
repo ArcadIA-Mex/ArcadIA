@@ -4,7 +4,7 @@
  * Usage: bun run src/scripts/import-indices.ts
  */
 
-import { db, initDB } from '../db/client'
+import { db, initializeDatabase, withTransaction, closeDatabase } from '../db/runtime'
 import { newId } from '../utils/id'
 import { normalizeText } from '../services/queryExpander'
 import { env } from '../utils/env'
@@ -301,7 +301,7 @@ export function derivePageRanges(entries: TocEntry[]): Map<string, number | null
   return ends
 }
 
-function importIndexFile(filePath: string, grade: number): number {
+async function importIndexFile(filePath: string, grade: number): Promise<number> {
   const raw = readFileSync(filePath, 'utf-8')
   let json: any
   try {
@@ -335,7 +335,7 @@ function importIndexFile(filePath: string, grade: number): number {
   const schoolType = grade >= 10 ? 'preparatoria' : 'secundaria'
 
   // Delete only this file's existing entries — avoids overwriting other books that share a subject
-  db.run('DELETE FROM toc_items WHERE grade = ? AND file_name = ?', [grade, filename])
+  await db.run('DELETE FROM toc_items WHERE grade = ? AND file_name = ?', [grade, filename])
 
   const insert = db.prepare(`
     INSERT INTO toc_items (
@@ -347,7 +347,7 @@ function importIndexFile(filePath: string, grade: number): number {
 
   for (let i = 0; i < entries.length; i++) {
     const e = entries[i]
-    insert.run(
+    await insert.run(
       e.id, grade, bookTitle, filename, subject, e.title, e.page ?? null, i, schoolType,
       e.discipline, e.parentId, e.depth, pageEnds.get(e.id) ?? null, e.isExactScience ? 1 : 0,
     )
@@ -357,12 +357,16 @@ function importIndexFile(filePath: string, grade: number): number {
 }
 
 export async function importAllIndices(grades?: number[]): Promise<number> {
+  return withTransaction(() => importIndicesInTransaction(grades))
+}
+
+async function importIndicesInTransaction(grades?: number[]): Promise<number> {
   const gradesToRun = grades ?? Object.keys(INDEX_PATHS).map(Number)
 
   // Wipe only the grades we're about to re-import (preserves other grades)
   const gradesToImport = gradesToRun.filter(g => existsSync(INDEX_PATHS[g]))
   for (const g of gradesToImport) {
-    db.run('DELETE FROM toc_items WHERE grade = ?', [g])
+    await db.run('DELETE FROM toc_items WHERE grade = ?', [g])
   }
 
   let totalImported = 0
@@ -381,28 +385,31 @@ export async function importAllIndices(grades?: number[]): Promise<number> {
     console.log(`\n📂 ${label}`)
     for (const file of files) {
       try {
-        const count = importIndexFile(join(indexPath, file), grade)
+        const count = (await importIndexFile(join(indexPath, file), grade))
         const subject = detectSubject(file)
         console.log(`   ✅ ${file.slice(0, 52).padEnd(52)} → ${subject} · ${count} entradas`)
         totalImported += count
       } catch (err: any) {
-        console.log(`   ❌ ${file.slice(0, 52)}: ${err.message?.slice(0, 50)}`)
+        console.log(`   ❌ ${file.slice(0, 52)}: import failed; rolling back.`)
+        throw err
       }
     }
   }
 
   console.log(`\n✨ Total: ${totalImported} entradas importadas`)
-  const stats = db.query('SELECT grade, subject, COUNT(*) as cnt FROM toc_items GROUP BY grade, subject ORDER BY grade, subject').all() as any[]
+  const stats = (await db.query('SELECT grade, subject, COUNT(*) as cnt FROM toc_items GROUP BY grade, subject ORDER BY grade, subject').all()) as any[]
   for (const s of stats) console.log(`   Grado ${s.grade} · ${s.subject}: ${s.cnt} entradas`)
   return totalImported
 }
 
 async function main() {
   console.log('🔧 Inicializando base de datos...')
-  initDB()
+  await initializeDatabase()
   await importAllIndices()
 }
 
 if (import.meta.main) {
-  main().catch(err => { console.error(err); process.exit(1) })
+  try { await main() }
+  catch { console.error('Index import failed; database changes were rolled back.'); process.exitCode = 1 }
+  finally { await closeDatabase() }
 }

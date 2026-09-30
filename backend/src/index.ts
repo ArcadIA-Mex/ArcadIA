@@ -1,9 +1,8 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { secureHeaders } from 'hono/secure-headers'
-import { db, initDB } from './db/client'
+import { db, initializeDatabase, isPostgres, DatabaseError } from './db/runtime'
 import { importAllIndices } from './scripts/import-indices'
-import { importHsChunks } from './scripts/import-hs-chunks'
 import { authRoutes } from './routes/auth'
 import { adminRoutes } from './routes/admin'
 import { teacherRoutes } from './routes/teacher'
@@ -72,6 +71,9 @@ app.route('/api/student', studentRoutes)
 
 app.notFound((c) => c.json({ error: 'Ruta no encontrada' }, 404))
 app.onError((err, c) => {
+  if (err instanceof DatabaseError && err.sqlstate === '23505') {
+    return c.json({ error: 'El registro ya existe.' }, 409)
+  }
   console.error('[Error]', err)
   return c.json({ error: 'Error interno del servidor' }, 500)
 })
@@ -91,19 +93,19 @@ app.onError((err, c) => {
  */
 const CURRICULUM_SCHEMA_VERSION = '2'
 
-function getMeta(key: string): string | null {
+async function getMeta(key: string): Promise<string | null> {
   try {
-    const row = db.query('SELECT value FROM schema_meta WHERE key = ?').get(key) as { value: string } | null
+    const row = await db.query('SELECT value FROM schema_meta WHERE key = ?').get(key) as { value: string } | null
     return row?.value ?? null
   } catch {
     return null
   }
 }
 
-function setMeta(key: string, value: string): void {
-  db.run(
-    `INSERT INTO schema_meta (key, value, updated_at) VALUES (?, ?, unixepoch())
-     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = unixepoch()`,
+async function setMeta(key: string, value: string): Promise<void> {
+  await db.run(
+    `INSERT INTO schema_meta (key, value, updated_at) VALUES (?, ?, ${db.now})
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = ${db.now}`,
     [key, value],
   )
 }
@@ -113,11 +115,12 @@ export async function importBundledContent(): Promise<void> {
   const MS_GRADES = [6, 7, 8]
   const allGrades = [...MS_GRADES, ...HS_GRADES]
 
-  const stale = getMeta('curriculum_version') !== CURRICULUM_SCHEMA_VERSION
-  const missing = allGrades.filter(g => {
-    const row = db.query('SELECT COUNT(*) as cnt FROM toc_items WHERE grade = ?').get(g) as { cnt: number }
-    return row.cnt === 0
-  })
+  const stale = (await getMeta('curriculum_version')) !== CURRICULUM_SCHEMA_VERSION
+  const missing: number[] = []
+  for (const g of allGrades) {
+    const row = await db.query('SELECT COUNT(*) as cnt FROM toc_items WHERE grade = ?').get(g) as { cnt: number }
+    if (row.cnt === 0) missing.push(g)
+  }
 
   const toImport = stale ? allGrades : missing
   if (toImport.length > 0) {
@@ -127,27 +130,28 @@ export async function importBundledContent(): Promise<void> {
         : `📚 Importando índices para grados: ${toImport.join(', ')}...`,
     )
     await importAllIndices(toImport)
-    setMeta('curriculum_version', CURRICULUM_SCHEMA_VERSION)
+    await setMeta('curriculum_version', CURRICULUM_SCHEMA_VERSION)
   }
 
   // Auto-import HS pdf_chunks from bundled file if missing
-  const hsChunkCount = (db.query('SELECT COUNT(*) as cnt FROM pdf_chunks WHERE grade >= 10').get() as { cnt: number }).cnt
+  const hsChunkCount = (await db.query('SELECT COUNT(*) as cnt FROM pdf_chunks WHERE grade >= 10').get() as { cnt: number }).cnt
   if (hsChunkCount === 0) {
     console.log('📦 Importando fragmentos PDF de preparatoria...')
+    const { importHsChunks } = await import('./scripts/import-hs-chunks')
     await importHsChunks()
   }
 
   // Resolve chunks to units. Cheap and idempotent, and it has to re-run whenever
   // either side changed, so it is not gated on the marker.
   const { bindChunksToUnits } = await import('./scripts/bind-chunks')
-  bindChunksToUnits({ verbose: true })
+  await bindChunksToUnits({ verbose: true })
 }
 
 /** Prepare the database and load bundled content. Server entrypoint only. */
 export async function bootstrap(): Promise<void> {
-  initDB()
+  await initializeDatabase()
   console.log('✅ Base de datos lista')
-  await importBundledContent()
+  if (!isPostgres) await importBundledContent()
 }
 
 // Only bootstrap when run as the server entrypoint. Importing this module for

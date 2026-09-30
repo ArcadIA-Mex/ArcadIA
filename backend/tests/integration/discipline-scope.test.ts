@@ -86,8 +86,8 @@ describe('discipline scoping', () => {
     }
   })
 
-  test('searchChunksForSubject honours the discipline too', () => {
-    const chunks = searchChunksForSubject('suma', 7, SUBJECT_1, 8, DISCIPLINE_MATH)
+  test('searchChunksForSubject honours the discipline too', async () => {
+    const chunks = (await searchChunksForSubject('suma', 7, SUBJECT_1, 8, DISCIPLINE_MATH))
     for (const c of chunks) expect(c.discipline).not.toBe(DISCIPLINE_BIO)
   })
 

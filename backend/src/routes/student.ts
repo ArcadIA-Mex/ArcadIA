@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { db } from '../db/client'
+import { db } from '../db/runtime'
 import { authMiddleware, requireRole, type AppEnv } from '../middleware/auth'
 import { newId } from '../utils/id'
 import { runExplica } from '../services/agents/explica'
@@ -13,19 +13,19 @@ export const studentRoutes = new Hono<AppEnv>()
 studentRoutes.use('*', authMiddleware)
 studentRoutes.use('*', requireRole('estudiante'))
 
-function getPromptLimits(schoolId: string, grade: number, groupName: string | null, studentId: string) {
+async function getPromptLimits(schoolId: string, grade: number, groupName: string | null, studentId: string) {
   // Student-specific limit takes priority, then group/grade limit, then school default
-  const specific = db.query(`
+  const specific = (await db.query(`
     SELECT daily_limit, busca_daily_limit, is_enabled FROM prompt_limits
     WHERE school_id = ? AND student_id = ?
     ORDER BY updated_at DESC LIMIT 1
-  `).get(schoolId, studentId) as any
+  `).get(schoolId, studentId)) as any
 
-  const group = db.query(`
+  const group = (await db.query(`
     SELECT daily_limit, busca_daily_limit, is_enabled FROM prompt_limits
     WHERE school_id = ? AND grade = ? AND (group_name = ? OR group_name IS NULL) AND student_id IS NULL
-    ORDER BY group_name DESC, updated_at DESC LIMIT 1
-  `).get(schoolId, grade, groupName) as any
+    ORDER BY group_name DESC NULLS LAST, updated_at DESC NULLS LAST LIMIT 1
+  `).get(schoolId, grade, groupName)) as any
 
   return {
     dailyLimit: specific?.daily_limit ?? group?.daily_limit ?? 30,
@@ -34,23 +34,23 @@ function getPromptLimits(schoolId: string, grade: number, groupName: string | nu
   }
 }
 
-function countTodayPrompts(userId: string, agent?: string): number {
+async function countTodayPrompts(userId: string, agent?: string): Promise<number> {
   const dayStart = Math.floor(Date.now() / 1000) - (new Date().getHours() * 3600 + new Date().getMinutes() * 60 + new Date().getSeconds())
   if (agent) {
-    const row = db.query('SELECT COUNT(*) as cnt FROM prompt_logs WHERE user_id = ? AND agent = ? AND created_at >= ?')
-      .get(userId, agent, dayStart) as any
+    const row = (await db.query('SELECT COUNT(*) as cnt FROM prompt_logs WHERE user_id = ? AND agent = ? AND created_at >= ?')
+      .get(userId, agent, dayStart)) as any
     return row?.cnt ?? 0
   }
-  const row = db.query('SELECT COUNT(*) as cnt FROM prompt_logs WHERE user_id = ? AND created_at >= ?')
-    .get(userId, dayStart) as any
+  const row = (await db.query('SELECT COUNT(*) as cnt FROM prompt_logs WHERE user_id = ? AND created_at >= ?')
+    .get(userId, dayStart)) as any
   return row?.cnt ?? 0
 }
 
-function logPrompt(params: {
+async function logPrompt(params: {
   userId: string; schoolId: string; grade: number; groupName: string | null
   agent: string; subject: string | null; prompt: string; response: string; tokens: number
 }) {
-  db.run(`
+  await db.run(`
     INSERT INTO prompt_logs (id, user_id, school_id, grade, group_name, agent, subject, prompt, response_preview, tokens_used)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `, [newId(), params.userId, params.schoolId, params.grade, params.groupName,
@@ -67,7 +67,7 @@ async function dispatchAgent(agent: string, body: any, user: any) {
     case 'resumia':
       return runResumia({ prompt: body.prompt, grade, subject: body.subject, tipo: body.tipo, topic })
     case 'destaca':
-      return runDestaca({ prompt: body.prompt, grade, subject: body.subject ?? '', studentId: user.sub, schoolId: user.schoolId, groupName: user.groupName, topic })
+      return (await runDestaca({ prompt: body.prompt, grade, subject: body.subject ?? '', studentId: user.sub, schoolId: user.schoolId, groupName: user.groupName, topic }))
     case 'planifica':
       return runPlanifica({ prompt: body.prompt, grade, subject: body.subject, sesiones: body.sesiones, topic })
     case 'busca':
@@ -95,15 +95,15 @@ studentRoutes.post('/agent', async (c) => {
   const prompt = String(body.prompt).trim()
   if (!prompt) return c.json({ error: 'El prompt no puede estar vacío' }, 400)
 
-  const limits = getPromptLimits(user.schoolId, user.grade ?? 7, user.groupName ?? null, user.sub)
+  const limits = (await getPromptLimits(user.schoolId, user.grade ?? 7, user.groupName ?? null, user.sub))
 
   if (!limits.isEnabled) {
     return c.json({ error: 'El uso de IA está deshabilitado por tu maestro en este momento' }, 403)
   }
 
-  const dailyTotal = countTodayPrompts(user.sub)
+  const dailyTotal = (await countTodayPrompts(user.sub))
   const effectiveLimit = agent === 'busca' ? limits.buscaDailyLimit : limits.dailyLimit
-  const agentCount = countTodayPrompts(user.sub, agent)
+  const agentCount = (await countTodayPrompts(user.sub, agent))
 
   if (agentCount >= effectiveLimit) {
     return c.json({
@@ -120,8 +120,8 @@ studentRoutes.post('/agent', async (c) => {
   }
 
   try {
-    const result = await dispatchAgent(agent, body, user)
-    logPrompt({
+    const result = await (await dispatchAgent(agent, body, user))
+    await logPrompt({
       userId: user.sub, schoolId: user.schoolId, grade: user.grade ?? 7,
       groupName: user.groupName ?? null, agent, subject: body.subject ?? null,
       prompt, response: (result as any).respuesta ?? '', tokens: (result as any).tokensUsed ?? 0,
@@ -142,9 +142,9 @@ studentRoutes.post('/agent', async (c) => {
 
 studentRoutes.get('/limits', async (c) => {
   const user = c.get('user')
-  const limits = getPromptLimits(user.schoolId, user.grade ?? 7, user.groupName ?? null, user.sub)
-  const todayTotal = countTodayPrompts(user.sub)
-  const todayBusca = countTodayPrompts(user.sub, 'busca')
+  const limits = (await getPromptLimits(user.schoolId, user.grade ?? 7, user.groupName ?? null, user.sub))
+  const todayTotal = (await countTodayPrompts(user.sub))
+  const todayBusca = (await countTodayPrompts(user.sub, 'busca'))
   return c.json({
     dailyLimit: limits.dailyLimit,
     buscaDailyLimit: limits.buscaDailyLimit,
@@ -160,15 +160,15 @@ studentRoutes.get('/books', async (c) => {
   // Group by file, not by title. Several books used to be titled "General"
   // (the importer took the first discipline's name) and collapsed into a single
   // row here, hiding real books from the student.
-  const books = db.query(`
-    SELECT book_title, file_name, subject,
+  const books = (await db.query(`
+    SELECT book_title, file_name, MIN(subject) AS subject,
            COUNT(*) as unit_count,
            MAX(page_number) as max_page
     FROM toc_items
     WHERE grade = ?
     GROUP BY file_name, book_title
     ORDER BY subject, book_title
-  `).all(grade) as any[]
+  `).all(grade)) as any[]
   return c.json(books)
 })
 
@@ -179,12 +179,12 @@ studentRoutes.get('/toc-book/:bookTitle', async (c) => {
   const user = c.get('user')
   const grade = user.grade ?? 7
   const bookTitle = decodeURIComponent(c.req.param('bookTitle'))
-  const items = db.query(`
+  const items = (await db.query(`
     SELECT id, unit_name, page_number, book_title, subject, item_order, depth, discipline, parent_id
     FROM toc_items
     WHERE grade = ? AND book_title = ? AND depth > 0
     ORDER BY item_order ASC
-  `).all(grade, bookTitle) as any[]
+  `).all(grade, bookTitle)) as any[]
   return c.json(items)
 })
 
@@ -192,22 +192,22 @@ studentRoutes.get('/toc/:subject', async (c) => {
   const user = c.get('user')
   const grade = user.grade ?? 7
   const subject = decodeURIComponent(c.req.param('subject'))
-  const items = db.query(`
+  const items = (await db.query(`
     SELECT id, unit_name, page_number, book_title, item_order, depth, discipline, parent_id
     FROM toc_items
     WHERE grade = ? AND subject = ? AND depth > 0
     ORDER BY item_order ASC
-  `).all(grade, subject) as any[]
+  `).all(grade, subject)) as any[]
   return c.json(items)
 })
 
 studentRoutes.get('/history', async (c) => {
   const user = c.get('user')
-  const rows = db.query(`
+  const rows = (await db.query(`
     SELECT id, agent, subject, prompt, response_preview, tokens_used, created_at
     FROM prompt_logs WHERE user_id = ?
     ORDER BY created_at DESC LIMIT 50
-  `).all(user.sub) as any[]
+  `).all(user.sub)) as any[]
   return c.json(rows)
 })
 
@@ -215,19 +215,19 @@ studentRoutes.get('/stats', async (c) => {
   const user = c.get('user')
   const userId = user.sub
 
-  const totalRow = db.query('SELECT COUNT(*) as cnt FROM prompt_logs WHERE user_id = ?').get(userId) as any
+  const totalRow = (await db.query('SELECT COUNT(*) as cnt FROM prompt_logs WHERE user_id = ?').get(userId)) as any
   const totalPrompts: number = totalRow?.cnt ?? 0
 
-  const sessionsRow = db.query(
-    `SELECT COUNT(DISTINCT strftime('%Y-%m-%d', datetime(created_at, 'unixepoch', 'localtime'))) as cnt
+  const sessionsRow = (await db.query(
+    `SELECT COUNT(DISTINCT ${db.day("created_at")}) as cnt
      FROM prompt_logs WHERE user_id = ?`
-  ).get(userId) as any
+  ).get(userId)) as any
   const sessions: number = sessionsRow?.cnt ?? 0
 
-  const days = db.query(
-    `SELECT DISTINCT strftime('%Y-%m-%d', datetime(created_at, 'unixepoch', 'localtime')) as day
+  const days = (await db.query(
+    `SELECT DISTINCT ${db.day("created_at")} as day
      FROM prompt_logs WHERE user_id = ? ORDER BY day DESC LIMIT 60`
-  ).all(userId) as { day: string }[]
+  ).all(userId)) as { day: string }[]
 
   let streak = 0
   if (days.length > 0) {
@@ -245,11 +245,11 @@ studentRoutes.get('/stats', async (c) => {
     }
   }
 
-  const subjects = db.query(
+  const subjects = (await db.query(
     `SELECT subject, COUNT(*) as count
      FROM prompt_logs WHERE user_id = ? AND subject IS NOT NULL AND subject != ''
      GROUP BY subject ORDER BY count DESC LIMIT 8`
-  ).all(userId) as { subject: string; count: number }[]
+  ).all(userId)) as { subject: string; count: number }[]
 
   return c.json({ totalPrompts, sessions, streak, subjects })
 })
@@ -261,7 +261,7 @@ studentRoutes.get('/schedule', async (c) => {
   if (!user.grade || !user.groupName) {
     return c.json([])
   }
-  const rows = db.query(`
+  const rows = (await db.query(`
     SELECT c.id, c.grade, c.group_name, c.subject, c.day_of_week, c.start_time, c.end_time,
            c.is_active, c.created_at, c.teacher_id,
            u.nombre as teacher_nombre, u.apellido as teacher_apellido,
@@ -272,7 +272,7 @@ studentRoutes.get('/schedule', async (c) => {
       AND c.is_active = 1
       AND c.day_of_week IS NOT NULL AND c.start_time IS NOT NULL
     ORDER BY c.day_of_week, c.start_time
-  `).all(user.schoolId, user.grade, user.groupName) as any[]
+  `).all(user.schoolId, user.grade, user.groupName)) as any[]
   return c.json(rows)
 })
 
@@ -285,9 +285,9 @@ studentRoutes.get('/work', async (c) => {
   }
 
   const { renumberQuizzesVisibleToStudent } = await import('../services/publishedQuizzes')
-  renumberQuizzesVisibleToStudent(user.schoolId, grade, groupName)
+  await renumberQuizzesVisibleToStudent(user.schoolId, grade, groupName)
 
-  const quizzes = db.query(`
+  const quizzes = (await db.query(`
     SELECT pq.id, pq.title, pq.grade, pq.subject, pq.quiz_number, pq.created_at,
            u.nombre as teacher_nombre, u.apellido as teacher_apellido,
            qa.score, qa.total, qa.submitted_at
@@ -296,9 +296,9 @@ studentRoutes.get('/work', async (c) => {
     LEFT JOIN quiz_attempts qa ON qa.quiz_id = pq.id AND qa.student_id = ?
     WHERE pq.school_id = ? AND pq.grade = ? AND pq.group_name = ?
     ORDER BY pq.subject, pq.quiz_number
-  `).all(user.sub, user.schoolId, grade, groupName) as any[]
+  `).all(user.sub, user.schoolId, grade, groupName)) as any[]
 
-  const assignmentsRaw = db.query(`
+  const assignmentsRaw = (await db.query(`
     SELECT pa.id, pa.title, pa.subject, pa.grade, pa.instructions, pa.due_at, pa.created_at,
            pa.assignment_type, pa.max_score, pa.assignment_number,
            u.nombre as teacher_nombre, u.apellido as teacher_apellido,
@@ -308,7 +308,7 @@ studentRoutes.get('/work', async (c) => {
     LEFT JOIN assignment_submissions s ON s.assignment_id = pa.id AND s.student_id = ?
     WHERE pa.school_id = ? AND pa.grade = ? AND pa.group_name = ?
     ORDER BY pa.created_at DESC
-  `).all(user.sub, user.schoolId, grade, groupName) as any[]
+  `).all(user.sub, user.schoolId, grade, groupName)) as any[]
 
   const assignments = assignmentsRaw.map((a) => ({
     ...a,
@@ -336,20 +336,20 @@ studentRoutes.get('/quiz-history', async (c) => {
     params.push(subject)
   }
   sql += ' ORDER BY qa.submitted_at DESC'
-  const rows = db.query(sql).all(...params) as any[]
+  const rows = (await db.query(sql).all(...params)) as any[]
   return c.json(rows)
 })
 
 studentRoutes.get('/quizzes/:id', async (c) => {
   const user = c.get('user')
   const quizId = c.req.param('id')
-  const row = db.query(`
+  const row = (await db.query(`
     SELECT pq.id, pq.title, pq.grade, pq.subject, pq.quiz_number, pq.questions,
            qa.score, qa.total, qa.answers, qa.submitted_at
     FROM published_quizzes pq
     LEFT JOIN quiz_attempts qa ON qa.quiz_id = pq.id AND qa.student_id = ?
     WHERE pq.id = ? AND pq.school_id = ? AND pq.grade = ? AND pq.group_name = ?
-  `).get(user.sub, quizId, user.schoolId, user.grade, user.groupName) as any
+  `).get(user.sub, quizId, user.schoolId, user.grade, user.groupName)) as any
   if (!row) return c.json({ error: 'Quiz no encontrado' }, 404)
 
   const fullQuestions = JSON.parse(row.questions) as Array<{
@@ -387,14 +387,14 @@ studentRoutes.post('/quizzes/:id/submit', async (c) => {
     return c.json({ error: 'Respuestas requeridas' }, 400)
   }
 
-  const row = db.query(`
+  const row = (await db.query(`
     SELECT pq.id, pq.questions FROM published_quizzes pq
     WHERE pq.id = ? AND pq.school_id = ? AND pq.grade = ? AND pq.group_name = ?
-  `).get(quizId, user.schoolId, user.grade, user.groupName) as any
+  `).get(quizId, user.schoolId, user.grade, user.groupName)) as any
   if (!row) return c.json({ error: 'Quiz no encontrado' }, 404)
 
-  const existing = db.query('SELECT id FROM quiz_attempts WHERE quiz_id = ? AND student_id = ?')
-    .get(quizId, user.sub)
+  const existing = (await db.query('SELECT id FROM quiz_attempts WHERE quiz_id = ? AND student_id = ?')
+    .get(quizId, user.sub))
   if (existing) return c.json({ error: 'Ya enviaste este quiz' }, 409)
 
   const fullQuestions = JSON.parse(row.questions) as Array<{ respuesta: string }>
@@ -407,7 +407,7 @@ studentRoutes.post('/quizzes/:id/submit', async (c) => {
   }
   const total = fullQuestions.length
   const attemptId = newId()
-  db.run(`
+  await db.run(`
     INSERT INTO quiz_attempts (id, quiz_id, student_id, answers, score, total)
     VALUES (?, ?, ?, ?, ?, ?)
   `, [attemptId, quizId, user.sub, JSON.stringify(answers), score, total])
@@ -418,7 +418,7 @@ studentRoutes.post('/quizzes/:id/submit', async (c) => {
 studentRoutes.get('/assignments/:id', async (c) => {
   const user = c.get('user')
   const assignmentId = c.req.param('id')
-  const row = db.query(`
+  const row = (await db.query(`
     SELECT pa.id, pa.title, pa.subject, pa.grade, pa.instructions, pa.due_at, pa.created_at,
            pa.assignment_type, pa.questions, pa.max_score,
            u.nombre as teacher_nombre, u.apellido as teacher_apellido,
@@ -427,7 +427,7 @@ studentRoutes.get('/assignments/:id', async (c) => {
     JOIN users u ON u.id = pa.teacher_id
     LEFT JOIN assignment_submissions s ON s.assignment_id = pa.id AND s.student_id = ?
     WHERE pa.id = ? AND pa.school_id = ? AND pa.grade = ? AND pa.group_name = ?
-  `).get(user.sub, assignmentId, user.schoolId, user.grade, user.groupName) as any
+  `).get(user.sub, assignmentId, user.schoolId, user.grade, user.groupName)) as any
   if (!row) return c.json({ error: 'Tarea no encontrada' }, 404)
 
   let rawQuestions: Array<{ text: string; points?: number; type?: string; options?: string[]; answer?: string }> = []
@@ -477,14 +477,14 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
   const assignmentId = c.req.param('id')
   const body = await c.req.json().catch(() => null)
 
-  const row = db.query(`
+  const row = (await db.query(`
     SELECT id, assignment_type, questions FROM published_assignments
     WHERE id = ? AND school_id = ? AND grade = ? AND group_name = ?
-  `).get(assignmentId, user.schoolId, user.grade, user.groupName) as any
+  `).get(assignmentId, user.schoolId, user.grade, user.groupName)) as any
   if (!row) return c.json({ error: 'Tarea no encontrada' }, 404)
 
-  const existing = db.query('SELECT id FROM assignment_submissions WHERE assignment_id = ? AND student_id = ?')
-    .get(assignmentId, user.sub)
+  const existing = (await db.query('SELECT id FROM assignment_submissions WHERE assignment_id = ? AND student_id = ?')
+    .get(assignmentId, user.sub))
   if (existing) return c.json({ error: 'Ya enviaste esta tarea' }, 409)
 
   let content: string
@@ -504,7 +504,7 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
   }
 
   const id = newId()
-  db.run(`
+  await db.run(`
     INSERT INTO assignment_submissions (id, assignment_id, student_id, content, status)
     VALUES (?, ?, ?, ?, 'pending')
   `, [id, assignmentId, user.sub, content])
@@ -521,10 +521,10 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
   let gradingError: string | null = null
   let released = false
 
-  const assignment = db.query(`
+  const assignment = (await db.query(`
     SELECT instructions, assignment_type, max_score, subject, questions, rubric, auto_release
     FROM published_assignments WHERE id = ?
-  `).get(assignmentId) as any
+  `).get(assignmentId)) as any
 
   try {
     let questions: Array<{ text: string }> = []
@@ -532,7 +532,7 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
       try { questions = JSON.parse(assignment.questions) } catch { questions = [] }
     }
 
-    const studentInfo = db.query('SELECT nombre, apellido FROM users WHERE id = ?').get(user.sub) as any
+    const studentInfo = (await db.query('SELECT nombre, apellido FROM users WHERE id = ?').get(user.sub)) as any
     const gradeResult = await gradeSubmissionWithAI({
       assignmentType: assignment.assignment_type ?? 'comprehension',
       instructions: assignment.instructions ?? '',
@@ -554,12 +554,12 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
       ? JSON.stringify(gradeResult.questionBreakdown)
       : null
 
-    db.run(`
+    await db.run(`
       UPDATE assignment_submissions
       SET ai_score = ?, ai_feedback = ?, grading_method = 'ai', status = 'graded',
           released = ?, score = ?, feedback = ?, question_breakdown = ?,
           grading_attempts = grading_attempts + 1, grading_error = NULL,
-          graded_at = unixepoch()
+          graded_at = ${db.now}
       WHERE id = ?
     `, [
       aiScore, aiFeedback,
@@ -577,7 +577,7 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
       `[student/submit] auto-grade failed assignment=${assignmentId} student=${user.sub}:`,
       err,
     )
-    db.run(
+    await db.run(
       `UPDATE assignment_submissions
        SET grading_error = ?, grading_attempts = grading_attempts + 1
        WHERE id = ?`,

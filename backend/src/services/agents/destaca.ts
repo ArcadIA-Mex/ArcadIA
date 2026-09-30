@@ -2,7 +2,7 @@ import { callAI } from '../openai'
 import { robustSubjectSearch, buildContext } from '../rag'
 import { looksEnglish, translateToSpanish } from '../queryExpander'
 import { sanitizePrompt } from '../../utils/crypto'
-import { db } from '../../db/client'
+import { db } from '../../db/runtime'
 
 const STEM_SUBJECTS = /matemat|matemát|quimica|química|fisica|física|biolog|calculo|cálculo|algebra|álgebra|trigon|estadist|ecolog|pensamiento cient/i
 
@@ -18,12 +18,12 @@ export async function runDestaca(params: {
   const clean = sanitizePrompt(params.prompt)
 
   // Fetch teacher-defined key concepts for this group/subject
-  const keyConcepts = db.query(`
+  const keyConcepts = (await db.query(`
     SELECT concepts FROM key_concepts
     WHERE school_id = ? AND grade = ? AND subject = ?
     AND (group_name IS NULL OR group_name = ?)
     ORDER BY updated_at DESC LIMIT 1
-  `).get(params.schoolId, params.grade, params.subject, params.groupName ?? '') as any
+  `).get(params.schoolId, params.grade, params.subject, params.groupName ?? '')) as any
 
   const concepts: string[] = keyConcepts ? JSON.parse(keyConcepts.concepts) : []
 

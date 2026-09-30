@@ -9,7 +9,7 @@
  *
  * Chunks that match nothing keep NULL and stay reachable by subject alone.
  */
-import { db } from '../db/client'
+import { db } from '../db/runtime'
 import { normalizeText } from '../services/queryExpander'
 
 interface TocNode {
@@ -53,37 +53,37 @@ function pickBookTitle(
   return tocBooks.length === 1 ? tocBooks[0] : null
 }
 
-export function bindChunksToUnits(opts: { grade?: number; verbose?: boolean } = {}): BindResult {
+export async function bindChunksToUnits(opts: { grade?: number; verbose?: boolean } = {}): Promise<BindResult> {
   const gradeClause = opts.grade ? ' WHERE grade = ?' : ''
   const params = opts.grade ? [opts.grade] : []
 
-  const slices = db
+  const slices = (await db
     .query(`SELECT DISTINCT grade, subject FROM pdf_chunks${gradeClause}`)
-    .all(...params) as Array<{ grade: number; subject: string }>
+    .all(...params)) as Array<{ grade: number; subject: string }>
 
   let bound = 0
   let unmatched = 0
   const ambiguousBooks = new Set<string>()
 
   for (const slice of slices) {
-    const nodes = db
+    const nodes = (await db
       .query(
         `SELECT id, book_title, discipline, page_number, page_end, depth
          FROM toc_items
          WHERE grade = ? AND subject = ? AND page_number IS NOT NULL
          ORDER BY depth DESC, page_number ASC`,
       )
-      .all(slice.grade, slice.subject) as TocNode[]
+      .all(slice.grade, slice.subject)) as TocNode[]
     if (nodes.length === 0) continue
 
     const tocBooks = [...new Set(nodes.map((n) => n.book_title))]
 
-    const chunks = db
+    const chunks = (await db
       .query(
         `SELECT id, book_title, page_approx FROM pdf_chunks
          WHERE grade = ? AND subject = ? AND page_approx IS NOT NULL`,
       )
-      .all(slice.grade, slice.subject) as Array<{
+      .all(slice.grade, slice.subject)) as Array<{
         id: string
         book_title: string
         page_approx: number
@@ -114,7 +114,7 @@ export function bindChunksToUnits(opts: { grade?: number; verbose?: boolean } = 
         continue
       }
 
-      update.run(match.id, match.discipline, chunk.id)
+      await update.run(match.id, match.discipline, chunk.id)
       bound++
     }
   }
@@ -128,7 +128,10 @@ export function bindChunksToUnits(opts: { grade?: number; verbose?: boolean } = 
 }
 
 if (import.meta.main) {
-  const { initDB } = await import('../db/client')
-  initDB()
-  bindChunksToUnits({ verbose: true })
+  const { initializeDatabase, closeDatabase } = await import('../db/runtime')
+  try {
+    await initializeDatabase()
+    await bindChunksToUnits({ verbose: true })
+  } catch { console.error('Chunk binding failed.'); process.exitCode = 1 }
+  finally { await closeDatabase() }
 }

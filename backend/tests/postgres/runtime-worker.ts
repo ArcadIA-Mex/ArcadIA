@@ -1,0 +1,138 @@
+// Run only against a fresh, explicitly selected, disposable local database.
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+const url = new URL(process.env.ARCADIA_TEST_DATABASE_URL ?? '')
+if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || !/^\/[a-z0-9_]+_test$/.test(url.pathname) || url.search || url.hash) {
+  throw new Error('A local disposable _test database without URL options is required.')
+}
+process.env.DATABASE_URL = url.toString()
+process.env.DATABASE_ENGINE = 'postgres'
+process.env.NODE_ENV = 'test'
+await import('../setup')
+process.env.DATABASE_ENGINE = 'postgres'
+const { createPostgres } = await import('../../src/db/postgres')
+const { applyMigrations, loadMigrations, migrationDirectory } = await import('../../src/db/migrations')
+const pg = createPostgres(url.toString())
+const [{ occupied }] = await pg`SELECT count(*)::int AS occupied FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public'`
+if (occupied) { await pg.close(); throw new Error('Refusing to change a nonempty test database.') }
+const migrations = await loadMigrations()
+let runtime: typeof import('../../src/db/runtime') | undefined
+try {
+  await applyMigrations(pg, migrations.slice(0,1))
+  runtime = await import('../../src/db/runtime')
+  await assert.rejects(runtime.initializeDatabase(), /migrations are pending/)
+  const [{ applied }] = await pg`SELECT count(*)::int AS applied FROM arcadia_schema_migrations`
+  assert.equal(applied,1,'Startup must not apply a pending migration')
+  await applyMigrations(pg, migrations)
+  await runtime.initializeDatabase()
+  const { app, bootstrap } = await import('../../src/index')
+  await bootstrap()
+  const [{ empty }] = await pg`SELECT count(*)::int AS empty FROM toc_items`
+  assert.equal(empty, 0, 'PostgreSQL startup must not import or replace curriculum')
+  const fixtures = await import('../helpers/fixtures')
+  fixtures.seedTestData()
+  fixtures.seedCurriculum()
+  const { db: sqlite } = await import('../../src/db/client')
+  // Copy synthetic fixtures only, never a retained SQLite database.
+  for (const table of ['schools','users','classes','toc_items','pdf_chunks']) {
+    const rows = sqlite.query(`SELECT * FROM ${table}`).all() as Record<string, any>[]
+    for (const row of rows) {
+      const cols = Object.keys(row)
+      await pg.unsafe(`INSERT INTO public.${table} (${cols.map(c => `"${c}"`).join(',')}) VALUES (${cols.map((_,i)=>`$${i+1}`).join(',')})`, Object.values(row))
+    }
+  }
+  const { hashPassword } = await import('../../src/utils/crypto')
+  await pg`UPDATE users SET password_hash=${await hashPassword('test-password-123')}`
+  const { signAccessToken } = await import('../../src/utils/jwt')
+  const { IDS, SCHOOL_ID, SUBJECT_1 } = fixtures
+  const tokens = {
+    teacher: await signAccessToken({sub:IDS.teacher1, role:'docente', schoolId:SCHOOL_ID}),
+    student: await signAccessToken({sub:IDS.student1, role:'estudiante', schoolId:SCHOOL_ID,grade:7,groupName:'A'}),
+    outsider: await signAccessToken({sub:IDS.student3, role:'estudiante', schoolId:SCHOOL_ID,grade:8,groupName:'B'}),
+    admin: await signAccessToken({sub:IDS.admin, role:'admin',schoolId:SCHOOL_ID}),
+  }
+  let requests=0
+  async function request(role: keyof typeof tokens, path: string, method='GET', body?: any, expected=200) {
+    const response = await app.request(path,{method,headers:{Authorization:`Bearer ${tokens[role]}`,'Content-Type':'application/json','X-Forwarded-For':`127.0.1.${++requests}`},body:body===undefined?undefined:JSON.stringify(body)})
+    const data=await response.json() as any
+    assert.equal(response.status,expected,`${method} ${path}: ${JSON.stringify(data)}`)
+    return data
+  }
+  const login=await request('student','/api/auth/login','POST',{email:'student1@test.com',password:'test-password-123'})
+  assert.ok(login.token); assert.equal(login.user.grade,7); assert.equal('password_hash' in login.user,false)
+  await request('student','/api/auth/me')
+  await request('student','/api/auth/change-password','POST',{currentPassword:'test-password-123',newPassword:'replacement-test-password'})
+  for(const path of ['classes','monitor','trends','limits','concepts','quizzes','quiz-history','assignments','pedagogy','pedagogy/debug','class-stats?grade=7&group=A','dashboard','class-activity?grade=7&group=A','bulk-grade/sessions',`classes/${IDS.class1}`,`student/${IDS.student1}`,`student/${IDS.student1}/prompts`,'students/7/A',`class-notes/${IDS.class1}`,`book-context?grade=7&subject=${encodeURIComponent(SUBJECT_1)}`,`curriculum?classId=${IDS.class1}`]) {
+    await request('teacher','/api/teacher/'+path)
+  }
+  for(const path of ['limits','books','history','stats','schedule','work','quiz-history',`toc/${encodeURIComponent(SUBJECT_1)}`]) await request('student','/api/student/'+path)
+  for(const path of ['users','invite-codes','analytics','teacher-stats','classes','rag-status']) await request('admin','/api/admin/'+path)
+  await request('student','/api/admin/users','GET',undefined,403)
+  await pg`INSERT INTO prompt_limits(id,school_id,grade,group_name,daily_limit) VALUES ('default',${SCHOOL_ID},7,NULL,30),('specific',${SCHOOL_ID},7,'A',5)`
+  const limits=await request('student','/api/student/limits')
+  assert.equal(limits.dailyLimit,5,'Specific group limits take precedence over nullable defaults')
+  const { searchChunksForSubject } = await import('../../src/services/rag')
+  const found=await searchChunksForSubject('fracciones',7,SUBJECT_1)
+  assert.ok(found.length>0,'PostgreSQL full-text search returns the seeded subject')
+  assert.ok(found.every(c=>c.grade===7&&c.subject===SUBJECT_1))
+  await request('admin','/api/admin/rebuild-fts','POST',{})
+  await request('teacher',`/api/teacher/class-notes/${IDS.class1}`,'PUT',{note_date:'2026-09-28',content:'PostgreSQL note'},201)
+  const notes=await request('teacher',`/api/teacher/class-notes/${IDS.class1}`)
+  assert.equal(notes[0].content,'PostgreSQL note')
+  await request('teacher','/api/teacher/concepts','PUT',{grade:7,group_name:'A',subject:SUBJECT_1,concepts:['fracciones']})
+  const quiz=await request('teacher','/api/teacher/quizzes/publish','POST',{classId:IDS.class1,questions:[{pregunta:'2 + 2',opciones:['3','4','5','6'],respuesta:'4'}]},201)
+  await request('student',`/api/student/quizzes/${quiz.id}`)
+  await request('outsider',`/api/student/quizzes/${quiz.id}`,'GET',undefined,404)
+  await request('student',`/api/student/quizzes/${quiz.id}/submit`,'POST',{answers:['4']})
+  await request('teacher','/api/teacher/quiz-history')
+  const { installDefaultAI } = await import('../helpers/ai')
+  installDefaultAI()
+  await request('student','/api/student/agent','POST',{agent:'destaca',prompt:'Explica las fracciones',subject:SUBJECT_1})
+  const stats=await request('student','/api/student/stats')
+  assert.ok(stats)
+  const assignment=await request('teacher','/api/teacher/assignments','POST',{classId:IDS.class1,instructions:'Explain fractions',assignmentType:'comprehension',maxScore:20},201)
+  await request('outsider',`/api/student/assignments/${assignment.id}`,'GET',undefined,404)
+  await request('student',`/api/student/assignments/${assignment.id}/submit`,'POST',{content:'Una fracción representa partes de un todo.'},201)
+  const [submission]=await pg`SELECT id FROM assignment_submissions WHERE assignment_id=${assignment.id}`
+  await request('teacher',`/api/teacher/assignments/${assignment.id}/submissions`)
+  await request('teacher',`/api/teacher/assignments/submissions/${submission.id}`,'PATCH',{score:18,feedback:'Bien'})
+  const detail=await request('student',`/api/student/assignments/${assignment.id}`)
+  assert.equal(detail.score,18)
+  await request('teacher',`/api/teacher/assignments/${assignment.id}/csv`)
+  const invitations=await request('admin','/api/admin/invite-codes','POST',{role:'estudiante',grade:7,group_name:'A'},201)
+  const code=invitations.codes[0]
+  const registrations=await Promise.all(['one','two'].map(async suffix=> {
+    const r=await app.request('/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json','X-Forwarded-For':`registration-${suffix}`},body:JSON.stringify({code,email:`${suffix}@test.invalid`,password:'test-password-123',nombre:'Test',apellido:'Registration'})})
+    return r.status
+  }))
+  assert.deepEqual(registrations.sort(),[201,400], 'An invitation can only be consumed once')
+  const files=await request('teacher',`/api/teacher/class-notes/${IDS.class1}/files`,'POST',{note_date:'2026-09-28',filename:'note.txt',mime_type:'text/plain',file_data:'VGVzdA=='},201)
+  const file=await request('teacher',`/api/teacher/class-note-files/${files.id}`)
+  assert.equal(file.file_data,'VGVzdA==')
+  await request('teacher',`/api/teacher/class-note-files/${files.id}`,'DELETE')
+  const bulk=await request('teacher','/api/teacher/bulk-grade/sessions','POST',{title:'Test bulk',rubric:'Assess clarity',maxScore:20},201)
+  await request('teacher',`/api/teacher/bulk-grade/sessions/${bulk.id}`)
+  await request('teacher',`/api/teacher/bulk-grade/sessions/${bulk.id}/csv`)
+  await request('teacher',`/api/teacher/bulk-grade/sessions/${bulk.id}`,'DELETE')
+  await request('teacher',`/api/teacher/assignments/${assignment.id}`,'DELETE')
+  await request('teacher',`/api/teacher/quizzes/${quiz.id}`,'DELETE')
+  // Transaction rollback preserves existing data and leaves no partial insert.
+  await assert.rejects(runtime.withTransaction(async()=>{
+    await runtime!.db.run('INSERT INTO schools (id,name,code) VALUES (?,?,?)',['rollback','rollback','rollback'])
+    throw new Error('rollback-test')
+  }))
+  assert.equal(await runtime.db.query('SELECT id FROM schools WHERE id=?').get('rollback'),null)
+  // A bound hostile value remains data; failed writes expose no SQL or values.
+  const hostile="'); DROP TABLE users; --"
+  assert.equal((await runtime.db.query('SELECT ? AS value').get(hostile)).value,hostile)
+  await assert.rejects(runtime.db.run('INSERT INTO schools(id,name,code) VALUES(?,?,?)',[null,'secret-sentinel-value','secret-code']), error => !String(error).includes('secret-sentinel-value'))
+  console.log(`PostgreSQL API workflows passed (${requests} HTTP requests)`)
+} finally {
+  await runtime?.closeDatabase()
+  for(const migration of [...migrations].reverse()) {
+    await pg.unsafe(await readFile(join(migrationDirectory,migration.name.replace('.up.sql','.down.sql')),'utf8')).simple()
+  }
+  await pg`DROP TABLE public.arcadia_schema_migrations`
+  await pg.close({timeout:5})
+}

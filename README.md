@@ -69,7 +69,8 @@ Other useful scripts (see `backend/package.json`):
 
 ## PostgreSQL migration foundation
 
-The API still uses SQLite. Setting `DATABASE_URL` does not switch persistence.
+The API defaults to SQLite. Setting `DATABASE_URL` alone does not switch persistence.
+The API can use PostgreSQL when `DATABASE_ENGINE=postgres` is explicitly set.
 The migration commands use Bun's native PostgreSQL driver and require PostgreSQL
 15+ and Bun 1.3+. They do not import the SQLite client or start the API.
 
@@ -127,6 +128,35 @@ application, partial-history failure, CLI behavior, migration history drift, and
 numeric handling. The runner and schema have been verified on Bun 1.3.0 and 1.4.2
 against disposable local PostgreSQL; Render connectivity and actual retained data
 have not been verified.
+
+## PostgreSQL API (explicit opt-in)
+
+The API routes and their search/data helpers support PostgreSQL. Keep
+`DATABASE_ENGINE` unset (or `sqlite`) until the retained-data import and cutover
+checks are complete. Do not enable PostgreSQL on the live service simply because
+its tables exist: an empty database has no users or curriculum.
+
+For a separate development environment, set `DATABASE_ENGINE=postgres` and
+`DATABASE_URL` to the prepared development database, run `bun run db:status`, then
+`bun run dev`. PostgreSQL startup checks migration history and fails if migrations
+are pending; it does not apply migrations, import bundled content, repair records,
+or open the SQLite database. The engine is selected once at process start.
+
+Queries bind values separately from SQL. The shared query interface numbers positional
+parameters for PostgreSQL; time expressions and full-text search use explicit
+engine-specific SQL. Related publication/deletion and invitation-registration writes
+run in transactions. PostgreSQL driver details are suppressed in application errors.
+
+`bun run test` uses in-memory SQLite even if a local `.env` selects PostgreSQL.
+`bun run test:postgres` also runs schema and isolated API workflow checks when
+`ARCADIA_TEST_DATABASE_URL` names an empty disposable local `_test` database. The
+API checks cover auth, role/group access, reads, search, publication, submission,
+grading, deletion, and rollback. CI runs them against a PostgreSQL service.
+
+Legacy SQLite-only seed, PDF ingestion, and content-transfer scripts remain for
+SQLite maintenance; they are not PostgreSQL data import tools. The admin index
+reimport and chunk-binding helpers use the selected engine. Retained-data transfer
+and production cutover are separate steps.
 
 ## Frontend setup (expo)
 
@@ -197,7 +227,7 @@ branch are managed in Cloudflare and are not established by this repository.
 Backend production environment variables (API keys, JWT secret, admin seed
 credentials) and the current ingested book database live in Render — not in this
 repo — and are managed separately from local development. The API still uses
-SQLite; the PostgreSQL foundation above does not switch production persistence.
+SQLite; setting `DATABASE_URL` alone does not switch production persistence.
 
 ### Planned frontend changes
 
