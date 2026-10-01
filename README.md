@@ -163,6 +163,14 @@ and assignment/bulk maximums. Apply it explicitly before running the PostgreSQL
 API or importer. It does not change existing manual-grading rounding rules. Its
 down migration refuses to round fractional values back to integers.
 
+Curriculum reimport validates every requested folder and JSON file before any
+replacement begins. Missing or empty folders, malformed nodes, invalid page
+numbers, and curriculum files without usable units reject the entire request. Existing
+credit/teacher-guide exclusions remain, but each requested grade must still
+contain usable replacement curriculum.
+Database insertion failures roll back the whole replacement; unrequested grades
+are preserved. Fix incomplete input rather than using an empty import to clear data.
+
 ## SQLite transfer rehearsal
 
 Use a closed, verified SQLite backup, never the live database file. The importer

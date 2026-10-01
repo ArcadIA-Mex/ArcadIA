@@ -1,6 +1,7 @@
 // Run only against a fresh, explicitly selected, disposable local database.
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile, mkdtemp, writeFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 const url = new URL(process.env.ARCADIA_TEST_DATABASE_URL ?? '')
 if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || !/^\/[a-z0-9_]+_test$/.test(url.pathname) || url.search || url.hash) {
@@ -140,6 +141,37 @@ try {
   const [storedBulk] = await pg`SELECT max_score FROM bulk_grading_sessions WHERE id=${fractionalBulk.id}`
   assert.equal(storedBulk.max_score, 20.5)
   await request('teacher', `/api/teacher/bulk-grade/sessions/${fractionalBulk.id}`, 'DELETE')
+  // Exercise the same import safeguards against PostgreSQL, preserving seeded rows.
+  const indexDirectory = await mkdtemp(join(tmpdir(), 'arcadia-pg-index-safety-'))
+  const originalIndexPath = process.env.INDEX_GRADE7_PATH
+  process.env.INDEX_GRADE7_PATH = indexDirectory
+  try {
+    const { importAllIndices } = await import('../../src/scripts/import-indices')
+    const before = await runtime.db.query('SELECT * FROM toc_items ORDER BY id').all()
+    await assert.rejects(importAllIndices([7]), /No curriculum JSON/)
+    assert.deepEqual(await runtime.db.query('SELECT * FROM toc_items ORDER BY id').all(), before)
+    const indexFile = join(indexDirectory, 'replacement.json')
+    await writeFile(indexFile, JSON.stringify({ book: { subjects: [{ name: 'Matemáticas', units: [] }] } }))
+    await assert.rejects(importAllIndices([7]), /no usable units/)
+    assert.deepEqual(await runtime.db.query('SELECT * FROM toc_items ORDER BY id').all(), before)
+    await writeFile(indexFile, JSON.stringify({ book: { subjects: [{ name: 'Matemáticas', units: [{ title: 'Reject me', page: 10 }] }] } }))
+    await assert.rejects(runtime.withTransaction(async () => {
+      await runtime!.db.run("ALTER TABLE toc_items ADD CONSTRAINT reject_index_test CHECK (unit_name <> 'Reject me')")
+      await importAllIndices([7])
+    }))
+    assert.deepEqual(await runtime.db.query('SELECT * FROM toc_items ORDER BY id').all(), before)
+    const rollbackImport = new Error('test import rollback')
+    await assert.rejects(runtime.withTransaction(async () => {
+      assert.equal(await importAllIndices([7]), 2)
+      assert.equal((await runtime!.db.query('SELECT COUNT(*) AS count FROM toc_items WHERE grade=7').get()).count, 2)
+      throw rollbackImport
+    }), error => error === rollbackImport)
+    assert.deepEqual(await runtime.db.query('SELECT * FROM toc_items ORDER BY id').all(), before)
+  } finally {
+    if (originalIndexPath === undefined) delete process.env.INDEX_GRADE7_PATH
+    else process.env.INDEX_GRADE7_PATH = originalIndexPath
+    await rm(indexDirectory, { recursive: true, force: true })
+  }
   // Transaction rollback preserves existing data and leaves no partial insert.
   await assert.rejects(runtime.withTransaction(async()=>{
     await runtime!.db.run('INSERT INTO schools (id,name,code) VALUES (?,?,?)',['rollback','rollback','rollback'])
