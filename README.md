@@ -158,6 +158,63 @@ SQLite maintenance; they are not PostgreSQL data import tools. The admin index
 reimport and chunk-binding helpers use the selected engine. Retained-data transfer
 and production cutover are separate steps.
 
+Migration `003_fractional_scores` preserves fractions in existing assignment scores
+and assignment/bulk maximums. Apply it explicitly before running the PostgreSQL
+API or importer. It does not change existing manual-grading rounding rules. Its
+down migration refuses to round fractional values back to integers.
+
+## SQLite transfer rehearsal
+
+Use a closed, verified SQLite backup, never the live database file. The importer
+reads the file into a read-only in-memory snapshot and requires its SHA-256.
+`ARCADIA_IMPORT_DATABASE_URL` is separate from `DATABASE_URL` and only accepts
+local databases whose names end in `_test` or `_rehearsal`. Apply migrations to
+that disposable destination explicitly before importing.
+
+```bash
+export ARCADIA_IMPORT_DATABASE_URL='postgresql://user:password@127.0.0.1:5432/arcadia_rehearsal'
+DATABASE_URL="$ARCADIA_IMPORT_DATABASE_URL" bun run db:migrate
+bun run db:import-sqlite /absolute/path/prepared.db VERIFIED_SHA256
+bun run db:verify-sqlite /absolute/path/prepared.db VERIFIED_SHA256
+```
+
+Import requires all 20 destination application tables to be empty and copies
+explicit column values in one transaction. It never truncates, upserts, repairs,
+or changes source data. Existing IDs, timestamps, JSON text, attachment text,
+and individual prompt limits are preserved. User `created_by` links are restored
+after all users exist, within the same transaction. Search indexes are maintained
+by PostgreSQL during insertion; SQLite FTS internals are not copied.
+
+Every table's count and every column value are checked before commit, using
+SHA-256 over a canonical representation sorted by primary key. The separate
+verification command repeats those checks in a read-only PostgreSQL transaction.
+Unknown tables/columns, broken source references, null IDs, incompatible types,
+and nonempty destinations stop the operation. Failures during import roll back
+all application inserts; the migration ledger remains intact. Reports contain
+only counts and hashes, not record values or credentials.
+
+The retained-data rehearsal preserves the six existing prompt-limit rows while
+keeping PostgreSQL defaults at 30/10 as approved. A separately approved missing-user
+placeholder belongs in the prepared source copy, not in schema migrations or
+an automatic repair inside this importer. Re-audit a fresh snapshot before the
+production cutover; this local rehearsal command cannot target Render.
+
+To exercise the transferred snapshot through the backend without retaining test
+writes, run the explicit local-only smoke check, then verify the source again:
+
+```bash
+bun run tests/postgres/retained-worker.ts
+bun run db:verify-sqlite /absolute/path/prepared.db VERIFIED_SHA256
+```
+
+The smoke check uses the same `ARCADIA_IMPORT_DATABASE_URL`, requires a
+`_rehearsal` database, exercises retained active accounts with temporary local
+JWTs, mocks AI, and rolls back all workflow writes in one transaction. It does
+not verify real passwords, external AI providers, frontend behavior, or Render
+networking. The follow-up comparison confirms that the retained rows are unchanged.
+Run manual down migrations inside a transaction; the score rollback checks and
+column conversions must share the same table locks.
+
 ## Frontend setup (expo)
 
 ```bash

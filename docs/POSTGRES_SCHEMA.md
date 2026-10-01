@@ -6,6 +6,20 @@ Status: Compatibility-first schema specification. Baseline tables and indexes ar
 
 Companion architecture and migration documents were supplied separately. This schema contract is included here as the reference for the PostgreSQL foundation.
 
+## Retained-data compatibility correction (October 2026)
+
+Migration `003_fractional_scores` changes only `published_assignments.max_score`,
+`assignment_submissions.score`, `assignment_submissions.ai_score`, and
+`bulk_grading_sessions.max_score` to `double precision`. SQLite's INTEGER affinity
+already permits fractions in these existing fields, and existing API workflows
+produce them. The correction preserves that behavior; it adds no future features.
+The initial definitions below describe migrations 001/002; migration 003 supersedes
+those four types. Whole-number values remain numerically identical. Unsafe integer
+conversions are rejected, and the down migration refuses to discard fractions.
+
+PostgreSQL prompt-limit defaults remain 30/10 by explicit user choice. Every existing
+limit value is copied from the retained snapshot, even when it differs from a default.
+
 ## 1. Binding migration rule
 
 **The initial PostgreSQL schema must match the existing SQLite application schema.** Preserve all 20 application tables, every existing column, IDs, values, declared nullability, defaults, CHECK constraints, foreign keys, delete actions, and unique keys, subject only to the engine differences explicitly listed below. Include all 30 additive column migrations in [backend/src/db/client.ts](../backend/src/db/client.ts), not just its original CREATE TABLE statements.

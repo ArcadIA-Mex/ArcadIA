@@ -120,7 +120,7 @@ test.skipIf(!testUrl)('compatibility schema, atomic migrations, history and Post
     await client`DROP TABLE public.review_sentinel`
 
     // Multi-statement SQL and ledger writes must both roll back on failure.
-    const broken = [...migrations, { name: '003_broken.up.sql', checksum: 'test',
+    const broken = [...migrations, { name: '004_broken.up.sql', checksum: 'test',
       sql: 'CREATE TABLE must_rollback (id text); SELECT * FROM nonexistent_migration_table;' }]
     await expect(applyMigrations(client, broken)).rejects.toThrow()
     const [afterFailure] = await client`SELECT count(*)::int AS count FROM pg_tables WHERE schemaname = 'public'`
@@ -131,14 +131,14 @@ test.skipIf(!testUrl)('compatibility schema, atomic migrations, history and Post
     await client`INSERT INTO public.schools (id, name, code) VALUES ('preserved', 'Retained', 'R')`
     await expect(applyMigrations(client, broken)).rejects.toThrow()
     expect(await queryPostgres(client, 'SELECT id FROM public.schools')).toEqual([{ id: 'preserved' }])
-    expect((await migrationStatus(client, migrations)).map(row => row.applied)).toEqual([true, false])
+    expect((await migrationStatus(client, migrations)).map(row => row.applied)).toEqual(migrations.map((_, i) => i === 0))
     const [rolledBack] = await client`SELECT to_regclass('public.idx_pdf_chunks_search') AS search_index,
       to_regclass('public.must_rollback') AS failed_table`
     expect(rolledBack).toMatchObject({ search_index: null, failed_table: null })
 
     // Concurrent invocations serialize and apply each migration exactly once.
     const results = await Promise.all([applyMigrations(client, migrations), applyMigrations(client, migrations)])
-    expect(results.flat().sort()).toEqual([migrations[1].name])
+    expect(results.flat().sort()).toEqual(migrations.slice(1).map(migration => migration.name))
     expect(await applyMigrations(client, migrations)).toEqual([])
     expect((await migrationStatus(client, migrations)).every(row => row.applied)).toBe(true)
     await expect(applyMigrations(client, [{ ...migrations[0], checksum: 'changed' }, migrations[1]])).rejects.toThrow('history mismatch')
@@ -159,12 +159,18 @@ test.skipIf(!testUrl)('compatibility schema, atomic migrations, history and Post
         ORDER BY ordinal_position`
       expect(pg.map((c: any) => c.column_name)).toEqual(sqlite.map(c => c.name))
       for (let i = 0; i < sqlite.length; i++) {
-        expect(pg[i].data_type).toBe(({ TEXT: 'text', INTEGER: 'bigint', REAL: 'double precision' } as any)[sqlite[i].type])
+        const fractional = ['published_assignments.max_score', 'assignment_submissions.score',
+          'assignment_submissions.ai_score', 'bulk_grading_sessions.max_score'].includes(`${tablename}.${sqlite[i].name}`)
+        expect(pg[i].data_type).toBe(fractional ? 'double precision'
+          : ({ TEXT: 'text', INTEGER: 'bigint', REAL: 'double precision' } as any)[sqlite[i].type])
         expect(pg[i].is_nullable).toBe(sqlite[i].notnull || sqlite[i].pk ? 'NO' : 'YES')
         const sourceDefault = sqlite[i].dflt_value
         if (sourceDefault === null) expect(pg[i].column_default).toBeNull()
         else if (sourceDefault.includes('unixepoch')) expect(pg[i].column_default).toContain('statement_timestamp()')
-        else expect(pg[i].column_default.replace(/::(?:text|bigint)/g, '')).toBe(sourceDefault)
+        else {
+          const targetDefault = pg[i].column_default.replace(/::(?:text|bigint|double precision)/g, '')
+          expect(fractional ? Number(targetDefault.replace(/'/g, '')) : targetDefault).toBe(fractional ? Number(sourceDefault) : sourceDefault)
+        }
       }
       const sqliteFks = (db.query(`PRAGMA foreign_key_list("${tablename}")`).all() as any[])
         .map(fk => `${fk.from}:${fk.table}:${fk.to}:${fk.on_delete}`).sort()

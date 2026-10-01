@@ -117,6 +117,29 @@ try {
   await request('teacher',`/api/teacher/bulk-grade/sessions/${bulk.id}`,'DELETE')
   await request('teacher',`/api/teacher/assignments/${assignment.id}`,'DELETE')
   await request('teacher',`/api/teacher/quizzes/${quiz.id}`,'DELETE')
+  // SQLite accepts fractional maxima and question points; PostgreSQL must preserve both.
+  const fractional = await request('teacher', '/api/teacher/assignments', 'POST', {
+    classId: IDS.class1, instructions: 'Fractional score regression', assignmentType: 'qa',
+    maxScore: 20.5, autoRelease: true,
+    questions: [{ type: 'true_false', text: 'True?', answer: 'true', points: 2.5 }],
+  }, 201)
+  await request('student', `/api/student/assignments/${fractional.id}/submit`, 'POST', { answers: ['true'] }, 201)
+  const fractionalDetail = await request('student', `/api/student/assignments/${fractional.id}`)
+  assert.equal(fractionalDetail.max_score, 20.5)
+  assert.equal(fractionalDetail.score, 2.5)
+  const [fractionalGrade] = await pg`SELECT ai_score FROM assignment_submissions WHERE assignment_id=${fractional.id}`
+  assert.equal(fractionalGrade.ai_score, 2.5)
+  const fractionalDown = await readFile(join(migrationDirectory, '003_fractional_scores.down.sql'), 'utf8')
+  await assert.rejects(pg.begin(tx => tx.unsafe(fractionalDown).simple()), /without data loss/)
+  const unchangedFraction = await request('student', `/api/student/assignments/${fractional.id}`)
+  assert.equal(unchangedFraction.score, 2.5)
+  await request('teacher', `/api/teacher/assignments/${fractional.id}`, 'DELETE')
+  const fractionalBulk = await request('teacher', '/api/teacher/bulk-grade/sessions', 'POST', {
+    title: 'Fractional maximum regression', rubric: 'Test rubric', maxScore: 20.5,
+  }, 201)
+  const [storedBulk] = await pg`SELECT max_score FROM bulk_grading_sessions WHERE id=${fractionalBulk.id}`
+  assert.equal(storedBulk.max_score, 20.5)
+  await request('teacher', `/api/teacher/bulk-grade/sessions/${fractionalBulk.id}`, 'DELETE')
   // Transaction rollback preserves existing data and leaves no partial insert.
   await assert.rejects(runtime.withTransaction(async()=>{
     await runtime!.db.run('INSERT INTO schools (id,name,code) VALUES (?,?,?)',['rollback','rollback','rollback'])
