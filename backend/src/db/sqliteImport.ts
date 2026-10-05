@@ -128,6 +128,25 @@ async function requireMigrations(client: SQL) {
     'Apply the checked-in migrations explicitly before importing.')
 }
 
+async function requireEmptyDestination(client: Client): Promise<void> {
+  for (const name of importTables) {
+    const rows = await client.unsafe(`SELECT 1 FROM public.${identifier(name)} LIMIT 1`)
+    requireValid(rows.length === 0, `Destination ${name} is not empty; refusing to overwrite data.`)
+  }
+}
+
+/** Read-only readiness check. Import repeats checks under locks; this reserves nothing. */
+export async function preflightSqliteSnapshot(client: SQL, source: Database): Promise<TableVerification[]> {
+  await requireMigrations(client)
+  return client.begin(async tx => {
+    await tx`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`
+    await requireEmptyDestination(tx)
+    return (await readSource(tx, source)).map(table => ({
+      table: table.name, rows: table.rows.length, sha256: digest(table, table.rows),
+    }))
+  }) as Promise<TableVerification[]>
+}
+
 /** No truncate, upsert, schema changes, or source repair. All inserts commit together. */
 export async function importSqliteSnapshot(client: SQL, source: Database): Promise<TableVerification[]> {
   await requireMigrations(client)
@@ -135,10 +154,7 @@ export async function importSqliteSnapshot(client: SQL, source: Database): Promi
     await tx`SET LOCAL lock_timeout = '15s'`
     await tx`SELECT pg_advisory_xact_lock(742391, 2)`
     await tx.unsafe(`LOCK TABLE ${importTables.map(name => `public.${identifier(name)}`).join(', ')} IN ACCESS EXCLUSIVE MODE`)
-    for (const name of importTables) {
-      const rows = await tx.unsafe(`SELECT 1 FROM public.${identifier(name)} LIMIT 1`)
-      requireValid(rows.length === 0, `Destination ${name} is not empty; refusing to overwrite data.`)
-    }
+    await requireEmptyDestination(tx)
     const tables = await readSource(tx, source)
     for (const table of tables) {
       const names = table.columns.map(col => col.name)

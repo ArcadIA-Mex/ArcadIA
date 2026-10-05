@@ -1,28 +1,25 @@
 import { createPostgres } from '../db/postgres'
-import { ImportError, importSqliteSnapshot, openImportSnapshot, verifySqliteSnapshot } from '../db/sqliteImport'
+import { ImportError, importSqliteSnapshot, openImportSnapshot, preflightSqliteSnapshot, verifySqliteSnapshot } from '../db/sqliteImport'
+import { parseImportTarget, verifyImportTarget } from '../db/importTarget'
 
-// Deliberately independent of DATABASE_URL. Production cutover is a separate step.
+// Deliberately independent of the application's DATABASE_URL.
 const [command, path, checksum, ...extra] = process.argv.slice(2)
 let source: ReturnType<typeof openImportSnapshot> | undefined
 let client: ReturnType<typeof createPostgres> | undefined
 try {
-  if (!['import', 'verify'].includes(command) || !path || !checksum || extra.length) {
-    throw new ImportError('Usage: bun run src/scripts/import-sqlite.ts import|verify SNAPSHOT SHA256')
+  if (!['import', 'verify', 'preflight'].includes(command) || !path || !checksum) {
+    throw new ImportError('Usage: bun run src/scripts/import-sqlite.ts import|verify|preflight SNAPSHOT SHA256 [--production --expect-host HOST --expect-database DATABASE --expect-role ROLE [--writes-paused]]')
   }
-  let url: URL
-  try { url = new URL(process.env.ARCADIA_IMPORT_DATABASE_URL ?? '') }
-  catch { throw new ImportError('Set ARCADIA_IMPORT_DATABASE_URL to a disposable local PostgreSQL database.') }
-  if (!['postgres:', 'postgresql:'].includes(url.protocol) ||
-      !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ||
-      !/^\/[a-z0-9_]+_(test|rehearsal)$/.test(url.pathname) || url.search || url.hash) {
-    throw new ImportError('Only local _test or _rehearsal databases without URL options are accepted.')
-  }
+  const target = parseImportTarget(process.env.ARCADIA_IMPORT_DATABASE_URL ?? '', command, extra)
   source = openImportSnapshot(path, checksum)
-  client = createPostgres(url.toString())
+  client = createPostgres(target.url)
+  await verifyImportTarget(client, target)
   const tables = command === 'import'
     ? await importSqliteSnapshot(client, source)
+    : command === 'preflight' ? await preflightSqliteSnapshot(client, source)
     : await verifySqliteSnapshot(client, source)
-  console.log(JSON.stringify({ operation: command, verified: true, sourceSha256: checksum, tables }, null, 2))
+  console.log(JSON.stringify({ operation: command, verified: true, sourceSha256: checksum,
+    destination: { host: target.host, database: target.database, role: target.role, production: target.production }, tables }, null, 2))
 } catch (error) {
   console.error(error instanceof ImportError ? error.message : 'SQLite transfer failed. No driver details or record values are printed.')
   process.exitCode = 1

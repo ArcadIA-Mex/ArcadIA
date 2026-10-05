@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createPostgres } from '../../src/db/postgres'
 import { applyMigrations, loadMigrations, migrationDirectory } from '../../src/db/migrations'
-import { importTables, importSqliteSnapshot, openImportSnapshot, verifySqliteSnapshot } from '../../src/db/sqliteImport'
+import { importTables, importSqliteSnapshot, openImportSnapshot, preflightSqliteSnapshot, verifySqliteSnapshot } from '../../src/db/sqliteImport'
 
 const sha = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 
@@ -85,13 +85,21 @@ test.skipIf(!testUrl)('SQLite transfer preserves values, orders self references,
       expect(row.count).toBe(0)
     }
     source.run('UPDATE users SET created_by=? WHERE id=?', ['extra-104', IDS.student1])
+    const preflight = await preflightSqliteSnapshot(pg, source)
+    expect(preflight).toHaveLength(20)
+    for (const table of importTables) {
+      const [row] = await pg.unsafe(`SELECT count(*)::int AS count FROM public."${table}"`)
+      expect(row.count).toBe(0)
+    }
     const imported = await importSqliteSnapshot(pg, source)
+    expect(imported).toEqual(preflight)
     expect(imported).toHaveLength(20)
     const [fraction] = await pg`SELECT max_score FROM bulk_grading_sessions WHERE id='fractional'`
     expect(fraction.max_score).toBe(20.5)
     expect(await verifySqliteSnapshot(pg, source)).toEqual(imported)
     const [limits] = await pg`SELECT daily_limit, busca_daily_limit FROM prompt_limits WHERE id='limits'`
     expect(limits).toEqual({ daily_limit: 27n, busca_daily_limit: 7n })
+    await expect(preflightSqliteSnapshot(pg, source)).rejects.toThrow('not empty')
     await expect(importSqliteSnapshot(pg, source)).rejects.toThrow('not empty')
     expect(await verifySqliteSnapshot(pg, source)).toEqual(imported)
     await pg`UPDATE schema_meta SET value='changed' WHERE key='literal'`

@@ -175,9 +175,9 @@ are preserved. Fix incomplete input rather than using an empty import to clear d
 
 Use a closed, verified SQLite backup, never the live database file. The importer
 reads the file into a read-only in-memory snapshot and requires its SHA-256.
-`ARCADIA_IMPORT_DATABASE_URL` is separate from `DATABASE_URL` and only accepts
-local databases whose names end in `_test` or `_rehearsal`. Apply migrations to
-that disposable destination explicitly before importing.
+`ARCADIA_IMPORT_DATABASE_URL` is separate from `DATABASE_URL`. Without explicit
+production flags, it only accepts local databases whose names end in `_test` or
+`_rehearsal`. Apply migrations to that disposable destination explicitly before importing.
 
 ```bash
 export ARCADIA_IMPORT_DATABASE_URL='postgresql://user:password@127.0.0.1:5432/arcadia_rehearsal'
@@ -205,7 +205,8 @@ The retained-data rehearsal preserves the six existing prompt-limit rows while
 keeping PostgreSQL defaults at 30/10 as approved. A separately approved missing-user
 placeholder belongs in the prepared source copy, not in schema migrations or
 an automatic repair inside this importer. Re-audit a fresh snapshot before the
-production cutover; this local rehearsal command cannot target Render.
+production cutover; the retained-data smoke worker remains local-only. Production
+transfer requires the explicit options below.
 
 To exercise the transferred snapshot through the backend without retaining test
 writes, run the explicit local-only smoke check, then verify the source again:
@@ -222,6 +223,111 @@ not verify real passwords, external AI providers, frontend behavior, or Render
 networking. The follow-up comparison confirms that the retained rows are unchanged.
 Run manual down migrations inside a transaction; the score rollback checks and
 column conversions must share the same table locks.
+
+## Production cutover from a Mac
+
+Use the migration branch's `backend` directory and the same reviewed commit for
+the importer and deployed backend. No frontend changes are required. Prepare the
+release and record the current backend commit, environment settings, SQLite disk
+path, and deployment/start commands before scheduling downtime. Keep the existing
+SQLite disk and both original/prepared backups. Do not run seed or setup scripts
+as part of this cutover.
+
+Use Render's **external** PostgreSQL URL on the Mac; the backend uses its
+**internal** URL in the same Render region after cutover. See
+[Render connections](https://render.com/docs/postgresql-creating-connecting).
+Restrict external access to the operator's IP where practical. Independently copy
+the destination's external hostname, database name, and username from the database
+dashboard; these assertions must match the URL. Never paste credentials into chat,
+commit them, or put a literal production URL in shell history.
+
+In a Mac **zsh** terminal, enter the external URL at the hidden prompt with
+`?sslmode=verify-full` as its only query option (replace an existing `sslmode`, do
+not append duplicates). Certificate or hostname errors must be fixed, not bypassed.
+
+```zsh
+umask 077
+read -s 'ARCADIA_IMPORT_DATABASE_URL?External PostgreSQL URL (hidden): '
+printf '\n'
+export ARCADIA_IMPORT_DATABASE_URL
+
+# Replace these three nonsecret values from the database dashboard.
+target_flags=(--production --expect-host 'EXTERNAL_HOSTNAME' \
+  --expect-database 'DATABASE_NAME' --expect-role 'DATABASE_USERNAME')
+```
+
+1. Inspect the selected destination and apply any pending checked-in migrations
+   explicitly. `db:status`/`db:migrate` use `DATABASE_URL`, so scope the verified
+   external URL to each command below; they do not use `target_flags`. Review the
+   dashboard identity before these commands. No application data should exist at
+   the destination. Preflight will refuse populated application tables.
+
+   ```zsh
+   DATABASE_URL="$ARCADIA_IMPORT_DATABASE_URL" bun run db:status
+   DATABASE_URL="$ARCADIA_IMPORT_DATABASE_URL" bun run db:migrate
+   ```
+
+2. Enable maintenance on the backend and pause every other writer (workers,
+   scheduled jobs, admin scripts, and private-network callers); allow in-flight
+   writes to finish. [Render maintenance mode](https://render.com/docs/maintenance-mode)
+   only blocks public traffic: the running service remains accessible privately.
+   Hold this pause through verification and the backend switch. Prevent unrelated
+   deployments during this window.
+
+3. Create a fresh standalone SQLite `.backup` on Render while writes are paused,
+   check integrity and SHA-256, and download it to the private backup folder on the
+   Mac. Compare hashes again. Re-audit this fresh source and prepare a separate
+   copy if the approved missing-user repair is still necessary. Preserve the
+   original and record every repair; do not automatically reuse an earlier
+   snapshot or its checksum. Audit/schema failures stop cutover.
+
+4. Set the final prepared snapshot path and its independently verified checksum.
+   Preflight checks source integrity, table/column/type compatibility, migration
+   history, destination identity, and empty destination tables without writing.
+   It reports source counts/hashes; it neither reserves the database nor guarantees
+   every insertion constraint. The import repeats its checks under locks.
+
+   ```zsh
+   snapshot='/absolute/path/final-prepared.db'
+   checksum='FINAL_VERIFIED_SHA256'
+   bun run db:preflight-sqlite "$snapshot" "$checksum" "${target_flags[@]}"
+   bun run db:import-sqlite "$snapshot" "$checksum" "${target_flags[@]}" --writes-paused
+   bun run db:verify-sqlite "$snapshot" "$checksum" "${target_flags[@]}"
+   ```
+
+   `--writes-paused` is the operator's acknowledgement, not a command that stops
+   writers. Production requires matching host/database/role assertions and
+   `sslmode=verify-full`; the connected database and authenticated login
+   (`session_user`) are checked before transfer. The effective permissions role
+   (`current_user`) may differ after managed credential rotation. Failures print no driver details or data values. Save successful
+   count/hash reports privately. If the connection drops at commit, run verification
+   before deciding whether to retry; never empty tables to force a rerun.
+
+5. With traffic still paused, deploy the reviewed backend commit with
+   `DATABASE_ENGINE=postgres` and `DATABASE_URL` set to Render's internal URL.
+   Start the API without seed/setup tasks. Confirm startup's migration check,
+   health, real login, role access, retained curriculum/search, and existing
+   assignment reads. Use designated test records for any write smoke tests and
+   record them; full source equality applies before those writes. Never run
+   `retained-worker.ts` against production. Keep the frontend unchanged.
+
+6. Only after checks pass, reopen public traffic and resume writers. Monitor
+   sanitized logs and key workflows. Keep the SQLite disk/backups until the
+   retention and recovery decision is made. Remove the local credential with
+   `unset ARCADIA_IMPORT_DATABASE_URL` when finished.
+
+### If cutover fails
+
+Before production accepts new writes, keep maintenance enabled, restore the
+recorded SQLite backend configuration/commit, confirm it uses the original
+`/data/arcadia.db` (or recorded override), validate startup, then reopen traffic.
+The importer never edits that source; leave PostgreSQL intact for diagnosis.
+No down migration, truncation, disk deletion, or backup overwrite is needed.
+
+Once real writes have reached PostgreSQL, the old SQLite copy is stale. Pause
+writes and preserve fresh backups of both databases. Reconcile those new records
+before switching back, or fix forward on PostgreSQL; an immediate engine toggle
+would lose access to post-cutover data. This importer is not a reverse-sync tool.
 
 ## Frontend setup (expo)
 
