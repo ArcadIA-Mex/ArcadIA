@@ -9,6 +9,10 @@ A pilot does not start until every item under **Backend** and **Legal** is check
 
 ## Backend (owner: Sean)
 
+The code fixes below, plus the findings from the review of the PostgreSQL migration (#68),
+are tracked with file references and tests in
+[#70](https://github.com/ArcadIA-Mex/ArcadIA/issues/70).
+
 - [ ] **C1 — Refuse to start without a strong JWT secret.** Outside development and test,
   startup fails when `JWT_SECRET` is missing, is the committed development value, or is
   shorter than 32 bytes. Rotate the production secret after the fix. Authentication reloads
@@ -18,15 +22,17 @@ A pilot does not start until every item under **Backend** and **Legal** is check
   grade/group/subject and gain access to its students.
 - [ ] **H2 — Trends and pedagogy analyse only the teacher's own classes.** Authorize the
   grade/group/subject before querying, enforce it in SQL, drop subjectless prompts without a
-  class link, and purge caches built under the old scope. Until then the `trends` flag stays
-  `soon` for every school.
+  class link, and purge caches built under the old scope. Prompts without a subject are
+  excluded. Until then the `trends` flag stays `soon` for every school.
 - [ ] **H5 — No auto-release for AI-graded free text or uploads.** Every AI grade on open
   answers or uploaded work stays a draft until a teacher approves and releases it
   (`review.approve` / `release` in API_PROPOSALS). Submissions are passed to the model as
   untrusted data, separate from the rubric, and score totals are checked in code.
-- [ ] **H6 — Reproducible secundaria content.** Publish a versioned, checksummed content
-  artifact for grades 6–8, verify it on deploy, expose per-grade readiness, and fail closed
-  when content is missing.
+- [ ] **H6 — Reproducible secundaria content, out of git.** The grade 6–8 and preparatoria
+  book text is now committed (`backend/src/migrations/secundaria-content-2026-08.json.gz`,
+  `backend/data/hs_chunks.json.gz`, about 33 MB). Move both to private storage with a
+  SHA-256 checksum, verify it on load, untrack them, expose per-grade readiness, and fail
+  closed when content is missing. Purging them from git history is a separate team decision.
 - [ ] **C2 — Backups and a restore drill.** Persistent disk verified, encrypted off-site
   snapshots on a schedule, a written restore procedure with RPO/RTO, and one restore drill
   done and recorded before the first pilot school.
@@ -43,6 +49,16 @@ A pilot does not start until every item under **Backend** and **Legal** is check
   acknowledgement and parental consent.
 - [ ] **H7 — Quiz retrieval scoped to unit and discipline** (listed in the audit as High; the
   quiz generator is core for the pilot).
+- [ ] **Accent-insensitive search on PostgreSQL**, before production switches engines.
+  SQLite's search ignores accents; Postgres' `spanish` config does not, so "ecuacion" stops
+  finding "ecuación" and agents cite the book less.
+- [ ] **Daily limits and "today" in Mexico City time.** Days are bucketed in the server's
+  timezone (UTC on Render), so limits reset at 18:00 local time instead of midnight (US-08).
+- [ ] **No crash on boot from one bad curriculum file.** The stricter index import is right for
+  the CLI, but at startup it should log, keep the existing curriculum and retry next boot.
+- [ ] **No API-wide stalls.** Registration hashes passwords inside a database transaction,
+  and every student page load renumbers quizzes with write transactions; both block other
+  requests under classroom load.
 
 ## Legal (owner: founders, with counsel)
 
