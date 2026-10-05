@@ -46,10 +46,11 @@ test('assignment: publish, submit, AI draft, release, student sees the grade', a
     await expect(row).toContainText('Borrador IA');
     await expect(page.getByRole('button', { name: 'Calificar con IA' })).toBeDisabled();
     await page.getByRole('button', { name: 'Aprobar borradores' }).click();
-    await expect(page.getByText(/calificaciones aprobadas/)).toBeVisible();
+    // Anchored to the toast: the page also says "Los estudiantes solo ven calificaciones publicadas."
+    await expect(page.getByText(/^\d+ calificaciones aprobadas\.$/)).toBeVisible();
     await page.getByRole('button', { name: 'Publicar aprobadas' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Publicar aprobadas' }).click();
-    await expect(page.getByText(/calificaciones publicadas/)).toBeVisible();
+    await expect(page.getByText(/^\d+ calificaciones publicadas\.$/)).toBeVisible();
     await logout(page);
   });
 
