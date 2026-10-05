@@ -1,5 +1,6 @@
+import { atomicRoute } from '../db/atomicRoute'
 import { Hono } from 'hono'
-import { db } from '../db/client'
+import { db, isPostgres } from '../db/runtime'
 import { hashPassword, verifyPassword } from '../utils/crypto'
 import { signAccessToken, verifyToken } from '../utils/jwt'
 import { newId } from '../utils/id'
@@ -15,18 +16,18 @@ authRoutes.post('/login', loginRateLimit(), async (c) => {
   }
 
   const email = String(body.email).toLowerCase().trim()
-  const user = db.query(`
+  const user = (await db.query(`
     SELECT u.*, s.code as school_code, s.name as school_name
     FROM users u JOIN schools s ON u.school_id = s.id
     WHERE u.email = ? AND u.is_active = 1
-  `).get(email) as any
+  `).get(email)) as any
 
   if (!user) return c.json({ error: 'Credenciales incorrectas' }, 401)
 
   const valid = await verifyPassword(String(body.password), user.password_hash)
   if (!valid) return c.json({ error: 'Credenciales incorrectas' }, 401)
 
-  db.run('UPDATE users SET last_login = unixepoch() WHERE id = ?', [user.id])
+  await db.run(`UPDATE users SET last_login = ${db.now} WHERE id = ?`, [user.id])
 
   const token = await signAccessToken({
     sub: user.id,
@@ -53,22 +54,22 @@ authRoutes.post('/login', loginRateLimit(), async (c) => {
   })
 })
 
-authRoutes.post('/register', loginRateLimit(), async (c) => {
+authRoutes.post('/register', loginRateLimit(), atomicRoute(async (c) => {
   const body = await c.req.json().catch(() => null)
   if (!body?.code || !body?.email || !body?.password || !body?.nombre || !body?.apellido) {
     return c.json({ error: 'Todos los campos son requeridos' }, 400)
   }
 
   const code = String(body.code).toUpperCase().trim()
-  const invite = db.query(`
+  const invite = (await db.query(`
     SELECT * FROM invite_codes
-    WHERE code = ? AND used_by IS NULL AND expires_at > unixepoch()
-  `).get(code) as any
+    WHERE code = ? AND used_by IS NULL AND expires_at > ${db.now}${isPostgres ? ' FOR UPDATE' : ''}
+  `).get(code)) as any
 
   if (!invite) return c.json({ error: 'Código inválido o expirado' }, 400)
 
   const email = String(body.email).toLowerCase().trim()
-  const existing = db.query('SELECT id FROM users WHERE email = ?').get(email)
+  const existing = (await db.query('SELECT id FROM users WHERE email = ?').get(email))
   if (existing) return c.json({ error: 'Este email ya está registrado' }, 409)
 
   if (String(body.password).length < 8) {
@@ -78,13 +79,13 @@ authRoutes.post('/register', loginRateLimit(), async (c) => {
   const id = newId()
   const hash = await hashPassword(String(body.password))
 
-  db.run(`
+  await db.run(`
     INSERT INTO users (id, email, password_hash, nombre, apellido, role, grade, group_name, school_id, created_by)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `, [id, email, hash, String(body.nombre).trim(), String(body.apellido).trim(),
       invite.role, invite.grade, invite.group_name, invite.school_id, invite.created_by])
 
-  db.run('UPDATE invite_codes SET used_by = ?, used_at = unixepoch() WHERE code = ?', [id, code])
+  await db.run(`UPDATE invite_codes SET used_by = ?, used_at = ${db.now} WHERE code = ?`, [id, code])
 
   const token = await signAccessToken({
     sub: id,
@@ -94,7 +95,7 @@ authRoutes.post('/register', loginRateLimit(), async (c) => {
     groupName: invite.group_name ?? undefined,
   })
 
-  const school = db.query('SELECT name FROM schools WHERE id = ?').get(invite.school_id) as any
+  const school = (await db.query('SELECT name FROM schools WHERE id = ?').get(invite.school_id)) as any
 
   return c.json({
     token,
@@ -111,16 +112,16 @@ authRoutes.post('/register', loginRateLimit(), async (c) => {
       schoolType: invite.grade >= 10 ? 'preparatoria' : 'secundaria',
     },
   }, 201)
-})
+}))
 
 authRoutes.get('/me', authMiddleware, async (c) => {
   const payload = c.get('user')
-  const user = db.query(`
+  const user = (await db.query(`
     SELECT u.id, u.email, u.nombre, u.apellido, u.role, u.grade, u.group_name, u.school_id,
            s.name as school_name
     FROM users u JOIN schools s ON u.school_id = s.id
     WHERE u.id = ? AND u.is_active = 1
-  `).get(payload.sub) as any
+  `).get(payload.sub)) as any
 
   if (!user) return c.json({ error: 'Usuario no encontrado' }, 404)
 
@@ -148,11 +149,11 @@ authRoutes.post('/change-password', authMiddleware, async (c) => {
   }
 
   const payload = c.get('user')
-  const user = db.query('SELECT password_hash FROM users WHERE id = ?').get(payload.sub) as any
+  const user = (await db.query('SELECT password_hash FROM users WHERE id = ?').get(payload.sub)) as any
   const valid = await verifyPassword(String(body.currentPassword), user.password_hash)
   if (!valid) return c.json({ error: 'Contraseña actual incorrecta' }, 401)
 
   const hash = await hashPassword(String(body.newPassword))
-  db.run('UPDATE users SET password_hash = ? WHERE id = ?', [hash, payload.sub])
+  await db.run('UPDATE users SET password_hash = ? WHERE id = ?', [hash, payload.sub])
   return c.json({ ok: true })
 })

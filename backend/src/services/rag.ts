@@ -1,4 +1,4 @@
-import { db } from '../db/client'
+import { db, isPostgres } from '../db/runtime'
 import { expandQuery, expandQuizTopic, normalizeText } from './queryExpander'
 
 export interface RagChunk {
@@ -86,12 +86,25 @@ function scopeClause(scope: SearchScope | undefined, alias = ''): { sql: string;
 }
 
 // Strategy 1: FTS with provided terms (exact prefix match)
-function ftsSearch(terms: string[], grade: number, limit: number, scope?: SearchScope): RagChunk[] {
+async function ftsSearch(terms: string[], grade: number, limit: number, scope?: SearchScope): Promise<RagChunk[]> {
   if (terms.length === 0) return []
   try {
     const s = scopeClause(scope, 'p')
-    const params: unknown[] = [toFtsQuery(terms), grade, ...s.params, limit]
-    const rows = db.query(`
+    const pgTerms = terms.map(term => term.replace(/[^\p{L}\p{N}_]/gu, '')).filter(Boolean)
+    if (isPostgres && !pgTerms.length) return []
+    const query = isPostgres ? pgTerms.map(term => `'${term}':*`).join(' | ') : toFtsQuery(terms)
+    const params: unknown[] = [query, grade, ...s.params, limit]
+    const rows = (await db.query(isPostgres ? `
+      WITH search AS (SELECT to_tsquery('spanish', ?) AS query)
+      SELECT p.id, p.grade, p.subject, p.book_title, p.content, p.page_approx,
+             p.discipline, p.unit_id
+      FROM pdf_chunks p CROSS JOIN search
+      WHERE to_tsvector('spanish'::regconfig, p.content || ' ' || p.subject || ' ' || p.book_title)
+        @@ search.query AND p.grade = ?${s.sql}
+      ORDER BY ts_rank(to_tsvector('spanish'::regconfig,
+        p.content || ' ' || p.subject || ' ' || p.book_title), search.query) DESC, p.id
+      LIMIT ?
+    ` : `
       SELECT p.id, p.grade, p.subject, p.book_title, p.content, p.page_approx,
              p.discipline, p.unit_id
       FROM pdf_chunks_fts fts
@@ -99,20 +112,21 @@ function ftsSearch(terms: string[], grade: number, limit: number, scope?: Search
       WHERE pdf_chunks_fts MATCH ? AND p.grade = ?${s.sql}
       ORDER BY rank
       LIMIT ?
-    `).all(...params) as any[]
+    `).all(...params)) as any[]
 
     return rows.map(r => ({
       id: r.id, grade: r.grade, subject: r.subject,
       bookTitle: r.book_title, content: r.content, pageApprox: r.page_approx,
       discipline: r.discipline ?? null, unitId: r.unit_id ?? null,
     }))
-  } catch {
+  } catch (error) {
+    if (isPostgres) throw error
     return []
   }
 }
 
 // Strategy 2: FTS with accent-stripped normalized terms
-function ftsNormalizedSearch(terms: string[], grade: number, limit: number, scope?: SearchScope): RagChunk[] {
+async function ftsNormalizedSearch(terms: string[], grade: number, limit: number, scope?: SearchScope): Promise<RagChunk[]> {
   const normalized = terms.map(t => normalizeText(t)).filter(t => t.length > 2)
   if (normalized.length === 0) return []
   return ftsSearch(normalized, grade, limit, scope)
@@ -130,7 +144,7 @@ function ftsNormalizedSearch(terms: string[], grade: number, limit: number, scop
 // the best chunks. Without an ORDER BY, SQLite returned rows in insertion order
 // and the slice was effectively arbitrary — a direct source of topic drift when
 // this strategy backfilled results for a sparse FTS match.
-function likeSearch(terms: string[], grade: number, limit: number, scope?: SearchScope): RagChunk[] {
+async function likeSearch(terms: string[], grade: number, limit: number, scope?: SearchScope): Promise<RagChunk[]> {
   if (terms.length === 0) return []
   try {
     const used = terms.slice(0, 4)
@@ -155,21 +169,22 @@ function likeSearch(terms: string[], grade: number, limit: number, scope?: Searc
       limit,
     ]
 
-    const rows = db.query(`
+    const rows = (await db.query(`
       SELECT id, grade, subject, book_title, content, page_approx, discipline, unit_id,
              (${scoreExpr}) AS match_score
       FROM pdf_chunks
       WHERE (${conditions}) AND grade = ?${s.sql}
       ORDER BY match_score DESC, length(content) DESC, id ASC
       LIMIT ?
-    `).all(...params) as any[]
+    `).all(...params)) as any[]
 
     return rows.map(r => ({
       id: r.id, grade: r.grade, subject: r.subject,
       bookTitle: r.book_title, content: r.content, pageApprox: r.page_approx,
       discipline: r.discipline ?? null, unitId: r.unit_id ?? null,
     }))
-  } catch {
+  } catch (error) {
+    if (isPostgres) throw error
     return []
   }
 }
@@ -190,7 +205,7 @@ function mergeResults(strategyResults: RagChunk[][], limit: number): RagChunk[] 
   return merged
 }
 
-function runSearch(query: string, grade: number, limit: number, scope?: SearchScope): RagChunk[] {
+async function runSearch(query: string, grade: number, limit: number, scope?: SearchScope): Promise<RagChunk[]> {
   if (!query.trim()) return []
 
   const rawTerms = query.trim().split(/\s+/).map(w => w.replace(/^[¿¡"'(]+|[?!.,;:"')]+$/g, ''))
@@ -199,28 +214,28 @@ function runSearch(query: string, grade: number, limit: number, scope?: SearchSc
   const searchTerms = terms.length > 0 ? terms : fallbackTerms
   if (searchTerms.length === 0) return []
 
-  const s1 = ftsSearch(searchTerms, grade, limit, scope)
+  const s1 = (await ftsSearch(searchTerms, grade, limit, scope))
   if (s1.length >= limit) return s1
 
-  const s2 = ftsNormalizedSearch(searchTerms, grade, limit, scope)
-  const s3 = likeSearch(searchTerms, grade, limit, scope)
+  const s2 = (await ftsNormalizedSearch(searchTerms, grade, limit, scope))
+  const s3 = (await likeSearch(searchTerms, grade, limit, scope))
 
   return mergeResults([s1, s2, s3], limit)
 }
 
-// Main search — signature unchanged, existing callers (explica, resumia, etc.) unaffected
-export function searchChunks(query: string, grade: number, limit = 5): RagChunk[] {
+// Main asynchronous search across the selected database.
+export async function searchChunks(query: string, grade: number, limit = 5): Promise<RagChunk[]> {
   return runSearch(query, grade, limit)
 }
 
 /** Book-grounded search for a specific subject (teacher quizzes, etc.). */
-export function searchChunksForSubject(
+export async function searchChunksForSubject(
   query: string,
   grade: number,
   subject: string,
   limit = 8,
   discipline?: string,
-): RagChunk[] {
+): Promise<RagChunk[]> {
   return runSearch(query, grade, limit, { subject, discipline })
 }
 
@@ -246,8 +261,8 @@ export async function searchChunksWithTranslation(
   if (expanded.length === 0) return []
   const joined = expanded.join(' ')
   return subject
-    ? runSearch(joined, grade, limit, { subject })
-    : runSearch(joined, grade, limit)
+    ? (await runSearch(joined, grade, limit, { subject }))
+    : (await runSearch(joined, grade, limit))
 }
 
 /**
@@ -294,15 +309,15 @@ export async function robustSubjectSearch(
   subject?: string,
 ): Promise<RagChunk[]> {
   let chunks = subject
-    ? searchChunksForSubject(query, grade, subject, limit)
-    : searchChunks(query, grade, limit)
+    ? (await searchChunksForSubject(query, grade, subject, limit))
+    : (await searchChunks(query, grade, limit))
   let relevant = hasRelevantOverlap(chunks, query)
   if (!relevant && subject) {
     const translated = await searchChunksWithTranslation(query, grade, limit * 2, subject)
     if (translated.length > 0) { chunks = translated; relevant = true }
   }
   if (!relevant && subject) {
-    chunks = searchChunks(query, grade, limit)
+    chunks = (await searchChunks(query, grade, limit))
     relevant = hasRelevantOverlap(chunks, query)
   }
   if (!relevant) {
@@ -312,13 +327,13 @@ export async function robustSubjectSearch(
   return chunks
 }
 
-function searchChunksViaToc(
+async function searchChunksViaToc(
   query: string,
   grade: number,
   subject: string,
   limit: number,
   discipline?: string,
-): RagChunk[] {
+): Promise<RagChunk[]> {
   const norm = normalizeText(query)
   const needles = norm.split(' ').filter((w) => w.length > 3)
   if (needles.length === 0 && norm.length > 2) needles.push(norm)
@@ -329,11 +344,11 @@ function searchChunksViaToc(
     const params: unknown[] = [grade, subject]
     if (discipline) params.push(discipline)
     params.push(`%${needle}%`)
-    const rows = db.query(`
+    const rows = (await db.query(`
       SELECT DISTINCT unit_name FROM toc_items
       WHERE grade = ? AND subject = ?${disciplineClause} AND LOWER(unit_name) LIKE ?
       LIMIT 5
-    `).all(...params) as { unit_name: string }[]
+    `).all(...params)) as { unit_name: string }[]
     tocMatches.push(...rows)
   }
 
@@ -402,13 +417,14 @@ export async function searchChunksForSubjectQuiz(
   // Unit-scoped first. The unit IS the topic, so a keyword match is not required
   // — everything on those pages is on-topic by construction.
   if (unitId) {
-    const inUnit = runSearch(query, grade, limit, { subject, discipline, unitId })
+    const inUnit = (await runSearch(query, grade, limit, { subject, discipline, unitId }))
     if (inUnit.length >= 3) return inUnit
 
-    const allOfUnit = db.query(`
+    const unitScope = scopeClause({ subject, discipline })
+    const allOfUnit = (await db.query(`
       SELECT id, grade, subject, book_title, content, page_approx, discipline, unit_id
-      FROM pdf_chunks WHERE unit_id = ? LIMIT ?
-    `).all(unitId, limit) as any[]
+      FROM pdf_chunks WHERE unit_id = ? AND grade = ?${unitScope.sql} LIMIT ?
+    `).all(unitId, grade, ...unitScope.params, limit)) as any[]
     if (allOfUnit.length > 0) {
       return mergeResults([inUnit, allOfUnit.map((r) => ({
         id: r.id, grade: r.grade, subject: r.subject, bookTitle: r.book_title,
@@ -420,7 +436,7 @@ export async function searchChunksForSubjectQuiz(
   }
 
   const scope: SearchScope = { subject, discipline }
-  let chunks = runSearch(query, grade, limit, scope)
+  let chunks = (await runSearch(query, grade, limit, scope))
 
   // Topic-specific words taken straight from the teacher's query, so the fast
   // path below can be scored without paying for an AI expansion call.
@@ -455,7 +471,7 @@ export async function searchChunksForSubjectQuiz(
   const scoringTerms = specificTerms.length > 0 ? specificTerms : directTerms
 
   if (expanded.length > 0) {
-    const fromExpanded = runSearch(expanded.join(' '), grade, limit, scope)
+    const fromExpanded = (await runSearch(expanded.join(' '), grade, limit, scope))
     chunks = mergeResults([chunks, fromExpanded], limit)
     if (chunks.length >= 4) return scoreChunksForTopic(chunks, scoringTerms)
 
@@ -463,18 +479,18 @@ export async function searchChunksForSubjectQuiz(
     // Previously used `expanded` directly, which caused broad terms like
     // "matematicas" to match every chunk in the book (intra-subject drift).
     for (const term of specificTerms.slice(0, 6)) {
-      const partial = likeSearch([term], grade, limit, scope)
+      const partial = (await likeSearch([term], grade, limit, scope))
       chunks = mergeResults([chunks, partial], limit)
       if (chunks.length >= 4) return scoreChunksForTopic(chunks, scoringTerms)
     }
   }
 
-  const fromToc = searchChunksViaToc(query, grade, subject, limit, discipline)
+  const fromToc = (await searchChunksViaToc(query, grade, subject, limit, discipline))
   chunks = mergeResults([chunks, fromToc], limit)
   if (chunks.length > 0) return scoreChunksForTopic(chunks, scoringTerms)
 
   if (expanded.length > 0) {
-    const fromTocExpanded = searchChunksViaToc(expanded.join(' '), grade, subject, limit, discipline)
+    const fromTocExpanded = (await searchChunksViaToc(expanded.join(' '), grade, subject, limit, discipline))
     chunks = mergeResults([chunks, fromTocExpanded], limit)
   }
 
@@ -494,13 +510,13 @@ export async function quickSearchChunks(query: string, grade: number, limit = 5,
   const scope: SearchScope | undefined = subject ? { subject } : undefined
 
   // S1: FTS with AI-expanded (corrected) terms — highest confidence
-  const s1 = ftsSearch(expandedTerms, grade, limit, scope)
+  const s1 = (await ftsSearch(expandedTerms, grade, limit, scope))
 
   // S2: FTS with accent-normalized expanded terms
-  const s2 = ftsNormalizedSearch(expandedTerms, grade, limit, scope)
+  const s2 = (await ftsNormalizedSearch(expandedTerms, grade, limit, scope))
 
   // S3: LIKE per expanded term
-  const s3 = likeSearch(expandedTerms, grade, limit, scope)
+  const s3 = (await likeSearch(expandedTerms, grade, limit, scope))
 
   const results = mergeResults([s1, s2, s3], limit)
 
@@ -508,7 +524,7 @@ export async function quickSearchChunks(query: string, grade: number, limit = 5,
   // non-empty but irrelevant set for an English query, silently skipping
   // both fallbacks below.
   if (hasRelevantOverlap(results, query)) return results
-  const plain = subject ? searchChunksForSubject(query, grade, subject, limit) : searchChunks(query, grade, limit)
+  const plain = subject ? (await searchChunksForSubject(query, grade, subject, limit)) : (await searchChunks(query, grade, limit))
   if (hasRelevantOverlap(plain, query)) return plain
 
   // Still nothing relevant — expandQuery() assumes Spanish input and skips
@@ -598,22 +614,22 @@ export function resolveCitations(
   return out
 }
 
-export function getGradeChunkCount(grade: number): number {
-  const row = db.query('SELECT COUNT(*) as cnt FROM pdf_chunks WHERE grade = ?').get(grade) as any
+export async function getGradeChunkCount(grade: number): Promise<number> {
+  const row = (await db.query('SELECT COUNT(*) as cnt FROM pdf_chunks WHERE grade = ?').get(grade)) as any
   return row?.cnt ?? 0
 }
 
-export function getSubjectChunkCount(grade: number, subject: string): number {
-  const row = db.query('SELECT COUNT(*) as cnt FROM pdf_chunks WHERE grade = ? AND subject = ?')
-    .get(grade, subject) as { cnt: number } | null
+export async function getSubjectChunkCount(grade: number, subject: string): Promise<number> {
+  const row = (await db.query('SELECT COUNT(*) as cnt FROM pdf_chunks WHERE grade = ? AND subject = ?')
+    .get(grade, subject)) as { cnt: number } | null
   return row?.cnt ?? 0
 }
 
-export function getSubjectBooks(grade: number, subject: string): string[] {
-  const rows = db.query(`
+export async function getSubjectBooks(grade: number, subject: string): Promise<string[]> {
+  const rows = (await db.query(`
     SELECT DISTINCT book_title FROM pdf_chunks
     WHERE grade = ? AND subject = ?
     ORDER BY book_title
-  `).all(grade, subject) as { book_title: string }[]
+  `).all(grade, subject)) as { book_title: string }[]
   return rows.map((r) => r.book_title)
 }

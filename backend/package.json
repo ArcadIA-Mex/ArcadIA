@@ -10,8 +10,15 @@
     "import-indices": "bun run src/scripts/import-indices.ts",
     "setup": "bun run src/scripts/import-indices.ts && bun run src/index.ts",
     "seed:test": "bun run src/scripts/seed-test.ts",
+    "db:check": "bun run src/scripts/postgres.ts check",
+    "db:status": "bun run src/scripts/postgres.ts status",
+    "db:migrate": "bun run src/scripts/postgres.ts migrate",
+    "test:postgres": "bun test tests/postgres",
     "test": "bun test",
-    "test:watch": "bun test --watch"
+    "test:watch": "bun test --watch",
+    "db:preflight-sqlite": "bun run src/scripts/import-sqlite.ts preflight",
+    "db:import-sqlite": "bun run src/scripts/import-sqlite.ts import",
+    "db:verify-sqlite": "bun run src/scripts/import-sqlite.ts verify"
   },
   "dependencies": {
     "@types/adm-zip": "^0.5.8",

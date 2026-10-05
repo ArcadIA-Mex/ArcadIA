@@ -1,0 +1,15 @@
+DROP INDEX public.idx_pdf_chunks_search;
+DROP INDEX public.idx_pdf_chunks_unit;
+DROP INDEX public.idx_pdf_chunks_discipline;
+DROP INDEX public.idx_toc_items_parent;
+DROP INDEX public.idx_toc_items_discipline;
+DROP INDEX public.idx_bulk_docs_session;
+DROP INDEX public.idx_bulk_sessions_teacher;
+DROP INDEX public.idx_published_assignments_class;
+DROP INDEX public.idx_published_quizzes_class;
+DROP INDEX public.idx_toc_items;
+DROP INDEX public.idx_pdf_chunks_grade;
+DROP INDEX public.idx_users_school;
+DROP INDEX public.idx_prompt_logs_agent;
+DROP INDEX public.idx_prompt_logs_school;
+DROP INDEX public.idx_prompt_logs_user;

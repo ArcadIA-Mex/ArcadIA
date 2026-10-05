@@ -6,6 +6,7 @@
  * the secret on import), so setting them here is the only way to influence them.
  * Registered via `[test] preload` in bunfig.toml.
  */
+process.env.DATABASE_ENGINE = 'sqlite'
 process.env.ARCADIA_DB_PATH = ':memory:'
 process.env.JWT_SECRET = 'test-secret-do-not-use-outside-tests'
 
