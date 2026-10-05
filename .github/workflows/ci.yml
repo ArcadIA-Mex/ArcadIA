@@ -81,10 +81,37 @@ jobs:
       - name: Build the web app
         run: npm run build:web
 
+  web:
+    name: Web app (web/) checks and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Unit and integration tests
+        run: npm test
+      - name: Production build
+        run: npm run build
+
   ci-required:
     name: CI required
     if: ${{ always() }}
-    needs: [backend-tests, frontend]
+    needs: [backend-tests, frontend, web]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -92,8 +119,9 @@ jobs:
         env:
           BACKEND_RESULT: ${{ needs.backend-tests.result }}
           FRONTEND_RESULT: ${{ needs.frontend.result }}
+          WEB_RESULT: ${{ needs.web.result }}
         run: |
-          if [[ "$BACKEND_RESULT" != "success" || "$FRONTEND_RESULT" != "success" ]]; then
-            printf 'CI failed: backend=%s frontend=%s\n' "$BACKEND_RESULT" "$FRONTEND_RESULT"
+          if [[ "$BACKEND_RESULT" != "success" || "$FRONTEND_RESULT" != "success" || "$WEB_RESULT" != "success" ]]; then
+            printf 'CI failed: backend=%s frontend=%s web=%s\n' "$BACKEND_RESULT" "$FRONTEND_RESULT" "$WEB_RESULT"
             exit 1
           fi

@@ -1,0 +1,104 @@
+/* Design tokens extracted from the ArcadIA Figma file (homepage 145:4, login 159:44).
+   Components must use these variables, never raw hex values. */
+:root {
+  /* Surfaces */
+  --color-cream: #fdf7e1;
+  --color-sage: #e6ebcc;
+  --color-sand: #f9f5f0;
+  --color-surface: #ffffff;
+  --color-navy: #1d303d;
+
+  /* Text */
+  --color-text: #1d303d;
+  --color-text-muted: #4b5b66;
+  --color-text-inverse: #fdf7e1;
+
+  /* Lines */
+  --color-border: #e8e5d3;
+
+  /* Brand. Figma's green (#1cab7c) is only 2.9:1 against white text and 2.7:1 as text on
+     cream, so it stays for decoration (--color-brand) and every button, active state and
+     green text uses the same hue darkened to pass WCAG AA (checked by e2e/a11y.spec.ts):
+     white on --color-primary is 4.7:1; --color-primary-strong is 4.7:1 or better on the
+     tint, sage and cream. */
+  --color-brand: #1cab7c;
+  --color-primary: #16835f;
+  --color-primary-hover: #126e50;
+  --color-on-primary: #ffffff;
+  --color-primary-strong: #13734f;
+  --color-primary-tint: rgba(28, 171, 124, 0.12);
+
+  /* Coral as text (Figma overline "Nuestras herramientas"), darkened for contrast on sand. */
+  --color-coral-text: #b8402e;
+
+  /* Charts: brand green darkened to clear 3:1 against the card surface (validated). */
+  --chart-1: #149468;
+  --chart-grid: #ece7d6;
+
+  /* Status (not in Figma yet; derived from the brand coral and yellow) */
+  --color-danger: #b8402e;
+  --color-danger-tint: #fdeae7;
+  --color-warning: #8a6a00;
+  --color-warning-tint: #fdf4d9;
+
+  /* Accent tints (icon boxes, chips) */
+  --color-tint-sage: #e6ebcc;
+  --color-tint-lavender: rgba(186, 180, 253, 0.25);
+  --color-tint-coral: rgba(253, 125, 118, 0.2);
+  --color-tint-yellow: rgba(254, 200, 84, 0.25);
+  --color-tint-mint: rgba(140, 231, 188, 0.25);
+
+  /* Typography. ALT Riviera (hero display face) is commercial; Sora is the fallback until licensed. */
+  --font-display: 'ALT Riviera', 'Sora Variable', system-ui, sans-serif;
+  --font-heading: 'Sora Variable', system-ui, sans-serif;
+  --font-body: 'Geist Variable', system-ui, sans-serif;
+
+  --text-overline: 12px;
+  --text-label: 13px;
+  --text-button: 14px;
+  --text-body: 15px;
+  --text-lead: 18px;
+  --text-lead-lg: 20px;
+  --text-h3: 24px;
+  --text-h2: 28px;
+  --text-stat: 36px;
+  --text-section: 40px;
+  --text-hero: 56px;
+  --text-display: 64px;
+
+  /* Radii */
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --radius-section: 48px;
+  --radius-pill: 999px;
+
+  /* Shadows (all 3% navy) */
+  --shadow-sm: 0 4px 8px rgba(29, 48, 61, 0.03);
+  --shadow-md: 0 12px 12px rgba(29, 48, 61, 0.03);
+  --shadow-lg: 0 16px 20px rgba(29, 48, 61, 0.03);
+
+  /* Spacing (4px base) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+
+  /* Controls */
+  --control-height: 48px;
+  --control-height-sm: 36px;
+  --focus-ring: 0 0 0 3px rgba(28, 171, 124, 0.35);
+
+  /* Layout */
+  --sidebar-width: 248px;
+  --topbar-height: 64px;
+  --content-max: 1180px;
+}
