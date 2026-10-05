@@ -4,6 +4,7 @@ import type { AiUsageRow, ClassInput, EnrolledStudent, ManagedClass } from '@/ap
 import { adminAnalytics } from '../data';
 import type { MockClass } from '../db';
 import { db } from '../db';
+import { consentFor } from '../pilot';
 import { api, badRequest, isResponse, latency, newId, notFound, nowS, requireRole } from './util';
 
 const day = 86_400;
@@ -108,6 +109,10 @@ export const adminHandlers = [
     const students: AdminUser[] = db.students.map((s) => ({
       id: s.id, email: s.email, nombre: s.nombre, apellido: s.apellido, role: 'estudiante', grade: s.grade, group_name: s.group_name,
       is_active: 1, created_at: nowS() - 60 * day, last_login: s.id === 'u-stu-1' ? nowS() - 600 : null,
+      ...(() => {
+        const c = consentFor(s.id);
+        return { consent_status: c.status, consent_guardian_name: c.guardian_name, consent_updated_at: c.updated_at };
+      })(),
     }));
     const teachers: AdminUser[] = db.teachers.map((t) => ({
       id: t.id, email: t.email, nombre: t.nombre, apellido: t.apellido, role: 'docente', grade: null, group_name: null,

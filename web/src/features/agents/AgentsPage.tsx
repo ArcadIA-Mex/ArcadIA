@@ -1,4 +1,7 @@
 import { Link } from 'react-router';
+import { ClipboardCheck } from 'lucide-react';
+import { useFeature } from '@/flags';
+import flagStyles from '@/flags/flags.module.css';
 import { useI18n } from '@/i18n';
 import { IconBox, PageHeader, Stack } from '@/ui';
 import styles from './agents.module.css';
@@ -7,6 +10,7 @@ import { AGENT_KEYS, AGENT_TINT } from './catalog';
 
 export function AgentsPage() {
   const { t } = useI18n();
+  const evalua = useFeature('agent_evalua');
   return (
     <Stack>
       <PageHeader title={t('agentsPage.title')} subtitle={t('agentsPage.subtitle')} />
@@ -22,6 +26,21 @@ export function AgentsPage() {
             </Link>
           );
         })}
+        {evalua.state !== 'off' && (
+          <Link
+            to="/estudiante/agentes/evalua"
+            className={styles.tool}
+            aria-label={evalua.state === 'soon' ? `${t('agents.evalua')}, ${t('soon.badge')}` : t('agentsPage.open', { agent: t('agents.evalua') })}
+          >
+            <IconBox tint="coral" large>
+              <ClipboardCheck size={24} aria-hidden />
+            </IconBox>
+            <span className={styles.toolName}>
+              {t('agents.evalua')} {evalua.state === 'soon' && <span className={flagStyles.soonBadge}>{t('soon.badge')}</span>}
+            </span>
+            <span className={styles.toolDesc}>{t('agentInfo.evalua.desc')}</span>
+          </Link>
+        )}
       </div>
     </Stack>
   );

@@ -475,3 +475,86 @@ export const publicSite = {
     post<{ ok: boolean }>('/api/public/contact', data),
 };
 
+// ─── Pilot v1: per-school feature flags ──────────────────────────────────────
+
+/** Features that pilot schools may not have yet. Anything without a key is core. */
+export type FeatureKey = 'materials' | 'lessons' | 'topics' | 'trends' | 'learning_insights' | 'agent_evalua';
+
+/** 'on' shows the feature, 'soon' shows it as "Próximamente", 'off' hides it (404). */
+export type FeatureState = 'on' | 'soon' | 'off';
+
+export type SchoolFeatures = Record<FeatureKey, FeatureState>;
+
+/**
+ * Pilot defaults, served by the mocks and used as the fallback when the call fails.
+ * Trends stays 'soon' until the backend limits its analysis to the teacher's own
+ * classes (PROJECT_AUDIT H2).
+ */
+export const DEFAULT_FEATURES: SchoolFeatures = {
+  materials: 'soon',
+  lessons: 'soon',
+  topics: 'soon',
+  trends: 'soon',
+  learning_insights: 'soon',
+  agent_evalua: 'soon',
+};
+
+export const FEATURE_KEYS = Object.keys(DEFAULT_FEATURES) as FeatureKey[];
+
+export const features = {
+  /** Scoped to the caller's school by the token. Unknown keys fall back to DEFAULT_FEATURES. */
+  get: () => get<Partial<SchoolFeatures>>('/api/school/features'),
+  /** "Me interesa" on a Próximamente screen. Idempotent per user and feature. */
+  interest: (feature: FeatureKey) => post<{ ok: boolean }>('/api/feature-interest', { feature }),
+};
+
+// ─── Pilot v1: CSV roster import (#54) ───────────────────────────────────────
+
+export interface RosterRow {
+  nombre: string;
+  apellido: string;
+  email: string;
+  rol: 'estudiante' | 'docente';
+  /** Grade code as stored (6–8 secundaria, 10–12 preparatoria); null for teachers. */
+  grado: number | null;
+  grupo: string | null;
+}
+
+export interface RosterImportResult {
+  dry_run: boolean;
+  /** Rows that would be (dry run) or were created. */
+  valid: number;
+  created: number;
+  /** Server-side problems, e.g. an email that already has an account. `row` is 1-based, as in the file. */
+  errors: Array<{ row: number; field: keyof RosterRow | null; message: string }>;
+  /** Commit only: one single-use activation code per new account, used on /registro to set a password. */
+  accounts: Array<{ row: number; email: string; activation_code: string }>;
+}
+
+export const roster = {
+  /** Rows carry their 1-based line number in the file so errors can point back to it. */
+  import: (rows: Array<RosterRow & { row: number }>, dryRun: boolean) =>
+    post<RosterImportResult>('/api/admin/users/import', { rows, dry_run: dryRun }),
+};
+
+// ─── Pilot v1: privacy notice acknowledgement and parental consent (#51) ─────
+
+export const privacyAck = {
+  get: () => get<{ version: string | null; acknowledged_at: number | null }>('/api/me/privacy-ack'),
+  acknowledge: (version: string) => post<{ version: string; acknowledged_at: number }>('/api/me/privacy-ack', { version }),
+};
+
+export type ConsentStatus = 'pending' | 'granted' | 'revoked';
+
+/** Extra fields on GET /api/admin/users rows for students. */
+export interface AdminUserConsentExtras {
+  consent_status?: ConsentStatus;
+  consent_guardian_name?: string | null;
+  consent_updated_at?: number | null;
+}
+
+export const consent = {
+  /** The school records the signed paper form; ArcadIA only stores the status. */
+  set: (userId: string, data: { status: 'granted' | 'revoked'; guardian_name?: string }) =>
+    post<Required<AdminUserConsentExtras>>(`/api/admin/users/${userId}/consent`, data),
+};

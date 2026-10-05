@@ -19,6 +19,16 @@ export const demoUsers: Record<string, ApiUser> = {
     groupName: 'B',
     ...school,
   },
+  'estudiante.nuevo@demo.mx': {
+    id: 'u-stu-2',
+    email: 'estudiante.nuevo@demo.mx',
+    nombre: 'Mateo',
+    apellido: 'Guerrero Paz',
+    role: 'estudiante',
+    grade: 7,
+    groupName: 'A',
+    ...school,
+  },
   'docente@demo.mx': {
     id: 'u-doc-1',
     email: 'docente@demo.mx',
