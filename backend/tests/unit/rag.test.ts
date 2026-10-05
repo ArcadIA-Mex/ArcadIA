@@ -35,17 +35,17 @@ describe('D2 — accented terms are matchable via the LIKE fallback', () => {
     })
   })
 
-  test('finds an accented term when the query is accented', () => {
-    expect(searchChunks('fracción', 7, 5).length).toBeGreaterThan(0)
+  test('finds an accented term when the query is accented', async () => {
+    expect((await searchChunks('fracción', 7, 5)).length).toBeGreaterThan(0)
   })
 
-  test('finds an accented term when the query is unaccented', () => {
-    expect(searchChunks('fraccion', 7, 5).length).toBeGreaterThan(0)
+  test('finds an accented term when the query is unaccented', async () => {
+    expect((await searchChunks('fraccion', 7, 5)).length).toBeGreaterThan(0)
   })
 
-  test('finds other accented vocabulary from the same chunk', () => {
-    expect(searchChunks('mínimo', 7, 5).length).toBeGreaterThan(0)
-    expect(searchChunks('múltiplo', 7, 5).length).toBeGreaterThan(0)
+  test('finds other accented vocabulary from the same chunk', async () => {
+    expect((await searchChunks('mínimo', 7, 5)).length).toBeGreaterThan(0)
+    expect((await searchChunks('múltiplo', 7, 5)).length).toBeGreaterThan(0)
   })
 
   /**
@@ -60,26 +60,26 @@ describe('D2 — accented terms are matchable via the LIKE fallback', () => {
    * scripts ARE in the FTS index, whose tokenizer folds diacritics both ways.
    * It only bites FTS-invisible rows (EXTRA-05 D9).
    */
-  test('unaccented query against accented content: still unmatched via LIKE', () => {
-    expect(searchChunks('multiplo', 7, 5)).toHaveLength(0)
+  test('unaccented query against accented content: still unmatched via LIKE', async () => {
+    expect((await searchChunks('multiplo', 7, 5))).toHaveLength(0)
   })
 
-  test('but FTS handles that direction once the chunk is indexed', () => {
+  test('but FTS handles that direction once the chunk is indexed', async () => {
     insertChunk({
       grade: 7,
       subject: SUBJECT_1,
       content: 'El múltiplo común de dos números es divisible entre ambos.',
     })
-    expect(searchChunks('multiplo', 7, 5).length).toBeGreaterThan(0)
+    expect((await searchChunks('multiplo', 7, 5)).length).toBeGreaterThan(0)
   })
 
-  test('still returns nothing for a genuinely absent term', () => {
-    expect(searchChunks('fotosíntesis', 7, 5)).toHaveLength(0)
+  test('still returns nothing for a genuinely absent term', async () => {
+    expect((await searchChunks('fotosíntesis', 7, 5))).toHaveLength(0)
   })
 })
 
 describe('D3 — LIKE results are ranked, not arbitrary', () => {
-  test('a chunk matching more query terms outranks one matching fewer', () => {
+  test('a chunk matching more query terms outranks one matching fewer', async () => {
     // Inserted worst-first: with no ORDER BY, insertion order decided the slice.
     insertChunk({
       id: 'chunk-one-term',
@@ -98,12 +98,12 @@ describe('D3 — LIKE results are ranked, not arbitrary', () => {
         'siempre es mayor que el tercer lado del triangulo.',
     })
 
-    const results = searchChunksForSubject('desigualdad triangulo', 7, SUBJECT_1, 5)
+    const results = (await searchChunksForSubject('desigualdad triangulo', 7, SUBJECT_1, 5))
     expect(results.length).toBeGreaterThanOrEqual(2)
     expect(results[0].id).toBe('chunk-two-terms')
   })
 
-  test('the LIMIT keeps the best matches, not the first inserted', () => {
+  test('the LIMIT keeps the best matches, not the first inserted', async () => {
     // Five decoys sharing one term, then the only chunk matching both.
     for (let i = 0; i < 5; i++) {
       insertChunk({
@@ -122,11 +122,11 @@ describe('D3 — LIKE results are ranked, not arbitrary', () => {
       content: 'La desigualdad del triangulo relaciona los lados del triangulo.',
     })
 
-    const top = searchChunksForSubject('desigualdad triangulo', 7, SUBJECT_1, 2).map((c) => c.id)
+    const top = (await searchChunksForSubject('desigualdad triangulo', 7, SUBJECT_1, 2)).map((c) => c.id)
     expect(top).toContain('best')
   })
 
-  test('ranking is stable across repeated identical queries', () => {
+  test('ranking is stable across repeated identical queries', async () => {
     for (let i = 0; i < 6; i++) {
       insertChunk({
         id: `chunk-${i}`,
@@ -136,8 +136,8 @@ describe('D3 — LIKE results are ranked, not arbitrary', () => {
         content: `Texto ${i} sobre triangulos y sus angulos interiores.`,
       })
     }
-    const first = searchChunksForSubject('triangulos angulos', 7, SUBJECT_1, 3).map((c) => c.id)
-    const second = searchChunksForSubject('triangulos angulos', 7, SUBJECT_1, 3).map((c) => c.id)
+    const first = (await searchChunksForSubject('triangulos angulos', 7, SUBJECT_1, 3)).map((c) => c.id)
+    const second = (await searchChunksForSubject('triangulos angulos', 7, SUBJECT_1, 3)).map((c) => c.id)
     expect(first).toEqual(second)
   })
 })

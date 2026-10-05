@@ -1,7 +1,7 @@
 import { Database } from 'bun:sqlite'
 import { mkdirSync, renameSync, existsSync } from 'fs'
 import { join } from 'path'
-import { renumberAllPublishedAssignments } from '../services/publishedAssignments'
+import { renumberAllPublishedAssignments } from './sqliteRenumber'
 import { env } from '../utils/env'
 
 /**
@@ -50,6 +50,10 @@ function resolveDbPath(): string {
     `[db] No se pudo crear el directorio de datos. Intentos: ${failures.join(', ')}. ` +
       'Define DATA_DIR en backend/.env con una ruta donde el proceso pueda escribir.',
   )
+}
+
+if (env('DATABASE_ENGINE') === 'postgres' && env('ARCADIA_DB_PATH') !== ':memory:') {
+  throw new Error('This maintenance script uses SQLite. Select DATABASE_ENGINE=sqlite explicitly; it cannot import PostgreSQL data.')
 }
 
 const DB_PATH = resolveDbPath()

@@ -4,7 +4,7 @@
  * Usage: bun run src/scripts/import-indices.ts
  */
 
-import { db, initDB } from '../db/client'
+import { db, initializeDatabase, withTransaction, closeDatabase } from '../db/runtime'
 import { newId } from '../utils/id'
 import { normalizeText } from '../services/queryExpander'
 import { env } from '../utils/env'
@@ -15,13 +15,11 @@ import { join, basename } from 'path'
 // Override individual paths via env vars for local development with external folders.
 const BUNDLED = join(import.meta.dir, '../../indices')
 
-const INDEX_PATHS: Record<number, string> = {
-  6:  env('INDEX_GRADE6_PATH') ?? join(BUNDLED, 'grade-6'),
-  7:  env('INDEX_GRADE7_PATH') ?? join(BUNDLED, 'grade-7'),
-  8:  env('INDEX_GRADE8_PATH') ?? join(BUNDLED, 'grade-8'),
-  10: env('INDEX_GRADE10_PATH') ?? join(BUNDLED, 'grade-10'),
-  11: env('INDEX_GRADE11_PATH') ?? join(BUNDLED, 'grade-11'),
-  12: env('INDEX_GRADE12_PATH') ?? join(BUNDLED, 'grade-12'),
+const SUPPORTED_GRADES = [6, 7, 8, 10, 11, 12]
+
+function indexPath(grade: number): string {
+  if (!SUPPORTED_GRADES.includes(grade)) throw new Error('Unsupported curriculum grade.')
+  return env(`INDEX_GRADE${grade}_PATH`) ?? join(BUNDLED, `grade-${grade}`)
 }
 
 const SUBJECT_PATTERNS: Array<{ pattern: RegExp; subject: string }> = [
@@ -301,13 +299,46 @@ export function derivePageRanges(entries: TocEntry[]): Map<string, number | null
   return ends
 }
 
-function importIndexFile(filePath: string, grade: number): number {
+interface PreparedIndex {
+  grade: number
+  filename: string
+  subject: string
+  bookTitle: string
+  entries: TocEntry[]
+  pageEnds: Map<string, number | null>
+}
+
+function validateNodes(nodes: unknown, childKey?: 'sections' | 'subsections'): void {
+  if (!Array.isArray(nodes)) throw new Error('Curriculum nodes must be arrays.')
+  for (const node of nodes) {
+    if (!node || typeof node.title !== 'string' || !node.title.trim()) {
+      throw new Error('Curriculum nodes require nonempty titles.')
+    }
+    if (node.page != null && (!Number.isSafeInteger(node.page) || node.page < 0)) {
+      throw new Error('Curriculum page numbers must be nonnegative integers.')
+    }
+    if (childKey && node[childKey] !== undefined) {
+      validateNodes(node[childKey], childKey === 'sections' ? 'subsections' : undefined)
+    }
+  }
+}
+
+function prepareIndexFile(filePath: string, grade: number): PreparedIndex | null {
   const raw = readFileSync(filePath, 'utf-8')
   let json: any
   try {
     json = JSON.parse(raw)
   } catch {
     throw new Error('JSON inválido o incompleto')
+  }
+  if (!Array.isArray(json?.book?.subjects)) {
+    throw new Error('Curriculum requires a book.subjects array.')
+  }
+  for (const subject of json.book.subjects) validateNodes(subject?.units, 'sections')
+  // Preserve the existing exclusion of books containing only credits or teacher guides.
+  if (json.book.subjects.length > 0 && json.book.subjects.every((subject: any) =>
+    typeof subject.name === 'string' && NON_CURRICULUM_DISCIPLINES.has(normalizeText(subject.name)))) {
+    return null
   }
 
   const filename = basename(filePath)
@@ -329,13 +360,16 @@ function importIndexFile(filePath: string, grade: number): number {
   )
 
   const entries = extractEntries(json)
-  if (entries.length === 0) return 0
+  if (!entries.some(entry => entry.depth > 0)) {
+    throw new Error('Curriculum file contains no usable units.')
+  }
 
-  const pageEnds = derivePageRanges(entries)
+  return { grade, filename, subject, bookTitle, entries, pageEnds: derivePageRanges(entries) }
+}
+
+async function insertIndexFile(index: PreparedIndex): Promise<number> {
+  const { grade, filename, subject, bookTitle, entries, pageEnds } = index
   const schoolType = grade >= 10 ? 'preparatoria' : 'secundaria'
-
-  // Delete only this file's existing entries — avoids overwriting other books that share a subject
-  db.run('DELETE FROM toc_items WHERE grade = ? AND file_name = ?', [grade, filename])
 
   const insert = db.prepare(`
     INSERT INTO toc_items (
@@ -347,7 +381,7 @@ function importIndexFile(filePath: string, grade: number): number {
 
   for (let i = 0; i < entries.length; i++) {
     const e = entries[i]
-    insert.run(
+    await insert.run(
       e.id, grade, bookTitle, filename, subject, e.title, e.page ?? null, i, schoolType,
       e.discipline, e.parentId, e.depth, pageEnds.get(e.id) ?? null, e.isExactScience ? 1 : 0,
     )
@@ -357,52 +391,42 @@ function importIndexFile(filePath: string, grade: number): number {
 }
 
 export async function importAllIndices(grades?: number[]): Promise<number> {
-  const gradesToRun = grades ?? Object.keys(INDEX_PATHS).map(Number)
+  const gradesToRun = [...new Set(grades ?? SUPPORTED_GRADES)]
+  const prepared: PreparedIndex[] = []
 
-  // Wipe only the grades we're about to re-import (preserves other grades)
-  const gradesToImport = gradesToRun.filter(g => existsSync(INDEX_PATHS[g]))
-  for (const g of gradesToImport) {
-    db.run('DELETE FROM toc_items WHERE grade = ?', [g])
-  }
-
-  let totalImported = 0
-
+  // Read and validate the whole replacement batch before starting any database write.
+  // Insert these same prepared rows, so files cannot change between validation and use.
   for (const grade of gradesToRun) {
-    const indexPath = INDEX_PATHS[grade]
-    if (!indexPath || !existsSync(indexPath)) {
-      console.log(`⏭️  Grado ${grade}: carpeta no encontrada`)
-      continue
-    }
-
-    const files = readdirSync(indexPath).filter(f => f.endsWith('.json'))
-    if (files.length === 0) { console.log(`⏭️  Grado ${grade}: sin JSON`); continue }
-
-    const label = grade === 10 ? 'Cuarto Prepa' : grade === 11 ? 'Quinto Prepa' : grade === 12 ? 'Sexto Prepa' : `Grado ${grade}`
-    console.log(`\n📂 ${label}`)
-    for (const file of files) {
-      try {
-        const count = importIndexFile(join(indexPath, file), grade)
-        const subject = detectSubject(file)
-        console.log(`   ✅ ${file.slice(0, 52).padEnd(52)} → ${subject} · ${count} entradas`)
-        totalImported += count
-      } catch (err: any) {
-        console.log(`   ❌ ${file.slice(0, 52)}: ${err.message?.slice(0, 50)}`)
-      }
-    }
+    const directory = indexPath(grade)
+    if (!existsSync(directory)) throw new Error(`Curriculum folder missing for grade ${grade}.`)
+    const files = readdirSync(directory).filter(file => /\.json$/i.test(file)).sort()
+    if (!files.length) throw new Error(`No curriculum JSON files for grade ${grade}.`)
+    const gradeFiles = files.map(file => prepareIndexFile(join(directory, file), grade))
+      .filter((index): index is PreparedIndex => index !== null)
+    if (!gradeFiles.length) throw new Error(`No usable curriculum for grade ${grade}.`)
+    prepared.push(...gradeFiles)
   }
 
-  console.log(`\n✨ Total: ${totalImported} entradas importadas`)
-  const stats = db.query('SELECT grade, subject, COUNT(*) as cnt FROM toc_items GROUP BY grade, subject ORDER BY grade, subject').all() as any[]
-  for (const s of stats) console.log(`   Grado ${s.grade} · ${s.subject}: ${s.cnt} entradas`)
+  const totalImported = await withTransaction(async () => {
+    for (const grade of gradesToRun) {
+      await db.run('DELETE FROM toc_items WHERE grade = ?', [grade])
+    }
+    let total = 0
+    for (const index of prepared) total += await insertIndexFile(index)
+    return total
+  })
+  console.log(`✨ Total: ${totalImported} entradas importadas`)
   return totalImported
 }
 
 async function main() {
   console.log('🔧 Inicializando base de datos...')
-  initDB()
+  await initializeDatabase()
   await importAllIndices()
 }
 
 if (import.meta.main) {
-  main().catch(err => { console.error(err); process.exit(1) })
+  try { await main() }
+  catch { console.error('Index import failed; database changes were rolled back.'); process.exitCode = 1 }
+  finally { await closeDatabase() }
 }

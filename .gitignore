@@ -5,4 +5,5 @@ node_modules
 data/
 .idea
 books/
-docs/
+docs/*
+!docs/POSTGRES_SCHEMA.md
