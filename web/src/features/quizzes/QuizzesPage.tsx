@@ -3,9 +3,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import type { TeacherQuizHistoryAttempt, TeacherQuizHistoryQuiz } from '@/api';
 import { messageForError, teacher } from '@/api';
+import type { TeacherQuizHistoryExtras } from '@/api/proposed';
 import { formatDate, formatDateTime, gradeKey, useI18n } from '@/i18n';
 import type { Column } from '@/ui';
-import { Button, buttonClass, EmptyState, PageHeader, QueryState, Stack, Table, useConfirm, useToast } from '@/ui';
+import { Badge, Button, buttonClass, EmptyState, PageHeader, QueryState, Stack, Table, useConfirm, useToast } from '@/ui';
 
 export function QuizzesPage() {
   const { t, locale } = useI18n();
@@ -23,10 +24,24 @@ export function QuizzesPage() {
     onError: (err) => toast.error(messageForError(err, t('errors.generic'))),
   });
 
-  const quizColumns: Column<TeacherQuizHistoryQuiz>[] = [
-    { key: 'quiz', header: t('quizGen.colQuiz'), render: (q) => <strong>{q.title}</strong> },
+  const quizColumns: Column<TeacherQuizHistoryQuiz & TeacherQuizHistoryExtras>[] = [
+    {
+      key: 'quiz',
+      header: t('quizGen.colQuiz'),
+      render: (q) => (
+        <Link to={`/docente/quizzes/${q.id}`}>
+          <strong>{q.title}</strong>
+        </Link>
+      ),
+    },
     { key: 'class', header: t('quizGen.colClass'), render: (q) => `${t(gradeKey(q.grade))} · ${q.group_name} · ${q.subject}` },
     { key: 'attempts', header: t('quizGen.colAttempts'), numeric: true, render: (q) => q.attempt_count },
+    {
+      key: 'pending',
+      header: t('quizGen.colPending'),
+      numeric: true,
+      render: (q) => (q.pending_review ? <Badge tone="info">{q.pending_review}</Badge> : '—'),
+    },
     { key: 'created', header: t('quizGen.colCreated'), render: (q) => formatDate(q.created_at, locale) },
     {
       key: 'delete',

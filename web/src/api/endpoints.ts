@@ -69,6 +69,8 @@ export const teacher = {
   quizHistory: (params?: TeacherQuizHistoryParams) =>
     get<TeacherQuizHistoryResponse>(`/api/teacher/quiz-history${toQuery(params as Record<string, unknown>)}`),
   deletePublishedQuiz: (id: string) => del(`/api/teacher/quizzes/${id}`),
+  /** Deletes a student's attempt so they can take the quiz again. */
+  deleteQuizAttempt: (id: string) => del(`/api/teacher/quiz-attempts/${id}`),
   generateAssignment: (data: GenerateAssignmentData) =>
     post<GenerateAssignmentResult>('/api/teacher/assignments/generate', data),
   createAssignment: (data: CreateAssignmentData) =>

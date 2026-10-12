@@ -1,5 +1,5 @@
 import type { AssignmentQuestion, AssignmentType, CurriculumNode, CurriculumResponse } from '@/api';
-import type { GradeAuditEntry, Rubric, SubmissionReview } from '@/api/proposed';
+import type { GradeAuditEntry, OpenAnswerGrade, ReviewStatus, Rubric, SubmissionReview } from '@/api/proposed';
 import { resetPilot } from './pilot';
 
 /**
@@ -105,6 +105,11 @@ export interface MockAttempt {
   score: number | null;
   total: number | null;
   submitted_at: number | null;
+  /** US-05 review state; missing on attempts created before submit. */
+  auto_submitted?: boolean;
+  open?: OpenAnswerGrade[];
+  status?: ReviewStatus;
+  released_at?: number | null;
 }
 
 export interface MockConcept {
@@ -410,8 +415,18 @@ function seed() {
   ];
 
   const attempts: MockAttempt[] = [
-    { id: 'att-0', quiz_id: 'q-0', student_id: 'u-stu-1', started_at: now - 8 * day - 600, deadline_at: null, answers: ['1/2', '1/4'], score: 1, total: 2, submitted_at: now - 8 * day },
-    { id: 'att-1', quiz_id: 'q-0', student_id: 's-2', started_at: now - 8 * day - 900, deadline_at: null, answers: ['1/2', '1/3'], score: 2, total: 2, submitted_at: now - 8 * day },
+    { id: 'att-0', quiz_id: 'q-0', student_id: 'u-stu-1', started_at: now - 8 * day - 600, deadline_at: null, answers: ['1/2', '1/4'], score: 1, total: 2, submitted_at: now - 8 * day, status: 'released', released_at: now - 8 * day },
+    { id: 'att-1', quiz_id: 'q-0', student_id: 's-2', started_at: now - 8 * day - 900, deadline_at: null, answers: ['1/2', '1/3'], score: 2, total: 2, submitted_at: now - 8 * day, status: 'released', released_at: now - 8 * day },
+    {
+      id: 'att-2', quiz_id: 'q-1', student_id: 's-2', started_at: now - day - 840, deadline_at: now - day + 60, answers: ['x = 5', 'La división', 'Le resto 3 a los dos lados y luego divido entre 2, entonces x = 4.'],
+      score: 2, total: 2, submitted_at: now - day, status: 'draft', released_at: null,
+      open: [{ question_index: 2, ai_score: 1, ai_feedback: 'Describe los dos pasos en orden y llega al valor correcto.', score: null, feedback: null }],
+    },
+    {
+      id: 'att-3', quiz_id: 'q-1', student_id: 's-3', started_at: now - day - 900, deadline_at: now - day, answers: ['x = 19', 'La división', 'divido'],
+      score: 1, total: 2, submitted_at: now - day, auto_submitted: true, status: 'draft', released_at: null,
+      open: [{ question_index: 2, ai_score: 0.5, ai_feedback: 'Menciona la división, pero falta restar 3 primero y no llega al valor de x.', score: null, feedback: null }],
+    },
   ];
 
   const concepts: MockConcept[] = [

@@ -73,6 +73,76 @@ describe('timed quiz', () => {
   });
 });
 
+describe('quiz review (US-05)', () => {
+  it('lists quizzes with attempts waiting for review', async () => {
+    signIn('docente@demo.mx');
+    renderApp('/docente/quizzes');
+    const table = await screen.findByRole('table', { name: 'Quizzes publicados' });
+    const row = within(table).getByRole('link', { name: 'Quiz 3' }).closest('tr')!;
+    // Quiz, Grupo, Respuestas, Por revisar
+    expect(within(row).getAllByRole('cell')[3]).toHaveTextContent('2');
+  });
+
+  it('grades an open answer from the AI draft, approves and releases it', async () => {
+    signIn('docente@demo.mx');
+    renderApp('/docente/quizzes/q-1');
+    expect(await screen.findByText('2 de 4 entregaron · 0 publicadas', { exact: false })).toBeInTheDocument();
+    expect(screen.getByText('Se acabó el tiempo')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Revisar Ximena Cruz Flores' }));
+    const panel = await screen.findByLabelText('Entrega de Ximena Cruz Flores');
+    expect(within(panel).getByText('Borrador de la IA: 0.5 de 1')).toBeInTheDocument();
+    await userEvent.selectOptions(within(panel).getByLabelText('Puntos (3)'), '1');
+    const note = within(panel).getByLabelText('Comentario para el estudiante (3)');
+    await userEvent.clear(note);
+    await userEvent.type(note, 'Bien, pero escribe el valor de x.');
+    expect(within(panel).getByText('Calificación: 2 de 3')).toBeInTheDocument();
+    await userEvent.click(within(panel).getByRole('button', { name: 'Aprobar' }));
+    expect(await screen.findByText('Calificación aprobada.')).toBeInTheDocument();
+
+    await userEvent.click(await within(screen.getByLabelText('Entrega de Ximena Cruz Flores')).findByRole('button', { name: 'Publicar al estudiante' }));
+    expect(await screen.findByText('Calificación publicada.')).toBeInTheDocument();
+    const att = db.attempts.find((a) => a.id === 'att-3')!;
+    expect(att.status).toBe('released');
+    expect(att.open?.[0]).toMatchObject({ score: 1, feedback: 'Bien, pero escribe el valor de x.' });
+  });
+
+  it('approves every draft with the AI grades and releases them together', async () => {
+    signIn('docente@demo.mx');
+    renderApp('/docente/quizzes/q-1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Aprobar borradores' }));
+    expect(await screen.findByText('2 calificaciones aprobadas.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Publicar aprobadas' }));
+    await userEvent.click(screen.getAllByRole('button', { name: 'Publicar aprobadas' }).at(-1)!);
+    expect(await screen.findByText('2 calificaciones publicadas.')).toBeInTheDocument();
+    expect(db.attempts.filter((a) => a.quiz_id === 'q-1').every((a) => a.status === 'released')).toBe(true);
+  });
+
+  it('lets a student take the quiz again', async () => {
+    signIn('docente@demo.mx');
+    renderApp('/docente/quizzes/q-1?intento=att-2');
+    const panel = await screen.findByLabelText('Entrega de Diego Martínez López');
+    await userEvent.click(within(panel).getByRole('button', { name: 'Permitir otro intento' }));
+    await userEvent.click(screen.getAllByRole('button', { name: 'Permitir otro intento' }).at(-1)!);
+    expect(await screen.findByText('La entrega se borró. Diego Martínez López puede volver a hacer el quiz.')).toBeInTheDocument();
+    expect(db.attempts.some((a) => a.id === 'att-2')).toBe(false);
+  });
+
+  it('shows the student their released grade and the teacher note', async () => {
+    db.attempts.push({
+      id: 'att-z', quiz_id: 'q-1', student_id: 'u-stu-1', started_at: nowS() - 900, deadline_at: null, answers: ['x = 5', 'La suma', 'Resto 3 y divido entre 2.'],
+      score: 1, total: 2, submitted_at: nowS() - 600, status: 'released', released_at: nowS() - 60,
+      open: [{ question_index: 2, ai_score: 0.5, ai_feedback: null, score: 0.5, feedback: 'Te faltó el resultado.' }],
+    });
+    signIn('estudiante@demo.mx');
+    renderApp('/estudiante/trabajo/quiz/q-1');
+    expect(await screen.findByText('Calificación: 1.5 de 3')).toBeInTheDocument();
+    expect(screen.getByText('0.5 de 1 punto')).toBeInTheDocument();
+    expect(screen.getByText(/Te faltó el resultado\./)).toBeInTheDocument();
+    expect(screen.queryByText('Tus respuestas abiertas las revisará tu docente.')).not.toBeInTheDocument();
+  });
+});
+
 describe('key concepts', () => {
   it('adds, removes and saves concepts', async () => {
     signIn('docente@demo.mx');

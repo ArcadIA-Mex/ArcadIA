@@ -133,7 +133,7 @@ who opens another role's URL is sent to their own home.
 | `/docente` | Home: class activity |
 | `/docente/clases/…`, `/docente/alumnos/:id` | Classes, live session, student detail |
 | `/docente/tareas`, `/nueva`, `/:id`, `/:id/lote` | Assignments, generation, review, batch grading |
-| `/docente/quizzes`, `/docente/quizzes/nuevo` | Quiz history and generator |
+| `/docente/quizzes`, `/docente/quizzes/nuevo`, `/docente/quizzes/:id` | Quiz history, generator, and review of open answers |
 | `/docente/notas`, `/monitor`, `/conceptos`, `/limites`, `/exportar` | Notes, live monitor, key concepts, group limits, exam export |
 | `/docente/materiales`, `/lecciones`, `/preguntas`, `/tendencias` | Flagged (see above) |
 | `/admin` | Home: school analytics summary |

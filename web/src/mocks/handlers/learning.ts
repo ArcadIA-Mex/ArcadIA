@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import type { AgentName, BookInfo, ScheduleClassRow, StudentQuizDetail, TocItem } from '@/api';
-import type { AgentResponseExtras, QuizAttemptSession, StudentQuizExtras } from '@/api/proposed';
+import type { AgentResponseExtras, OpenAnswerGrade, QuizAttemptSession, StudentQuizExtras } from '@/api/proposed';
+import type { MockQuizQuestion } from '../db';
 import { db } from '../db';
 import { mockPrompts } from '../prompts';
 import { api, badRequest, isResponse, latency, newId, notFound, nowS, requireRole } from './util';
@@ -161,6 +162,7 @@ export const learningHandlers = [
     const cls = db.classes.find((c) => c.id === q.class_id)!;
     const attempt = db.attempts.find((a) => a.quiz_id === q.id && a.student_id === u.id);
     const submitted = !!attempt?.submitted_at;
+    const released = submitted && attempt?.status === 'released';
     const body: StudentQuizDetail & StudentQuizExtras = {
       id: q.id,
       title: q.title,
@@ -176,7 +178,8 @@ export const learningHandlers = [
       time_limit_minutes: q.time_limit_minutes,
       question_types: q.questions.map((x) => x.type),
       session: attempt && !submitted ? { started_at: attempt.started_at, deadline_at: attempt.deadline_at, server_now: nowS() } : null,
-      open_pending: submitted && q.questions.some((x) => x.type === 'open'),
+      open_pending: submitted && !released && q.questions.some((x) => x.type === 'open'),
+      open_results: released ? (attempt?.open ?? []).map((g) => ({ question_index: g.question_index, score: g.score ?? 0, feedback: g.feedback })) : null,
     };
     return HttpResponse.json(body);
   }),
@@ -210,12 +213,38 @@ export const learningHandlers = [
       attempt = { id: newId('att'), quiz_id: q.id, student_id: u.id, started_at: nowS(), deadline_at: null, answers: null, score: null, total: null, submitted_at: null };
       db.attempts.push(attempt);
     }
-    if (attempt.deadline_at && nowS() > attempt.deadline_at + GRACE_SECONDS) {
+    const now = nowS();
+    if (attempt.deadline_at && now > attempt.deadline_at + GRACE_SECONDS) {
       return HttpResponse.json({ error: 'El tiempo del quiz terminó.', code: 'quiz_expired' }, { status: 409 });
     }
     const closed = q.questions.map((x, i) => ({ x, i })).filter(({ x }) => x.type === 'mcq');
     const score = closed.filter(({ x, i }) => (answers[i] ?? '') === x.respuesta).length;
-    Object.assign(attempt, { answers, score, total: closed.length, submitted_at: nowS() });
+    const open = draftOpenGrades(q.questions, answers);
+    Object.assign(attempt, {
+      answers,
+      score,
+      total: closed.length,
+      submitted_at: now,
+      auto_submitted: attempt.deadline_at !== null && now >= attempt.deadline_at,
+      open,
+      // Only fully multiple-choice attempts skip review (PROJECT_AUDIT H5).
+      status: open.length ? 'draft' : 'released',
+      released_at: open.length ? null : now,
+    });
     return HttpResponse.json({ score, total: closed.length, percent: closed.length ? Math.round((score / closed.length) * 100) : 0 });
   }),
 ];
+
+/** Stand-in for Evalúa: a blank answer gets 0, a short one 0.5, anything longer 1. */
+function draftOpenGrades(questions: MockQuizQuestion[], answers: string[]): OpenAnswerGrade[] {
+  return questions.flatMap((x, i) => {
+    if (x.type !== 'open') return [];
+    const text = (answers[i] ?? '').trim();
+    const [aiScore, aiFeedback] = !text
+      ? [0, 'No hay respuesta.']
+      : text.length < 25
+        ? [0.5, 'La idea va en buen camino, pero falta explicar el procedimiento completo.']
+        : [1, 'Explica el procedimiento con claridad y en orden.'];
+    return [{ question_index: i, ai_score: aiScore, ai_feedback: aiFeedback, score: null, feedback: null }];
+  });
+}

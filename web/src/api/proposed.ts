@@ -294,7 +294,75 @@ export interface StudentQuizExtras {
   session: QuizAttemptSession | null;
   /** Open answers wait for teacher review before counting. */
   open_pending: boolean;
+  /** The teacher's grades for open answers, only once the attempt is released. */
+  open_results: OpenAnswerResult[] | null;
 }
+
+/** Every quiz question is worth one point; open answers are graded 0, 0.5 or 1. */
+export const OPEN_SCORES = [0, 0.5, 1] as const;
+
+export interface OpenAnswerResult {
+  question_index: number;
+  score: number;
+  feedback: string | null;
+}
+
+/** One open answer on a quiz attempt: the AI draft and the teacher's grade (US-05, BE-04). */
+export interface OpenAnswerGrade {
+  question_index: number;
+  ai_score: number | null;
+  ai_feedback: string | null;
+  score: number | null;
+  feedback: string | null;
+}
+
+export interface QuizAttemptReview {
+  id: string;
+  student_id: string;
+  nombre: string;
+  apellido: string;
+  submitted_at: number;
+  /** The timer ran out and the saved answers were submitted for the student. */
+  auto_submitted: boolean;
+  answers: string[];
+  /** Multiple-choice points, scored automatically. */
+  mcq_score: number;
+  open: OpenAnswerGrade[];
+  /** All-multiple-choice attempts are released on submit; any open answer starts as a draft. */
+  status: ReviewStatus;
+  released_at: number | null;
+}
+
+export interface QuizReview {
+  quiz: {
+    id: string;
+    title: string;
+    topic: string;
+    grade: number;
+    group_name: string;
+    subject: string;
+    time_limit_minutes: number | null;
+    created_at: number;
+    class_size: number;
+  };
+  questions: MixedQuizQuestion[];
+  attempts: QuizAttemptReview[];
+}
+
+/** Extra field on GET /api/teacher/quiz-history quiz rows. */
+export interface TeacherQuizHistoryExtras {
+  /** Attempts not released yet (draft or approved). */
+  pending_review?: number;
+}
+
+export const quizReview = {
+  get: (quizId: string) => get<QuizReview>(`/api/teacher/quizzes/${quizId}/review`),
+  approve: (attemptId: string, open: OpenAnswerResult[]) =>
+    post<QuizAttemptReview>(`/api/teacher/quiz-attempts/${attemptId}/approve`, { open }),
+  release: (attemptId: string) => post<QuizAttemptReview>(`/api/teacher/quiz-attempts/${attemptId}/release`, {}),
+  approveDrafts: (quizId: string) => post<{ approved: number }>(`/api/teacher/quizzes/${quizId}/approve-drafts`, {}),
+  releaseApproved: (quizId: string) => post<{ released: number }>(`/api/teacher/quizzes/${quizId}/release-approved`, {}),
+};
 
 /** Extra fields on the agent response (US-10). */
 export interface AgentResponseExtras {

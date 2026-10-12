@@ -206,8 +206,31 @@ sessions (audit M1). Screen: "Restablecer contraseña" on each row of `/admin/us
   existing session. Submissions after `deadline_at + 30 s` get `409 { code: 'quiz_expired' }`.
   The web app auto-submits at the deadline using `server_now` to correct device clocks.
 - Student quiz detail (existing `GET /api/student/quizzes/:id`) gains `time_limit_minutes`,
-  `question_types`, `session`, `open_pending` (open answers wait for teacher review).
+  `question_types`, `session`, `open_pending` (open answers wait for teacher review) and
+  `open_results` (`[{ question_index, score, feedback }]`, only once released).
 - Screens: `/docente/quizzes/nuevo`, `/estudiante/trabajo/quiz/:id`.
+
+### Quiz review (US-05)
+
+| Method | Path | Request | Response |
+|---|---|---|---|
+| GET | `/api/teacher/quizzes/:id/review` | — | `QuizReview` |
+| POST | `/api/teacher/quiz-attempts/:id/approve` | `{ open: [{ question_index, score, feedback }] }` | `QuizAttemptReview` |
+| POST | `/api/teacher/quiz-attempts/:id/release` | `{}` | `QuizAttemptReview` |
+| POST | `/api/teacher/quizzes/:id/approve-drafts` | `{}` | `{ approved: number }` |
+| POST | `/api/teacher/quizzes/:id/release-approved` | `{}` | `{ released: number }` |
+
+- Every question is worth 1 point. Multiple-choice answers are scored on submit; each open
+  answer gets an Evalúa draft (`ai_score` 0, 0.5 or 1 and `ai_feedback`).
+- Status per attempt follows US-03: an attempt with only multiple-choice questions is
+  `released` on submit; any open answer makes it a `draft` until the teacher approves and
+  releases it (audit H5). Students never see draft or approved open grades.
+- `approve` needs a score of 0, 0.5 or 1 for every open answer (400 otherwise) and is
+  rejected once released. `approve-drafts` copies the AI grades as they are.
+- `auto_submitted` is true when the server receives the answers at or after `deadline_at`.
+- `GET /api/teacher/quiz-history` quiz rows gain `pending_review` (attempts not released).
+- "Permitir otro intento" uses the existing `DELETE /api/teacher/quiz-attempts/:id`.
+- Screen: `/docente/quizzes/:id` (results per question, attempts table and review panel).
 
 ### Agent citations and hint mode (US-10)
 
