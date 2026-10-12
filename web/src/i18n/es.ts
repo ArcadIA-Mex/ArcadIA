@@ -61,6 +61,7 @@ export const es = {
     topics: 'Lo que preguntan',
     insights: 'Aprendizaje',
     lessons: 'Planes de clase',
+    slides: 'Presentaciones',
     exporter: 'Exportar examen',
     logout: 'Cerrar sesión',
     language: 'Idioma',

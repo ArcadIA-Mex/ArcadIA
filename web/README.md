@@ -135,7 +135,7 @@ who opens another role's URL is sent to their own home.
 | `/docente/tareas`, `/nueva`, `/:id`, `/:id/lote` | Assignments, generation, review, batch grading |
 | `/docente/quizzes`, `/docente/quizzes/nuevo` | Quiz history and generator |
 | `/docente/notas`, `/monitor`, `/conceptos`, `/limites`, `/exportar` | Notes, live monitor, key concepts, group limits, exam export |
-| `/docente/materiales`, `/lecciones`, `/preguntas`, `/tendencias` | Flagged (see above) |
+| `/docente/materiales`, `/presentaciones`, `/lecciones`, `/preguntas`, `/tendencias` | Flagged (see above) |
 | `/admin` | Home: school analytics summary |
 | `/admin/usuarios` | Users: create, import CSV, reset passwords, parental consent, invite codes |
 | `/admin/consentimiento` | Printable parental consent form (pending legal review) |

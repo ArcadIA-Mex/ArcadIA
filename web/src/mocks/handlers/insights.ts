@@ -231,10 +231,34 @@ export const insightHandlers = [
         '"Comprobemos: si x vale 4, ¿2 por 4 más 3 da 11?"',
       ],
       checks: ['¿Por qué restamos el mismo número en ambos lados?', '¿Qué operación deshace una multiplicación?', 'Resuelve y comprueba: 3x − 2 = 10.'],
+      reading: [
+        { title: 'La balanza y las ecuaciones', sources: src(78, unit), lines: ['Una ecuación es como una balanza en equilibrio: lo que hay de un lado pesa lo mismo que lo del otro.', 'Si quitamos o agregamos lo mismo en ambos lados, la balanza sigue en equilibrio.'] },
+        { title: 'Despejar la incógnita', sources: src(84, unit), lines: ['Para encontrar el valor de x usamos operaciones inversas: la resta deshace la suma y la división deshace la multiplicación.', 'En 2x + 3 = 11 primero restamos 3 y después dividimos entre 2, así que x = 4.'] },
+        // Comes back without a source so the TCH-09 safeguard shows up in the demo.
+        { title: 'Las ecuaciones en la historia', sources: [], lines: ['Los antiguos babilonios ya resolvían ecuaciones hace casi 4,000 años.'] },
+      ],
       created_at: nowS(),
     };
     db.lessons.unshift(plan);
     return HttpResponse.json(plan);
+  }),
+
+  http.post(api('/teacher/lessons/:id/regenerate-block'), async ({ request, params }) => {
+    const u = requireRole(request, 'docente');
+    if (isResponse(u)) return u;
+    await latency(900);
+    const plan = db.lessons.find((l) => l.id === params.id);
+    if (!plan) return notFound();
+    const body = (await request.json()) as { part: 'sections' | 'reading'; index: number };
+    const current = plan[body.part][body.index];
+    if (!current) return notFound();
+    const sources = [{ libro: LIBRO, pagina: 86, seccion: plan.unit_name }];
+    const lines =
+      body.part === 'reading'
+        ? ['Comprobar es sustituir el valor que encontramos en la ecuación original.', 'Si 2(4) + 3 da 11, sabemos que x = 4 es correcto.']
+        : ['Organiza al grupo en equipos de tres y entrega una balanza dibujada a cada uno.', 'Cada equipo resuelve una ecuación y la explica con la balanza.'];
+    const title = body.part === 'reading' ? 'Comprobar el resultado' : current.title;
+    return HttpResponse.json({ ...current, title, lines, sources });
   }),
 
   http.get(api('/teacher/lessons'), ({ request }) => {

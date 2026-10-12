@@ -88,7 +88,7 @@ describe('lesson plans (US-11)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Generar plan' }));
     expect(await screen.findByRole('heading', { name: 'Despejar una incógnita', level: 1 })).toBeInTheDocument();
     expect(screen.getByText('Los tiempos suman 50 de 50 minutos.')).toBeInTheDocument();
-    expect(screen.getAllByText(/Fuente: Saberes y pensamiento científico/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Saberes y pensamiento científico\. Segundo grado, pág\. \d+/).length).toBeGreaterThan(0);
 
     const line = screen.getByLabelText('Inicio, línea 1') as HTMLTextAreaElement;
     const before = line.value;
@@ -100,6 +100,36 @@ describe('lesson plans (US-11)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Exportar a Word' }));
     await waitFor(() => expect(createObjectURL).toHaveBeenCalled(), { timeout: 10_000 });
   }, 20_000);
+
+  it('shows the student text with an ungrounded block hidden until regenerated, and exports to PowerPoint (TCH-08, TCH-09)', async () => {
+    const createObjectURL = vi.fn(() => 'blob:lesson');
+    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+    signIn('docente@demo.mx');
+    renderApp('/docente/lecciones');
+    await userEvent.click(await screen.findByRole('button', { name: /Despejar una incógnita/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Generar plan' }));
+    await screen.findByRole('heading', { name: 'Despejar una incógnita', level: 1 });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Regenerar Desarrollo' }));
+    expect(await screen.findByText('Desarrollo: regenerado.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Desarrollo, línea 1')).toHaveValue('Organiza al grupo en equipos de tres y entrega una balanza dibujada a cada uno.');
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Texto para estudiantes' }));
+    expect(screen.getByRole('heading', { name: 'La balanza y las ecuaciones' })).toBeInTheDocument();
+    expect(screen.getByRole('note', { name: 'Las ecuaciones en la historia sin fuente' })).toBeInTheDocument();
+    expect(screen.queryByText(/babilonios/)).not.toBeInTheDocument();
+    expect(screen.getByText('Bloques sin fuente que no se exportarán: 1.')).toBeInTheDocument();
+
+    await userEvent.click(within(screen.getByRole('note')).getByRole('button', { name: 'Regenerar' }));
+    expect(await screen.findByRole('heading', { name: 'Comprobar el resultado' })).toBeInTheDocument();
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Guion docente' }));
+    expect(screen.getByRole('heading', { name: 'Guion' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Exportar a PowerPoint' }));
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalled(), { timeout: 15_000 });
+  }, 30_000);
 
   it('requires a unit and a valid length', async () => {
     signIn('docente@demo.mx');

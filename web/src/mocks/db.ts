@@ -476,6 +476,7 @@ function seed() {
   ];
 
   const lessons: import('@/api/proposed').LessonPlan[] = [];
+  const decks: import('@/api/proposed').SlideDeck[] = [];
 
   const promptCounts: Record<string, number> = { 'u-stu-1': 12, 'u-stu-1:busca': 3 };
 
@@ -484,7 +485,7 @@ function seed() {
     'c-2': curriculumFor('c-2', 8),
   };
 
-  return { students, teachers, invites, aiSettings, classes, assignments, submissions, audit, curriculum, quizzes, attempts, concepts, promptCounts, batchDocs, materials, textbookRequests, notes, teacherLimits, lessons };
+  return { students, teachers, invites, aiSettings, classes, assignments, submissions, audit, curriculum, quizzes, attempts, concepts, promptCounts, batchDocs, materials, textbookRequests, notes, teacherLimits, lessons, decks };
 }
 
 function node(id: string, title: string, depth: number, pageStart: number, pageEnd: number, children: CurriculumNode[] = []): CurriculumNode {

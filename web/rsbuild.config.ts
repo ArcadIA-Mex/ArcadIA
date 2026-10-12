@@ -31,6 +31,12 @@ export default defineConfig({
     web: {
       source: { entry: { index: './src/app/main.tsx' } },
       output: { target: 'web', distPath: { root: 'dist/client' } },
+      tools: {
+        // pptxgenjs only imports these when running under Node; in the browser it writes Blobs.
+        rspack: (config, { rspack }) => {
+          config.plugins.push(new rspack.IgnorePlugin({ resourceRegExp: /^node:(fs|https)$/ }));
+        },
+      },
     },
     worker: {
       source: { entry: { index: './src/worker/index.tsx' } },

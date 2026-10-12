@@ -13,6 +13,8 @@ const quizzes = () => import('@/features/quizzes/QuizzesPage');
 const newQuiz = () => import('@/features/quizzes/NewQuizPage');
 const concepts = () => import('@/features/concepts/ConceptsPage');
 const materials = () => import('@/features/materials/MaterialsPage');
+const decks = () => import('@/features/decks/DecksPage');
+const deckEditor = () => import('@/features/decks/DeckEditorPage');
 const notes = () => import('@/features/notes/NotesPage');
 const monitor = () => import('@/features/insights/MonitorPage');
 const trends = () => import('@/features/insights/TrendsPage');
@@ -37,6 +39,8 @@ export const teacherRoutes: RouteObject[] = [
   { path: 'quizzes/nuevo', ...page(newQuiz, 'NewQuizPage') },
   { path: 'conceptos', ...page(concepts, 'ConceptsPage') },
   { path: 'materiales', ...gatedPage('materials', materials, 'MaterialsPage') },
+  { path: 'presentaciones', ...gatedPage('slides', decks, 'DecksPage') },
+  { path: 'presentaciones/:id', ...gatedPage('slides', deckEditor, 'DeckEditorPage') },
   { path: 'notas', ...page(notes, 'NotesPage') },
   { path: 'monitor', ...page(monitor, 'MonitorPage') },
   { path: 'tendencias', ...gatedPage('trends', trends, 'TrendsPage') },

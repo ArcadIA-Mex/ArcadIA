@@ -8,6 +8,7 @@ export const pilotEs = {
     thanksToast: 'Registramos tu interés.',
     features: {
       materials: { title: 'Materiales del docente', desc: 'Sube tus presentaciones y documentos para que los agentes también los usen.' },
+      slides: { title: 'Presentaciones', desc: 'Genera diapositivas a partir de tu material, con la página de donde salió cada una.' },
       lessons: { title: 'Planes de clase', desc: 'Genera un plan de clase a partir de la unidad del libro y edítalo antes de usarlo.' },
       topics: { title: 'Lo que preguntan tus estudiantes', desc: 'Los temas más consultados por unidad, sin nombres de estudiantes.' },
       trends: { title: 'Tendencias', desc: 'Dónde se atoran tus grupos y qué conviene retomar en la próxima clase.' },
