@@ -132,4 +132,16 @@ export const pilotEs = {
     ok: 'Entendido',
     failed: 'No pudimos guardar tu respuesta. Intenta de nuevo.',
   },
+  demo: {
+    badge: 'Demostración',
+    badgeHint: 'Datos de ejemplo. No hay estudiantes ni escuelas reales.',
+    reset: 'Reiniciar demo',
+    resetTitle: '¿Reiniciar la demostración?',
+    resetBody: 'Se borra todo lo que generaste y se vuelven a cargar los datos de ejemplo.',
+    accounts: 'Cuentas de demostración',
+    use: 'Entrar como {role}',
+    teacher: 'docente',
+    student: 'estudiante',
+    admin: 'administración',
+  },
 } as const;

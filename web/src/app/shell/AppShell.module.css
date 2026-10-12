@@ -279,3 +279,17 @@
     display: none;
   }
 }
+
+.demo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-right: auto;
+}
+
+/* Phones: the top bar also holds the logo, so the demo control shrinks to its icon. */
+@media (max-width: 767px) {
+  .demoWide {
+    display: none;
+  }
+}

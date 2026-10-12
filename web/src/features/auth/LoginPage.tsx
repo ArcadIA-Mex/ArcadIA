@@ -7,6 +7,7 @@ import { useI18n } from '@/i18n';
 import { Button, Dialog, TextField } from '@/ui';
 import { AuthLayout, authStyles as styles } from './AuthLayout';
 import { authErrorMessage } from './authErrors';
+import { DemoAccounts } from './DemoAccounts';
 
 export function LoginPage() {
   const { t } = useI18n();
@@ -74,6 +75,12 @@ export function LoginPage() {
           {submitting ? t('auth.login.submitting') : t('auth.login.submit')}
         </Button>
       </form>
+      <DemoAccounts
+        onPick={(demoEmail, demoPassword) => {
+          setEmail(demoEmail);
+          setPassword(demoPassword);
+        }}
+      />
       <div className={styles.divider}>{t('auth.login.or')}</div>
       <p className={styles.switch}>
         {t('auth.login.noAccount')} <Link to="/registro">{t('auth.login.signupLink')}</Link>

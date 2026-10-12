@@ -9,6 +9,7 @@ import flagStyles from '@/flags/flags.module.css';
 import { useI18n } from '@/i18n';
 import { cx, Dialog, Logo } from '@/ui';
 import { AccountMenu } from './AccountMenu';
+import { DemoBadge } from './DemoBadge';
 import { LanguageSelect } from './LanguageSelect';
 import { NAV } from './nav';
 import styles from './AppShell.module.css';
@@ -62,6 +63,7 @@ export function AppShell({ role }: { role: Role }) {
           <span className={styles.topbarLogo}>
             <Logo height={28} />
           </span>
+          <DemoBadge />
           <LanguageSelect />
           <AccountMenu />
         </header>
