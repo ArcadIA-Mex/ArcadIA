@@ -9,7 +9,9 @@
   "scripts": {
     "dev": "rsbuild dev",
     "dev:mock": "PUBLIC_API_MOCKS=1 rsbuild dev",
+    "dev:demo": "PUBLIC_API_MOCKS=1 PUBLIC_DEMO=1 rsbuild dev",
     "build": "rsbuild build",
+    "build:demo": "PUBLIC_API_MOCKS=1 PUBLIC_DEMO=1 rsbuild build",
     "preview": "rsbuild preview",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

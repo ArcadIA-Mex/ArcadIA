@@ -23,6 +23,7 @@ cd web
 npm install
 npm run dev        # against the backend at PUBLIC_API_URL (default http://localhost:3001)
 npm run dev:mock   # no backend needed: the API is served by MSW mocks
+npm run dev:demo   # Demo Day: mocks, every feature on, data kept across reloads (DEMO.md)
 ```
 
 ### Demo logins (`dev:mock`)
@@ -55,6 +56,7 @@ full page reload resets it. Mock responses have a small delay so loading states 
 | Command | What it does |
 |---|---|
 | `npm run dev` / `dev:mock` | Dev server with hot reload and SPA fallback for deep links |
+| `npm run dev:demo` / `build:demo` | Demo Day build on mocks with every feature on ([`DEMO.md`](DEMO.md)) |
 | `npm run build` | Production build: the app into `dist/client`, the Worker into `dist/worker` |
 | `npm run preview` | Serve the client build (no Worker) |
 | `npm run typecheck` | TypeScript check |

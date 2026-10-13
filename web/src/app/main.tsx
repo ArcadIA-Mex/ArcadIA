@@ -13,6 +13,11 @@ async function enableMocks() {
   // PUBLIC_API_MOCKS=1 serves the API from MSW so screens work without a backend.
   if (import.meta.env.PUBLIC_API_MOCKS !== '1') return;
   const { worker } = await import('@/mocks/browser');
+  if (import.meta.env.PUBLIC_DEMO === '1') {
+    const { restoreDemoState, saveDemoState } = await import('@/mocks/demo');
+    restoreDemoState();
+    worker.events.on('response:mocked', saveDemoState);
+  }
   await worker.start({ onUnhandledRequest: 'bypass' });
 }
 
