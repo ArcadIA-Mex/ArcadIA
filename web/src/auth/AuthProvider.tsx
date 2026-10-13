@@ -1,0 +1,163 @@
+import type { ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ApiUser, RegisterData } from '@/api';
+import { ApiError, auth as authApi, setUnauthorizedHandler, tokenStore } from '@/api';
+import { setMonitoringRole } from '@/lib/monitoring';
+
+export type User = ApiUser & { schoolType: 'secundaria' | 'preparatoria' };
+
+const USER_KEY = 'arcadia.user.v3';
+const USER_QUERY = ['auth', 'user'] as const;
+
+function fromApiUser(u: ApiUser): User {
+  const withType = u as ApiUser & { schoolType?: User['schoolType'] };
+  return { ...u, schoolType: withType.schoolType ?? ((u.grade ?? 0) >= 10 ? 'preparatoria' : 'secundaria') };
+}
+
+function readCachedUser(): User | null {
+  try {
+    const raw = window.localStorage.getItem(USER_KEY);
+    return raw ? (JSON.parse(raw) as User) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedUser(u: User | null) {
+  try {
+    if (u) window.localStorage.setItem(USER_KEY, JSON.stringify(u));
+    else window.localStorage.removeItem(USER_KEY);
+  } catch {
+    // Session still works for this tab.
+  }
+}
+
+interface AuthValue {
+  user: User | null;
+  isLoading: boolean;
+  login: (email: string, password: string) => Promise<User>;
+  register: (data: RegisterData) => Promise<User>;
+  logout: () => void;
+}
+
+const AuthContext = createContext<AuthValue | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const qc = useQueryClient();
+
+  const setUser = useCallback(
+    (u: User | null) => {
+      writeCachedUser(u);
+      qc.setQueryData(USER_QUERY, u);
+    },
+    [qc],
+  );
+
+  const userQuery = useQuery({
+    queryKey: USER_QUERY,
+    queryFn: async (): Promise<User | null> => {
+      if (!tokenStore.get()) {
+        writeCachedUser(null);
+        return null;
+      }
+      const cached = readCachedUser();
+      const refresh = authApi.me().then((fresh) => {
+        const u = fromApiUser(fresh);
+        writeCachedUser(u);
+        return u;
+      });
+      if (!cached) {
+        // No cached profile: we must know the role before rendering.
+        try {
+          return await refresh;
+        } catch (err) {
+          if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+            tokenStore.clear();
+            return null;
+          }
+          throw err;
+        }
+      }
+      // Show the cached profile immediately (a hard refresh must not bounce to login)
+      // and refresh in the background.
+      refresh
+        .then((u) => qc.setQueryData(USER_QUERY, u))
+        .catch((err: unknown) => {
+          // Only an explicit rejection ends the session; flaky school wifi must not.
+          if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+            tokenStore.clear();
+            setUser(null);
+          }
+        });
+      return cached;
+    },
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+
+  const logout = useCallback(() => {
+    tokenStore.clear();
+    setUser(null);
+    qc.removeQueries({ predicate: (q) => q.queryKey[0] !== USER_QUERY[0] });
+  }, [qc, setUser]);
+
+  // Any 401 on an authenticated request, or a logout in another tab, ends the session here.
+  useEffect(() => {
+    setUnauthorizedHandler(logout);
+    const unsubscribe = tokenStore.subscribe((token, fromOtherTab) => {
+      if (!token) setUser(null);
+      else if (fromOtherTab) void qc.invalidateQueries({ queryKey: USER_QUERY });
+    });
+    return () => {
+      setUnauthorizedHandler(null);
+      unsubscribe();
+    };
+  }, [logout, qc, setUser]);
+
+  const loginMutation = useMutation({
+    mutationFn: async ({ email, password }: { email: string; password: string }) => {
+      const res = await authApi.login(email.trim(), password);
+      tokenStore.set(res.token);
+      const u = fromApiUser(res.user);
+      setUser(u);
+      return u;
+    },
+  });
+
+  const registerMutation = useMutation({
+    mutationFn: async (data: RegisterData) => {
+      const res = await authApi.register({ ...data, email: data.email.trim(), code: data.code.trim() });
+      tokenStore.set(res.token);
+      const u = fromApiUser(res.user);
+      setUser(u);
+      return u;
+    },
+  });
+
+  // Error reports carry the role (never the name or email).
+  const role = userQuery.data?.role ?? null;
+  useEffect(() => setMonitoringRole(role), [role]);
+
+  const { mutateAsync: loginAsync } = loginMutation;
+  const { mutateAsync: registerAsync } = registerMutation;
+
+  const value = useMemo<AuthValue>(
+    () => ({
+      user: userQuery.data ?? null,
+      isLoading: userQuery.isPending,
+      login: (email, password) => loginAsync({ email, password }),
+      register: (data) => registerAsync(data),
+      logout,
+    }),
+    [userQuery.data, userQuery.isPending, loginAsync, registerAsync, logout],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>');
+  return ctx;
+}

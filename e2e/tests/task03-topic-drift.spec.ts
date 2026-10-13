@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { goToQuiz, pickClass } from '../helpers/nav';
+import { goToQuiz, pickClass, pickUnit } from '../helpers/nav';
 import { scrapeInputValues, printBlock, clickText } from '../helpers/scrape';
 
 test.use({ storageState: 'auth/teacher.json' });
@@ -18,7 +18,6 @@ test.use({ storageState: 'auth/teacher.json' });
  * out-of-scope rejection path (that's TASK-02).
  */
 test('TASK-03: a triangle-angles topic must not drift into unrelated math topics, repeated 3x', async ({ page }) => {
-  await page.goto('/home');
   await goToQuiz(page);
   await pickClass(page, 'Segundo de secundaria', 'A');
 
@@ -30,7 +29,7 @@ test('TASK-03: a triangle-angles topic must not drift into unrelated math topics
 
   for (let run = 1; run <= 3; run++) {
     console.log(`\n\n########## RUN ${run}/3 — topic: "Construcción a escala de triángulos..." ##########`);
-    await clickText(page, 'Construcción a escala de triángulos, cuadriláteros y polígonos regulares o irregulares');
+    await pickUnit(page, 'Construcción a escala de triángulos, cuadriláteros y polígonos regulares o irregulares');
     await page.waitForTimeout(500);
     await clickText(page, 'Generar quiz');
     console.log('Generating... (real AI call, ~10-20s)');
@@ -50,7 +49,6 @@ test('TASK-03: a triangle-angles topic must not drift into unrelated math topics
       console.log('✅ No drift markers found in this run.');
     }
 
-    await clickText(page, 'Crear otro quiz').catch(() => {});
     await page.waitForTimeout(1000);
   }
 });

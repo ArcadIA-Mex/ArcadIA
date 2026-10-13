@@ -1,0 +1,85 @@
+/**
+ * Error types shared by the API client and the screens that render failures.
+ *
+ * Deliberately free of React Native imports so it can be unit tested directly
+ * (the transport in `client.ts` needs a browser).
+ */
+
+export class ApiError extends Error {
+  /** X-Request-Id sent with the failed request, for matching backend logs. */
+  public requestId?: string;
+
+  constructor(
+    message: string,
+    public status: number,
+    public body: unknown,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+export type NetworkErrorKind = 'timeout' | 'offline';
+
+/**
+ * The request never produced an HTTP response.
+ *
+ * Distinct from ApiError, which carries a real status and a server message.
+ * Without this distinction screens rendered `err.message` verbatim, which is
+ * how WebKit's "Load failed" ended up in front of students.
+ */
+export class NetworkError extends Error {
+  constructor(public kind: NetworkErrorKind) {
+    super(kind === 'timeout' ? 'request-timeout' : 'network-offline');
+    this.name = 'NetworkError';
+  }
+}
+
+/**
+ * Classify a thrown value from `fetch`.
+ *
+ * An aborted request is reported as a timeout only when we were the ones who
+ * aborted it; otherwise it is a cancelled request and should stay an abort.
+ */
+export function classifyFetchError(_err: unknown, timedOut: boolean): NetworkError {
+  if (timedOut) return new NetworkError('timeout');
+  return new NetworkError('offline');
+}
+
+export function isAbortError(err: unknown): boolean {
+  return err instanceof Error && err.name === 'AbortError';
+}
+
+/**
+ * User-facing Spanish copy for any thrown value.
+ *
+ * `fallback` covers the case where a server error carried no message.
+ */
+export function messageForError(err: unknown, fallback: string): string {
+  if (err instanceof NetworkError) {
+    return err.kind === 'timeout'
+      ? 'La solicitud tardó demasiado. Intenta de nuevo.'
+      : 'No hay conexión. Revisa tu internet e intenta de nuevo.';
+  }
+  if (err instanceof ApiError) {
+    const msg = err.message || fallback;
+    // Server errors get a short support code the user can quote.
+    return err.status >= 500 && err.requestId ? `${msg} (código: ${err.requestId.slice(0, 8)})` : msg;
+  }
+  if (err instanceof Error && err.message) {
+    // Never surface a raw platform string ("Load failed", "Failed to fetch",
+    // "Network request failed") — they are untranslated and meaningless here.
+    if (/load failed|failed to fetch|network request failed/i.test(err.message)) {
+      return 'No hay conexión. Revisa tu internet e intenta de nuevo.';
+    }
+    return err.message;
+  }
+  return fallback;
+}
+
+/** Whether retrying the same request could plausibly succeed. */
+export function isRetryable(err: unknown): boolean {
+  if (err instanceof NetworkError) return true;
+  if (err instanceof ApiError) return err.status >= 500 || err.status === 429;
+  return false;
+}

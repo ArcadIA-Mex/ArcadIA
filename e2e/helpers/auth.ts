@@ -21,21 +21,16 @@ export const STUDENT = {
 };
 
 /**
- * Every login goes through the marketing welcome screen → level pick → the
- * shared email/password form. Direct page.goto('/login') does not work: a
- * full page load re-evaluates the router before AsyncStorage's auth check
- * resolves and it bounces to /welcome (this itself may be worth flagging —
- * see the README). So every navigation in this suite is a UI click, not a
- * URL, matching what a real user does.
+ * Logs in through the web app's form at /ingresar (kept `data-testid`s). The web app
+ * supports deep links and hard refreshes, so helpers can page.goto() any route directly;
+ * the Expo-era detour through the welcome screen is gone.
  */
 async function loginAs(page: Page, email: string, password: string) {
-  await page.goto('/');
-  await page.getByTestId('select-secundaria').click();
-  await page.getByText('Ya tengo cuenta').last().click();
+  await page.goto('/ingresar');
   await page.getByTestId('login-email').fill(email);
   await page.getByTestId('login-password').fill(password);
   await page.getByTestId('login-submit').click();
-  await page.waitForURL(/\/home/, { timeout: 15_000 });
+  await page.waitForURL(/\/(docente|estudiante|admin)(\/|$)/, { timeout: 15_000 });
 }
 
 export async function loginAsTeacher(page: Page) {

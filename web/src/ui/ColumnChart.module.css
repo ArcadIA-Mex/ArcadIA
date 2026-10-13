@@ -1,0 +1,82 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.toolbar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.scroll {
+  position: relative;
+  overflow-x: auto;
+}
+
+.svg {
+  display: block;
+  max-width: none;
+}
+
+.grid {
+  stroke: var(--chart-grid);
+  stroke-width: 1;
+}
+
+.tick {
+  fill: var(--color-text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.value {
+  fill: var(--color-text);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar {
+  fill: var(--chart-1);
+  transition: opacity 120ms ease;
+}
+
+.barActive {
+  opacity: 0.8;
+}
+
+.hit {
+  fill: transparent;
+}
+
+.column {
+  outline: none;
+  cursor: default;
+}
+
+.column:focus-visible .hit {
+  stroke: var(--color-primary);
+  stroke-width: 2;
+}
+
+.tooltip {
+  position: absolute;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  box-shadow: 0 8px 16px rgba(29, 48, 61, 0.12);
+  font-size: var(--text-label);
+  transform: translateX(-50%);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.tooltip strong {
+  font-variant-numeric: tabular-nums;
+}
