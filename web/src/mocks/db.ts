@@ -1,5 +1,6 @@
 import type { AssignmentQuestion, AssignmentType, CurriculumNode, CurriculumResponse } from '@/api';
 import type { GradeAuditEntry, Rubric, SubmissionReview } from '@/api/proposed';
+import { resetPilot } from './pilot';
 
 /**
  * In-memory database behind the MSW mocks, so actions persist within a session
@@ -226,6 +227,8 @@ function seed() {
     { id: 's-5', nombre: 'Regina', apellido: 'Vázquez Soto', email: 'regina.vazquez@demo.mx', grade: 8, group_name: 'A' },
     { id: 's-6', nombre: 'Santiago', apellido: 'Morales Díaz', email: 'santiago.morales@demo.mx', grade: 8, group_name: 'A' },
     { id: 's-7', nombre: 'Camila', apellido: 'Jiménez Ruiz', email: 'camila.jimenez@demo.mx', grade: 7, group_name: 'A' },
+    // Demo login that has not seen the privacy notice yet (pilot v1).
+    { id: 'u-stu-2', nombre: 'Mateo', apellido: 'Guerrero Paz', email: 'estudiante.nuevo@demo.mx', grade: 7, group_name: 'A' },
   ];
 
   const teachers: MockTeacher[] = [
@@ -533,4 +536,5 @@ export let db = seed();
 
 export function resetDb() {
   db = seed();
+  resetPilot();
 }

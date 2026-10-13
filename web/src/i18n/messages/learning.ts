@@ -6,6 +6,7 @@ export const learningEs = {
     destaca: { tagline: 'Lo esencial', desc: 'Resalta los conceptos y fechas más importantes del tema.' },
     planifica: { tagline: 'Organiza tu estudio', desc: 'Crea un plan de estudio por sesiones para preparar un examen.' },
     busca: { tagline: 'Respuesta rápida', desc: 'Responde en pocas líneas preguntas concretas.' },
+    evalua: { tagline: 'Ponte a prueba', desc: 'Practica con preguntas sobre tu libro antes de un examen.' },
   },
   agentsPage: {
     title: 'Agentes',

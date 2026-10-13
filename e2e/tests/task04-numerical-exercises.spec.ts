@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { goToQuiz, pickClass } from '../helpers/nav';
+import { goToQuiz, pickClass, pickUnit } from '../helpers/nav';
 import { scrapeInputValues, printBlock, clickText } from '../helpers/scrape';
 
 test.use({ storageState: 'auth/teacher.json' });
@@ -16,14 +16,14 @@ test.use({ storageState: 'auth/teacher.json' });
  * a descriptive-only result is a genuine finding, not just a topic mismatch.
  */
 test('TASK-04: a computational algebra topic should produce Calcula/Resuelve exercises with real numbers', async ({ page }) => {
-  await page.goto('/home');
   await goToQuiz(page);
   await pickClass(page, 'Segundo de secundaria', 'A');
 
-  await clickText(page, 'Sistemas de dos ecuaciones lineales con dos incógnitas');
+  await pickUnit(page, 'Sistemas de dos ecuaciones lineales con dos incógnitas');
   await page.waitForTimeout(500);
   // Español, since the operational-verb check below is for Spanish phrasing.
-  await clickText(page, 'Español');
+  // The web generator writes in the app language (Spanish by default); there is no
+  // per-quiz language toggle to click.
   await page.waitForTimeout(300);
   await clickText(page, 'Generar quiz');
   console.log('Generating... (real AI call, ~10-20s)');

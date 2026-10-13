@@ -19,8 +19,9 @@ test('TASK-07: full teacher-create -> student-answer -> grade loop', async ({ br
   const studentCtx = await browser.newContext({ storageState: 'auth/student.json' });
   const teacher = await teacherCtx.newPage();
   const student = await studentCtx.newPage();
-  await teacher.goto('/home');
-  await student.goto('/home');
+  await teacher.goto('/docente');
+  await student.goto('/estudiante');
+  const API = process.env.E2E_API_URL ?? 'http://localhost:3001';
 
   const report: string[] = [];
   const stage = (label: string, ok: boolean, detail?: string) => {
@@ -34,7 +35,7 @@ test('TASK-07: full teacher-create -> student-answer -> grade loop', async ({ br
     await goToTareasNueva(teacher);
     await pickClass(teacher, 'Segundo de secundaria', 'A'); // Saberes y Pensamiento Científico, 7/A
 
-    const promptBox = teacher.getByPlaceholder('Ej: 4 preguntas de opción múltiple, 5 puntos cada una');
+    const promptBox = teacher.getByLabel('¿Qué tarea quieres crear?');
     await promptBox.fill('3 preguntas abiertas sobre la construcción de triángulos y polígonos regulares');
     await clickText(teacher, 'Generar con IA');
     console.log('Generating assignment content... (~10-20s)');
@@ -45,27 +46,24 @@ test('TASK-07: full teacher-create -> student-answer -> grade loop', async ({ br
     const generated = !bodyAfterGen.includes('No se pudo generar') && !bodyAfterGen.includes('No se encontró contenido');
     stage('Stage 1a: teacher generated assignment content', generated);
 
-    await teacher.getByText('Publicar', { exact: true }).last().click();
+    await teacher.getByRole('button', { name: 'Publicar tarea' }).click();
     await teacher.waitForTimeout(3000);
     await teacher.screenshot({ path: 'test-results/task07-02-published.png', fullPage: true });
     const publishedUrl = teacher.url();
-    const published = /\/tareas\/[a-f0-9]+/.test(publishedUrl);
+    const publishedTitle = (await teacher.getByRole('heading', { level: 1 }).innerText().catch(() => '')).trim();
+    const published = /\/docente\/tareas\/(?!nueva)[\w-]+$/.test(publishedUrl);
     stage('Stage 1b: assignment published', published, publishedUrl);
 
     console.log('\n########## STAGE 2: student receives it inside the platform ##########');
     await goToTrabajo(student);
-    await clickText(student, 'Tareas');
-    await student.waitForTimeout(1500);
     await student.screenshot({ path: 'test-results/task07-03-student-list.png', fullPage: true });
-    const listText = await student.locator('body').innerText();
-    const receivedInApp = listText.includes('triángulo') || listText.includes('Pendiente de entregar') || /Preguntas y respuestas|Tarea/.test(listText);
+    const listText = await student.getByRole('list', { name: 'Tareas y quizzes' }).innerText().catch(() => '');
+    const receivedInApp = !!publishedTitle && listText.includes(publishedTitle);
     stage('Stage 2: assignment visible in student\'s Trabajo tab', receivedInApp);
 
     console.log('\n########## STAGE 3: student answers and submits inside the platform ##########');
     // Open the most recent assignment card.
-    await student.locator('text=/Pendiente de entregar/').first().click().catch(async () => {
-      await student.getByText(/Preguntas y respuestas|Tarea/).first().click();
-    });
+    await student.getByRole('link', { name: publishedTitle }).first().click();
     await student.waitForTimeout(1500);
     await student.screenshot({ path: 'test-results/task07-04-student-opened.png', fullPage: true });
 
@@ -77,15 +75,16 @@ test('TASK-07: full teacher-create -> student-answer -> grade loop', async ({ br
     await student.waitForTimeout(500);
     await student.screenshot({ path: 'test-results/task07-05-answered.png', fullPage: true });
 
-    const submitBtn = student.getByText('Entregar tarea', { exact: true });
+    const submitBtn = student.getByRole('button', { name: 'Entregar tarea' });
     const canSubmit = await submitBtn.count() > 0;
     stage('Stage 3a: submit button present after answering', canSubmit);
     if (canSubmit) {
-      await submitBtn.last().click();
+      await submitBtn.first().click();
+      await student.getByRole('dialog').getByRole('button', { name: 'Entregar tarea' }).click();
       await student.waitForTimeout(7000); // submit blocks on synchronous AI auto-grading server-side
       await student.screenshot({ path: 'test-results/task07-06-submitted.png', fullPage: true });
       const afterSubmitText = await student.locator('body').innerText();
-      const submitted = afterSubmitText.includes('Tu entrega') || afterSubmitText.includes('Calificada') || afterSubmitText.includes('Pendiente de calificación') || afterSubmitText.includes('Calificación');
+      const submitted = afterSubmitText.includes('Tu docente está revisando tu tarea') || afterSubmitText.includes('Calificada') || afterSubmitText.includes('Pendiente de calificación') || afterSubmitText.includes('Calificación');
       stage('Stage 3b: submission accepted by the platform', submitted);
     }
 
@@ -99,14 +98,14 @@ test('TASK-07: full teacher-create -> student-answer -> grade loop', async ({ br
     // targeting the exact assignment ID Stage 1 just published, which is a
     // more precise and no less real check of "does grading + visibility
     // actually complete."
-    const assignmentId = publishedUrl.match(/\/tareas\/([a-f0-9]+)/)?.[1];
+    const assignmentId = publishedUrl.match(/\/docente\/tareas\/(?!nueva)([\w-]+)$/)?.[1];
     const teacherToken = await teacher.evaluate(() => localStorage.getItem('arcadia.token'));
     const studentToken = await student.evaluate(() => localStorage.getItem('arcadia.token'));
 
     console.log('\n########## STAGE 4: platform grades it ##########');
     if (assignmentId && teacherToken) {
       const subsRes = await teacher.request.get(
-        `http://localhost:3001/api/teacher/assignments/${assignmentId}/submissions`,
+        `${API}/api/teacher/assignments/${assignmentId}/submissions`,
         { headers: { Authorization: `Bearer ${teacherToken}` } },
       );
       const subsBody = await subsRes.json();
@@ -115,7 +114,7 @@ test('TASK-07: full teacher-create -> student-answer -> grade loop', async ({ br
 
       if (sub) {
         const publishRes = await teacher.request.post(
-          `http://localhost:3001/api/teacher/assignments/${assignmentId}/publish-all`,
+          `${API}/api/teacher/assignments/${assignmentId}/publish-all`,
           { headers: { Authorization: `Bearer ${teacherToken}` }, data: {} },
         );
         const publishBody = await publishRes.json();
@@ -128,7 +127,7 @@ test('TASK-07: full teacher-create -> student-answer -> grade loop', async ({ br
     console.log('\n########## STAGE 5: student sees grade AND feedback ##########');
     if (assignmentId && studentToken) {
       const detailRes = await student.request.get(
-        `http://localhost:3001/api/student/assignments/${assignmentId}`,
+        `${API}/api/student/assignments/${assignmentId}`,
         { headers: { Authorization: `Bearer ${studentToken}` } },
       );
       const detail = await detailRes.json();
@@ -136,7 +135,7 @@ test('TASK-07: full teacher-create -> student-answer -> grade loop', async ({ br
 
       // Confirm it visually too, in the actual student UI, not just the API.
       await goToTrabajo(student);
-      await clickText(student, 'Tareas');
+      await student.getByRole('tab', { name: 'Calificadas' }).click();
       await student.waitForTimeout(1500);
       await student.screenshot({ path: 'test-results/task07-09-student-final.png', fullPage: true });
     } else {

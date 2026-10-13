@@ -4,6 +4,7 @@ import { filesEs } from './messages/files';
 import { insightsEs } from './messages/insights';
 import { siteEs } from './messages/site';
 import { learningEs } from './messages/learning';
+import { pilotEs } from './messages/pilot';
 import { tclassEs } from './messages/tclass';
 import { workEs } from './messages/work';
 
@@ -17,6 +18,7 @@ export const es = {
   ...contentEs,
   ...insightsEs,
   ...siteEs,
+  ...pilotEs,
   chart: {
     showTable: 'Ver como tabla',
     showChart: 'Ver gráfica',
@@ -204,6 +206,7 @@ export const es = {
     destaca: 'Destaca',
     planifica: 'Planifica',
     busca: 'Busca',
+    evalua: 'Evalúa',
   },
   gradeNames: {
     '6': '1° de secundaria',
