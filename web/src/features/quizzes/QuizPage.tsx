@@ -178,11 +178,16 @@ function InProgress({ d }: { d: Detail }) {
 function Result({ d }: { d: Detail }) {
   const { t, locale } = useI18n();
   const a = d.attempt!;
+  const results = d.open_results;
   return (
     <Stack gap={5}>
       <Card>
         <CardHeader title={t('quizTake.result')} action={<Muted>{formatDateTime(a.submitted_at, locale)}</Muted>} />
-        <p className={styles.score}>{t('quizTake.score', { score: a.score, total: a.total })}</p>
+        {results ? (
+          <p className={styles.score}>{t('quizTake.finalScore', { score: a.score + results.reduce((s, r) => s + r.score, 0), total: d.questions.length })}</p>
+        ) : (
+          <p className={styles.score}>{t('quizTake.score', { score: a.score, total: a.total })}</p>
+        )}
         {d.open_pending && <Badge tone="info">{t('quizTake.openPending')}</Badge>}
       </Card>
       <ol className={styles.questions}>
@@ -190,13 +195,23 @@ function Result({ d }: { d: Detail }) {
           const given = q.student_answer ?? a.answers?.[i] ?? '';
           const open = d.question_types[i] === 'open' || q.opciones.length === 0;
           const correct = !open && given === q.respuesta;
+          const result = results?.find((r) => r.question_index === i);
           return (
             <li key={i} className={styles.question}>
               <strong>
                 {i + 1}. {q.pregunta}
               </strong>
               <span className={styles.given}>{given || '—'}</span>
-              {open ? (
+              {open && result ? (
+                <>
+                  <Badge tone={result.score === 1 ? 'success' : result.score > 0 ? 'warning' : 'danger'}>{t('quizTake.openScore', { score: result.score })}</Badge>
+                  {result.feedback && (
+                    <Muted>
+                      {t('quizTake.teacherNote')}: {result.feedback}
+                    </Muted>
+                  )}
+                </>
+              ) : open ? (
                 <Muted>{t('quizTake.openPending')}</Muted>
               ) : (
                 <span className={correct ? styles.right : styles.wrong}>{correct ? t('quizTake.correct') : t('quizTake.correctAnswer', { answer: q.respuesta ?? '' })}</span>

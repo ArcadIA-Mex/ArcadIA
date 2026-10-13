@@ -11,6 +11,7 @@ const live = () => import('@/features/classes/LiveSessionPage');
 const studentDetail = () => import('@/features/classes/StudentDetailPage');
 const quizzes = () => import('@/features/quizzes/QuizzesPage');
 const newQuiz = () => import('@/features/quizzes/NewQuizPage');
+const quizReview = () => import('@/features/quizzes/QuizReviewPage');
 const concepts = () => import('@/features/concepts/ConceptsPage');
 const materials = () => import('@/features/materials/MaterialsPage');
 const notes = () => import('@/features/notes/NotesPage');
@@ -35,6 +36,7 @@ export const teacherRoutes: RouteObject[] = [
   { path: 'alumnos/:id', ...page(studentDetail, 'StudentDetailPage') },
   { path: 'quizzes', ...page(quizzes, 'QuizzesPage') },
   { path: 'quizzes/nuevo', ...page(newQuiz, 'NewQuizPage') },
+  { path: 'quizzes/:id', ...page(quizReview, 'QuizReviewPage') },
   { path: 'conceptos', ...page(concepts, 'ConceptsPage') },
   { path: 'materiales', ...gatedPage('materials', materials, 'MaterialsPage') },
   { path: 'notas', ...page(notes, 'NotesPage') },
