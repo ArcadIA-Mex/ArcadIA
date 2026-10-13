@@ -16,7 +16,12 @@ Conventions for every endpoint below:
 - Errors are `{ "error": "<Spanish message for the user>", "code"?: "<machine code>" }`. The
   web app shows `error` as is, so it must be safe and understandable for the role.
 - Timestamps are Unix seconds. IDs are opaque strings.
-- The web app sends `X-Request-Id` on every request; please log it and return it on 5xx.
+- Request ids: the web app makes one per request and shows its first 8 characters as the
+  support code on errors. It does not send it as an `X-Request-Id` header yet, because the
+  backend CORS (`backend/src/index.ts`) only allows `Content-Type` and `Authorization` and
+  browsers block any request with another custom header. To turn it on, add `X-Request-Id`
+  to `allowHeaders` and `exposeHeaders`, log it, and return it on 5xx; then the web app
+  sends it again.
 - `202 Accepted` responses return `{ jobId, status }` and are followed with `GET /api/jobs/:jobId`.
 
 ---
