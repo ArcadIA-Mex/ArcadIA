@@ -506,11 +506,22 @@ export const insights = {
   },
 };
 
-export interface LessonSection {
+/** Where a generated block came from: a textbook page or a page of the teacher's own file. */
+export interface SourceRef {
+  libro: string;
+  pagina: number | null;
+  seccion?: string | null;
+}
+
+/** A generated block. No sources means ungrounded: flagged, hidden and never exported (TCH-09). */
+export interface LessonBlock {
   title: string;
-  minutes: number;
   lines: string[];
-  sources: Array<{ libro: string; pagina: number | null; seccion?: string | null }>;
+  sources: SourceRef[];
+}
+
+export interface LessonSection extends LessonBlock {
+  minutes: number;
 }
 
 export interface LessonPlan {
@@ -521,6 +532,8 @@ export interface LessonPlan {
   minutes: number;
   objective: string;
   sections: LessonSection[];
+  /** TCH-08 text format: a reading for students, in blocks that each cite their source. */
+  reading: LessonBlock[];
   script: string[];
   checks: string[];
   created_at: number;
@@ -534,6 +547,45 @@ export const lessons = {
   save: (plan: LessonPlan) => put<LessonPlan>(`/api/teacher/lessons/${plan.id}`, plan),
   regenerateLine: (id: string, target: { section: number; line: number } | { part: 'objective' | 'script' | 'checks'; line: number }) =>
     post<{ text: string }>(`/api/teacher/lessons/${id}/regenerate`, target),
+  /** TCH-08: redo one whole section or reading block, keeping the rest. */
+  regenerateBlock: (id: string, target: { part: 'sections' | 'reading'; index: number }) =>
+    post<LessonBlock & { minutes?: number }>(`/api/teacher/lessons/${id}/regenerate-block`, target),
+};
+
+// ─── TCH-07 slide decks ──────────────────────────────────────────────────────
+
+export interface Slide {
+  title: string;
+  bullets: string[];
+  /** Speaker notes for the teacher. */
+  notes: string;
+  sources: SourceRef[];
+}
+
+export interface SlideDeck {
+  id: string;
+  title: string;
+  class_id: string;
+  grade: number;
+  subject: string;
+  unit_id: string;
+  unit_name: string;
+  /** The teacher's file the deck is grounded in, or null for the class textbook. */
+  material_id: string | null;
+  source_title: string;
+  slides: Slide[];
+  created_at: number;
+  updated_at: number;
+}
+
+export const decks = {
+  generate: (data: { classId: string; unitId: string; materialId: string | null; slideCount: number }) =>
+    post<SlideDeck>('/api/teacher/decks', data),
+  list: () => get<SlideDeck[]>('/api/teacher/decks'),
+  get: (id: string) => get<SlideDeck>(`/api/teacher/decks/${id}`),
+  save: (deck: SlideDeck) => put<SlideDeck>(`/api/teacher/decks/${deck.id}`, { title: deck.title, slides: deck.slides }),
+  regenerateSlide: (id: string, index: number) => post<Slide>(`/api/teacher/decks/${id}/slides/${index}/regenerate`, {}),
+  remove: (id: string) => del(`/api/teacher/decks/${id}`),
 };
 
 // ─── Public contact form (#38) ───────────────────────────────────────────────
@@ -546,7 +598,7 @@ export const publicSite = {
 // ─── Pilot v1: per-school feature flags ──────────────────────────────────────
 
 /** Features that pilot schools may not have yet. Anything without a key is core. */
-export type FeatureKey = 'materials' | 'lessons' | 'topics' | 'trends' | 'learning_insights' | 'agent_evalua';
+export type FeatureKey = 'materials' | 'slides' | 'lessons' | 'topics' | 'trends' | 'learning_insights' | 'agent_evalua';
 
 /** 'on' shows the feature, 'soon' shows it as "Próximamente", 'off' hides it (404). */
 export type FeatureState = 'on' | 'soon' | 'off';
@@ -560,6 +612,7 @@ export type SchoolFeatures = Record<FeatureKey, FeatureState>;
  */
 export const DEFAULT_FEATURES: SchoolFeatures = {
   materials: 'soon',
+  slides: 'soon',
   lessons: 'soon',
   topics: 'soon',
   trends: 'soon',

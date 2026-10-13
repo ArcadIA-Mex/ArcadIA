@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { BarChart3, BookCheck, BookOpen, Brain, ClipboardList, FileDown, FolderOpen, Gauge, House, Library, Lightbulb, ListChecks, MessageCircleQuestion, NotebookPen, NotebookTabs, NotebookText, Radio, School, SlidersHorizontal, Sparkles, TrendingUp, UserRound, Users } from 'lucide-react';
+import { BarChart3, BookCheck, BookOpen, Brain, ClipboardList, FileDown, FolderOpen, Gauge, House, Library, Lightbulb, ListChecks, MessageCircleQuestion, NotebookPen, NotebookTabs, NotebookText, Presentation, Radio, School, SlidersHorizontal, Sparkles, TrendingUp, UserRound, Users } from 'lucide-react';
 import type { FeatureKey } from '@/api/proposed';
 import type { Role } from '@/auth';
 import type { MessageKey } from '@/i18n';
@@ -33,6 +33,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { path: 'tareas', label: 'nav.assignments', icon: ClipboardList },
     { path: 'quizzes', label: 'nav.quizzes', icon: ListChecks },
     { path: 'materiales', label: 'nav.materials', icon: FolderOpen, feature: 'materials' },
+    { path: 'presentaciones', label: 'nav.slides', icon: Presentation, feature: 'slides' },
     { path: 'notas', label: 'nav.notes', icon: NotebookText },
     { path: 'lecciones', label: 'nav.lessons', icon: NotebookTabs, feature: 'lessons' },
     { path: 'preguntas', label: 'nav.topics', icon: MessageCircleQuestion, feature: 'topics' },

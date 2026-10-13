@@ -339,9 +339,38 @@ ingestion is a job. Screen: `/docente/materiales`.
 | GET | `/api/teacher/lessons/:id` | — | `LessonPlan` |
 | PUT | `/api/teacher/lessons/:id` | `LessonPlan` | `LessonPlan` |
 | POST | `/api/teacher/lessons/:id/regenerate` | `{ section, line }` or `{ part, line }` | `{ text }` |
+| POST | `/api/teacher/lessons/:id/regenerate-block` | `{ part: 'sections' \| 'reading', index }` | `LessonBlock` (+ `minutes` for a section) |
 
-30–120 minutes; `source` is `textbook | materials`; every section cites its sources.
-Screens: `/docente/lecciones`, `/docente/lecciones/:id` (DOCX export is client-side).
+30–120 minutes; `source` is `textbook | materials`. TCH-08 adds `reading`: a short text for
+students in blocks, next to the plan (`sections`) and the teacher script. A regenerated block
+replaces one section or reading block and keeps the rest.
+Screens: `/docente/lecciones`, `/docente/lecciones/:id` (DOCX and PPTX export are client-side).
+
+### Slide decks — flag `slides` (TCH-07)
+
+| Method | Path | Request | Response |
+|---|---|---|---|
+| POST | `/api/teacher/decks` | `{ classId, unitId, materialId \| null, slideCount }` | `SlideDeck` |
+| GET | `/api/teacher/decks` | — | `SlideDeck[]` (the teacher's own classes) |
+| GET | `/api/teacher/decks/:id` | — | `SlideDeck` |
+| PUT | `/api/teacher/decks/:id` | `{ title, slides }` | `SlideDeck` |
+| POST | `/api/teacher/decks/:id/slides/:index/regenerate` | `{}` | `Slide` |
+| DELETE | `/api/teacher/decks/:id` | — | — |
+
+- Generated from one of the teacher's ready materials (`materialId`) or, when null, the
+  class textbook, scoped to the chosen unit. 5–15 slides; generation under 60 seconds
+  (make it a job if it can take longer). A material still processing is a 400.
+- Each slide has a title, bullets, speaker notes and `sources`; for a material the source is
+  the file title and the page or slide number it came from.
+- Screens: `/docente/presentaciones`, `/docente/presentaciones/:id` (PPTX export is client-side).
+
+### Grounding rule for every generator (TCH-09)
+
+Every generated block (slide, lesson section, reading block, quiz question) carries
+`sources`. **A block the model cannot ground must come back with `sources: []`, never with an
+invented citation.** The web app treats an empty list as ungrounded: it hides the block behind
+a warning, offers to regenerate it, and leaves it out of every export. Regenerating must return
+a grounded block or an error.
 
 ### What students ask — flag `topics` (US-06)
 
