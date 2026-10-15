@@ -24,25 +24,3 @@ export async function renumberPublishedQuizzes(
     }
   })
 }
-
-/** Renumber all quiz sequences visible to a student in their class. */
-export async function renumberQuizzesVisibleToStudent(
-  schoolId: string,
-  grade: number,
-  groupName: string,
-) {
-  const scopes = (await db.query(`
-    SELECT DISTINCT teacher_id, grade, group_name, subject
-    FROM published_quizzes
-    WHERE school_id = ? AND grade = ? AND group_name = ?
-  `).all(schoolId, grade, groupName)) as Array<{
-    teacher_id: string
-    grade: number
-    group_name: string
-    subject: string
-  }>
-
-  for (const s of scopes) {
-    await renumberPublishedQuizzes(s.teacher_id, s.grade, s.group_name, s.subject)
-  }
-}

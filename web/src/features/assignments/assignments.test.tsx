@@ -1,3 +1,4 @@
+import { teacher } from '@/api';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp, signIn } from '@/test/render';
@@ -25,6 +26,35 @@ describe('teacher assignments', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Publicar tarea' }));
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/docente\/tareas\/a-\d+$/));
     expect(await screen.findByRole('heading', { name: 'Despejar una incógnita: práctica guiada' })).toBeInTheDocument();
+  });
+
+  it('keeps the selected class fixed while assignment generation is pending', async () => {
+    const original = teacher.generateAssignment;
+    let finish!: () => void;
+    const gate = new Promise<void>(resolve => { finish = resolve; });
+    const generate = vi.spyOn(teacher, 'generateAssignment').mockImplementation(async data => {
+      await gate;
+      return original(data);
+    });
+    try {
+      signIn('docente@demo.mx');
+      renderApp('/docente/tareas/nueva');
+      await userEvent.click(await screen.findByRole('button', { name: /Despejar una incógnita/ }));
+      await userEvent.type(screen.getByLabelText('¿Qué tarea quieres crear?'), 'Practicar ecuaciones');
+      const select = screen.getByLabelText('Clase');
+      expect(select).toBeEnabled();
+      const selected = (select as HTMLSelectElement).value;
+      await userEvent.click(screen.getByRole('button', { name: 'Generar con IA' }));
+      await waitFor(() => expect(generate).toHaveBeenCalled());
+      await waitFor(() => expect(select).toBeDisabled());
+      expect((select as HTMLSelectElement).value).toBe(selected);
+      finish();
+      expect(await screen.findByRole('heading', { name: '3. Revisa y publica' })).toBeInTheDocument();
+      expect(select).toBeEnabled();
+    } finally {
+      finish();
+      generate.mockRestore();
+    }
   });
 
   it('asks for a description before generating', async () => {

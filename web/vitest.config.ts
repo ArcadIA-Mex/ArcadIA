@@ -5,6 +5,7 @@ export default defineConfig({
     alias: { '@': new URL('./src', import.meta.url).pathname },
   },
   test: {
+    env: { PUBLIC_API_MOCKS: '1' },
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.ts'],

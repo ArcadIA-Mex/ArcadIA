@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 import { db, lockPublication } from '../db/runtime'
 import { authMiddleware, requireRole, type AppEnv } from '../middleware/auth'
 import { newId } from '../utils/id'
+import { mexicoDayStart } from '../utils/calendar'
 import { callAI } from '../services/openai'
 import { normalizeText } from '../services/queryExpander'
 import { renumberPublishedQuizzes } from '../services/publishedQuizzes'
@@ -113,7 +114,7 @@ teacherRoutes.get('/classes', async (c) => {
   return c.json(enriched)
 })
 
-teacherRoutes.post('/classes', async (c) => {
+teacherRoutes.post('/classes', requireRole('admin'), async (c) => {
   const user = c.get('user')
   const body = await c.req.json().catch(() => null)
   if (!body?.grade || !body?.group_name || !body?.subject) {
@@ -193,13 +194,16 @@ teacherRoutes.get('/trends', async (c) => {
 
   const group = c.req.query('group')
 
+  const scope = await subjectScope(user.sub, user.schoolId, 'c')
   const classFilter = `EXISTS (
     SELECT 1 FROM classes c
-    WHERE c.teacher_id = ? AND c.grade = u.grade AND c.group_name = u.group_name AND c.is_active = 1
+    WHERE c.teacher_id = ? AND c.school_id = p.school_id AND c.grade = u.grade
+      AND c.group_name = u.group_name AND c.is_active = 1
+      AND ${scope.sql}
   )`
 
   let gradeFilter = ''
-  const params: any[] = [user.schoolId, user.sub, since, until]
+  const params: any[] = [user.schoolId, user.sub, ...scope.params, since, until]
   if (grade) { gradeFilter = 'AND u.grade = ?'; params.push(Number(grade)) }
   if (group) { gradeFilter += ' AND u.group_name = ?'; params.push(group) }
 
@@ -452,6 +456,22 @@ function normalizeSubject(raw: string | null, canonicals: string[]): string | nu
     if (rawWords.some(w => cWords.includes(w))) return c
   }
   return null
+}
+
+/** Match historical subject labels with the same rules as the teacher views.
+ * Keep the surrounding ownership EXISTS correlated to the student's class.
+ */
+async function subjectScope(teacherId: string, schoolId: string, classAlias: string) {
+  const classes = await db.query('SELECT DISTINCT subject FROM classes WHERE teacher_id = ? AND school_id = ? AND is_active = 1').all(teacherId, schoolId) as Array<{ subject: string }>
+  const labels = await db.query('SELECT DISTINCT subject FROM prompt_logs WHERE school_id = ? AND subject IS NOT NULL').all(schoolId) as Array<{ subject: string }>
+  const params: string[] = []
+  const clauses = classes.flatMap(cls => {
+    const matches = labels.filter(row => normalizeSubject(row.subject, [cls.subject]) !== null).map(row => row.subject)
+    if (!matches.length) return []
+    params.push(cls.subject, ...matches)
+    return [`(${classAlias}.subject = ? AND p.subject IN (${matches.map(() => '?').join(', ')}))`]
+  })
+  return { sql: clauses.length ? `(${clauses.join(' OR ')})` : '1 = 0', params }
 }
 
 // ── Cluster severity derived from accurate reask rate + student count ─────────────────────────
@@ -708,6 +728,13 @@ teacherRoutes.put('/limits', async (c) => {
   const user = c.get('user')
   const body = await c.req.json().catch(() => null)
   if (!body) return c.json({ error: 'Datos requeridos' }, 400)
+
+  const owned = await db.query('SELECT id FROM classes WHERE teacher_id = ? AND school_id = ? AND grade = ? AND group_name = ? AND is_active = 1')
+    .get(user.sub, user.schoolId, body.grade, body.groupName)
+  if (!owned) return c.json({ error: 'Clase no asignada' }, 403)
+  if (![body.dailyLimit, body.buscaDailyLimit].every(n => Number.isInteger(n) && n >= 1 && n <= 200)) {
+    return c.json({ error: 'Los límites deben ser enteros entre 1 y 200' }, 400)
+  }
 
   const existing = (await db.query(`
     SELECT id FROM prompt_limits
@@ -1706,7 +1733,7 @@ teacherRoutes.post('/assignments', atomicRoute(async (c) => {
   // Persisted at creation so auto-grading on submit can honour it. Previously
   // it could only be set later, via the ai-grade endpoint.
   const rubric = body?.rubric ? String(body.rubric).trim() : null
-  const autoRelease = body?.autoRelease === true ? 1 : 0
+  const autoRelease = 0
   const sourcesJson = Array.isArray(body?.fuentes) && body.fuentes.length > 0
     ? JSON.stringify(body.fuentes)
     : null
@@ -1741,7 +1768,7 @@ teacherRoutes.post('/assignments', atomicRoute(async (c) => {
     id, assignment_number: assignmentNumber,
     grade: cls.grade, group_name: cls.group_name, subject: cls.subject,
     assignment_type: assignmentType,
-    auto_release: autoRelease === 1,
+    auto_release: false,
   }, 201)
 }))
 
@@ -1847,7 +1874,7 @@ teacherRoutes.post('/assignments/:id/ai-grade', async (c) => {
         maxScore,
         submissionContent: sub.content,
         subject: assignment.subject,
-        studentName: `${sub.nombre} ${sub.apellido}`,
+        studentName: 'Estudiante',
       })
       const breakdownJson = graded.questionBreakdown ? JSON.stringify(graded.questionBreakdown) : null
       await db.run(`
@@ -2097,17 +2124,19 @@ teacherRoutes.get('/pedagogy', async (c) => {
   // ── Silent students — students in this class with no recent activity ──
   const silentCutoff7 = Math.floor(Date.now() / 1000) - 7 * 86400
   const silentCutoff21 = Math.floor(Date.now() / 1000) - 21 * 86400
-  const silentParams: any[] = [user.schoolId, user.sub]
+  const scope = await subjectScope(user.sub, user.schoolId, 'owned')
+  const silentParams: any[] = []
   let silentSQL = `
     SELECT u.id, u.nombre, u.apellido, u.grade, u.group_name, MAX(p.created_at) as last_seen
     FROM users u
     LEFT JOIN prompt_logs p ON p.user_id = u.id AND p.school_id = u.school_id
+      AND p.subject IS NOT NULL AND EXISTS (SELECT 1 FROM classes owned
+        WHERE owned.teacher_id = ? AND owned.school_id = u.school_id AND owned.grade = u.grade
+          AND owned.group_name = u.group_name AND owned.is_active = 1 AND ${scope.sql})
     JOIN classes cls ON cls.teacher_id = ? AND cls.school_id = u.school_id
       AND cls.grade = u.grade AND cls.group_name = u.group_name AND cls.is_active = 1
     WHERE u.school_id = ? AND u.role = 'estudiante' AND u.is_active = 1`
-  // reorder params: teacher first (for JOIN), then school (for WHERE)
-  silentParams.length = 0
-  silentParams.push(user.sub, user.schoolId)
+  silentParams.push(user.sub, ...scope.params, user.sub, user.schoolId)
   if (gradeQ) { silentSQL += ' AND u.grade = ?'; silentParams.push(Number(gradeQ)) }
   if (groupQ) { silentSQL += ' AND u.group_name = ?'; silentParams.push(groupQ) }
   silentParams.push(silentCutoff7, silentCutoff21)
@@ -2123,11 +2152,14 @@ teacherRoutes.get('/pedagogy', async (c) => {
   const teacherSubjectNames = [...new Set(teacherSubjectRows.map((r: any) => r.subject as string))]
 
   // Active subjects — same direct approach: school+grade+group, no classes join
-  const activeSubjectParams: any[] = [user.schoolId, since]
+  const activeSubjectParams: any[] = [user.schoolId, since, user.sub, ...scope.params]
   let activeSubjectSQL = `
     SELECT DISTINCT p.subject, u.grade, u.group_name
     FROM prompt_logs p JOIN users u ON p.user_id = u.id
-    WHERE p.school_id = ? AND u.role = 'estudiante' AND p.created_at >= ? AND p.subject IS NOT NULL`
+    WHERE p.school_id = ? AND u.role = 'estudiante' AND p.created_at >= ? AND p.subject IS NOT NULL
+      AND EXISTS (SELECT 1 FROM classes owned WHERE owned.teacher_id = ? AND owned.school_id = p.school_id
+        AND owned.grade = u.grade AND owned.group_name = u.group_name AND owned.is_active = 1
+        AND ${scope.sql})`
   if (gradeQ) { activeSubjectSQL += ' AND u.grade = ?'; activeSubjectParams.push(Number(gradeQ)) }
   if (groupQ) { activeSubjectSQL += ' AND u.group_name = ?'; activeSubjectParams.push(groupQ) }
   const activeSubjects = (await db.query(activeSubjectSQL).all(...activeSubjectParams)) as any[]
@@ -2147,7 +2179,7 @@ teacherRoutes.get('/pedagogy', async (c) => {
   const SIX_HOURS = 6 * 3600
   const cached = (await db.query(
     `SELECT analysis_json, analyzed_at, prompt_count FROM pedagogy_cache
-     WHERE teacher_id = ? AND school_id = ? AND grade_group = ?`
+     WHERE teacher_id = ? AND school_id = ? AND grade_group = ? AND analysis_json LIKE '%"scope_version":2%'`
   ).get(user.sub, user.schoolId, gradeGroupKey)) as any
 
   let frictionClusters: any[] = []
@@ -2184,7 +2216,7 @@ teacherRoutes.get('/pedagogy', async (c) => {
 })
 
 // GET /api/teacher/pedagogy/debug — temporary diagnostic endpoint
-teacherRoutes.get('/pedagogy/debug', async (c) => {
+teacherRoutes.get('/pedagogy/debug', requireRole('admin'), async (c) => {
   const user = c.get('user')
   const gradeQ = c.req.query('grade')
   const groupQ = c.req.query('group')
@@ -2223,6 +2255,7 @@ teacherRoutes.get('/pedagogy/debug', async (c) => {
 // (3) AI misconception articulation + RAG prescriptions. AI never counts students.
 teacherRoutes.post('/pedagogy/refresh', async (c) => {
   const user = c.get('user')
+  const scope = await subjectScope(user.sub, user.schoolId, 'owned')
   const gradeQ = c.req.query('grade')
   const groupQ = c.req.query('group')
   const days = Math.min(Number(c.req.query('days') ?? 7), 30)
@@ -2230,13 +2263,16 @@ teacherRoutes.post('/pedagogy/refresh', async (c) => {
   const gradeGroupKey = gradeQ && groupQ ? `${gradeQ}-${groupQ}` : 'all'
 
   // Fetch prompts — same approach as the class card: no classes JOIN, just school+role+grade+group
-  const promptParams: any[] = [user.schoolId, since]
+  const promptParams: any[] = [user.schoolId, since, user.sub, ...scope.params]
   let promptSQL = `
     SELECT p.id, p.user_id as student_id, p.subject, p.prompt, p.response_preview,
            u.grade, u.group_name, u.nombre, u.apellido
     FROM prompt_logs p
     JOIN users u ON p.user_id = u.id
-    WHERE p.school_id = ? AND u.role = 'estudiante' AND p.created_at >= ?`
+    WHERE p.school_id = ? AND u.role = 'estudiante' AND p.created_at >= ? AND p.subject IS NOT NULL
+      AND EXISTS (SELECT 1 FROM classes owned WHERE owned.teacher_id = ? AND owned.school_id = p.school_id
+        AND owned.grade = u.grade AND owned.group_name = u.group_name AND owned.is_active = 1
+        AND ${scope.sql})`
   if (gradeQ) { promptSQL += ' AND u.grade = ?'; promptParams.push(Number(gradeQ)) }
   if (groupQ) { promptSQL += ' AND u.group_name = ?'; promptParams.push(groupQ) }
   promptSQL += ' ORDER BY p.created_at DESC LIMIT 100'
@@ -2255,11 +2291,9 @@ teacherRoutes.post('/pedagogy/refresh', async (c) => {
     ? [...new Set(classSubjects.map((cls: any) => cls.subject as string))]
     : [...new Set(allClasses.map((cls: any) => cls.subject as string))]
 
-  // Include prompts with no subject (standalone agent use) OR whose subject matches this class.
-  // Prompts from Explica/Resumia/Busca pages don't carry a subject, so excluding them would
-  // silently drop all standalone usage and make the analysis appear empty.
+  // Only subject-labelled activity belonging to an assigned class is eligible.
   const subjectScopedPrompts = rawPrompts.filter(p =>
-    !p.subject || normalizeSubject(p.subject, teacherSubjectNames) !== null
+    p.subject && normalizeSubject(p.subject, teacherSubjectNames) !== null
   )
 
   console.log(`[pedagogy/refresh] teacher=${user.sub} grade=${gradeQ} group=${groupQ} days=${days}`)
@@ -2302,7 +2336,7 @@ teacherRoutes.post('/pedagogy/refresh', async (c) => {
       .slice(0, 6)
 
     if (topClusters.length === 0) {
-      const empty = JSON.stringify({ schema_version: 2, friction_clusters: [], monday_opener: '', rephrasers: [] })
+      const empty = JSON.stringify({ schema_version: 2, scope_version: 2, friction_clusters: [], monday_opener: '', rephrasers: [] })
       const ex = (await db.query(`SELECT id FROM pedagogy_cache WHERE teacher_id = ? AND grade_group = ?`).get(user.sub, gradeGroupKey)) as any
       if (ex) await db.run(`UPDATE pedagogy_cache SET analysis_json = ?, prompt_count = ?, analyzed_at = ${db.now} WHERE id = ?`, [empty, subjectScopedPrompts.length, ex.id])
       else await db.run(`INSERT INTO pedagogy_cache (id, teacher_id, school_id, grade_group, analysis_json, prompt_count) VALUES (?, ?, ?, ?, ?, ?)`, [newId(), user.sub, user.schoolId, gradeGroupKey, empty, subjectScopedPrompts.length])
@@ -2334,6 +2368,7 @@ teacherRoutes.post('/pedagogy/refresh', async (c) => {
 
     const analysisJson = JSON.stringify({
       schema_version: 2,
+      scope_version: 2,
       friction_clusters: frictionClusters,
       monday_opener: mondayOpener,
       rephrasers,
@@ -2364,7 +2399,7 @@ teacherRoutes.get('/class-stats', async (c) => {
   ).get(user.sub, Number(grade), group))
   if (!ownsClass) return c.json({ error: 'Acceso denegado' }, 403)
 
-  const todayStart = Math.floor(new Date().setHours(0, 0, 0, 0) / 1000)
+  const todayStart = mexicoDayStart()
 
   const totalStudents = ((await db.query(
     `SELECT COUNT(*) as cnt FROM users WHERE school_id = ? AND grade = ? AND group_name = ? AND role = 'estudiante' AND is_active = 1`
@@ -2417,7 +2452,7 @@ teacherRoutes.get('/student/:studentId/prompts', async (c) => {
 // Dashboard summary for teacher home
 teacherRoutes.get('/dashboard', async (c) => {
   const user = c.get('user')
-  const todayStart = Math.floor(new Date().setHours(0, 0, 0, 0) / 1000)
+  const todayStart = mexicoDayStart()
 
   const classCount = ((await db.query(
     'SELECT COUNT(*) as cnt FROM classes WHERE teacher_id = ? AND is_active = 1'
@@ -2537,7 +2572,7 @@ teacherRoutes.get('/student/:studentId', async (c) => {
   ).all(user.sub, studentInfo.grade, studentInfo.group_name)) as any[]).map(r => r.subject as string)
 
   // Fetch all prompts for this student then filter by teacher's subject
-  const todayStart = Math.floor(new Date().setHours(0, 0, 0, 0) / 1000)
+  const todayStart = mexicoDayStart()
   const allPrompts = (await db.query(
     `SELECT subject, created_at, ${db.day("created_at")} as day
      FROM prompt_logs WHERE user_id = ? ORDER BY created_at DESC`

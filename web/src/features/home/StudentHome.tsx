@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ClipboardList, Flame, MessagesSquare, NotebookPen, Timer } from 'lucide-react';
 import { student } from '@/api';
 import { useAuth } from '@/auth';
+import { MVP_MODE } from '@/lib/env';
 import { formatDate, formatNumber, useI18n } from '@/i18n';
 import {
   Badge,
@@ -27,7 +28,7 @@ export function StudentHome() {
   const work = useQuery({ queryKey: ['student', 'work'], queryFn: () => student.work() });
 
   const pending = [
-    ...(work.data?.quizzes ?? [])
+    ...(MVP_MODE ? [] : work.data?.quizzes ?? [])
       .filter((q) => q.submitted_at === null)
       .map((q) => ({ id: `q-${q.id}`, kind: 'quiz' as const, title: q.title, subject: q.subject, due: null, teacher: `${q.teacher_nombre} ${q.teacher_apellido}` })),
     ...(work.data?.assignments ?? [])

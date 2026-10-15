@@ -1,9 +1,8 @@
 /**
  * Auth helpers.
  *
- * `authMiddleware` verifies the JWT and does no database lookup, so tests can
- * mint tokens directly instead of paying for a login round-trip (which is also
- * rate-limited to 10 per 15 minutes).
+ * Tests mint persistent sessions for seeded active users without a bcrypt login
+ * round-trip. Middleware still checks current identity, credentials and session.
  */
 import { signAccessToken } from '../../src/utils/jwt'
 import { IDS, SCHOOL_ID } from './fixtures'
@@ -21,7 +20,7 @@ export const asTeacher2 = () => tokenFor(IDS.teacher2, 'docente')
 export const asStudent1 = () => tokenFor(IDS.student1, 'estudiante', { grade: 7, groupName: 'A' })
 export const asStudent2 = () => tokenFor(IDS.student2, 'estudiante', { grade: 7, groupName: 'A' })
 export const asStudent3 = () => tokenFor(IDS.student3, 'estudiante', { grade: 8, groupName: 'B' })
-export const asAdmin = () => tokenFor('admin-1', 'admin')
+export const asAdmin = () => tokenFor(IDS.admin, 'admin')
 
 /** Request init with bearer auth, JSON body, and a unique IP per call. */
 export function authed(

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ApiUser, RegisterData } from '@/api';
 import { ApiError, auth as authApi, setUnauthorizedHandler, tokenStore } from '@/api';
 import { setMonitoringRole } from '@/lib/monitoring';
+import { MVP_MODE } from '@/lib/env';
 
 export type User = ApiUser & { schoolType: 'secundaria' | 'preparatoria' };
 
@@ -57,12 +58,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const userQuery = useQuery({
     queryKey: USER_QUERY,
     queryFn: async (): Promise<User | null> => {
-      if (!tokenStore.get()) {
+      const sessionToken = tokenStore.get();
+      if (!sessionToken) {
         writeCachedUser(null);
         return null;
       }
       const cached = readCachedUser();
       const refresh = authApi.me().then((fresh) => {
+        if (tokenStore.get() !== sessionToken) return null;
         const u = fromApiUser(fresh);
         writeCachedUser(u);
         return u;
@@ -72,7 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         try {
           return await refresh;
         } catch (err) {
-          if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+          if (tokenStore.get() === sessionToken && err instanceof ApiError && (err.status === 401 || err.status === 403 || err.status === 404)) {
             tokenStore.clear();
             return null;
           }
@@ -82,10 +85,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Show the cached profile immediately (a hard refresh must not bounce to login)
       // and refresh in the background.
       refresh
-        .then((u) => qc.setQueryData(USER_QUERY, u))
+        .then((u) => { if (tokenStore.get() === sessionToken) qc.setQueryData(USER_QUERY, u); })
         .catch((err: unknown) => {
           // Only an explicit rejection ends the session; flaky school wifi must not.
-          if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+          if (tokenStore.get() === sessionToken && err instanceof ApiError && (err.status === 401 || err.status === 403 || err.status === 404)) {
             tokenStore.clear();
             setUser(null);
           }
@@ -97,6 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
 
   const logout = useCallback(() => {
+    if (MVP_MODE && tokenStore.get()) void authApi.logout().catch(() => undefined);
     tokenStore.clear();
     setUser(null);
     qc.removeQueries({ predicate: (q) => q.queryKey[0] !== USER_QUERY[0] });
@@ -107,7 +111,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUnauthorizedHandler(logout);
     const unsubscribe = tokenStore.subscribe((token, fromOtherTab) => {
       if (!token) setUser(null);
-      else if (fromOtherTab) void qc.invalidateQueries({ queryKey: USER_QUERY });
+      else if (fromOtherTab) {
+        qc.removeQueries({ predicate: (q) => q.queryKey[0] !== USER_QUERY[0] });
+        void qc.invalidateQueries({ queryKey: USER_QUERY });
+      }
     });
     return () => {
       setUnauthorizedHandler(null);

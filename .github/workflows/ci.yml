@@ -106,11 +106,13 @@ jobs:
       - name: Unit and integration tests
         run: npm test
       - name: Production build
+        env:
+          PUBLIC_API_URL: https://api.example.invalid
         run: npm run build
 
   # Smoke, accessibility (axe) and responsive tests for web/, against the MSW mocks: no
-  # backend, database or AI calls. Not in ci-required yet: add it once it has a record of
-  # green runs on pull requests (it was 3/3 green locally when added).
+  # backend/vendor calls for the mock suite. The MVP suite uses a disposable real API
+  # with in-memory SQLite and stubbed AI.
   web-e2e:
     name: Web app (web/) smoke and accessibility tests
     runs-on: ubuntu-latest
@@ -129,10 +131,18 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - name: Install locked dependencies
         run: npm ci
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.3'
+      - name: Install backend dependencies for the real API smoke test
+        run: bun install --frozen-lockfile
+        working-directory: backend
       - name: Install Chromium for Playwright
         run: npx playwright install --with-deps chromium
       - name: Smoke, accessibility and responsive tests
         run: npm run e2e
+      - name: Real API MVP classroom workflow
+        run: npm run e2e:mvp
       - name: Upload the Playwright report
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4
@@ -141,12 +151,13 @@ jobs:
           path: |
             web/playwright-report
             web/test-results
+            web/test-results-mvp
           retention-days: 7
 
   ci-required:
     name: CI required
     if: ${{ always() }}
-    needs: [backend-tests, frontend, web]
+    needs: [backend-tests, frontend, web, web-e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -155,8 +166,9 @@ jobs:
           BACKEND_RESULT: ${{ needs.backend-tests.result }}
           FRONTEND_RESULT: ${{ needs.frontend.result }}
           WEB_RESULT: ${{ needs.web.result }}
+          E2E_RESULT: ${{ needs.web-e2e.result }}
         run: |
-          if [[ "$BACKEND_RESULT" != "success" || "$FRONTEND_RESULT" != "success" || "$WEB_RESULT" != "success" ]]; then
-            printf 'CI failed: backend=%s frontend=%s web=%s\n' "$BACKEND_RESULT" "$FRONTEND_RESULT" "$WEB_RESULT"
+          if [[ "$BACKEND_RESULT" != "success" || "$FRONTEND_RESULT" != "success" || "$WEB_RESULT" != "success" || "$E2E_RESULT" != "success" ]]; then
+            printf 'CI failed: backend=%s frontend=%s web=%s e2e=%s\n' "$BACKEND_RESULT" "$FRONTEND_RESULT" "$WEB_RESULT" "$E2E_RESULT"
             exit 1
           fi

@@ -5,6 +5,7 @@ import { NotebookPen, Timer } from 'lucide-react';
 import { student } from '@/api';
 import { formatDate, useI18n } from '@/i18n';
 import { nowSeconds } from '@/lib/time';
+import { MVP_MODE } from '@/lib/env';
 import { Badge, EmptyState, IconBox, PageHeader, QueryState, Stack, Tabs } from '@/ui';
 import styles from './work.module.css';
 
@@ -49,14 +50,14 @@ export function WorkPage() {
               title: a.title,
               subject: a.subject,
               teacher: `${a.teacher_nombre} ${a.teacher_apellido}`,
-              tab: !a.submission_id ? 'pending' : a.status === 'graded' ? 'graded' : 'submitted',
+              tab: !a.submission_id ? 'pending' : a.status === 'graded' && a.score !== null ? 'graded' : 'submitted',
               due: a.due_at,
               submittedAt: a.submitted_at,
               score: a.score,
               max: a.max_score ?? 100,
               sortAt: a.due_at ?? a.created_at,
             })),
-            ...data.quizzes.map<Item>((q) => ({
+            ...(MVP_MODE ? [] : data.quizzes).map<Item>((q) => ({
               key: `q-${q.id}`,
               kind: 'quiz',
               href: `/estudiante/trabajo/quiz/${q.id}`,

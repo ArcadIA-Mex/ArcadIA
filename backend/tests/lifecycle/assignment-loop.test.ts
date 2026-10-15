@@ -131,22 +131,17 @@ describe('assignment lifecycle', () => {
     expect(listedWork.score).toBe(17)
   })
 
-  test('auto_release publishes the AI grade without teacher review', async () => {
+  test('auto_release cannot bypass teacher review', async () => {
     const assignmentId = await publishAssignment({ autoRelease: true })
     const submit = await submitAs(await asStudent1(), assignmentId)
     expect(submit.status).toBe(201)
-
     const row = submissionRow(assignmentId, IDS.student1)
-    expect(row.released).toBe(1)
-    expect(row.score).toBe(17)
-
-    const detail = await app.request(
-      `/api/student/assignments/${assignmentId}`,
-      authed(await asStudent1()),
-    )
-    const detailBody = await body(detail)
-    expect(detailBody.score).toBe(17)
-    expect(detailBody.feedback).toBeTruthy()
+    expect(row.released).toBe(0)
+    expect(row.score).toBeNull()
+    const detail = await app.request(`/api/student/assignments/${assignmentId}`, authed(await asStudent1()))
+    const result = await body(detail)
+    expect(result.score).toBeNull()
+    expect(result.grade_pending).toBe(true)
   })
 
   test('the teacher rubric reaches the grader, not a hardcoded default', async () => {

@@ -53,7 +53,7 @@ function pickBookTitle(
   return tocBooks.length === 1 ? tocBooks[0] : null
 }
 
-export async function bindChunksToUnits(opts: { grade?: number; verbose?: boolean } = {}): Promise<BindResult> {
+export async function bindChunksToUnits(opts: { grade?: number; verbose?: boolean; onlyUnbound?: boolean } = {}): Promise<BindResult> {
   const gradeClause = opts.grade ? ' WHERE grade = ?' : ''
   const params = opts.grade ? [opts.grade] : []
 
@@ -81,7 +81,7 @@ export async function bindChunksToUnits(opts: { grade?: number; verbose?: boolea
     const chunks = (await db
       .query(
         `SELECT id, book_title, page_approx FROM pdf_chunks
-         WHERE grade = ? AND subject = ? AND page_approx IS NOT NULL`,
+         WHERE grade = ? AND subject = ? AND page_approx IS NOT NULL${opts.onlyUnbound ? ' AND unit_id IS NULL' : ''}`,
       )
       .all(slice.grade, slice.subject)) as Array<{
         id: string

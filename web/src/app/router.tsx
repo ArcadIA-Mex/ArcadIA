@@ -12,6 +12,7 @@ import { adminRoutes } from './routes/admin';
 import { studentRoutes } from './routes/student';
 import { teacherRoutes } from './routes/teacher';
 import { AppShell } from './shell/AppShell';
+import { MVP_MODE } from '@/lib/env';
 
 const publicPages = () => import('@/features/site/PublicPages');
 
@@ -19,6 +20,12 @@ const ROLE_ROUTES: Record<Role, RouteObject[]> = {
   estudiante: studentRoutes,
   docente: teacherRoutes,
   admin: adminRoutes,
+};
+
+const DEFERRED: Record<Role, string[]> = {
+  estudiante: ['trabajo/quiz/:id'],
+  docente: ['quizzes', 'quizzes/nuevo', 'quizzes/:id', 'tareas/:id/lote', 'notas', 'conceptos', 'limites', 'exportar'],
+  admin: ['limites', 'analitica', 'libros', 'libros/revision', 'consentimiento'],
 };
 
 /**
@@ -49,7 +56,9 @@ export function buildRoutes({ dev = false }: { dev?: boolean } = {}): RouteObjec
               </RequireRole>
             ),
             children: [
-              ...ROLE_ROUTES[role],
+              ...ROLE_ROUTES[role].map(route => MVP_MODE && DEFERRED[role].includes(route.path ?? '')
+                ? { path: route.path, ...page(() => import('@/features/mvp/DeferredPage'), 'DeferredPage') }
+                : route),
               { path: 'cuenta', element: <AccountPage /> },
               { path: '*', element: <NotFound /> },
             ],

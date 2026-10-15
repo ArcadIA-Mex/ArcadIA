@@ -7,6 +7,20 @@ import type { DeepPartial } from './types';
  * screens are not yet.
  */
 export const en: DeepPartial<Messages> = {
+  mvp: {
+    deferred: 'Available in a later phase',
+    deferredBody: 'This feature is not enabled yet. You can continue using your classes, agents and assignments.',
+    release: 'Review and publish grade',
+    releaseBody: 'The student will be able to see this grade and your feedback.',
+    score: 'Score (0–{max})',
+    rubric: 'Criteria for AI regrading',
+    draft: 'AI proposal: {score}',
+    teacher: 'Assigned teacher',
+    classScope: 'Students in the same grade and group belong to this class.',
+    schedule: 'Save schedule',
+    chooseTeacher: 'Select a teacher',
+    privacySummary: 'Consult your school’s privacy notice. Consent recording is awaiting implementation.',
+  },
   chart: {
     showTable: 'Show as table',
     showChart: 'Show chart',

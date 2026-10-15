@@ -10,6 +10,20 @@ import { workEs } from './messages/work';
 
 /** Spanish (default) strings. Every key used by the web app lives here. */
 export const es = {
+  mvp: {
+    deferred: 'Disponible en una próxima etapa',
+    deferredBody: 'Esta función todavía no está habilitada. Puedes continuar con tus clases, agentes y tareas.',
+    release: 'Revisar y publicar calificación',
+    releaseBody: 'El estudiante podrá ver esta calificación y tu retroalimentación.',
+    score: 'Calificación (0–{max})',
+    rubric: 'Criterios para volver a calificar con IA',
+    draft: 'Propuesta de la IA: {score}',
+    teacher: 'Docente asignado',
+    classScope: 'Los estudiantes del mismo grado y grupo pertenecen a esta clase.',
+    schedule: 'Guardar horario',
+    chooseTeacher: 'Selecciona un docente',
+    privacySummary: 'Consulta el aviso de privacidad de tu escuela. El registro de consentimiento está pendiente de habilitación.',
+  },
   ...workEs,
   ...filesEs,
   ...adminEs,
