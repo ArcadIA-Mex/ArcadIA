@@ -1,12 +1,14 @@
 import type { Messages } from './types';
 import type { DeepPartial } from './types';
+import { es } from './es';
+import extra from './en-extra.json';
 
-/**
- * English strings. Anything missing falls back to Spanish, the design language. The public
- * site, shared UI and student-facing pilot strings are translated; most teacher and admin
- * screens are not yet.
- */
-export const en: DeepPartial<Messages> = {
+/** English UI copy, including teacher/admin and deferred screens. */
+const baseEn: DeepPartial<Messages> = {
+  transport: { offline: 'No connection. Check your internet and try again.', timeout: 'The request took too long. Please try again.', support: '{message} (code: {code})' },
+
+  navigation: { breadcrumb: 'Current location', openWork: 'View my work', openAgents: 'Open agents', manageAssignments: 'View assignments', manageClasses: 'View my classes' },
+
   mvp: {
     deferred: 'Available in a later phase',
     deferredBody: 'This feature is not enabled yet. You can continue using your classes, agents and assignments.',
@@ -335,3 +337,17 @@ export const en: DeepPartial<Messages> = {
     failed: 'We could not save your answer. Please try again.',
   },
 };
+
+
+function completeEnglish(schema: unknown, translated: unknown, path = ''): unknown {
+  if (typeof schema === 'string') {
+    const value = typeof translated === 'string' ? translated : (extra as Record<string, string>)[path];
+    if (value === undefined) throw new Error(`Missing English UI translation: ${path}`);
+    return value;
+  }
+  return Object.fromEntries(Object.entries(schema as Record<string, unknown>).map(([key, value]) => [
+    key, completeEnglish(value, (translated as Record<string, unknown> | undefined)?.[key], path ? `${path}.${key}` : key),
+  ]));
+}
+
+export const en = completeEnglish(es, baseEn) as Messages;

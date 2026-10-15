@@ -81,3 +81,6 @@
     transform: rotate(360deg);
   }
 }
+
+.icon { display: inline-flex; align-items: center; }
+.icon:empty { display: none; }

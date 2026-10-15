@@ -6,7 +6,7 @@ export function BackLink({ to, children }: { to: string; children: string }) {
   return (
     <Link to={to} className={styles.back}>
       <ArrowLeft size={16} aria-hidden />
-      {children}
+      <span>{children}</span>
     </Link>
   );
 }

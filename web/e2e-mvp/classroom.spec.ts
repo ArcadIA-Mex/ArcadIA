@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Locator } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { logout } from '../e2e/support';
 
@@ -15,8 +15,24 @@ async function login(page: Page, email: string, home: string, showNotice = true)
   }
 }
 
+// Reproduce the DOM edits made by native page translators without an external service.
+async function translateButton(button: Locator) {
+  await button.evaluate(element => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const texts: Text[] = [];
+    while (walker.nextNode()) texts.push(walker.currentNode as Text);
+    for (const text of texts) {
+      const font = document.createElement('font');
+      font.textContent = text.textContent;
+      text.parentNode!.replaceChild(font, text);
+    }
+  });
+}
+
 test('real API: admin setup, teacher assignment, student submission, reviewed release', async ({ page }) => {
   const errors: string[] = [];
+  const crashes: string[] = [];
+  page.on('pageerror', error => crashes.push(error.message));
   page.on('response', r => { if (r.url().includes(':3321/api/') && r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
 
   await login(page, 'admin@test.com', '/admin');
@@ -33,7 +49,11 @@ test('real API: admin setup, teacher assignment, student submission, reviewed re
   await logout(page);
 
   await login(page, 'teacher1@test.com', '/docente');
-  await page.goto('/docente/tareas/nueva');
+  await page.getByRole('link', { name: 'Nueva tarea', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Idioma' }).selectOption('en');
+  await expect(page.getByRole('heading', { name: 'New assignment', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Generate with AI' })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Language' }).selectOption('es');
   await page.getByLabel('Clase', { exact: true }).selectOption('class-7a-saberes');
   await page.getByLabel('¿Qué tarea quieres crear?').fill('Practicar triángulos');
   await page.getByRole('button', { name: 'Generar con IA' }).click();
@@ -52,6 +72,7 @@ test('real API: admin setup, teacher assignment, student submission, reviewed re
   await page.goto('/estudiante/agentes/explica');
   await page.getByLabel('Materia (opcional)').selectOption('Saberes y Pensamiento Científico');
   await page.getByLabel('Escribe tu pregunta').fill('¿Cómo construyo un triángulo?');
+  await translateButton(page.getByRole('button', { name: 'Enviar', exact: true }));
   await page.getByRole('button', { name: 'Enviar', exact: true }).click();
   await expect(page.getByText('Respuesta de prueba.')).toBeVisible();
   await page.goto(`/estudiante/trabajo/tarea/${assignmentId}`);
@@ -67,7 +88,9 @@ test('real API: admin setup, teacher assignment, student submission, reviewed re
   await login(page, 'student1@test.com', '/estudiante', false);
   await page.goto(`/estudiante/trabajo/tarea/${assignmentId}`);
   await expect(page.getByLabel('Tu respuesta (1)')).toHaveValue('El ángulo mide 50 grados.');
-  await page.getByRole('button', { name: 'Entregar tarea' }).click();
+  await translateButton(page.getByRole('button', { name: 'Entregar tarea', exact: true }));
+  await page.getByRole('button', { name: 'Entregar tarea', exact: true }).click();
+  await translateButton(page.getByRole('dialog').getByRole('button', { name: 'Entregar tarea' }));
   await page.getByRole('dialog').getByRole('button', { name: 'Entregar tarea' }).click();
   await expect(page.getByText('Tu docente está revisando tu tarea')).toBeVisible();
   await expect(page.getByText('17 / 20')).toHaveCount(0);
@@ -85,7 +108,9 @@ test('real API: admin setup, teacher assignment, student submission, reviewed re
   await page.getByLabel('Comentarios para el estudiante').fill('Buen trabajo; revisa la justificación.');
   const a11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
   expect(a11y.violations.filter(v => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+  await translateButton(page.getByRole('button', { name: 'Revisar y publicar calificación', exact: true }));
   await page.getByRole('button', { name: 'Revisar y publicar calificación', exact: true }).click();
+  await translateButton(page.getByRole('dialog').getByRole('button', { name: 'Revisar y publicar calificación' }));
   await page.getByRole('dialog').getByRole('button', { name: 'Revisar y publicar calificación' }).click();
   await expect(page.getByText('Calificación publicada.')).toBeVisible();
   await logout(page);
@@ -97,4 +122,5 @@ test('real API: admin setup, teacher assignment, student submission, reviewed re
   await page.goto('/estudiante/trabajo/quiz/deferred');
   await expect(page.getByRole('heading', { name: 'Disponible en una próxima etapa' })).toBeVisible();
   expect(errors).toEqual([]);
+  expect(crashes).toEqual([]);
 });

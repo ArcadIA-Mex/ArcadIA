@@ -26,8 +26,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       aria-busy={loading || undefined}
       {...rest}
     >
-      {loading ? <span className={styles.spinner} aria-hidden /> : icon}
-      {children}
+      <span className={styles.icon} aria-hidden>{loading ? <span className={styles.spinner} /> : icon}</span>
+      <span>{children}</span>
     </button>
   );
 });

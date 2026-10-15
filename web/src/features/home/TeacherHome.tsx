@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Activity, MessagesSquare, Users } from 'lucide-react';
@@ -6,7 +7,7 @@ import { teacher } from '@/api';
 import { useAuth } from '@/auth';
 import type { Column } from '@/ui';
 import { formatDateTime, formatNumber, useI18n } from '@/i18n';
-import { Button, EmptyState, ErrorState, PageHeader, Select, Skeleton, StatCard, StatGrid, Table } from '@/ui';
+import { Button, buttonClass, Row, EmptyState, ErrorState, PageHeader, Select, Skeleton, StatCard, StatGrid, Table } from '@/ui';
 import styles from './Home.module.css';
 
 export function TeacherHome() {
@@ -59,7 +60,7 @@ export function TeacherHome() {
 
   const gradeName = (grade: number) => t(`gradeNames.${grade}` as 'gradeNames.6');
   const columns: Column<StudentStat>[] = [
-    { key: 'name', header: t('home.teacher.student'), render: (s) => <strong>{`${s.nombre} ${s.apellido}`}</strong> },
+    { key: 'name', header: t('home.teacher.student'), render: (s) => <Link to={`/docente/alumnos/${s.id}`}>{`${s.nombre} ${s.apellido}`}</Link> },
     { key: 'prompts', header: t('home.teacher.prompts'), numeric: true, render: (s) => formatNumber(s.prompts_today, locale) },
     {
       key: 'last',
@@ -71,6 +72,11 @@ export function TeacherHome() {
   return (
     <div className={styles.stack}>
       {header}
+      <Row gap={3} wrap>
+        <Link to="/docente/tareas/nueva" className={buttonClass('primary')}>{t('assign.new')}</Link>
+        <Link to="/docente/tareas" className={buttonClass('secondary')}>{t('navigation.manageAssignments')}</Link>
+        <Link to="/docente/clases" className={buttonClass('ghost')}>{t('navigation.manageClasses')}</Link>
+      </Row>
       <div className={styles.classPicker}>
         <Select
           label={t('home.teacher.classLabel')}

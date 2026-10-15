@@ -30,6 +30,7 @@ export default defineConfig({
     meta: {
       description: 'ArcadIA: plataforma educativa con IA para México, basada en los libros de texto de la SEP.',
       'theme-color': '#fdf7e1',
+      google: 'notranslate',
     },
   },
   output: {

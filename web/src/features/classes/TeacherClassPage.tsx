@@ -6,7 +6,7 @@ import { teacher } from '@/api';
 import type { MessageKey } from '@/i18n';
 import { formatDateTime, formatNumber, gradeKey, useI18n } from '@/i18n';
 import type { Column } from '@/ui';
-import { BackLink, buttonClass, Card, CardHeader, Grid, Meter, Muted, PageHeader, QueryState, Stack, StatCard, StatGrid, Table } from '@/ui';
+import { BackLink, buttonClass, Card, CardHeader, Grid, Meter, Muted, PageHeader, QueryState, Row, Stack, StatCard, StatGrid, Table } from '@/ui';
 import homeStyles from '../home/Home.module.css';
 import styles from './classes.module.css';
 import { PromptFeed } from './PromptFeed';
@@ -26,9 +26,12 @@ export function TeacherClassPage() {
               overline={c.subject}
               title={`${t(gradeKey(c.grade))} · ${c.group_name}`}
               actions={
-                <Link to={`/docente/clases/${c.id}/sesion`} className={buttonClass('primary')}>
-                  <Radio size={16} aria-hidden /> {t('tclass.live')}
-                </Link>
+                <Row gap={3}>
+                  <Link to={`/docente/tareas/nueva?classId=${encodeURIComponent(c.id)}`} className={buttonClass('primary')}>{t('assign.new')}</Link>
+                  <Link to={`/docente/clases/${c.id}/sesion`} className={buttonClass('secondary')}>
+                    <Radio size={16} aria-hidden /> <span>{t('tclass.live')}</span>
+                  </Link>
+                </Row>
               }
             />
             <ClassBody grade={c.grade} group={c.group_name} locale={locale} />
