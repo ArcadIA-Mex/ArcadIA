@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Sparkles } from 'lucide-react';
-import type { AssignmentType, GeneratedQuestion } from '@/api';
+import type { AssignmentType, GeneratedQuestion, GenerateAssignmentData, QuestionSource } from '@/api';
 import { messageForError, teacher } from '@/api';
 import { gradeKey, useI18n } from '@/i18n';
 import { endOfDaySeconds } from '@/lib/time';
@@ -13,6 +13,9 @@ import { CurriculumPicker } from './CurriculumPicker';
 import { QuestionEditor } from './QuestionEditor';
 
 interface Draft {
+  classId: string;
+  unitId: string | null;
+  fuentes: QuestionSource[];
   type: AssignmentType;
   title: string;
   instructions: string;
@@ -37,9 +40,12 @@ export function NewAssignmentPage() {
   const activeClassId = classId ?? classes.data?.[0]?.id ?? null;
 
   const generate = useMutation({
-    mutationFn: () => teacher.generateAssignment({ prompt: prompt.trim(), classId: activeClassId!, tocItemId: unit?.tocItemId }),
-    onSuccess: (r) => {
+    mutationFn: (data: GenerateAssignmentData) => teacher.generateAssignment(data),
+    onSuccess: (r, data) => {
       setDraft({
+        classId: data.classId!,
+        unitId: r.unitId,
+        fuentes: r.fuentes,
         type: r.assignmentType,
         title: r.title,
         instructions: r.instructions,
@@ -55,7 +61,9 @@ export function NewAssignmentPage() {
   const publish = useMutation({
     mutationFn: (d: Draft) =>
       teacher.createAssignment({
-        classId: activeClassId!,
+        classId: d.classId,
+        unitId: d.unitId ?? undefined,
+        fuentes: d.fuentes,
         title: d.title.trim() || undefined,
         instructions: d.instructions.trim(),
         assignmentType: d.type,
@@ -80,7 +88,7 @@ export function NewAssignmentPage() {
     if (!activeClassId) return;
     if (!prompt.trim()) return setPromptError(t('assign.promptRequired'));
     setPromptError(undefined);
-    generate.mutate();
+    generate.mutate({ prompt: prompt.trim(), classId: activeClassId!, tocItemId: unit?.tocItemId });
   }
 
   function onPublish() {
@@ -128,10 +136,12 @@ export function NewAssignmentPage() {
                   <h2 className={styles.stepTitle}>{t('assign.stepSource')}</h2>
                   <Select
                     label={t('assign.class')}
+                    disabled={generate.isPending}
                     value={activeClassId ?? ''}
                     onChange={(e) => {
                       setClassId(e.target.value);
                       setUnit(null);
+                      setDraft(null);
                     }}
                     options={list.map((c) => ({
                       value: c.id,

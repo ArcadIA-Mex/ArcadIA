@@ -9,6 +9,8 @@ import { uploadFile } from '@/features/files/useUpload';
 import type { StudentResultExtras } from '@/api/proposed';
 import { formatDate, formatDateTime, useI18n } from '@/i18n';
 import { storage } from '@/lib/storage';
+import { MVP_MODE } from '@/lib/env';
+import { useAuth } from '@/auth';
 import { parseAnswers } from '@/lib/submission';
 import { BackLink, Badge, Button, Card, CardHeader, FormError, Muted, PageHeader, QueryState, RichText, Stack, TextArea, useConfirm, useToast } from '@/ui';
 import { AnswerInput } from './AnswerInput';
@@ -24,7 +26,7 @@ export function StudentAssignmentPage() {
   return (
     <Stack>
       <BackLink to="/estudiante/trabajo">{t('work.back')}</BackLink>
-      <QueryState query={detail}>{(d) => (d.submission_id ? <Submitted detail={d} /> : <AnswerForm detail={d} />)}</QueryState>
+      <QueryState query={detail}>{(d) => (d.submission_id ? <Submitted detail={d} /> : <AnswerForm key={d.id} detail={d} />)}</QueryState>
     </Stack>
   );
 }
@@ -41,13 +43,17 @@ function Header({ d }: { d: Detail }) {
 }
 
 function AnswerForm({ detail: d }: { detail: Detail }) {
+  const { user } = useAuth();
   const { t } = useI18n();
   const qc = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
   const isQa = d.assignment_type === 'qa' && d.questions.length > 0;
-  const draftKey = `arcadia.draft.${d.id}`;
-  const [answers, setAnswers] = useState<string[]>(() => storage.getJson<string[]>(draftKey) ?? d.questions.map(() => ''));
+  const draftKey = `arcadia.draft.${user?.schoolId}.${user?.id}.${d.id}`;
+  const [answers, setAnswers] = useState<string[]>(() => {
+    const saved = storage.getJson<string[]>(draftKey);
+    return d.questions.map((_, i) => typeof saved?.[i] === 'string' ? saved[i]! : '');
+  });
   const [content, setContent] = useState(() => storage.get(`${draftKey}.text`) ?? '');
   const [error, setError] = useState<string | null>(null);
 
@@ -109,7 +115,7 @@ function AnswerForm({ detail: d }: { detail: Detail }) {
           {submit.isPending ? t('work.submitting') : t('work.submit')}
         </Button>
       </div>
-      <FileSubmission assignmentId={d.id} />
+      {!MVP_MODE && <FileSubmission assignmentId={d.id} />}
     </>
   );
 }

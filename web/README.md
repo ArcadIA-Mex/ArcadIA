@@ -1,5 +1,10 @@
 # ArcadIA web
 
+Live API builds now expose the first connected MVP batch: accounts, basic class setup,
+student learning, teacher visibility and teacher-reviewed assignments. Mock/demo builds
+retain the later feature prototypes. See [`MVP_BATCH_1.md`](../MVP_BATCH_1.md) for scope,
+verification, cleanup and release gates. Production builds require `PUBLIC_API_URL`.
+
 Browser app for ArcadIA: React DOM + TypeScript, built with [Rsbuild](https://rsbuild.rs) and
 served by a Cloudflare Worker that server-renders the public homepage. It replaces the Expo
 web app (`../expo`), which stays in place until this one passes verification. See
@@ -63,17 +68,30 @@ full page reload resets it. Mock responses have a small delay so loading states 
 | `npm run lint` | ESLint |
 | `npm test` | Unit and integration tests: Vitest + jsdom + Testing Library + MSW |
 | `npm run e2e` | Smoke, accessibility and responsive tests in Chromium (see below) |
+| `npm run e2e:mvp` | Complete classroom workflow against a disposable real backend (Bun required, AI stubbed) |
 | `npm run e2e:headed` | The same, desktop only, with a visible browser |
 | `npm run e2e:report` | Open the last Playwright HTML report |
 | `npm run preview:worker` | Build, then run the Worker locally with `wrangler dev` (SSR homepage + assets) |
 | `npm run check:worker` | `wrangler deploy --dry-run`: bundles the Worker without deploying |
-| `npm run deploy:staging` | Build and deploy to the `arcadia-web-staging` Worker |
+| `npm run deploy:staging` | Build and deploy to the `arcadia-demo` Worker at `demo.arcadialearning.org` |
 | `npm run deploy:production` | Build and deploy to the `arcadia-web-production` Worker |
 
 CI (`.github/workflows/ci.yml`) runs typecheck, lint, unit tests and the build (`web` job),
-and the Playwright suite (`web-e2e` job) on every pull request.
+and both Playwright suites (`web-e2e` job) on every pull request. All are required by
+`CI required`. CI's build API URL is a non-deployable placeholder; hosting needs its real URL.
 
 ## Cloudflare Worker and deploys
+
+The dedicated `arcadia-demo` Worker is intended to serve `demo.arcadialearning.org`.
+Existing `arcadia` Worker and Pages projects are managed separately. Cloudflare Builds
+tracks the `staging` branch with root directory `/web`, build command
+`npm ci && npm run build`, and deploy command `npx wrangler deploy`. The default
+and `staging` Wrangler names both target this existing Worker. Set build variable
+`PUBLIC_API_URL=https://arcadia-backend-staging.onrender.com`, with
+`PUBLIC_API_MOCKS=0` and `PUBLIC_DEMO=0` for a live API demo. Cloudflare's build
+API token must be valid. The Pages project is separate; this Worker config
+does not verify that project's branch or backend isolation.
+
 
 `src/worker/index.tsx` is built as an ES module Worker (`dist/worker/index.js`) next to the
 static app (`dist/client`), configured in `wrangler.jsonc`:

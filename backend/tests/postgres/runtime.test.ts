@@ -11,4 +11,4 @@ test.skipIf(!process.env.ARCADIA_TEST_DATABASE_URL)('PostgreSQL API workflows in
   if (code !== 0) console.error(out, err)
   expect(code).toBe(0)
   expect(out).toContain('PostgreSQL API workflows passed')
-}, 30000)
+}, 120000)

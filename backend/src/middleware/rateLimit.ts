@@ -1,4 +1,5 @@
 import type { Context, Next } from 'hono'
+import { env } from '../utils/env'
 
 interface RateLimitEntry {
   count: number
@@ -38,10 +39,14 @@ export function __resetRateLimit(): void {
   store.clear()
 }
 
-export function ipRateLimit(limit: number, windowMs: number) {
+export function ipRateLimit(limit: number, windowMs: number, scope = 'global') {
   return async (c: Context, next: Next) => {
-    const ip = c.req.header('x-forwarded-for') || c.req.header('x-real-ip') || 'unknown'
-    if (!check(`ip:${ip}`, limit, windowMs)) {
+    // Forwarded headers are caller-controlled unless deployment is behind a trusted proxy.
+    const trustProxy = env('TRUST_PROXY') === '1' || env('NODE_ENV') === 'test'
+    const forwarded = c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim() || c.req.header('x-real-ip')
+    const peer = c.env?.requestIP?.(c.req.raw)?.address
+    const ip = (trustProxy ? forwarded : undefined) || peer || 'unknown'
+    if (!check(`${scope}:ip:${ip}`, limit, windowMs)) {
       return c.json({ error: 'Demasiadas solicitudes, intenta más tarde' }, 429)
     }
     await next()
@@ -49,5 +54,5 @@ export function ipRateLimit(limit: number, windowMs: number) {
 }
 
 export function loginRateLimit() {
-  return ipRateLimit(10, 15 * 60 * 1000)
+  return ipRateLimit(10, 15 * 60 * 1000, 'login')
 }

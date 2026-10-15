@@ -4,4 +4,5 @@ dist
 .env.local
 .wrangler
 test-results
+test-results-mvp
 playwright-report

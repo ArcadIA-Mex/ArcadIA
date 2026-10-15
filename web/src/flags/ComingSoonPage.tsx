@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { MVP_MODE } from '@/lib/env';
 import { useMutation } from '@tanstack/react-query';
 import { Check, Sparkles } from 'lucide-react';
 import type { FeatureKey } from '@/api/proposed';
@@ -48,7 +49,7 @@ export function ComingSoonPage({ feature }: { feature: FeatureKey }) {
               <Check size={18} aria-hidden /> {t('soon.thanks')}
             </p>
           ) : (
-            <Button onClick={() => interest.mutate()} loading={interest.isPending}>
+            <Button disabled={MVP_MODE} onClick={() => interest.mutate()} loading={interest.isPending}>
               {t('soon.interest')}
             </Button>
           )}

@@ -3,6 +3,7 @@ import { BarChart3, BookCheck, BookOpen, Brain, ClipboardList, FileDown, FolderO
 import type { FeatureKey } from '@/api/proposed';
 import type { Role } from '@/auth';
 import type { MessageKey } from '@/i18n';
+import { MVP_MODE } from '@/lib/env';
 
 export interface NavItem {
   /** Path relative to the role prefix ('' is the role home). */
@@ -19,7 +20,7 @@ export interface NavItem {
  * Navigation per role. On mobile the first four core items fill the bottom bar; the rest, and
  * every 'soon' item, go under "Más".
  */
-export const NAV: Record<Role, NavItem[]> = {
+const ALL_NAV: Record<Role, NavItem[]> = {
   estudiante: [
     { path: '', label: 'nav.home', icon: House },
     { path: 'agentes', label: 'nav.agents', icon: Sparkles },
@@ -56,3 +57,12 @@ export const NAV: Record<Role, NavItem[]> = {
     { path: 'cuenta', label: 'nav.account', icon: UserRound },
   ],
 };
+
+const MVP_PATHS: Record<Role, string[]> = {
+  estudiante: ['', 'agentes', 'explorar', 'trabajo', 'perfil'],
+  docente: ['', 'clases', 'tareas', 'monitor', 'cuenta'],
+  admin: ['', 'usuarios', 'clases', 'cuenta'],
+};
+export const NAV: Record<Role, NavItem[]> = Object.fromEntries(
+  Object.entries(ALL_NAV).map(([role, items]) => [role, MVP_MODE ? items.filter(item => MVP_PATHS[role as Role].includes(item.path)) : items]),
+) as Record<Role, NavItem[]>;

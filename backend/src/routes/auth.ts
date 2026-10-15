@@ -35,7 +35,7 @@ authRoutes.post('/login', loginRateLimit(), async (c) => {
     schoolId: user.school_id,
     grade: user.grade ?? undefined,
     groupName: user.group_name ?? undefined,
-  })
+  }, user.password_hash)
 
   return c.json({
     token,
@@ -54,65 +54,67 @@ authRoutes.post('/login', loginRateLimit(), async (c) => {
   })
 })
 
-authRoutes.post('/register', loginRateLimit(), atomicRoute(async (c) => {
+authRoutes.post('/register', loginRateLimit(), async (c) => {
   const body = await c.req.json().catch(() => null)
   if (!body?.code || !body?.email || !body?.password || !body?.nombre || !body?.apellido) {
     return c.json({ error: 'Todos los campos son requeridos' }, 400)
   }
 
-  const code = String(body.code).toUpperCase().trim()
-  const invite = (await db.query(`
-    SELECT * FROM invite_codes
-    WHERE code = ? AND used_by IS NULL AND expires_at > ${db.now}${isPostgres ? ' FOR UPDATE' : ''}
-  `).get(code)) as any
-
-  if (!invite) return c.json({ error: 'Código inválido o expirado' }, 400)
-
-  const email = String(body.email).toLowerCase().trim()
-  const existing = (await db.query('SELECT id FROM users WHERE email = ?').get(email))
-  if (existing) return c.json({ error: 'Este email ya está registrado' }, 409)
-
   if (String(body.password).length < 8) {
     return c.json({ error: 'La contraseña debe tener al menos 8 caracteres' }, 400)
   }
-
-  const id = newId()
+  // Bcrypt runs before the database lock; invite consumption remains atomic.
   const hash = await hashPassword(String(body.password))
+  return atomicRoute(async () => {
+    const code = String(body.code).toUpperCase().trim()
+    const invite = (await db.query(`
+      SELECT * FROM invite_codes
+      WHERE code = ? AND used_by IS NULL AND expires_at > ${db.now}${isPostgres ? ' FOR UPDATE' : ''}
+    `).get(code)) as any
 
-  await db.run(`
-    INSERT INTO users (id, email, password_hash, nombre, apellido, role, grade, group_name, school_id, created_by)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `, [id, email, hash, String(body.nombre).trim(), String(body.apellido).trim(),
-      invite.role, invite.grade, invite.group_name, invite.school_id, invite.created_by])
+    if (!invite) return c.json({ error: 'Código inválido o expirado' }, 400)
 
-  await db.run(`UPDATE invite_codes SET used_by = ?, used_at = ${db.now} WHERE code = ?`, [id, code])
+    const email = String(body.email).toLowerCase().trim()
+    const existing = (await db.query('SELECT id FROM users WHERE email = ?').get(email))
+    if (existing) return c.json({ error: 'Este email ya está registrado' }, 409)
 
-  const token = await signAccessToken({
-    sub: id,
-    role: invite.role,
-    schoolId: invite.school_id,
-    grade: invite.grade ?? undefined,
-    groupName: invite.group_name ?? undefined,
-  })
+    const id = newId()
 
-  const school = (await db.query('SELECT name FROM schools WHERE id = ?').get(invite.school_id)) as any
+    await db.run(`
+      INSERT INTO users (id, email, password_hash, nombre, apellido, role, grade, group_name, school_id, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `, [id, email, hash, String(body.nombre).trim(), String(body.apellido).trim(),
+        invite.role, invite.grade, invite.group_name, invite.school_id, invite.created_by])
 
-  return c.json({
-    token,
-    user: {
-      id,
-      email,
-      nombre: String(body.nombre).trim(),
-      apellido: String(body.apellido).trim(),
+    await db.run(`UPDATE invite_codes SET used_by = ?, used_at = ${db.now} WHERE code = ?`, [id, code])
+
+    const token = await signAccessToken({
+      sub: id,
       role: invite.role,
-      grade: invite.grade,
-      groupName: invite.group_name,
       schoolId: invite.school_id,
-      schoolName: school?.name,
-      schoolType: invite.grade >= 10 ? 'preparatoria' : 'secundaria',
-    },
-  }, 201)
-}))
+      grade: invite.grade ?? undefined,
+      groupName: invite.group_name ?? undefined,
+    })
+
+    const school = (await db.query('SELECT name FROM schools WHERE id = ?').get(invite.school_id)) as any
+
+    return c.json({
+      token,
+      user: {
+        id,
+        email,
+        nombre: String(body.nombre).trim(),
+        apellido: String(body.apellido).trim(),
+        role: invite.role,
+        grade: invite.grade,
+        groupName: invite.group_name,
+        schoolId: invite.school_id,
+        schoolName: school?.name,
+        schoolType: invite.grade >= 10 ? 'preparatoria' : 'secundaria',
+      },
+    }, 201)
+  })(c)
+})
 
 authRoutes.get('/me', authMiddleware, async (c) => {
   const payload = c.get('user')
@@ -137,6 +139,11 @@ authRoutes.get('/me', authMiddleware, async (c) => {
     schoolName: user.school_name,
     schoolType: user.school_type ?? (user.grade >= 10 ? 'preparatoria' : 'secundaria'),
   })
+})
+
+authRoutes.post('/logout', authMiddleware, async (c) => {
+  await db.run('DELETE FROM sessions WHERE id = ? AND user_id = ?', [c.get('user').jti, c.get('user').sub])
+  return c.json({ ok: true })
 })
 
 authRoutes.post('/change-password', authMiddleware, async (c) => {

@@ -64,7 +64,10 @@ try {
   assert.ok(login.token); assert.equal(login.user.grade,7); assert.equal('password_hash' in login.user,false)
   await request('student','/api/auth/me')
   await request('student','/api/auth/change-password','POST',{currentPassword:'test-password-123',newPassword:'replacement-test-password'})
-  for(const path of ['classes','monitor','trends','limits','concepts','quizzes','quiz-history','assignments','pedagogy','pedagogy/debug','class-stats?grade=7&group=A','dashboard','class-activity?grade=7&group=A','bulk-grade/sessions',`classes/${IDS.class1}`,`student/${IDS.student1}`,`student/${IDS.student1}/prompts`,'students/7/A',`class-notes/${IDS.class1}`,`book-context?grade=7&subject=${encodeURIComponent(SUBJECT_1)}`,`curriculum?classId=${IDS.class1}`]) {
+  await request('student','/api/student/work','GET',undefined,401)
+  tokens.student = await signAccessToken({sub:IDS.student1,role:'estudiante',schoolId:SCHOOL_ID,grade:7,groupName:'A'})
+  await request('teacher','/api/teacher/pedagogy/debug','GET',undefined,403)
+  for(const path of ['classes','monitor','trends','limits','concepts','quizzes','quiz-history','assignments','pedagogy','class-stats?grade=7&group=A','dashboard','class-activity?grade=7&group=A','bulk-grade/sessions',`classes/${IDS.class1}`,`student/${IDS.student1}`,`student/${IDS.student1}/prompts`,'students/7/A',`class-notes/${IDS.class1}`,`book-context?grade=7&subject=${encodeURIComponent(SUBJECT_1)}`,`curriculum?classId=${IDS.class1}`]) {
     await request('teacher','/api/teacher/'+path)
   }
   for(const path of ['limits','books','history','stats','schedule','work','quiz-history',`toc/${encodeURIComponent(SUBJECT_1)}`]) await request('student','/api/student/'+path)
@@ -127,13 +130,13 @@ try {
   await request('student', `/api/student/assignments/${fractional.id}/submit`, 'POST', { answers: ['true'] }, 201)
   const fractionalDetail = await request('student', `/api/student/assignments/${fractional.id}`)
   assert.equal(fractionalDetail.max_score, 20.5)
-  assert.equal(fractionalDetail.score, 2.5)
+  assert.equal(fractionalDetail.score, null)
   const [fractionalGrade] = await pg`SELECT ai_score FROM assignment_submissions WHERE assignment_id=${fractional.id}`
   assert.equal(fractionalGrade.ai_score, 2.5)
   const fractionalDown = await readFile(join(migrationDirectory, '003_fractional_scores.down.sql'), 'utf8')
   await assert.rejects(pg.begin(tx => tx.unsafe(fractionalDown).simple()), /without data loss/)
   const unchangedFraction = await request('student', `/api/student/assignments/${fractional.id}`)
-  assert.equal(unchangedFraction.score, 2.5)
+  assert.equal(unchangedFraction.score, null)
   await request('teacher', `/api/teacher/assignments/${fractional.id}`, 'DELETE')
   const fractionalBulk = await request('teacher', '/api/teacher/bulk-grade/sessions', 'POST', {
     title: 'Fractional maximum regression', rubric: 'Test rubric', maxScore: 20.5,
@@ -182,6 +185,19 @@ try {
   const hostile="'); DROP TABLE users; --"
   assert.equal((await runtime.db.query('SELECT ? AS value').get(hostile)).value,hostile)
   await assert.rejects(runtime.db.run('INSERT INTO schools(id,name,code) VALUES(?,?,?)',[null,'secret-sentinel-value','secret-code']), error => !String(error).includes('secret-sentinel-value'))
+  // Exercise PostgreSQL setup inserts and reruns without replacing existing records.
+  const { setupStaging, demoEmail } = await import('../../src/services/stagingSetup')
+  const beforeSetup = (await runtime.db.query('SELECT COUNT(*) AS count FROM users').get()).count
+  const firstSetup = await setupStaging('postgres-demo-password')
+  assert.equal(firstSetup.accounts.length, 13)
+  assert.equal((await runtime.db.query('SELECT COUNT(*) AS count FROM users').get()).count, beforeSetup + 13)
+  const demoAdmin = await runtime.db.query('SELECT password_hash FROM users WHERE email = ?').get(demoEmail('admin'))
+  const contentBefore = await runtime.db.query('SELECT grade, COUNT(*) AS count FROM pdf_chunks GROUP BY grade ORDER BY grade').all()
+  assert.equal(contentBefore.length, 6)
+  assert.equal((await app.request('/ready')).status, 200)
+  await setupStaging('different-demo-password')
+  assert.deepEqual(await runtime.db.query('SELECT grade, COUNT(*) AS count FROM pdf_chunks GROUP BY grade ORDER BY grade').all(), contentBefore)
+  assert.equal((await runtime.db.query('SELECT password_hash FROM users WHERE email = ?').get(demoEmail('admin'))).password_hash, demoAdmin.password_hash)
   console.log(`PostgreSQL API workflows passed (${requests} HTTP requests)`)
 } finally {
   await runtime?.closeDatabase()

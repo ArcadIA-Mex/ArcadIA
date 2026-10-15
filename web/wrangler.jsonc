@@ -2,7 +2,8 @@
   // Cloudflare Worker + static assets for the ArcadIA web app.
   // Build first (`npm run build`); `npm run preview:worker` runs it locally.
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "arcadia-web",
+  // Dedicated demo Worker; existing arcadia Worker and Pages projects are managed separately.
+  "name": "arcadia-demo",
   "main": "dist/worker/index.js",
   "compatibility_date": "2026-09-01",
   "assets": {
@@ -17,8 +18,8 @@
   "observability": { "enabled": true },
   "env": {
     "staging": {
-      "name": "arcadia-web-staging"
-      // "routes": [{ "pattern": "staging.arcadialearning.org", "custom_domain": true }]
+      "name": "arcadia-demo"
+      // "routes": [{ "pattern": "demo.arcadialearning.org", "custom_domain": true }]
     },
     "production": {
       "name": "arcadia-web-production"

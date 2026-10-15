@@ -31,6 +31,10 @@ adminRoutes.post('/users', async (c) => {
   if (body.role === 'estudiante' && !body.grade) {
     return c.json({ error: 'Grado requerido para estudiantes' }, 400)
   }
+  if (String(body.password).length < 8) return c.json({ error: 'Contraseña muy corta' }, 400)
+  if (body.role === 'estudiante' && (![6, 7, 8, 10, 11, 12].includes(Number(body.grade)) || !/^[A-Z0-9]{1,3}$/.test(String(body.group_name ?? '').trim().toUpperCase()))) {
+    return c.json({ error: 'Grado o grupo inválido' }, 400)
+  }
 
   const email = String(body.email).toLowerCase().trim()
   if ((await db.query('SELECT id FROM users WHERE email = ?').get(email))) {
@@ -44,7 +48,7 @@ adminRoutes.post('/users', async (c) => {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `, [id, email, hash, String(body.nombre).trim(), String(body.apellido).trim(),
       body.role, body.grade ? Number(body.grade) : null,
-      body.group_name ? String(body.group_name).trim() : null,
+      body.group_name ? String(body.group_name).trim().toUpperCase() : null,
       user.schoolId, user.sub])
 
   return c.json({ id }, 201)
@@ -58,9 +62,11 @@ adminRoutes.patch('/users/:id', async (c) => {
 
   const target = (await db.query('SELECT id FROM users WHERE id = ? AND school_id = ?').get(id, user.schoolId))
   if (!target) return c.json({ error: 'Usuario no encontrado' }, 404)
+  if (body.password && String(body.password).length < 8) return c.json({ error: 'Contraseña muy corta' }, 400)
 
   if (body.is_active !== undefined) {
     await db.run('UPDATE users SET is_active = ? WHERE id = ?', [body.is_active ? 1 : 0, id])
+    if (!body.is_active) await db.run('DELETE FROM sessions WHERE user_id = ?', [id])
   }
   if (body.password) {
     if (String(body.password).length < 8) return c.json({ error: 'Contraseña muy corta' }, 400)
@@ -213,6 +219,9 @@ adminRoutes.post('/classes', async (c) => {
   if (![6, 7, 8, 10, 11, 12].includes(Number(body.grade))) {
     return c.json({ error: 'Grado inválido' }, 400)
   }
+  if (!/^[A-Z0-9]{1,3}$/.test(String(body.group_name).trim().toUpperCase()) || !String(body.subject).trim()) {
+    return c.json({ error: 'Grupo o materia inválidos' }, 400)
+  }
 
   const teacherExists = (await db.query(
     `SELECT id FROM users WHERE id = ? AND school_id = ? AND role = 'docente' AND is_active = 1`
@@ -239,9 +248,16 @@ adminRoutes.patch('/classes/:id/schedule', async (c) => {
   const body = await c.req.json().catch(() => null)
   const cls = (await db.query(`SELECT id, teacher_id FROM classes WHERE id = ? AND school_id = ?`).get(id, user.schoolId)) as any
   if (!cls) return c.json({ error: 'Clase no encontrada' }, 404)
+  if (!body) return c.json({ error: 'Horario requerido' }, 400)
+  const clearing = body.day_of_week == null && body.start_time == null && body.end_time == null
+  const validTime = (value: unknown) => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
+  if (!clearing && (!Number.isInteger(body.day_of_week) || body.day_of_week < 0 || body.day_of_week > 6 ||
+      !validTime(body.start_time) || !validTime(body.end_time) || body.start_time >= body.end_time)) {
+    return c.json({ error: 'Horario inválido: la hora final debe ser posterior a la inicial' }, 400)
+  }
 
   // Conflict check: same teacher, same day, overlapping time
-  if (body?.day_of_week && body?.start_time) {
+  if (!clearing) {
     const newStart = String(body.start_time)
     const newEnd = body.end_time ? String(body.end_time) : '23:59'
     const conflict = (await db.query(`

@@ -1,5 +1,9 @@
 # ArcadIA
 
+The current browser application is `web/`. Its first live MVP batch is implemented
+locally; see [MVP_BATCH_1.md](MVP_BATCH_1.md) for connected workflows, validation and
+remaining release gates. The older Expo client remains for native work and demos.
+
 ArcadIA is a Spanish-language AI learning platform for Mexican secundaria (grades 6-8)
 and preparatoria (grades 10-12) students, built around the SEP curriculum. Students get
 AI-assisted help through five agents — **explica** (explain), **resumia** (summarize),
@@ -11,8 +15,9 @@ create classes, publish assignments and quizzes, and review/grade student work.
 
 ```
 backend/    Hono + Bun API server (TypeScript), SQLite database
+web/        React DOM + TypeScript browser app, Rsbuild + Cloudflare Worker
 expo/       React Native / Expo app (student + teacher UI)
-e2e/        Playwright end-to-end tests
+e2e/        Real-provider diagnostic Playwright suite
 ```
 
 ## Prerequisites
@@ -329,7 +334,21 @@ writes and preserve fresh backups of both databases. Reconcile those new records
 before switching back, or fix forward on PostgreSQL; an immediate engine toggle
 would lose access to post-cutover data. This importer is not a reverse-sync tool.
 
-## Frontend setup (expo)
+## Browser frontend setup
+
+```bash
+cd web
+npm ci
+npm run dev             # real API; first MVP batch
+npm run dev:demo        # full feature prototypes with mock data
+npm run e2e:mvp         # disposable real backend; requires Bun
+PUBLIC_API_URL=http://localhost:3001 npm run build
+```
+
+Use the actual backend URL for staging/production builds, with mocks disabled.
+See [web/README.md](web/README.md) for details.
+
+## Native frontend setup (Expo)
 
 ```bash
 cd expo
@@ -362,7 +381,9 @@ The pipeline uses Bun 1.3.3 and Node 22 and checks:
 - **Backend tests:** unit, integration, and assignment lifecycle tests using an
   in-memory SQLite database and mocked AI. No API keys or seed database are needed.
 - **Frontend tests and web build:** Bun unit tests and a production Expo web export.
-- **CI required:** succeeds only when both jobs succeed. Use this stable check name
+- **Browser app:** TypeScript, lint, unit tests and production client/Worker build.
+- **Browser workflows:** mock accessibility/responsive smoke plus the disposable real-API MVP classroom loop.
+- **CI required:** succeeds only when all four jobs succeed. Use this stable check name
   in branch protection rules.
 
 Dependencies are installed from `backend/bun.lock` and `expo/package-lock.json`.
@@ -379,9 +400,9 @@ once, then configure branch protection or rulesets for development branches,
 On `main`, also require **check-source-branch** from the separate staging-to-main
 workflow. The workflow files alone do not configure GitHub's merge restrictions.
 
-Initial scope: lint and TypeScript checks are not CI gates yet. The initial local
-audit found 14 frontend lint errors (plus 90 warnings) and 39 TypeScript errors;
-these need cleanup before enabling those gates. The `e2e/` suite remains manual
+Web lint and TypeScript checks are required; Expo lint/typechecking are not gates.
+The legacy native client needs separate verification before native releases.
+The root `e2e/` suite remains manual
 because it is a diagnostic suite requiring running services, real accounts, and AI
 calls. The web export does not validate native iOS/Android builds.
 
@@ -397,17 +418,16 @@ branch are managed in Cloudflare and are not established by this repository.
 
 Backend production environment variables (API keys, JWT secret, admin seed
 credentials) and the current ingested book database live in Render — not in this
-repo — and are managed separately from local development. The API still uses
-SQLite; setting `DATABASE_URL` alone does not switch production persistence.
+repo — and are managed separately from local development. The deployed persistence
+engine must be verified at release; setting `DATABASE_URL` alone does not switch it.
 
-### Planned frontend changes
+### Current frontend implementation
 
-Keep Cloudflare as the frontend host. Replace the current Expo / React Native Web
-frontend with React DOM + TypeScript built with Rsbuild. The target authenticated
-application is client-rendered, with server-side rendering for the public homepage.
-This is a frontend implementation and deployment-configuration change on the
-existing host, not a move from Render to Cloudflare. Homepage SSR is planned, not
-confirmed as part of the current deployment.
+The React DOM + TypeScript browser frontend in `web/` is built with Rsbuild and
+packaged as a Cloudflare Worker. Authenticated routes are client-rendered and the
+public homepage has an SSR implementation. These repository capabilities do not
+confirm which commit or configuration is currently deployed. Expo is retained for
+native functionality; its removal is a separate retirement decision.
 
 The backend remains on Render. PostgreSQL, private R2 file storage, and Render
 background processing are separate migration work; retaining Cloudflare frontend

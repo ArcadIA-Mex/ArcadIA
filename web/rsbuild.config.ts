@@ -1,6 +1,15 @@
 import { defineConfig } from '@rsbuild/core';
 import { pluginReact } from '@rsbuild/plugin-react';
 
+if (process.env.NODE_ENV === 'production' && process.env.PUBLIC_API_MOCKS !== '1') {
+  const apiUrl = process.env.PUBLIC_API_URL?.trim();
+  if (!apiUrl) throw new Error('PUBLIC_API_URL is required for a live production build.');
+  const parsed = new URL(apiUrl);
+  if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) {
+    throw new Error('PUBLIC_API_URL must be an HTTP(S) URL without credentials.');
+  }
+}
+
 /**
  * Two builds from one config:
  * - `web`: the browser app (SPA) → dist/client, served as Cloudflare static assets.

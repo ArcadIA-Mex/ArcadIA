@@ -1,5 +1,10 @@
 # API proposals for the web app
 
+These are the full experience contracts, including later batches. The first live MVP
+uses the existing class and assignment APIs with a smaller workflow; see
+[`MVP_BATCH_1.md`](../MVP_BATCH_1.md). Its implementation does not imply these richer
+contracts are complete.
+
 Every endpoint the web app calls that the backend does not have yet. The screens are built
 against these shapes and served by MSW mocks (`src/mocks`) until the backend lands them.
 The TypeScript source of truth is [`src/api/proposed.ts`](src/api/proposed.ts); the mock

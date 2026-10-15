@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileText, KeyRound, Plus, Upload } from 'lucide-react';
 import type { AdminUser } from '@/api';
 import { admin, messageForError } from '@/api';
+import { MVP_MODE } from '@/lib/env';
 import type { AdminUserConsentExtras, ConsentStatus } from '@/api/proposed';
 import { consent } from '@/api/proposed';
 import { formatDate, gradeKey, useI18n } from '@/i18n';
@@ -40,9 +41,9 @@ export function UsersPage() {
             </Button>
           ) : (
             <Row gap={3}>
-              <Button variant="secondary" icon={<Upload size={16} />} onClick={() => setImporting(true)}>
+              {!MVP_MODE && <Button variant="secondary" icon={<Upload size={16} />} onClick={() => setImporting(true)}>
                 {t('roster.open')}
-              </Button>
+              </Button>}
               <Button icon={<Plus size={16} />} onClick={() => setCreating(true)}>
                 {t('users.create')}
               </Button>
@@ -131,7 +132,7 @@ function UserList({ role }: { role: 'docente' | 'estudiante' }) {
     ...(role === 'estudiante'
       ? [{ key: 'group', header: t('users.colGroup'), render: (u: AdminUser) => (u.grade ? `${t(gradeKey(u.grade))} · ${u.group_name ?? ''}` : '—') }]
       : []),
-    ...(role === 'estudiante'
+    ...(role === 'estudiante' && !MVP_MODE
       ? [
           {
             key: 'consent',
@@ -162,7 +163,7 @@ function UserList({ role }: { role: 'docente' | 'estudiante' }) {
             <Button variant="ghost" size="sm" onClick={() => setResetting(u)} aria-label={t('resetPassword.actionFor', { name })}>
               {t('resetPassword.action')}
             </Button>
-            {role === 'estudiante' &&
+            {!MVP_MODE && role === 'estudiante' &&
               (u.consent_status === 'granted' ? (
                 <Button variant="ghost" size="sm" onClick={() => onRevoke(u)} aria-label={t('consent.revokeFor', { name })}>
                   {t('consent.revoke')}
@@ -189,7 +190,7 @@ function UserList({ role }: { role: 'docente' | 'estudiante' }) {
             <div className={styles.search}>
               <TextField label={t('users.search')} type="search" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
-            {role === 'estudiante' && (
+            {!MVP_MODE && role === 'estudiante' && (
               <div className={styles.consentBar}>
                 <Muted>{t('consent.pendingCount', { n: pendingConsent })}</Muted>
                 <Link to="/admin/consentimiento" className={buttonClass('secondary', { size: 'sm' })}>

@@ -71,10 +71,10 @@ export const db = {
   },
   now: isPostgres ? '(floor(extract(epoch FROM statement_timestamp()))::bigint)' : 'unixepoch()',
   // Match the application's local calendar boundaries, independently of server timezone.
-  day(column: string) { return isPostgres ? `to_char(to_timestamp(${column}) AT TIME ZONE '${calendarTimezone}', 'YYYY-MM-DD')` : `strftime('%Y-%m-%d', datetime(${column}, 'unixepoch', 'localtime'))` },
-  hour(column: string) { return isPostgres ? `to_char(to_timestamp(${column}) AT TIME ZONE '${calendarTimezone}', 'HH24')` : `strftime('%H', datetime(${column}, 'unixepoch', 'localtime'))` },
+  day(column: string) { return isPostgres ? `to_char(to_timestamp(${column}) AT TIME ZONE '${calendarTimezone}', 'YYYY-MM-DD')` : `strftime('%Y-%m-%d', datetime(${column}, 'unixepoch', '-6 hours'))` },
+  hour(column: string) { return isPostgres ? `to_char(to_timestamp(${column}) AT TIME ZONE '${calendarTimezone}', 'HH24')` : `strftime('%H', datetime(${column}, 'unixepoch', '-6 hours'))` },
 }
-const calendarTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/'/g, "''")
+const calendarTimezone = 'America/Mexico_City'
 
 export async function initializeDatabase(): Promise<void> {
   if (!isPostgres) { (await import('./client')).initDB(); return }

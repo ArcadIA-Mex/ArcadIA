@@ -1,10 +1,11 @@
 import type { RouteObject } from 'react-router';
 import { gatedPage, page } from './lazy';
+import { MVP_MODE } from '@/lib/env';
 
 const home = () => import('@/features/home/AdminHome');
 const users = () => import('@/features/admin/UsersPage');
-const classes = () => import('@/features/admin/ClassesPage');
-const classDetail = () => import('@/features/admin/ClassDetailPage');
+const classes = async () => ({ ClassesPage: MVP_MODE ? (await import('@/features/mvp/ClassesPage')).ClassesPage : (await import('@/features/admin/ClassesPage')).ClassesPage });
+const classDetail = async () => ({ ClassDetailPage: MVP_MODE ? (await import('@/features/mvp/ClassesPage')).ClassDetailPage : (await import('@/features/admin/ClassDetailPage')).ClassDetailPage });
 const caps = () => import('@/features/admin/CapsPage');
 const analytics = () => import('@/features/admin/AnalyticsPage');
 const insights = () => import('@/features/admin/InsightsPage');

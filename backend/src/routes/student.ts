@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
-import { db } from '../db/runtime'
+import { db, isPostgres, withTransaction } from '../db/runtime'
+import { mexicoDayStart } from '../utils/calendar'
 import { authMiddleware, requireRole, type AppEnv } from '../middleware/auth'
 import { newId } from '../utils/id'
 import { runExplica } from '../services/agents/explica'
@@ -35,7 +36,7 @@ async function getPromptLimits(schoolId: string, grade: number, groupName: strin
 }
 
 async function countTodayPrompts(userId: string, agent?: string): Promise<number> {
-  const dayStart = Math.floor(Date.now() / 1000) - (new Date().getHours() * 3600 + new Date().getMinutes() * 60 + new Date().getSeconds())
+  const dayStart = mexicoDayStart()
   if (agent) {
     const row = (await db.query('SELECT COUNT(*) as cnt FROM prompt_logs WHERE user_id = ? AND agent = ? AND created_at >= ?')
       .get(userId, agent, dayStart)) as any
@@ -44,18 +45,6 @@ async function countTodayPrompts(userId: string, agent?: string): Promise<number
   const row = (await db.query('SELECT COUNT(*) as cnt FROM prompt_logs WHERE user_id = ? AND created_at >= ?')
     .get(userId, dayStart)) as any
   return row?.cnt ?? 0
-}
-
-async function logPrompt(params: {
-  userId: string; schoolId: string; grade: number; groupName: string | null
-  agent: string; subject: string | null; prompt: string; response: string; tokens: number
-}) {
-  await db.run(`
-    INSERT INTO prompt_logs (id, user_id, school_id, grade, group_name, agent, subject, prompt, response_preview, tokens_used)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `, [newId(), params.userId, params.schoolId, params.grade, params.groupName,
-      params.agent, params.subject, params.prompt.slice(0, 500),
-      params.response.slice(0, 300), params.tokens])
 }
 
 async function dispatchAgent(agent: string, body: any, user: any) {
@@ -101,33 +90,40 @@ studentRoutes.post('/agent', async (c) => {
     return c.json({ error: 'El uso de IA está deshabilitado por tu maestro en este momento' }, 403)
   }
 
-  const dailyTotal = (await countTodayPrompts(user.sub))
-  const effectiveLimit = agent === 'busca' ? limits.buscaDailyLimit : limits.dailyLimit
-  const agentCount = (await countTodayPrompts(user.sub, agent))
+  const reservationId = newId()
+  const rejected = await withTransaction(async () => {
+    if (isPostgres) await db.query('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))').get(`quota:${user.sub}`)
+    const dailyTotal = await countTodayPrompts(user.sub)
+    const effectiveLimit = agent === 'busca' ? limits.buscaDailyLimit : limits.dailyLimit
+    const agentCount = (await countTodayPrompts(user.sub, agent))
 
-  if (agentCount >= effectiveLimit) {
-    return c.json({
-      error: `Alcanzaste el límite diario de ${effectiveLimit} consulta(s) para ${agent}. Intenta mañana.`,
-      limitReached: true,
-    }, 429)
-  }
+    if (agentCount >= effectiveLimit) {
+      return c.json({
+        error: `Alcanzaste el límite diario de ${effectiveLimit} consulta(s) para ${agent}. Intenta mañana.`,
+        limitReached: true,
+      }, 429)
+    }
 
-  if (agent !== 'busca' && dailyTotal >= limits.dailyLimit) {
-    return c.json({
-      error: `Alcanzaste el límite diario de ${limits.dailyLimit} consultas. Intenta mañana.`,
-      limitReached: true,
-    }, 429)
-  }
+    if (agent !== 'busca' && dailyTotal >= limits.dailyLimit) {
+      return c.json({
+        error: `Alcanzaste el límite diario de ${limits.dailyLimit} consultas. Intenta mañana.`,
+        limitReached: true,
+      }, 429)
+    }
+    await db.run(`INSERT INTO prompt_logs (id, user_id, school_id, grade, group_name, agent, subject, prompt, response_preview, tokens_used)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [reservationId, user.sub, user.schoolId, user.grade ?? 7,
+        user.groupName ?? null, agent, body.subject ?? null, prompt.slice(0, 500), '', 0])
+    return null
+  })
+  if (rejected) return rejected
 
   try {
     const result = await (await dispatchAgent(agent, body, user))
-    await logPrompt({
-      userId: user.sub, schoolId: user.schoolId, grade: user.grade ?? 7,
-      groupName: user.groupName ?? null, agent, subject: body.subject ?? null,
-      prompt, response: (result as any).respuesta ?? '', tokens: (result as any).tokensUsed ?? 0,
-    })
-    return c.json({ ...result, promptsUsedToday: dailyTotal + 1, dailyLimit: limits.dailyLimit })
+    await db.run('UPDATE prompt_logs SET response_preview = ?, tokens_used = ? WHERE id = ?',
+      [String((result as any).respuesta ?? '').slice(0, 300), (result as any).tokensUsed ?? 0, reservationId])
+    return c.json({ ...result, promptsUsedToday: await countTodayPrompts(user.sub), dailyLimit: limits.dailyLimit })
   } catch (err) {
+    await db.run('DELETE FROM prompt_logs WHERE id = ?', [reservationId])
     // Log with enough context to diagnose. This was previously swallowed
     // entirely, which made every student-facing agent failure invisible in
     // production — there was no way to tell an outage from a quiet day.
@@ -283,9 +279,6 @@ studentRoutes.get('/work', async (c) => {
   if (!grade || !groupName) {
     return c.json({ quizzes: [], assignments: [] })
   }
-
-  const { renumberQuizzesVisibleToStudent } = await import('../services/publishedQuizzes')
-  await renumberQuizzesVisibleToStudent(user.schoolId, grade, groupName)
 
   const quizzes = (await db.query(`
     SELECT pq.id, pq.title, pq.grade, pq.subject, pq.quiz_number, pq.created_at,
@@ -509,8 +502,8 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
     VALUES (?, ?, ?, ?, 'pending')
   `, [id, assignmentId, user.sub, content])
 
-  // Draft a grade immediately so the teacher has something to review, and so a
-  // teacher who opted into auto_release can hand it straight back.
+  // Draft a grade immediately so the teacher has something to review.
+  // Only an explicit teacher action can release it.
   //
   // The result lands in ai_score/ai_feedback and stays unreleased by default.
   // It used to be written there AND flagged released=1, but every read path
@@ -522,7 +515,7 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
   let released = false
 
   const assignment = (await db.query(`
-    SELECT instructions, assignment_type, max_score, subject, questions, rubric, auto_release
+    SELECT instructions, assignment_type, max_score, subject, questions, rubric
     FROM published_assignments WHERE id = ?
   `).get(assignmentId)) as any
 
@@ -532,7 +525,6 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
       try { questions = JSON.parse(assignment.questions) } catch { questions = [] }
     }
 
-    const studentInfo = (await db.query('SELECT nombre, apellido FROM users WHERE id = ?').get(user.sub)) as any
     const gradeResult = await gradeSubmissionWithAI({
       assignmentType: assignment.assignment_type ?? 'comprehension',
       instructions: assignment.instructions ?? '',
@@ -545,11 +537,11 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
       maxScore: assignment.max_score ?? 100,
       submissionContent: content,
       subject: assignment.subject ?? 'General',
-      studentName: studentInfo ? `${studentInfo.nombre ?? ''} ${studentInfo.apellido ?? ''}`.trim() : 'Estudiante',
+      studentName: 'Estudiante',
     })
     aiScore = gradeResult.score
     aiFeedback = gradeResult.feedback
-    released = assignment?.auto_release === 1
+    released = false
     const breakdownJson = gradeResult.questionBreakdown
       ? JSON.stringify(gradeResult.questionBreakdown)
       : null

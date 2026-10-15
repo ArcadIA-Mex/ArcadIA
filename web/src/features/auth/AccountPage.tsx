@@ -1,5 +1,6 @@
 import type { FormEvent } from 'react';
 import { useState } from 'react';
+import { MVP_MODE } from '@/lib/env';
 import { useMutation } from '@tanstack/react-query';
 import { auth as authApi, messageForError } from '@/api';
 import { useAuth } from '@/auth';
@@ -26,6 +27,7 @@ export function AccountPage() {
       setCurrent('');
       setNext('');
       setAgain('');
+      if (MVP_MODE) logout();
     },
     onError: (err) => toast.error(messageForError(err, t('auth.account.failed'))),
   });

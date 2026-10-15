@@ -11,6 +11,7 @@ export const auth = {
   me: () => get<ApiUser>('/api/auth/me'),
   changePassword: (currentPassword: string, newPassword: string) =>
     post('/api/auth/change-password', { currentPassword, newPassword }),
+  logout: () => post('/api/auth/logout', {}),
 };
 
 // Student endpoints
@@ -82,6 +83,8 @@ export const teacher = {
     post<AIGradeAssignmentResult>(`/api/teacher/assignments/${assignmentId}/ai-grade`, { rubric, maxScore }),
   assignmentCsv: (id: string) =>
     get<{ csv: string; filename: string }>(`/api/teacher/assignments/${id}/csv`),
+  confirmSubmission: (id: string, data: { score: number; feedback: string }) =>
+    post<{ ok: boolean; score: number; released: boolean }>(`/api/teacher/assignments/submissions/${id}/confirm`, data),
   deletePublishedAssignment: (id: string) => del(`/api/teacher/assignments/${id}`),
 
   // ── Bulk grading ──────────────────────────────────────────────────────────
@@ -120,6 +123,10 @@ export const admin = {
   ragStatus: () => get<RagStatus[]>('/api/admin/rag-status'),
   teacherStats: () => get<TeacherStat[]>('/api/admin/teacher-stats'),
   classes: () => get<AdminClass[]>('/api/admin/classes'),
+  createClass: (data: { teacher_id: string; grade: number; group_name: string; subject: string }) =>
+    post<{ id: string }>('/api/admin/classes', data),
+  setClassSchedule: (id: string, data: { day_of_week: number | null; start_time: string | null; end_time: string | null }) =>
+    patch<{ ok: boolean }>(`/api/admin/classes/${id}/schedule`, data),
 };
 
 function toQuery(params?: Record<string, unknown>): string {
@@ -493,6 +500,8 @@ export interface ClassNote {
 }
 
 export interface CreateAssignmentData {
+  unitId?: string;
+  fuentes?: QuestionSource[];
   classId: string;
   title?: string;
   instructions: string;
@@ -631,8 +640,8 @@ export interface QuizSubmitResult {
 /**
  * Response to submitting an assignment.
  *
- * `score`/`feedback` are only populated when the teacher enabled auto-release;
- * otherwise the AI's draft is held for review and `grade_pending` is true.
+ * AI scores remain drafts until explicit teacher review and release.
+ * On submission `grade_pending` is true and student-visible score/feedback are null.
  */
 export interface AssignmentSubmitResult {
   id: string;

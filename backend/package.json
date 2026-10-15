@@ -9,6 +9,7 @@
     "seed": "bun run src/scripts/seed.ts",
     "import-indices": "bun run src/scripts/import-indices.ts",
     "setup": "bun run src/scripts/import-indices.ts && bun run src/index.ts",
+    "setup:staging": "bun run src/scripts/setup-staging.ts",
     "seed:test": "bun run src/scripts/seed-test.ts",
     "db:check": "bun run src/scripts/postgres.ts check",
     "db:status": "bun run src/scripts/postgres.ts status",

@@ -1,9 +1,10 @@
 import type { RouteObject } from 'react-router';
 import { gatedPage, page } from './lazy';
+import { MVP_MODE } from '@/lib/env';
 
 const assignments = () => import('@/features/assignments/AssignmentsPage');
 const newAssignment = () => import('@/features/assignments/NewAssignmentPage');
-const review = () => import('@/features/assignments/ReviewPage');
+const review = () => MVP_MODE ? import('@/features/mvp/ReviewPage') : import('@/features/assignments/ReviewPage');
 const batch = () => import('@/features/batch/BatchGradingPage');
 const classes = () => import('@/features/classes/TeacherClassesPage');
 const classPage = () => import('@/features/classes/TeacherClassPage');

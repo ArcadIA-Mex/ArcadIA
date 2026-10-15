@@ -64,6 +64,19 @@ app.get('/health', (c) => c.json({
   hasAI: !!(env('OPENROUTER_API_KEY') ?? env('OPENAI_API_KEY')),
 }))
 
+/** Readiness is separate from process liveness; it verifies curriculum and retrieval content. */
+app.get('/ready', async (c) => {
+  const grades = [6, 7, 8, 10, 11, 12]
+  const content = await db.query(`SELECT grade, COUNT(*) AS count FROM pdf_chunks GROUP BY grade`).all() as Array<{ grade: number; count: number }>
+  const curriculum = await db.query(`SELECT grade, COUNT(*) AS count FROM toc_items GROUP BY grade`).all() as Array<{ grade: number; count: number }>
+  const readiness = grades.map(grade => ({ grade,
+    content: content.some(r => r.grade === grade && r.count > 0),
+    curriculum: curriculum.some(r => r.grade === grade && r.count > 0),
+  }))
+  const ready = readiness.every(r => r.content && r.curriculum)
+  return c.json({ status: ready ? 'ready' : 'incomplete', grades: readiness }, ready ? 200 : 503)
+})
+
 app.route('/api/auth', authRoutes)
 app.route('/api/admin', adminRoutes)
 app.route('/api/teacher', teacherRoutes)
