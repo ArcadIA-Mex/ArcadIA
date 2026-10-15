@@ -73,7 +73,7 @@ full page reload resets it. Mock responses have a small delay so loading states 
 | `npm run e2e:report` | Open the last Playwright HTML report |
 | `npm run preview:worker` | Build, then run the Worker locally with `wrangler dev` (SSR homepage + assets) |
 | `npm run check:worker` | `wrangler deploy --dry-run`: bundles the Worker without deploying |
-| `npm run deploy:staging` | Build and deploy to the `arcadia` Worker at `staging.arcadialearning.org` |
+| `npm run deploy:staging` | Build and deploy to the `arcadia-demo` Worker at `demo.arcadialearning.org` |
 | `npm run deploy:production` | Build and deploy to the `arcadia-web-production` Worker |
 
 CI (`.github/workflows/ci.yml`) runs typecheck, lint, unit tests and the build (`web` job),
@@ -82,7 +82,8 @@ and both Playwright suites (`web-e2e` job) on every pull request. All are requir
 
 ## Cloudflare Worker and deploys
 
-The existing `arcadia` Worker serves `staging.arcadialearning.org`. Cloudflare Builds
+The dedicated `arcadia-demo` Worker is intended to serve `demo.arcadialearning.org`.
+Existing `arcadia` Worker and Pages projects are managed separately. Cloudflare Builds
 tracks the `staging` branch with root directory `/web`, build command
 `npm ci && npm run build`, and deploy command `npx wrangler deploy`. The default
 and `staging` Wrangler names both target this existing Worker. Set build variable

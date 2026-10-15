@@ -76,7 +76,7 @@ separate inspection. The readiness endpoint checks presence, not full coverage.
 ## Verify before presenting
 
 1. Confirm `/health` and `/ready` both return HTTP 200 on the staging backend.
-2. Sign in at `https://staging.arcadialearning.org` using the demo teacher.
+2. Sign in at `https://demo.arcadialearning.org` using the demo teacher.
 3. Generate and publish a grade 7 assignment with the real AI provider.
 4. Sign in as the grade 7 student, answer and submit it.
 5. Verify the student cannot see the draft grade until the teacher releases it.
@@ -84,3 +84,7 @@ separate inspection. The readiness endpoint checks presence, not full coverage.
 
 Cloudflare must build with the staging backend URL, `PUBLIC_API_MOCKS=0`, and
 `PUBLIC_DEMO=0`. Production deployments and data are outside this procedure.
+
+Add `https://demo.arcadialearning.org` to the staging backend's `ALLOWED_ORIGINS`,
+preserving existing entries. The frontend targets the dedicated `arcadia-demo`
+Worker, not either existing `arcadia` project.
