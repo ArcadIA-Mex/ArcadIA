@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ClipboardList, Flame, MessagesSquare, NotebookPen, Timer } from 'lucide-react';
 import { student } from '@/api';
@@ -6,6 +7,8 @@ import { MVP_MODE } from '@/lib/env';
 import { formatDate, formatNumber, useI18n } from '@/i18n';
 import {
   Badge,
+  buttonClass,
+  Row,
   Button,
   Card,
   CardHeader,
@@ -45,6 +48,10 @@ export function StudentHome() {
         subtitle={user?.grade ? `${t(`gradeNames.${user.grade}` as 'gradeNames.6')} · ${user.groupName ?? ''}` : undefined}
       />
 
+      <Row gap={3} wrap>
+        <Link to="/estudiante/trabajo" className={buttonClass('primary')}>{t('navigation.openWork')}</Link>
+        <Link to="/estudiante/agentes" className={buttonClass('secondary')}>{t('navigation.openAgents')}</Link>
+      </Row>
       <div className={styles.columns}>
         <Card>
           <CardHeader title={t('home.student.usageTitle')} />
@@ -89,7 +96,7 @@ export function StudentHome() {
                     {item.kind === 'quiz' ? <Timer size={18} /> : <NotebookPen size={18} />}
                   </IconBox>
                   <div className={styles.itemText}>
-                    <span className={styles.itemTitle}>{item.title}</span>
+                    <Link className={styles.itemTitle} to={`/estudiante/trabajo/${item.kind === 'quiz' ? 'quiz' : 'tarea'}/${item.id.slice(2)}`}>{item.title}</Link>
                     <span className={styles.itemMeta}>
                       {item.subject} · {t('home.student.from', { name: item.teacher })}
                     </span>

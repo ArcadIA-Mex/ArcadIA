@@ -10,7 +10,7 @@ import { BackLink, Card, CardHeader, PageHeader, Select, Stack } from '@/ui';
 export function UnitPage() {
   const { book = '', unitId = '' } = useParams();
   const [params] = useSearchParams();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const bookTitle = decodeURIComponent(book);
   const unitName = params.get('nombre') ?? decodeURIComponent(unitId);
   const subject = params.get('materia') ?? undefined;
@@ -38,7 +38,7 @@ export function UnitPage() {
           agent={agent}
           options={{ subject: subject || undefined, topic: unitName }}
           storageKey={`arcadia.chat.unit.${unitId}.${agent}`}
-          presets={presetsFor(agent, unitName)}
+          presets={presetsFor(agent, unitName, locale)}
         />
       </Card>
     </Stack>

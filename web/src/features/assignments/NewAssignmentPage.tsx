@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Sparkles } from 'lucide-react';
 import type { AssignmentType, GeneratedQuestion, GenerateAssignmentData, QuestionSource } from '@/api';
@@ -27,17 +27,18 @@ interface Draft {
 export function NewAssignmentPage() {
   const { t } = useI18n();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const qc = useQueryClient();
   const toast = useToast();
   const classes = useQuery({ queryKey: ['teacher', 'classes'], queryFn: () => teacher.classes() });
-  const [classId, setClassId] = useState<string | null>(null);
+  const [classId, setClassId] = useState<string | null>(() => params.get('classId'));
   const [unit, setUnit] = useState<SelectedUnit | null>(null);
   const [prompt, setPrompt] = useState('');
   const [promptError, setPromptError] = useState<string>();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const activeClassId = classId ?? classes.data?.[0]?.id ?? null;
+  const activeClassId = classes.data?.find(c => c.id === classId)?.id ?? classes.data?.[0]?.id ?? null;
 
   const generate = useMutation({
     mutationFn: (data: GenerateAssignmentData) => teacher.generateAssignment(data),

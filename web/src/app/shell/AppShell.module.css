@@ -293,3 +293,7 @@
     display: none;
   }
 }
+
+.breadcrumb { display: flex; align-items: center; gap: var(--space-3); margin-right: auto; font-size: var(--text-label); }
+.breadcrumb a { color: var(--color-primary-strong); text-underline-offset: 3px; }
+@media (max-width: 1023px) { .breadcrumb { display: none; } }

@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { ClipboardCheck } from 'lucide-react';
+import { MVP_MODE } from '@/lib/env';
 import { useFeature } from '@/flags';
 import flagStyles from '@/flags/flags.module.css';
 import { useI18n } from '@/i18n';
@@ -26,7 +27,7 @@ export function AgentsPage() {
             </Link>
           );
         })}
-        {evalua.state !== 'off' && (
+        {!MVP_MODE && evalua.state !== 'off' && (
           <Link
             to="/estudiante/agentes/evalua"
             className={styles.tool}

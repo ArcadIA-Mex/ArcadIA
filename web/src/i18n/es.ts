@@ -10,6 +10,10 @@ import { workEs } from './messages/work';
 
 /** Spanish (default) strings. Every key used by the web app lives here. */
 export const es = {
+  transport: { offline: 'No hay conexión. Revisa tu internet e intenta de nuevo.', timeout: 'La solicitud tardó demasiado. Intenta de nuevo.', support: '{message} (código: {code})' },
+
+  navigation: { breadcrumb: 'Ubicación actual', openWork: 'Ver mi trabajo', openAgents: 'Abrir agentes', manageAssignments: 'Ver tareas', manageClasses: 'Ver mis clases' },
+
   mvp: {
     deferred: 'Disponible en una próxima etapa',
     deferredBody: 'Esta función todavía no está habilitada. Puedes continuar con tus clases, agentes y tareas.',

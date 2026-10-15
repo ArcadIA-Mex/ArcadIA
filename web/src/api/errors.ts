@@ -1,3 +1,5 @@
+import { translate } from '@/i18n/I18nProvider';
+import type { Locale } from '@/i18n/types';
 /**
  * Error types shared by the API client and the screens that render failures.
  *
@@ -51,26 +53,30 @@ export function isAbortError(err: unknown): boolean {
 }
 
 /**
- * User-facing Spanish copy for any thrown value.
+ * User-facing network copy in the selected UI language. Server messages retain their original text.
  *
  * `fallback` covers the case where a server error carried no message.
  */
-export function messageForError(err: unknown, fallback: string): string {
+export function messageForError(err: unknown, fallback: string, language?: Locale): string {
+  let locale: Locale = language ?? 'es';
+  if (!language) {
+    try { if (window.localStorage.getItem('arcadia.lang') === 'en') locale = 'en'; } catch { /* SSR or unavailable storage: use Spanish. */ }
+  }
   if (err instanceof NetworkError) {
     return err.kind === 'timeout'
-      ? 'La solicitud tardó demasiado. Intenta de nuevo.'
-      : 'No hay conexión. Revisa tu internet e intenta de nuevo.';
+      ? translate(locale, 'transport.timeout')
+      : translate(locale, 'transport.offline');
   }
   if (err instanceof ApiError) {
     const msg = err.message || fallback;
     // Server errors get a short support code the user can quote.
-    return err.status >= 500 && err.requestId ? `${msg} (código: ${err.requestId.slice(0, 8)})` : msg;
+    return err.status >= 500 && err.requestId ? translate(locale, 'transport.support', { message: msg, code: err.requestId.slice(0, 8) }) : msg;
   }
   if (err instanceof Error && err.message) {
     // Never surface a raw platform string ("Load failed", "Failed to fetch",
     // "Network request failed") — they are untranslated and meaningless here.
     if (/load failed|failed to fetch|network request failed/i.test(err.message)) {
-      return 'No hay conexión. Revisa tu internet e intenta de nuevo.';
+      return translate(locale, 'transport.offline');
     }
     return err.message;
   }

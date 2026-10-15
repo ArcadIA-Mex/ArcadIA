@@ -93,3 +93,13 @@ describe('isRetryable', () => {
     expect(isRetryable(new ApiError('fuera de alcance', 422, {}))).toBe(false);
   });
 });
+
+
+it('uses English network errors and support labels when English is selected', () => {
+  window.localStorage.setItem('arcadia.lang', 'en');
+  expect(messageForError(new NetworkError('offline'), 'Error')).toBe('No connection. Check your internet and try again.');
+  expect(messageForError(new NetworkError('timeout'), 'Error')).toBe('The request took too long. Please try again.');
+  const err = new ApiError('Server unavailable', 503, {});
+  err.requestId = '12345678-more';
+  expect(messageForError(err, 'Error')).toBe('Server unavailable (code: 12345678)');
+});

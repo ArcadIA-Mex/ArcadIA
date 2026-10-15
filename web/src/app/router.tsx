@@ -55,13 +55,16 @@ export function buildRoutes({ dev = false }: { dev?: boolean } = {}): RouteObjec
                 <AppShell role={role} />
               </RequireRole>
             ),
-            children: [
-              ...ROLE_ROUTES[role].map(route => MVP_MODE && DEFERRED[role].includes(route.path ?? '')
-                ? { path: route.path, ...page(() => import('@/features/mvp/DeferredPage'), 'DeferredPage') }
-                : route),
-              { path: 'cuenta', element: <AccountPage /> },
-              { path: '*', element: <NotFound /> },
-            ],
+            children: [{
+              errorElement: <RouteError />,
+              children: [
+                ...ROLE_ROUTES[role].map(route => MVP_MODE && DEFERRED[role].includes(route.path ?? '')
+                  ? { path: route.path, ...page(() => import('@/features/mvp/DeferredPage'), 'DeferredPage') }
+                  : route),
+                { path: 'cuenta', element: <AccountPage /> },
+                { path: '*', element: <NotFound /> },
+              ],
+            }],
           };
         }),
         ...(dev

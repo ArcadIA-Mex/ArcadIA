@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { API_URL } from '@/lib/env';
@@ -54,5 +54,23 @@ describe('admin home', () => {
     expect(screen.getByText('Explica')).toBeInTheDocument();
     const table = screen.getByRole('table', { name: 'Grupos con más preguntas' });
     expect(within(table).getByText('2° de secundaria · B')).toBeInTheDocument();
+  });
+});
+
+describe('home navigation', () => {
+  it('opens pending student work directly from its title', async () => {
+    signIn('estudiante@demo.mx');
+    const { router } = renderApp('/estudiante');
+    const assignment = await screen.findByRole('link', { name: 'Comprensión lectora: la Independencia de México' });
+    expect(assignment.getAttribute('href')).toMatch(/^\/estudiante\/trabajo\/tarea\//);
+    await userEvent.click(assignment);
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/estudiante\/trabajo\/tarea\//));
+  });
+
+  it('opens assignment creation from the teacher dashboard', async () => {
+    signIn('docente@demo.mx');
+    const { router } = renderApp('/docente');
+    await userEvent.click(await screen.findByRole('link', { name: 'Nueva tarea' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/docente/tareas/nueva'));
   });
 });

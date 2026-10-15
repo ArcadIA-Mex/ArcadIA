@@ -175,7 +175,7 @@ export function AgentChat({
 
 function AnswerView({ answer }: { answer: Answer }) {
   const { t } = useI18n();
-  const sources = answer.fuentes_detalle ?? answer.fuentes?.map((f) => ({ ...f, seccion: null })) ?? [];
+  const sources = answer.fuentes_detalle ?? (answer.fuentes ?? (answer.fuente ? [answer.fuente] : [])).map((f) => ({ ...f, seccion: null })) ?? [];
   return (
     <>
       {answer.modo === 'pista' && (

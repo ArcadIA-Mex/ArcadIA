@@ -16,7 +16,7 @@ const TIPOS = ['resumen', 'ideas_clave', 'antes_examen'] as const;
 export function AgentPage() {
   const { user } = useAuth();
   const { agent } = useParams();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const books = useQuery({ queryKey: ['student', 'books'], queryFn: () => student.books() });
   const [subject, setSubject] = useState('');
   const [topic, setTopic] = useState('');
@@ -59,7 +59,7 @@ export function AgentPage() {
           <Select label={t('chat.sesiones')} value={sesiones} onChange={(e) => setSesiones(e.target.value)} options={['1', '2', '3', '4', '5'].map((n) => ({ value: n, label: n }))} />
         )}
       </div>
-      <AgentChat key={`${user?.id}:${agent}`} agent={agent} options={options} storageKey={`arcadia.chat.${user?.schoolId}.${user?.id}.${agent}`} presets={topic.trim() ? presetsFor(agent, topic.trim()) : []} />
+      <AgentChat key={`${user?.id}:${agent}`} agent={agent} options={options} storageKey={`arcadia.chat.${user?.schoolId}.${user?.id}.${agent}`} presets={topic.trim() ? presetsFor(agent, topic.trim(), locale) : []} />
     </Stack>
   );
 }

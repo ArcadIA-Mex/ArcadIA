@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router';
+import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { Ellipsis } from 'lucide-react';
 import type { Role } from '@/auth';
 import { roleHome, useAuth } from '@/auth';
@@ -29,6 +29,7 @@ export function AppShell({ role }: { role: Role }) {
   const soon = visible.filter((i) => i.soon);
   const items = [...core.filter((i) => i.path !== 'cuenta'), ...soon, ...core.filter((i) => i.path === 'cuenta')];
   const location = useLocation();
+  const active = [...items].filter(item => item.path && (location.pathname === item.to || location.pathname.startsWith(`${item.to}/`))).sort((a, b) => b.to.length - a.to.length)[0];
   const [moreOpen, setMoreOpen] = useState(false);
   const needsMore = core.length > 5 || soon.length > 0;
   const barItems = needsMore ? core.slice(0, 4) : core;
@@ -37,7 +38,7 @@ export function AppShell({ role }: { role: Role }) {
   const soonBadge = <span className={flagStyles.soonBadge}>{t('soon.badge')}</span>;
 
   return (
-    <div className={styles.shell}>
+    <div className={styles.shell} translate="no">
       <a href="#contenido" className={styles.skip}>
         {t('nav.skipToContent')}
       </a>
@@ -63,6 +64,10 @@ export function AppShell({ role }: { role: Role }) {
           <span className={styles.topbarLogo}>
             <Logo height={28} />
           </span>
+          <nav className={styles.breadcrumb} aria-label={t('navigation.breadcrumb')}>
+            <Link to={base}>{t('nav.home')}</Link>
+            {active && <><span aria-hidden>/</span><Link to={active.to} aria-current={location.pathname === active.to ? 'page' : undefined}>{t(active.label)}</Link></>}
+          </nav>
           <DemoBadge />
           <LanguageSelect />
           <AccountMenu />
