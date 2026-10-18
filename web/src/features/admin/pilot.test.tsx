@@ -131,7 +131,7 @@ describe('student privacy notice', () => {
     first.unmount();
 
     renderApp('/estudiante');
-    await screen.findByRole('heading', { name: 'Hola, Mateo' });
+    await screen.findByRole('heading', { name: /Hola, Mateo/ });
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByRole('dialog', { name: 'Antes de empezar' })).not.toBeInTheDocument();
     server.events.removeAllListeners();
@@ -147,7 +147,7 @@ describe('student privacy notice', () => {
   it('does not show for a student who already acknowledged it', async () => {
     signIn('estudiante@demo.mx');
     renderApp('/estudiante');
-    await screen.findByRole('heading', { name: 'Hola, Valeria' });
+    await screen.findByRole('heading', { name: /Hola, Valeria/ });
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByRole('dialog', { name: 'Antes de empezar' })).not.toBeInTheDocument();
   });

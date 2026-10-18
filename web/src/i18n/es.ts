@@ -7,6 +7,7 @@ import { learningEs } from './messages/learning';
 import { pilotEs } from './messages/pilot';
 import { tclassEs } from './messages/tclass';
 import { workEs } from './messages/work';
+import { screensEs } from './messages/screens';
 
 /** Spanish (default) strings. Every key used by the web app lives here. */
 export const es = {
@@ -29,6 +30,7 @@ export const es = {
     privacySummary: 'Consulta el aviso de privacidad de tu escuela. El registro de consentimiento está pendiente de habilitación.',
   },
   ...workEs,
+  ...screensEs,
   ...filesEs,
   ...adminEs,
   ...tclassEs,
@@ -57,17 +59,17 @@ export const es = {
     home: 'Inicio',
     account: 'Mi cuenta',
     more: 'Más',
-    work: 'Mi trabajo',
+    work: 'Trabajo',
     assignments: 'Tareas',
     classes: 'Clases',
     myClasses: 'Mis clases',
     users: 'Usuarios',
     caps: 'Límites de IA',
     analytics: 'Analítica',
-    agents: 'Agentes',
-    explore: 'Explorar',
+    agents: 'IA',
+    explore: 'Mis materias',
     profile: 'Perfil',
-    quizzes: 'Quizzes',
+    quizzes: 'Evaluaciones',
     concepts: 'Conceptos clave',
     materials: 'Materiales',
     notes: 'Notas de clase',

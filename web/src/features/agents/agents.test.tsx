@@ -60,6 +60,7 @@ describe('explorer', () => {
   it('opens a book unit and asks about it', async () => {
     signIn('estudiante@demo.mx');
     renderApp('/estudiante/explorar');
+    await userEvent.click(await screen.findByRole('link', { name: /^Saberes y pensamiento científico\s*\d+ unidades$/ }));
     await userEvent.click(await screen.findByRole('link', { name: /Saberes y pensamiento científico. Segundo grado/ }));
     await userEvent.click(await screen.findByRole('link', { name: /Despejar una incógnita/ }));
     expect(await screen.findByRole('heading', { name: 'Despejar una incógnita' })).toBeInTheDocument();

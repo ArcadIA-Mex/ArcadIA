@@ -3,7 +3,7 @@ import { login, navTo } from './support';
 
 test('teacher publishes a quiz with the exact mix', async ({ page }) => {
   await login(page, 'docente');
-  await navTo(page, 'Quizzes');
+  await navTo(page, 'Evaluaciones');
   await page.getByRole('link', { name: 'Nuevo quiz' }).first().click();
   await page.getByRole('button', { name: 'Generar quiz' }).click();
   await expect(page.getByRole('listitem', { name: /Pregunta \d+/ }).first()).toBeVisible();
@@ -13,7 +13,7 @@ test('teacher publishes a quiz with the exact mix', async ({ page }) => {
 
 test('student takes a timed quiz and submits it', async ({ page }) => {
   await login(page, 'estudiante');
-  await navTo(page, 'Mi trabajo');
+  await navTo(page, 'Trabajo');
   await page.getByRole('link', { name: /Quiz 3/ }).click();
   await page.getByRole('button', { name: 'Comenzar quiz' }).click();
   await expect(page.getByRole('timer', { name: 'Tiempo restante' })).toBeVisible();

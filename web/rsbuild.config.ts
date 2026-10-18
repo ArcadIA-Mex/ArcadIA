@@ -20,6 +20,10 @@ if (process.env.NODE_ENV === 'production' && process.env.PUBLIC_API_MOCKS !== '1
  */
 export default defineConfig({
   plugins: [pluginReact()],
+  // Rsbuild 2 compiles dynamic imports on first request in dev. Routes that share modules
+  // (the redesigned pages share side panels and CSS modules) could then load a chunk before
+  // a module it needs, crashing the page on a cold dev server. Compile everything up front.
+  dev: { lazyCompilation: false },
   resolve: {
     alias: { '@': './src' },
   },

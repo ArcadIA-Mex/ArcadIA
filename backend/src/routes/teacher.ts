@@ -1748,9 +1748,10 @@ teacherRoutes.post('/assignments', atomicRoute(async (c) => {
   const numberedTitle = assignmentType === 'qa'
     ? `Preguntas y respuestas ${assignmentNumber}`
     : `Text Analysis ${assignmentNumber}`
-  const customTitle = body?.title ? String(body.title).trim() : ''
+  // The teacher's own title is the title; renumbering only rewrites generated ones.
+  const customTitle = body?.title ? String(body.title).trim().slice(0, 200) : ''
+  const title = customTitle || numberedTitle
   const instructions = String(body.instructions).trim()
-  const finalInstructions = customTitle ? `${customTitle}\n\n${instructions}` : instructions
 
   const id = newId()
   await db.run(`
@@ -1761,7 +1762,7 @@ teacherRoutes.post('/assignments', atomicRoute(async (c) => {
     )
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `, [id, user.sub, cls.school_id, cls.id, cls.grade, cls.group_name, cls.subject,
-      numberedTitle, finalInstructions,
+      title, instructions,
       body.dueAt ?? null, assignmentType, questionsJson, maxScore, assignmentNumber,
       rubric, autoRelease, sourcesJson, unitId])
   return c.json({

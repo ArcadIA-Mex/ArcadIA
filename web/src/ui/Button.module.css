@@ -5,8 +5,8 @@
   gap: var(--space-2);
   height: var(--control-height);
   padding: 0 var(--space-6);
-  border: 1.5px solid transparent;
-  border-radius: var(--radius-xl);
+  border: 1px solid transparent;
+  border-radius: var(--radius-button);
   font-family: var(--font-heading);
   font-size: var(--text-button);
   font-weight: 700;
@@ -41,9 +41,18 @@
   background: var(--color-primary-hover);
 }
 
+.dark {
+  background: var(--color-green-dark);
+  color: var(--color-on-primary);
+}
+
+.dark:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-green-dark) 85%, black);
+}
+
 .secondary {
-  background: transparent;
-  border-color: var(--color-primary);
+  background: var(--color-surface);
+  border-color: var(--color-text);
   color: var(--color-text);
 }
 

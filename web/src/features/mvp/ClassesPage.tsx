@@ -59,7 +59,7 @@ function ClassDetail({ cls }: { cls: AdminClass }) {
     onSuccess: () => { toast.success(t('classesAdmin.scheduleSaved')); void qc.invalidateQueries({ queryKey: ['admin', 'classes'] }); },
   });
   return <Card><Stack gap={3}>
-    <PageHeader title={`${t(gradeKey(cls.grade))} · ${cls.group_name} · ${cls.subject}`} subtitle={`${cls.teacher_nombre} ${cls.teacher_apellido}`} />
+    <PageHeader plain title={`${t(gradeKey(cls.grade))} · ${cls.group_name} · ${cls.subject}`} subtitle={`${cls.teacher_nombre} ${cls.teacher_apellido}`} />
     <Muted>{t('mvp.classScope')}</Muted>
     <Select label={t('classesAdmin.day')} value={day} onChange={e => setDay(e.target.value)} options={DAYS.map(d => ({ value: String(d), label: t(`days.${d}` as 'days.1') }))} />
     <TextField type="time" label={t('classesAdmin.start')} value={start} onChange={e => setStart(e.target.value)} />

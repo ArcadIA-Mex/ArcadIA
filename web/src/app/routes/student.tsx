@@ -7,6 +7,7 @@ const agent = () => import('@/features/agents/AgentPage');
 // Evalúa has no screen yet: with the flag 'on' this route falls back to the agents list.
 const evalua = () => import('@/features/agents/EvaluaPlaceholder');
 const explore = () => import('@/features/explore/ExplorePage');
+const subject = () => import('@/features/explore/SubjectPage');
 const book = () => import('@/features/explore/BookPage');
 const unit = () => import('@/features/explore/UnitPage');
 const work = () => import('@/features/work/WorkPage');
@@ -20,6 +21,7 @@ export const studentRoutes: RouteObject[] = [
   { path: 'agentes/evalua', ...gatedPage('agent_evalua', evalua, 'EvaluaPlaceholder') },
   { path: 'agentes/:agent', ...page(agent, 'AgentPage') },
   { path: 'explorar', ...page(explore, 'ExplorePage') },
+  { path: 'explorar/materia/:subject', ...page(subject, 'SubjectPage') },
   { path: 'explorar/libro/:book', ...page(book, 'BookPage') },
   { path: 'explorar/libro/:book/unidad/:unitId', ...page(unit, 'UnitPage') },
   { path: 'trabajo', ...page(work, 'WorkPage') },

@@ -20,6 +20,7 @@ export function QuestionEditor({
   onChange,
   onRemove,
   onMove,
+  onDone,
 }: {
   index: number;
   total: number;
@@ -27,6 +28,8 @@ export function QuestionEditor({
   onChange: (q: GeneratedQuestion) => void;
   onRemove: () => void;
   onMove: (delta: -1 | 1) => void;
+  /** Collapses the editor back to its preview row. */
+  onDone?: () => void;
 }) {
   const { t } = useI18n();
   const n = index + 1;
@@ -52,6 +55,11 @@ export function QuestionEditor({
           <Button variant="ghost" size="sm" onClick={onRemove} aria-label={`${t('assign.removeQuestion')} ${n}`}>
             <Trash2 size={16} />
           </Button>
+          {onDone && (
+            <Button variant="secondary" size="sm" onClick={onDone}>
+              {t('screens.wizard.doneEditing')}
+            </Button>
+          )}
         </Row>
       </div>
 

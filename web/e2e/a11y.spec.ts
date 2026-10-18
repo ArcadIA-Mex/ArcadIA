@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { login } from './support';
+import { login, seriousViolations } from './support';
 
 /**
  * #42: automated WCAG 2.1 AA checks (axe) and a no-horizontal-scroll check on the main
@@ -19,7 +19,7 @@ const PAGES: Record<'public' | 'estudiante' | 'docente' | 'admin', string[]> = {
 
 async function audit(page: Page, label: string) {
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-  const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  const serious = seriousViolations(results.violations);
   const report = serious
     .map((v) => `${v.id} (${v.impact}): ${v.help}\n${v.nodes.slice(0, 4).map((n) => `  ${n.target.join(' ')} ${n.any[0]?.message ?? ''}`).join('\n')}`)
     .join('\n');

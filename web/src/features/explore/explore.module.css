@@ -1,78 +1,383 @@
-.books {
+/* Mis materias, subject, book and unit screens (Figma 388:1536, 358:1451, 466:2170). */
+
+.grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
-  gap: var(--space-5);
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: var(--space-4);
 }
 
-.book {
+.section {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-6);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
-  color: inherit;
-  text-decoration: none;
+  gap: var(--space-4);
 }
 
-.book:hover {
-  border-color: var(--color-primary);
+.meta {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  white-space: nowrap;
 }
 
-.bookTitle {
-  font-family: var(--font-heading);
-  font-weight: 800;
-  font-size: var(--text-lead);
-}
-
-.toc {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-}
-
-.group {
-  padding: var(--space-4) var(--space-5) var(--space-2);
-  font-family: var(--font-heading);
-  font-size: var(--text-overline);
-  font-weight: 800;
-  text-transform: uppercase;
+.chevron {
+  flex-shrink: 0;
   color: var(--color-text-muted);
 }
 
-.unit {
+/* Libros de tu grado */
+.bookList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bookRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-page);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.bookRow:hover {
+  border-color: var(--color-mint-strong);
+  background: var(--color-surface);
+}
+
+.bookThumb {
+  flex-shrink: 0;
+  width: 182px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: var(--radius-xs);
+}
+
+.bookText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.bookTitle {
+  font-size: var(--text-h3);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+@media (max-width: 599px) {
+  .bookRow {
+    gap: var(--space-4);
+  }
+
+  .bookThumb {
+    width: 96px;
+    height: 64px;
+  }
+
+  .bookTitle {
+    font-size: var(--text-lead);
+  }
+}
+
+/* Book tabs and index */
+.tabBar {
+  padding: var(--space-2) var(--space-4) 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-page);
+}
+
+.tabBar [role='tablist'] {
+  border-bottom: 0;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-page);
+}
+
+.panelHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  padding: var(--space-3) var(--space-5);
-  border-top: 1px solid var(--color-border);
-  color: inherit;
+}
+
+.panelTitle {
+  font-size: var(--text-lead-lg);
+  font-weight: 700;
+}
+
+.index {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.group {
+  padding: var(--space-3) var(--space-1) 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.indexRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xs);
+  background: var(--color-page);
+  color: var(--color-text);
   text-decoration: none;
 }
 
-.unit:hover {
+.indexRow:hover {
+  border-color: var(--color-mint);
+  background: var(--color-mint);
+}
+
+.indexRow[data-depth='2'],
+.indexRow[data-depth='3'] {
+  margin-left: var(--space-8);
+}
+
+.indexNum {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-xs);
+  background: var(--color-mint);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.indexText {
+  flex: 1;
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+
+/* Unit reader */
+.unitPage {
+  display: flex;
+  flex-direction: column;
+}
+
+.unitPage::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 50%;
+  width: 100vw;
+  height: 260px;
+  transform: translateX(-50%);
+  background: var(--color-pink-soft);
+}
+
+.reader {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+@media (max-width: 899px) {
+  .reader {
+    grid-template-columns: 1fr;
+  }
+}
+
+.unitNav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.unitNavHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-pink-soft);
+  color: var(--color-text);
+  font-size: var(--text-label);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.unitNavHead img {
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.unitList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.unitLink {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-size: var(--text-label);
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+}
+
+.unitLink:hover {
   background: var(--color-sand);
 }
 
-.depth2 {
-  padding-left: var(--space-10);
-  font-size: var(--text-button);
+.unitLinkActive {
+  background: var(--color-mint-soft);
 }
 
-.page {
+.unitNum {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border: 1.5px solid var(--color-text);
+  border-radius: var(--radius-xs);
+  font-weight: 700;
+}
+
+.readerMain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.unitHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-page);
+}
+
+.unitOverline {
+  color: var(--color-primary-strong);
   font-size: var(--text-label);
-  color: var(--color-text-muted);
-  white-space: nowrap;
+  font-weight: 700;
 }
 
+.unitTitle {
+  font-size: var(--text-h3);
+  font-weight: 700;
+}
+
+.assistant {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.assistantHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+@media (max-width: 599px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-label);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tile:hover {
+  border-color: var(--color-mint-strong);
+}
+
+.tile[aria-pressed='true'] {
+  border-color: var(--color-yellow);
+  background: var(--color-yellow-soft);
+}
+
+.tileIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--color-mint-soft);
+  color: var(--color-green-dark);
+}
+
+/* Kept for the curriculum chip editors that share this module. */
 .chips {
   display: flex;
   flex-wrap: wrap;

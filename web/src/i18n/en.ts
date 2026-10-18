@@ -2,9 +2,11 @@ import type { Messages } from './types';
 import type { DeepPartial } from './types';
 import { es } from './es';
 import extra from './en-extra.json';
+import { screensEn } from './messages/screens';
 
 /** English UI copy, including teacher/admin and deferred screens. */
 const baseEn: DeepPartial<Messages> = {
+  ...screensEn,
   transport: { offline: 'No connection. Check your internet and try again.', timeout: 'The request took too long. Please try again.', support: '{message} (code: {code})' },
 
   navigation: { breadcrumb: 'Current location', openWork: 'View my work', openAgents: 'Open agents', manageAssignments: 'View assignments', manageClasses: 'View my classes' },
@@ -43,17 +45,17 @@ const baseEn: DeepPartial<Messages> = {
     home: 'Home',
     account: 'My account',
     more: 'More',
-    work: 'My work',
+    work: 'Work',
     assignments: 'Assignments',
     classes: 'Classes',
     myClasses: 'My classes',
     users: 'Users',
     caps: 'AI limits',
     analytics: 'Analytics',
-    agents: 'Agents',
-    explore: 'Explore',
+    agents: 'AI',
+    explore: 'My subjects',
     profile: 'Profile',
-    quizzes: 'Quizzes',
+    quizzes: 'Assessments',
     concepts: 'Key concepts',
     materials: 'Materials',
     notes: 'Class notes',

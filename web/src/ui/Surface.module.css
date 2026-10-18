@@ -2,7 +2,7 @@
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-md);
   padding: var(--space-6);
 }
 
@@ -30,21 +30,20 @@
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-pill);
   font-family: var(--font-heading);
-  font-size: var(--text-overline);
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  font-size: var(--text-caption);
+  font-weight: 700;
+  line-height: 1.4;
   white-space: nowrap;
 }
 
 .neutral {
-  background: var(--color-cream);
+  background: var(--color-sand);
   color: var(--color-text-muted);
 }
 
 .success {
-  background: var(--color-primary-tint);
-  color: var(--color-primary-strong);
+  background: var(--color-mint);
+  color: var(--color-green-dark);
 }
 
 .warning {
@@ -88,8 +87,36 @@
   margin-bottom: var(--space-8);
 }
 
+/* Mint band behind page headers, like the Figma in-app screens. It reaches up to the top
+   bar and across the whole page; .shell clips the overflow. */
+.pageHeaderBand {
+  position: relative;
+  padding: var(--space-4) 0 var(--space-8);
+}
+
+.pageHeaderBand::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: -100vh;
+  bottom: 0;
+  left: -100vw;
+  right: -100vw;
+  background: var(--color-mint);
+}
+
 .pageTitle {
   font-size: var(--text-h2);
+}
+
+.pageHeaderBand .pageTitle {
+  font-size: var(--text-page);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.pageHeaderBand .overline {
+  color: var(--color-green-dark);
 }
 
 .pageSubtitle {
@@ -100,7 +127,8 @@
 .overline {
   font-family: var(--font-heading);
   font-size: var(--text-overline);
-  font-weight: 800;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-primary-strong);
   margin-bottom: var(--space-2);

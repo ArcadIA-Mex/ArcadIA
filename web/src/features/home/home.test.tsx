@@ -14,7 +14,8 @@ describe('student home', () => {
     expect(screen.getByText('Comprensión lectora: la Independencia de México')).toBeInTheDocument();
     // Submitted quizzes are not pending.
     expect(screen.queryByText('Quiz 2: Fracciones y decimales')).not.toBeInTheDocument();
-    expect(await screen.findByText('148')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Racha de estudio' })).toBeInTheDocument();
+    expect(await screen.findByText(/^\d+ días$/)).toBeInTheDocument();
   });
 
   it('shows a retryable error when a request fails', async () => {
@@ -52,8 +53,8 @@ describe('admin home', () => {
     renderApp('/admin');
     expect(await screen.findByText('9,874')).toBeInTheDocument();
     expect(screen.getByText('Explica')).toBeInTheDocument();
-    const table = screen.getByRole('table', { name: 'Grupos con más preguntas' });
-    expect(within(table).getByText('2° de secundaria · B')).toBeInTheDocument();
+    const groups = screen.getByRole('list', { name: 'Grupos con más preguntas' });
+    expect(within(groups).getByText('2° de secundaria · B')).toBeInTheDocument();
   });
 });
 
@@ -61,7 +62,7 @@ describe('home navigation', () => {
   it('opens pending student work directly from its title', async () => {
     signIn('estudiante@demo.mx');
     const { router } = renderApp('/estudiante');
-    const assignment = await screen.findByRole('link', { name: 'Comprensión lectora: la Independencia de México' });
+    const assignment = await screen.findByRole('link', { name: /^Comprensión lectora: la Independencia de México/ });
     expect(assignment.getAttribute('href')).toMatch(/^\/estudiante\/trabajo\/tarea\//);
     await userEvent.click(assignment);
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/estudiante\/trabajo\/tarea\//));
