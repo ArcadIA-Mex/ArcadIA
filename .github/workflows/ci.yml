@@ -1,6 +1,9 @@
 name: CI
 
 on:
+  push:
+    branches:
+      - feat/web-v2
   # All target branches, including dev branches, staging, and main.
   pull_request:
     types: [opened, synchronize, reopened, edited, ready_for_review]
@@ -110,6 +113,33 @@ jobs:
           PUBLIC_API_URL: https://api.example.invalid
         run: npm run build
 
+  web-v2:
+    name: Web v2 checks and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web-v2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web-v2/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit and integration tests
+        run: npm test
+      - name: Production build
+        env:
+          PUBLIC_API_URL: https://api.example.invalid
+        run: npm run build
+
   # Smoke, accessibility (axe) and responsive tests for web/, against the MSW mocks: no
   # backend/vendor calls for the mock suite. The MVP suite uses a disposable real API
   # with in-memory SQLite and stubbed AI.
@@ -157,7 +187,7 @@ jobs:
   ci-required:
     name: CI required
     if: ${{ always() }}
-    needs: [backend-tests, frontend, web, web-e2e]
+    needs: [backend-tests, frontend, web, web-v2, web-e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -166,9 +196,10 @@ jobs:
           BACKEND_RESULT: ${{ needs.backend-tests.result }}
           FRONTEND_RESULT: ${{ needs.frontend.result }}
           WEB_RESULT: ${{ needs.web.result }}
+          WEB_V2_RESULT: ${{ needs.web-v2.result }}
           E2E_RESULT: ${{ needs.web-e2e.result }}
         run: |
-          if [[ "$BACKEND_RESULT" != "success" || "$FRONTEND_RESULT" != "success" || "$WEB_RESULT" != "success" || "$E2E_RESULT" != "success" ]]; then
-            printf 'CI failed: backend=%s frontend=%s web=%s e2e=%s\n' "$BACKEND_RESULT" "$FRONTEND_RESULT" "$WEB_RESULT" "$E2E_RESULT"
+          if [[ "$BACKEND_RESULT" != "success" || "$FRONTEND_RESULT" != "success" || "$WEB_RESULT" != "success" || "$WEB_V2_RESULT" != "success" || "$E2E_RESULT" != "success" ]]; then
+            printf 'CI failed: backend=%s frontend=%s web=%s web-v2=%s e2e=%s\n' "$BACKEND_RESULT" "$FRONTEND_RESULT" "$WEB_RESULT" "$WEB_V2_RESULT" "$E2E_RESULT"
             exit 1
           fi
