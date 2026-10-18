@@ -1,31 +1,72 @@
 /* Figma login-page 159:44 / Registration Page 169:63 */
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  overflow: hidden;
+  background: var(--color-page);
+}
+
 .page {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-12) var(--space-4);
+}
+
+/* Big yellow circle bottom-left and a sage panel offset behind the card. */
+.circle {
+  position: absolute;
+  left: -180px;
+  bottom: -260px;
+  width: 640px;
+  height: 640px;
+  border-radius: 50%;
+  background: #f6e7b4;
+}
+
+.stage {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+}
+
+.panel {
+  position: absolute;
+  top: -36px;
+  left: 50%;
+  width: 470px;
+  height: calc(100% - 40px);
+  border-radius: var(--radius-lg);
+  background: var(--color-mint-soft);
+}
+
+.card {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  min-height: 100vh;
-  padding: var(--space-12) var(--space-4);
-  overflow: hidden;
-  background:
-    radial-gradient(circle at 25% 30%, rgba(28, 171, 124, 0.1), transparent 32%),
-    radial-gradient(circle at 75% 70%, rgba(254, 200, 84, 0.1), transparent 30%),
-    linear-gradient(90deg, var(--color-cream), var(--color-sage) 50%, var(--color-cream));
+  gap: var(--space-6);
+  width: 100%;
+  padding: var(--space-10) var(--space-10) var(--space-8);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
 }
 
-.card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-8);
-  width: 100%;
-  max-width: 480px;
-  padding: var(--space-12);
-  border: 1.5px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-lg);
+@media (max-width: 899px) {
+  .panel {
+    display: none;
+  }
+
+  .circle {
+    width: 420px;
+    height: 420px;
+  }
 }
 
 .heading {
@@ -37,6 +78,7 @@
 
 .title {
   font-size: var(--text-h3);
+  font-weight: 700;
 }
 
 .subtitle {
@@ -117,4 +159,8 @@
   .card {
     padding: var(--space-8) var(--space-5);
   }
+}
+
+.footer {
+  position: relative;
 }

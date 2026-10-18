@@ -1,104 +1,144 @@
+import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Activity, GraduationCap, MessagesSquare, Users } from 'lucide-react';
-import type { AdminAnalytics } from '@/api';
 import { admin } from '@/api';
 import { useAuth } from '@/auth';
 import type { MessageKey } from '@/i18n';
-import { formatNumber, useI18n } from '@/i18n';
-import type { Column } from '@/ui';
-import { Button, Card, CardHeader, ErrorState, Meter, PageHeader, Skeleton, StatCard, StatGrid, Table } from '@/ui';
+import { formatNumber, gradeKey, useI18n } from '@/i18n';
+import { Button, ClassroomArt, ErrorState, HeroCard, PageColumns, Skeleton } from '@/ui';
 import styles from './Home.module.css';
 
 const DAYS = 30;
-type Group = AdminAnalytics['topGroups'][number];
+const TILE_BG = ['var(--subject-mint)', 'var(--subject-cream)', 'var(--subject-pink)', 'var(--subject-lavender)'];
 
+/** Figma admin home (358:1329). */
 export function AdminHome() {
   const { t, locale } = useI18n();
   const { user } = useAuth();
   const analytics = useQuery({ queryKey: ['admin', 'analytics', DAYS], queryFn: () => admin.analytics(DAYS) });
 
-  const header = (
-    <PageHeader
-      overline={t('home.admin.overline')}
-      title={user?.schoolName ?? t('home.greeting', { name: user?.nombre ?? '' })}
-      subtitle={t('home.admin.period', { days: DAYS })}
+  const hero = (
+    <HeroCard
+      title={t('screens.greeting', { name: user?.nombre ?? '' })}
+      subtitle={user?.schoolName ? `${user.schoolName} · ${t('home.admin.period', { days: DAYS })}` : t('screens.admin.subtitle')}
+      art={<ClassroomArt compact />}
     />
+  );
+  const cta = (
+    <Link to="/admin/clases" className={styles.cta}>
+      {t('screens.admin.assignCta')}
+    </Link>
   );
 
   if (analytics.isPending) {
-    return (
-      <div className={styles.stack}>
-        {header}
-        <Skeleton height={140} />
-        <Skeleton height={220} />
-      </div>
-    );
+    return <PageColumns main={<>{hero}<Skeleton height={260} /></>} side={<>{cta}<Skeleton height={320} /></>} />;
   }
   if (analytics.isError) {
     return (
-      <div className={styles.stack}>
-        {header}
-        <ErrorState title={t('home.loadError')} action={<Button variant="secondary" size="sm" onClick={() => analytics.refetch()}>{t('ui.retry')}</Button>} />
-      </div>
+      <PageColumns
+        main={
+          <>
+            {hero}
+            <ErrorState
+              title={t('home.loadError')}
+              action={
+                <Button variant="secondary" size="sm" onClick={() => analytics.refetch()}>
+                  {t('ui.retry')}
+                </Button>
+              }
+            />
+          </>
+        }
+        side={cta}
+      />
     );
   }
 
   const { totals, byAgent, topGroups } = analytics.data;
-  const agentTotal = byAgent.reduce((sum, a) => sum + a.count, 0);
+  const agentMax = Math.max(1, ...byAgent.map((a) => a.count));
+  const groupMax = Math.max(1, ...topGroups.map((g) => g.prompts));
   const agentLabel = (agent: string) => {
     const key = `agents.${agent}` as MessageKey;
     const label = t(key);
     return label === key ? agent : label;
   };
-  const columns: Column<Group>[] = [
-    {
-      key: 'group',
-      header: t('home.admin.group'),
-      render: (g) => <strong>{t('home.admin.gradeGroup', { grade: t(`gradeNames.${g.grade}` as 'gradeNames.6'), group: g.group_name })}</strong>,
-    },
-    { key: 'prompts', header: t('home.admin.prompts'), numeric: true, render: (g) => formatNumber(g.prompts, locale) },
-    { key: 'active', header: t('home.admin.activeStudents'), numeric: true, render: (g) => formatNumber(g.active_students, locale) },
+  const tiles = [
+    { value: totals.total_students, label: t('home.admin.students') },
+    { value: totals.total_teachers, label: t('home.admin.teachers') },
+    { value: totals.active_users, label: t('screens.admin.activeUsers') },
+    { value: totals.total_prompts, label: t('screens.admin.prompts') },
   ];
 
-  return (
-    <div className={styles.stack}>
-      {header}
-      <StatGrid>
-        <StatCard tint="sage" icon={<GraduationCap size={20} />} value={formatNumber(totals.total_students, locale)} label={t('home.admin.students')} />
-        <StatCard tint="lavender" icon={<Users size={20} />} value={formatNumber(totals.total_teachers, locale)} label={t('home.admin.teachers')} />
-        <StatCard tint="yellow" icon={<MessagesSquare size={20} />} value={formatNumber(totals.total_prompts, locale)} label={t('home.admin.prompts')} />
-        <StatCard tint="coral" icon={<Activity size={20} />} value={formatNumber(totals.active_users, locale)} label={t('home.admin.activeUsers')} />
-      </StatGrid>
+  const main = (
+    <>
+      {hero}
+      <div className={styles.panelGrid}>
+        <section className={styles.panel} aria-labelledby="admin-groups">
+          <h2 id="admin-groups" className={styles.panelTitle}>
+            {t('screens.admin.activeClasses')}
+          </h2>
+          {topGroups.length === 0 ? (
+            <p className={styles.muted}>{t('home.admin.groupsEmpty')}</p>
+          ) : (
+            <ul className={styles.bars} aria-label={t('home.admin.topGroupsCaption')}>
+              {topGroups.map((g) => {
+                const name = t('home.admin.gradeGroup', { grade: t(gradeKey(g.grade)), group: g.group_name });
+                return (
+                  <li key={`${g.grade}-${g.group_name}`} className={styles.hbar}>
+                    <span>{name}</span>
+                    <span className={styles.hbarRow}>
+                      <span className={styles.hbarTrack} aria-hidden>
+                        <span style={{ width: `${(g.prompts / groupMax) * 100}%` }} />
+                      </span>
+                      <span className={styles.hbarValue}>{formatNumber(g.prompts, locale)}</span>
+                    </span>
+                    <span className={styles.muted}>{t('home.admin.activeStudents')}: {formatNumber(g.active_students, locale)}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
 
-      <div className={styles.columns}>
-        <Card>
-          <CardHeader title={t('home.admin.byAgentTitle')} />
+        <section className={styles.panel} aria-labelledby="admin-agents">
+          <h2 id="admin-agents" className={styles.panelTitle}>
+            {t('screens.admin.agentUse')}
+          </h2>
           {byAgent.length === 0 ? (
             <p className={styles.muted}>{t('home.admin.byAgentEmpty')}</p>
           ) : (
             <ul className={styles.bars}>
               {byAgent.map((a) => (
-                <li key={a.agent} className={styles.barRow}>
+                <li key={a.agent} className={styles.hbar}>
                   <span>{agentLabel(a.agent)}</span>
-                  <Meter value={a.count / Math.max(1, agentTotal)} label={agentLabel(a.agent)} />
-                  <span className={styles.barValue}>{formatNumber(a.count, locale)}</span>
+                  <span className={styles.hbarRow}>
+                    <span className={styles.hbarTrack} aria-hidden>
+                      <span style={{ width: `${(a.count / agentMax) * 100}%` }} />
+                    </span>
+                    <span className={styles.hbarValue}>{formatNumber(a.count, locale)}</span>
+                  </span>
                 </li>
               ))}
             </ul>
           )}
-        </Card>
-
-        <section className={styles.stack} aria-labelledby="admin-groups">
-          <h2 id="admin-groups">{t('home.admin.topGroupsTitle')}</h2>
-          <Table
-            caption={t('home.admin.topGroupsCaption')}
-            columns={columns}
-            rows={topGroups}
-            rowKey={(g) => `${g.grade}-${g.group_name}`}
-            emptyText={t('home.admin.groupsEmpty')}
-          />
         </section>
       </div>
-    </div>
+    </>
   );
+
+  const side = (
+    <>
+      {cta}
+      <ul className={styles.tiles}>
+        {tiles.map((tile, i) => (
+          <li key={tile.label} className={styles.tile} style={{ background: TILE_BG[i] }}>
+            <span className={styles.tileDot} aria-hidden />
+            <span className={styles.tileValue}>{formatNumber(tile.value, locale)}</span>
+            <span className={styles.tileLabel}>{tile.label}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+
+  return <PageColumns main={main} side={side} />;
 }

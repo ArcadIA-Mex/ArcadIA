@@ -509,6 +509,8 @@ export interface CreateAssignmentData {
   assignmentType?: AssignmentType;
   questions?: AssignmentQuestion[];
   maxScore?: number;
+  /** Teacher's own grading criteria. Submissions are AI-graded against it as a draft. */
+  rubric?: string;
 }
 
 export interface PublishedAssignmentMeta {
