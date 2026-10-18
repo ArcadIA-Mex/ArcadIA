@@ -1,0 +1,242 @@
+import { esV2 } from './v2';
+export const es = {
+...{
+  "transport": {
+    "offline": "No hay conexión. Revisa tu internet e intenta de nuevo.",
+    "timeout": "La solicitud tardó demasiado. Intenta de nuevo.",
+    "support": "{message} (código: {code})"
+  },
+  "ui": {
+    "confirm": "Confirmar",
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "retry": "Reintentar",
+    "loading": "Cargando…",
+    "showPassword": "Mostrar contraseña",
+    "hidePassword": "Ocultar contraseña"
+  },
+  "auth": {
+    "secure": "Cuentas creadas y administradas por tu escuela",
+    "login": {
+      "title": "Iniciar sesión",
+      "subtitle": "Con los libros de texto de tu escuela",
+      "email": "Correo electrónico",
+      "emailPh": "ejemplo@escuela.mx",
+      "password": "Contraseña",
+      "forgot": "¿Olvidaste tu contraseña?",
+      "forgotTitle": "Recupera tu acceso",
+      "forgotBody": "Tu cuenta la creó tu escuela. Pide a la administración de tu escuela que use «Restablecer contraseña» en tu cuenta; te darán una contraseña nueva en persona.",
+      "submit": "Entrar a mi aula",
+      "submitting": "Entrando…",
+      "or": "o",
+      "noAccount": "¿No tienes una cuenta?",
+      "signupLink": "Regístrate gratis",
+      "emptyError": "Completa tu correo y contraseña.",
+      "failed": "No se pudo iniciar sesión. Verifica tus datos."
+    },
+    "register": {
+      "title": "Crea tu cuenta",
+      "subtitle": "Ingresa el código que te dio tu escuela para activar tu cuenta.",
+      "code": "Código de acceso",
+      "codePh": "ARC-XXXXXXXX",
+      "nombre": "Nombre",
+      "nombrePh": "Tu nombre",
+      "apellido": "Apellido",
+      "apellidoPh": "Tu apellido",
+      "email": "Correo electrónico",
+      "emailPh": "ejemplo@escuela.mx",
+      "password": "Contraseña",
+      "passwordHint": "Mínimo 8 caracteres.",
+      "submit": "Crear cuenta",
+      "submitting": "Creando cuenta…",
+      "haveAccount": "¿Ya tienes una cuenta?",
+      "loginLink": "Inicia sesión",
+      "emptyError": "Completa todos los campos.",
+      "passwordError": "La contraseña debe tener al menos 8 caracteres.",
+      "failed": "No se pudo crear la cuenta. Revisa tu código de acceso."
+    },
+    "account": {
+      "title": "Mi cuenta",
+      "school": "Escuela",
+      "email": "Correo",
+      "role": "Rol",
+      "changePassword": "Cambiar contraseña",
+      "current": "Contraseña actual",
+      "next": "Nueva contraseña",
+      "confirmNext": "Confirma la nueva contraseña",
+      "mismatch": "Las contraseñas no coinciden.",
+      "tooShort": "La nueva contraseña debe tener al menos 8 caracteres.",
+      "submit": "Actualizar contraseña",
+      "success": "Tu contraseña se actualizó.",
+      "failed": "No se pudo cambiar la contraseña.",
+      "logoutConfirm": "¿Cerrar sesión en este dispositivo?"
+    }
+  },
+  "site": {
+    "nav": {
+      "login": "Iniciar sesión",
+      "register": "Regístrate"
+    },
+    "hero": {
+      "line1": "Más simple",
+      "line2": "para enseñar.",
+      "line3": "Más claro",
+      "line4": "para aprender.",
+      "cta": "Registrar mi escuela",
+      "body": "ArcadIA es una plataforma educativa con IA hecha para México: sus agentes explican los temas con base en los libros de texto de la SEP y acompañan a cada estudiante mientras aprende.",
+      "sep": "Contenido SEP",
+      "safe": "Cuentas de tu escuela",
+      "mexico": "Hecho para México",
+      "imageAlt": "Personajes de ArcadIA: libros y figuras sonrientes celebrando"
+    },
+    "levels": {
+      "overline": "Comienza aquí",
+      "title": "¿En qué nivel estás?",
+      "body": "Elige tu nivel para ver cómo te acompaña ArcadIA.",
+      "secundaria": "Secundaria",
+      "secundariaGrades": "Primero · Segundo · Tercero",
+      "secundariaBody": "Explicaciones claras y apoyo con los libros de tus materias.",
+      "secundariaCta": "Entrar a Secundaria",
+      "preparatoria": "Preparatoria",
+      "preparatoriaGrades": "Cuarto · Quinto · Sexto",
+      "preparatoriaBody": "Profundiza tus conocimientos, prepárate para tus exámenes y descubre más.",
+      "preparatoriaCta": "Entrar a Preparatoria"
+    },
+    "tools": {
+      "overline": "Nuestras herramientas",
+      "title": "Cinco formas de aprender mejor",
+      "explica": "Explicaciones paso a paso, pensadas para tu grado.",
+      "resumia": "Resume el contenido en ideas clave rápidamente.",
+      "destaca": "Resalta conceptos importantes y fechas clave SEP.",
+      "planifica": "Crea un plan de estudio y de metas personalizado.",
+      "busca": "Haz tus preguntas específicas en lenguaje natural."
+    },
+    "stats": {
+      "students": "25M",
+      "studentsLabel": "Millones",
+      "studentsBody": "de estudiantes en educación básica en México.",
+      "schools": "240K",
+      "schoolsLabel": "Escuelas",
+      "schoolsBody": "en México que pueden llevar la IA a sus aulas.",
+      "tools": "5",
+      "toolsLabel": "Agentes",
+      "toolsBody": "de IA especializados para el aprendizaje autónomo.",
+      "aligned": "SEP",
+      "alignedLabel": "Libros de texto",
+      "alignedBody": "Los agentes responden con base en los libros de texto de tu escuela."
+    },
+    "footer": {
+      "privacy": "Privacidad",
+      "terms": "Términos",
+      "contact": "Contacto",
+      "pricing": "Precios",
+      "rights": "© 2026 ArcadIA. Todos los derechos reservados.",
+      "sep": "Con libros de texto de la SEP"
+    },
+    "level": {
+      "secundariaTitle": "ArcadIA para Secundaria",
+      "secundariaBody": "Para estudiantes de primero, segundo y tercero de secundaria. Tus libros de la SEP, explicados paso a paso por cinco agentes que te muestran la página del libro cuando la respuesta sale de ahí.",
+      "preparatoriaTitle": "ArcadIA para Preparatoria",
+      "preparatoriaBody": "Para estudiantes de cuarto, quinto y sexto semestre. Prepárate para tus exámenes con resúmenes, planes de estudio y explicaciones basadas en tus libros.",
+      "point1": "Tu escuela te da un código de acceso para crear tu cuenta.",
+      "point2": "Los agentes te ayudan a entender los temas de tu libro: úsalos para aprender, no para copiar.",
+      "point3": "La IA propone calificaciones y tus docentes pueden revisarlas y ajustarlas.",
+      "login": "Ya tengo cuenta",
+      "register": "Tengo un código de acceso"
+    },
+    "pricing": {
+      "title": "Precios",
+      "subtitle": "Trabajamos directamente con cada escuela. Cuéntanos cuántos estudiantes y docentes tienes y te enviaremos una propuesta.",
+      "pilot": "Piloto",
+      "pilotBody": "Un grupo o grado durante un periodo acordado, con acompañamiento del equipo de ArcadIA.",
+      "school": "Escuela",
+      "schoolBody": "Todos los grupos de tu escuela, administración de clases, límites de IA y reportes.",
+      "network": "Red de escuelas",
+      "networkBody": "Varias escuelas. Cuéntanos cómo se organizan y armamos una propuesta.",
+      "includes": "Incluye",
+      "feature1": "Los cinco agentes con citas del libro",
+      "feature2": "Tareas, quizzes y calificación asistida por IA, con herramientas de revisión para docentes",
+      "feature3": "Cuentas y datos administrados por tu escuela",
+      "cta": "Solicitar propuesta",
+      "note": "Diseño pendiente: esta página se actualizará con el diseño final de Figma."
+    },
+    "contact": {
+      "title": "Contacto",
+      "subtitle": "¿Quieres llevar ArcadIA a tu escuela? Escríbenos y te responderemos.",
+      "name": "Nombre",
+      "email": "Correo electrónico",
+      "school": "Escuela",
+      "role": "Tu rol",
+      "roles": {
+        "direccion": "Dirección",
+        "docente": "Docente",
+        "familia": "Familia",
+        "otro": "Otro"
+      },
+      "message": "Mensaje",
+      "send": "Enviar mensaje",
+      "sent": "¡Gracias! Te contactaremos pronto.",
+      "required": "Completa tu nombre, correo y mensaje.",
+      "consent": "Usaremos estos datos solo para responder tu mensaje.",
+      "failed": "No pudimos enviar tu mensaje desde aquí.",
+      "mailto": "Escríbenos por correo a {email}",
+      "mailSubject": "Quiero llevar ArcadIA a mi escuela"
+    },
+    "legal": {
+      "draft": "Borrador pendiente de revisión legal. El texto final lo publicará el equipo de ArcadIA.",
+      "privacyTitle": "Aviso de privacidad",
+      "termsTitle": "Términos y condiciones",
+      "updated": "Última actualización: {date}"
+    }
+  },
+  "errors": {
+    "generic": "Algo salió mal. Intenta de nuevo.",
+    "notFoundTitle": "Página no encontrada",
+    "notFoundBody": "La página que buscas no existe o cambió de lugar.",
+    "backHome": "Volver al inicio",
+    "crashTitle": "Algo salió mal",
+    "crashBody": "Ocurrió un error inesperado. Recarga la página o vuelve al inicio.",
+    "rateLimited": "Demasiados intentos. Espera unos minutos e intenta de nuevo."
+  },
+  "nav": {
+    "main": "Navegación principal",
+    "home": "Inicio",
+    "account": "Mi cuenta",
+    "more": "Más",
+    "work": "Mi trabajo",
+    "assignments": "Tareas",
+    "classes": "Clases",
+    "myClasses": "Mis clases",
+    "users": "Usuarios",
+    "caps": "Límites de IA",
+    "analytics": "Analítica",
+    "agents": "Agentes",
+    "explore": "Explorar",
+    "profile": "Perfil",
+    "quizzes": "Quizzes",
+    "concepts": "Conceptos clave",
+    "materials": "Materiales",
+    "notes": "Notas de clase",
+    "books": "Libros",
+    "bookReview": "Revisión de libros",
+    "monitor": "Monitor",
+    "trends": "Tendencias",
+    "limits": "Límites",
+    "topics": "Lo que preguntan",
+    "insights": "Aprendizaje",
+    "lessons": "Planes de clase",
+    "slides": "Presentaciones",
+    "exporter": "Exportar examen",
+    "logout": "Cerrar sesión",
+    "language": "Idioma",
+    "accountMenu": "Menú de cuenta",
+    "skipToContent": "Saltar al contenido",
+    "roles": {
+      "estudiante": "Estudiante",
+      "docente": "Docente",
+      "admin": "Administración"
+    }
+  }
+},
+v2: esV2,
+} as const;

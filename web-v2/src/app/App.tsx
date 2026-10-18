@@ -1,0 +1,71 @@
+import { useEffect } from 'react';
+import type { ReactNode } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { BrowserRouter, Link, Outlet, RouterProvider, createBrowserRouter, useLocation } from 'react-router';
+import type { RouteObject } from 'react-router';
+import { AuthProvider, RequireRole, RedirectIfAuthed, useAuth, roleHome } from '@/auth';
+import { ROLES } from '@/global';
+import { I18nProvider, useI18n } from '@/i18n';
+import { buttonClass } from '@/ui';
+import { HomePage } from '@/features/site/HomePage';
+import { LevelPage, PricingPage, ContactPage, LegalPage } from '@/features/site/PublicPages';
+import { SiteLayout, siteStyles as s } from '@/features/site/SiteLayout';
+import { AuthPage } from '@/features/auth/AuthPages';
+import { AccountPage } from '@/features/auth/AccountPage';
+import { pendingRoutes } from './pendingRoutes';
+
+export function Providers({children, client}: {children:ReactNode; client:QueryClient}) {
+  return <I18nProvider><QueryClientProvider client={client}><AuthProvider>{children}</AuthProvider></QueryClientProvider></I18nProvider>;
+}
+function RouteEffects() {
+  const location = useLocation();
+  const { t } = useI18n();
+  useEffect(() => {
+    document.title = `ArcadIA · ${location.pathname === '/ingresar' ? t('auth.login.title') : location.pathname === '/registro' ? t('auth.register.title') : t('v2.home')}`;
+  },[location.pathname,t]);
+  useEffect(() => {
+    if (location.hash) { document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView(); }
+    else { window.scrollTo(0,0); document.getElementById('main-content')?.focus({preventScroll:true}); }
+  },[location.pathname,location.search,location.hash]);
+  return <Outlet />;
+}
+function PendingPage() {
+  const {t} = useI18n(); const {user} = useAuth();
+  return <SiteLayout><div className={s.content}><h1>{t('v2.pendingTitle')}</h1><p>{t('v2.pendingBody')}</p>{user && <div><Link className={`${buttonClass()} ${s.pill}`} to={`${roleHome(user.role)}/cuenta`}>{t('v2.settings')}</Link></div>}</div></SiteLayout>;
+}
+export function NotFound() {
+  const {t} = useI18n();
+  return <SiteLayout><div className={s.content}><h1>{t('v2.notFound')}</h1><Link to="/">{t('v2.backHome')}</Link></div></SiteLayout>;
+}
+function RouteError() {
+  const {t} = useI18n();
+  return <div className={s.site}><div className={s.content} role="alert"><h1>{t('errors.crashTitle')}</h1><p>{t('errors.crashBody')}</p><a href="/">{t('v2.backHome')}</a></div></div>;
+}
+export function buildRoutes(): RouteObject[] {
+  return [{element:<RouteEffects />, errorElement:<RouteError />, children:[
+    {path:'/',element:<HomePage />},
+    {path:'/secundaria',element:<LevelPage level="secundaria" />},
+    {path:'/preparatoria',element:<LevelPage level="preparatoria" />},
+    {path:'/precios',element:<PricingPage />},
+    {path:'/contacto',element:<ContactPage />},
+    {path:'/privacidad',element:<LegalPage kind="privacy" />},
+    {path:'/terminos',element:<LegalPage kind="terms" />},
+    {path:'/ingresar',element:<RedirectIfAuthed><AuthPage /></RedirectIfAuthed>},
+    {path:'/registro',element:<RedirectIfAuthed><AuthPage register /></RedirectIfAuthed>},
+    ...ROLES.flatMap(role => [
+      ...pendingRoutes[role].map(path => ({path,element:<RequireRole role={role}><PendingPage /></RequireRole>})),
+      {path:`/${role}/cuenta`,element:<RequireRole role={role}><AccountPage /></RequireRole>},
+      {path:`/${role}/*`,element:<RequireRole role={role}><NotFound /></RequireRole>},
+    ]),
+    {path:'*',element:<NotFound />},
+  ]}];
+}
+const queryClient = new QueryClient({defaultOptions:{queries:{retry:false}}});
+// Created lazily so tests can use a memory router without a second history listener.
+let browserRouter: ReturnType<typeof createBrowserRouter> | undefined;
+export function App() {
+  browserRouter ??= createBrowserRouter(buildRoutes());
+  return <Providers client={queryClient}><RouterProvider router={browserRouter} /></Providers>;
+}
+// Optional temporary specimens need providers but do not become product routes.
+export function PreviewProviders({children}: {children:ReactNode}) {return <Providers client={queryClient}><BrowserRouter>{children}</BrowserRouter></Providers>;}
