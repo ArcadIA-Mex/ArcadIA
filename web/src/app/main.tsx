@@ -1,5 +1,4 @@
-import '@fontsource-variable/sora';
-import '@fontsource-variable/geist';
+import '@fontsource-variable/inter';
 import '@/ui/tokens.css';
 import '@/ui/global.css';
 import { StrictMode } from 'react';

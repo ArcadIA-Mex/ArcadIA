@@ -30,6 +30,7 @@ describe('textbook requests (US-12)', () => {
     signIn('admin@demo.mx');
     renderApp('/admin');
     const nav = (await screen.findAllByRole('navigation', { name: 'Navegación principal' }))[0]!;
+    await userEvent.click(within(nav).getByRole('button', { name: 'Más' }));
     expect(within(nav).getByRole('link', { name: 'Revisión de libros' })).toBeInTheDocument();
   });
 });

@@ -55,6 +55,6 @@ test('a new student sees the privacy notice once', async ({ page }) => {
   await expect(notice.getByRole('link', { name: 'Lee el aviso de privacidad completo' })).toHaveAttribute('href', '/privacidad');
   await notice.getByRole('button', { name: 'Entendido' }).click();
   await expect(notice).toBeHidden();
-  await navTo(page, 'Mi trabajo');
+  await navTo(page, 'Trabajo');
   await expect(page.getByRole('dialog', { name: 'Antes de empezar' })).toBeHidden();
 });

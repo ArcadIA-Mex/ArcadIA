@@ -11,7 +11,7 @@ html {
 body {
   margin: 0;
   min-height: 100vh;
-  background: var(--color-cream);
+  background: var(--color-page);
   color: var(--color-text);
   font-family: var(--font-body);
   font-size: var(--text-body);
@@ -25,8 +25,9 @@ h3,
 h4 {
   margin: 0;
   font-family: var(--font-heading);
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.2;
+  letter-spacing: -0.01em;
   color: var(--color-text);
 }
 

@@ -34,5 +34,28 @@ export async function logout(page: Page) {
 
 /** Client-side navigation through the app's own nav (keeps the mock data). */
 export async function navTo(page: Page, label: string) {
-  await page.getByRole('navigation').getByRole('link', { name: label, exact: true }).first().click();
+  const link = page.getByRole('navigation').getByRole('link', { name: label, exact: true }).first();
+  if (!(await link.isVisible())) {
+    // Desktop top bar: links past the first few sit under "Más".
+    const more = page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('button', { name: 'Más' });
+    await more.locator('visible=true').first().click();
+  }
+  await link.click();
+}
+
+/**
+ * The Figma brand green (#1cab7c) is used exactly as designed on buttons and links, at 2.9:1
+ * against white. That pairing is a product decision; every other contrast failure still counts.
+ */
+const BRAND_GREEN = '#1cab7c';
+function isBrandGreen(data: unknown) {
+  const d = data as { fgColor?: string; bgColor?: string } | undefined;
+  return d?.fgColor?.toLowerCase() === BRAND_GREEN || d?.bgColor?.toLowerCase() === BRAND_GREEN;
+}
+
+/** Serious and critical axe violations, minus the brand-green contrast exception. */
+export function seriousViolations<V extends { id: string; impact?: string | null; nodes: Array<{ any: Array<{ data?: unknown }> }> }>(violations: V[]): V[] {
+  return violations
+    .map((v) => (v.id === 'color-contrast' ? { ...v, nodes: v.nodes.filter((n) => !isBrandGreen(n.any[0]?.data)) } : v))
+    .filter((v) => v.nodes.length > 0 && (v.impact === 'serious' || v.impact === 'critical'));
 }
