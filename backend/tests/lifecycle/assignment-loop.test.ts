@@ -522,3 +522,26 @@ describe('assignment CSV export — grading details are complete', () => {
     expect(csv).toContain('Excelente procedimiento')
   })
 })
+
+describe('assignment titles', () => {
+  test('keeps the teacher\'s own title through renumbering and numbers untitled ones', async () => {
+    const custom = await publishAssignment()
+    const untitled = await publishAssignment({ title: '' })
+    await publishAssignment({ title: 'Repaso de ángulos' })
+
+    const row = (id: string) =>
+      db.query('SELECT title, instructions, assignment_number FROM published_assignments WHERE id = ?').get(id) as {
+        title: string
+        instructions: string
+        assignment_number: number
+      }
+    expect(row(custom)).toEqual({ title: 'Tarea de triángulos', instructions: 'Resuelve los problemas mostrando tu procedimiento.', assignment_number: 1 })
+    expect(row(untitled).title).toBe('Preguntas y respuestas 2')
+
+    // Deleting the first renumbers the rest; generated titles follow, custom ones stay.
+    const token = await asTeacher1()
+    const del = await app.request(`/api/teacher/assignments/${custom}`, authed(token, { method: 'DELETE' }))
+    expect(del.status).toBe(200)
+    expect(row(untitled)).toMatchObject({ title: 'Preguntas y respuestas 1', assignment_number: 1 })
+  })
+})

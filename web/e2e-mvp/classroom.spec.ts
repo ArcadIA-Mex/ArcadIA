@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Locator } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { logout } from '../e2e/support';
+import { logout, seriousViolations } from '../e2e/support';
 
 async function login(page: Page, email: string, home: string, showNotice = true) {
   await page.goto('/ingresar');
@@ -52,22 +52,27 @@ test('real API: admin setup, teacher assignment, student submission, reviewed re
   await page.getByRole('link', { name: 'Nueva tarea', exact: true }).click();
   await page.getByRole('combobox', { name: 'Idioma' }).selectOption('en');
   await expect(page.getByRole('heading', { name: 'New assignment', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Generate with AI' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible();
   await page.getByRole('combobox', { name: 'Language' }).selectOption('es');
   await page.getByLabel('Clase', { exact: true }).selectOption('class-7a-saberes');
-  await page.getByLabel('¿Qué tarea quieres crear?').fill('Practicar triángulos');
+  await page.getByLabel('Título de la tarea').fill('Triángulos: práctica');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.getByLabel('¿Qué tipo de preguntas quieres incluir?').fill('Practicar triángulos');
   await page.getByRole('button', { name: 'Generar con IA' }).click();
-  await expect(page.getByRole('heading', { name: '3. Revisa y publica' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Vista previa de preguntas \([1-9]/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByRole('heading', { name: '3. Revisar y publicar' })).toBeVisible();
   await page.getByRole('button', { name: 'Publicar tarea' }).click();
   await expect(page).not.toHaveURL(/\/nueva$/);
   await expect(page).toHaveURL(/\/docente\/tareas\/[a-z0-9-]+$/);
   const teacherUrl = page.url();
   const assignmentId = teacherUrl.split('/').pop()!;
-  await expect(page.getByRole('heading', { name: 'Preguntas y respuestas 1' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Triángulos: práctica' })).toBeVisible();
   await logout(page);
 
   await login(page, 'student1@test.com', '/estudiante');
   await page.goto('/estudiante/explorar');
+  await page.getByRole('link', { name: /^Saberes y Pensamiento Científico\s*\d+ unidades$/ }).click();
   await expect(page.getByRole('link', { name: /Libro de Saberes y Pensamiento Científico/ })).toBeVisible();
   await page.goto('/estudiante/agentes/explica');
   await page.getByLabel('Materia (opcional)').selectOption('Saberes y Pensamiento Científico');
@@ -96,7 +101,7 @@ test('real API: admin setup, teacher assignment, student submission, reviewed re
   await expect(page.getByText('17 / 20')).toHaveCount(0);
   await page.goto('/estudiante/trabajo');
   await page.getByRole('tab', { name: 'Entregadas', exact: true }).click();
-  await expect(page.getByRole('link', { name: /Preguntas y respuestas 1/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Triángulos: práctica/ })).toBeVisible();
   await logout(page);
 
   await login(page, 'teacher1@test.com', '/docente');
@@ -107,7 +112,7 @@ test('real API: admin setup, teacher assignment, student submission, reviewed re
   await page.getByLabel('Calificación (0–20)').fill('18');
   await page.getByLabel('Comentarios para el estudiante').fill('Buen trabajo; revisa la justificación.');
   const a11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
-  expect(a11y.violations.filter(v => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+  expect(seriousViolations(a11y.violations)).toEqual([]);
   await translateButton(page.getByRole('button', { name: 'Revisar y publicar calificación', exact: true }));
   await page.getByRole('button', { name: 'Revisar y publicar calificación', exact: true }).click();
   await translateButton(page.getByRole('dialog').getByRole('button', { name: 'Revisar y publicar calificación' }));
