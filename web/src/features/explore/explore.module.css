@@ -208,9 +208,21 @@
 
 .reader {
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
+  grid-template-columns: 260px minmax(0, 1fr) minmax(340px, 400px);
   gap: var(--space-6);
   align-items: start;
+}
+
+/* Figma 466:2170: unit list, page, assistant side by side; narrower screens stack the
+   assistant under the page. */
+@media (max-width: 1279px) {
+  .reader {
+    grid-template-columns: 260px minmax(0, 1fr);
+  }
+
+  .reader > .assistant {
+    grid-column: 2;
+  }
 }
 
 @media (max-width: 899px) {
@@ -218,8 +230,16 @@
     grid-template-columns: 1fr;
   }
 
-  /* Phones: the assistant first; the unit list (often 100+ items) goes below it. */
+  .reader > .assistant {
+    grid-column: auto;
+  }
+
+  /* Phones: page and assistant first; the unit list (often 100+ items) goes below. */
   .readerMain {
+    order: -2;
+  }
+
+  .reader > .assistant {
     order: -1;
   }
 }
@@ -422,4 +442,54 @@
   grid-template-columns: 1fr auto;
   gap: var(--space-3);
   align-items: end;
+}
+
+/* Textbook page reader (text extracted from the book). */
+.pageReader {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.pageReaderHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.pager {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pagerLabel {
+  min-width: 96px;
+  text-align: center;
+  font-size: var(--text-label);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pageText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: 560px;
+  overflow-y: auto;
+  padding-right: var(--space-2);
+  font-size: var(--text-body);
+  line-height: 1.65;
+  white-space: pre-line;
+}
+
+.pageNote {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
 }

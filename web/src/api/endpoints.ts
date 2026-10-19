@@ -26,6 +26,8 @@ export const student = {
   books: () => get<BookInfo[]>('/api/student/books'),
   tocByBook: (bookTitle: string) =>
     get<TocItem[]>(`/api/student/toc-book/${encodeURIComponent(bookTitle)}`),
+  bookPage: (bookTitle: string, page: number) =>
+    get<BookPage>(`/api/student/book-page?book=${encodeURIComponent(bookTitle)}&page=${page}`),
   work: () => get<StudentWork>('/api/student/work'),
   quizHistory: (subject?: string) =>
     get<StudentQuizHistoryItem[]>(
@@ -759,6 +761,15 @@ export interface TocItem {
   /** Academic discipline within the campo formativo (e.g. Matemáticas). */
   discipline?: string | null;
   parent_id?: string | null;
+}
+
+/** One textbook page as extracted text (unit page reader). `page` is clamped into the book's range. */
+export interface BookPage {
+  book: string;
+  page: number;
+  firstPage: number;
+  lastPage: number;
+  text: string;
 }
 
 export interface BookInfo {

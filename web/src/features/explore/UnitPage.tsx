@@ -10,6 +10,7 @@ import { presetsFor } from '@/features/agents/catalog';
 import { useI18n } from '@/i18n';
 import { Badge, Breadcrumbs, cx, Skeleton } from '@/ui';
 import { numberedToc, unitPath } from './BookPage';
+import { BookPageReader } from './BookPageReader';
 import { bookPath, SUBJECT_PHOTO, subjectPath } from './subjects';
 import styles from './explore.module.css';
 
@@ -76,8 +77,13 @@ export function UnitPage() {
             <h1 className={styles.unitTitle}>{unitName}</h1>
             {current?.item.page_number != null && <p className={styles.meta}>{t('screens.subjects.page', { n: current.item.page_number })}</p>}
           </header>
+          {/* Wait for the index so the reader opens on this unit's first page. */}
+          {!toc.isPending && (
+            <BookPageReader key={`${unitId}:${current?.item.page_number ?? ''}`} book={bookTitle} startPage={current?.item.page_number ?? null} />
+          )}
+        </div>
 
-          <section className={styles.assistant} aria-labelledby="unit-assistant">
+        <section className={styles.assistant} aria-labelledby="unit-assistant">
             <div className={styles.assistantHead}>
               <h2 id="unit-assistant" className={styles.panelTitle}>
                 {t('screens.subjects.assistant')}
@@ -101,8 +107,7 @@ export function UnitPage() {
               storageKey={`arcadia.chat.unit.${unitId}.${agent}`}
               presets={presetsFor(agent, unitName, locale)}
             />
-          </section>
-        </div>
+        </section>
       </div>
     </div>
   );
