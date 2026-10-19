@@ -15,7 +15,6 @@ export const pendingRoutes: Record<Role, readonly string[]> = {
     "/estudiante/perfil"
   ],
   "docente": [
-    "/docente",
     "/docente/tareas",
     "/docente/tareas/nueva",
     "/docente/tareas/:id",

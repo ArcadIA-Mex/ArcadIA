@@ -13,6 +13,8 @@ import { SiteLayout, siteStyles as s } from '@/features/site/SiteLayout';
 import { AuthPage } from '@/features/auth/AuthPages';
 import { AccountPage } from '@/features/auth/AccountPage';
 import { pendingRoutes } from './pendingRoutes';
+import { GradingPage } from '@/features/teacher/GradingPage';
+import { TeacherDashboard } from '@/features/teacher/TeacherDashboard';
 
 export function Providers({children, client}: {children:ReactNode; client:QueryClient}) {
   return <I18nProvider><QueryClientProvider client={client}><AuthProvider>{children}</AuthProvider></QueryClientProvider></I18nProvider>;
@@ -30,8 +32,8 @@ function RouteEffects() {
   return <Outlet />;
 }
 function PendingPage() {
-  const {t} = useI18n(); const {user} = useAuth();
-  return <SiteLayout><div className={s.content}><h1>{t('v2.pendingTitle')}</h1><p>{t('v2.pendingBody')}</p>{user && <div><Link className={`${buttonClass()} ${s.pill}`} to={`${roleHome(user.role)}/cuenta`}>{t('v2.settings')}</Link></div>}</div></SiteLayout>;
+  const {t, locale} = useI18n(); const {user} = useAuth();
+  return <SiteLayout><div className={s.content}><h1>{t('v2.pendingTitle')}</h1><p>{t('v2.pendingBody')}</p>{user?.role === 'docente' && <p><Link className={buttonClass()} to="/docente/calificar">{locale === 'es' ? 'Calificar trabajos' : 'Grade assignments'}</Link></p>}{user && <div><Link className={`${buttonClass()} ${s.pill}`} to={`${roleHome(user.role)}/cuenta`}>{t('v2.settings')}</Link></div>}</div></SiteLayout>;
 }
 export function NotFound() {
   const {t} = useI18n();
@@ -52,6 +54,8 @@ export function buildRoutes(): RouteObject[] {
     {path:'/terminos',element:<LegalPage kind="terms" />},
     {path:'/ingresar',element:<RedirectIfAuthed><AuthPage /></RedirectIfAuthed>},
     {path:'/registro',element:<RedirectIfAuthed><AuthPage register /></RedirectIfAuthed>},
+    {path:'/docente/calificar',element:<RequireRole role="docente"><GradingPage /></RequireRole>},
+    {path:'/docente',element:<RequireRole role="docente"><TeacherDashboard /></RequireRole>},
     ...ROLES.flatMap(role => [
       ...pendingRoutes[role].map(path => ({path,element:<RequireRole role={role}><PendingPage /></RequireRole>})),
       {path:`/${role}/cuenta`,element:<RequireRole role={role}><AccountPage /></RequireRole>},
