@@ -20,6 +20,8 @@ describe('teacher assignments', () => {
     await userEvent.type(screen.getByLabelText('¿Qué tipo de preguntas quieres incluir?'), 'Practicar ecuaciones');
     await userEvent.click(screen.getByRole('button', { name: 'Generar con IA' }));
     expect(await screen.findByRole('heading', { name: 'Vista previa de preguntas (4)' })).toBeInTheDocument();
+    // Answer keys are visible so the teacher can catch a wrong AI key before publishing.
+    expect(screen.getAllByText(/^Respuesta correcta: /).length).toBeGreaterThan(0);
 
     await userEvent.click(screen.getByRole('button', { name: 'Quitar pregunta 4' }));
     expect(screen.getByRole('heading', { name: 'Vista previa de preguntas (3)' })).toBeInTheDocument();

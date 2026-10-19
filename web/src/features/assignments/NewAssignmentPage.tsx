@@ -306,6 +306,7 @@ export function NewAssignmentPage() {
         <h3 id="wizard-preview" className={styles.blockTitle}>
           {t('screens.wizard.preview', { n: draft?.questions.length ?? 0 })}
         </h3>
+        {draft?.type === 'qa' && <Muted>{t('screens.wizard.checkKeys')}</Muted>}
         {!draft ? (
           <Muted>{t('screens.wizard.noQuestions')}</Muted>
         ) : draft.type !== 'qa' ? (
@@ -328,7 +329,15 @@ export function NewAssignmentPage() {
                 ) : (
                   <li key={i} className={styles.qRow}>
                     <span className={styles.qNum}>{t('screens.wizard.questionN', { n: i + 1 })}</span>
-                    <span className={styles.qText}>{q.text || '—'}</span>
+                    <span className={styles.qBody}>
+                      <span className={styles.qText}>{q.text || '—'}</span>
+                      {/* AI answer keys can be wrong; show them so the teacher checks before publishing. */}
+                      {q.type !== 'open' && (
+                        <span className={styles.qAnswer} data-missing={!q.answer || undefined}>
+                          {q.answer ? t('screens.wizard.answerKey', { answer: q.answer }) : t('screens.wizard.answerMissing')}
+                        </span>
+                      )}
+                    </span>
                     <span className={styles.qType} data-type={q.type}>
                       {t(`questionTypes.${q.type}`)}
                     </span>
