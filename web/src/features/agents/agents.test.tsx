@@ -67,4 +67,16 @@ describe('explorer', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Explica Despejar una incógnita' }));
     expect(await screen.findByLabelText('Fuentes del libro')).toBeInTheDocument();
   });
+
+  it('shows the unit\'s textbook page and pages through it', async () => {
+    signIn('estudiante@demo.mx');
+    renderApp(`/estudiante/explorar/libro/${encodeURIComponent('Saberes y pensamiento científico. Segundo grado')}/unidad/c-1-u1s1?nombre=${encodeURIComponent('Despejar una incógnita')}`);
+    const page = await screen.findByRole('region', { name: 'pág. 80 de 240' });
+    expect(page).toHaveTextContent('En estas páginas trabajarás despejar una incógnita.');
+    expect(screen.getByRole('region', { name: 'Página del libro' })).toContainElement(page);
+    await userEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
+    expect(await screen.findByText('pág. 81 de 240')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Página anterior' }));
+    expect(await screen.findByText('pág. 80 de 240')).toBeInTheDocument();
+  });
 });
