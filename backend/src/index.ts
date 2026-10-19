@@ -62,6 +62,8 @@ app.get('/health', (c) => c.json({
   status: 'ok',
   timestamp: Date.now(),
   hasAI: !!(env('OPENROUTER_API_KEY') ?? env('OPENAI_API_KEY')),
+  // Render sets these on every deploy, so /health shows which branch and commit is live.
+  release: { branch: env('RENDER_GIT_BRANCH') ?? null, commit: env('RENDER_GIT_COMMIT')?.slice(0, 7) ?? null },
 }))
 
 /** Readiness is separate from process liveness; it verifies curriculum and retrieval content. */
