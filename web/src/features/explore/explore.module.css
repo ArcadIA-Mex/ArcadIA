@@ -97,7 +97,14 @@
 }
 
 .tabBar [role='tablist'] {
+  flex-wrap: nowrap;
   border-bottom: 0;
+}
+
+@media (max-width: 519px) {
+  .tabBar [role='tab'] {
+    padding-inline: var(--space-3);
+  }
 }
 
 .panel {
@@ -209,6 +216,11 @@
 @media (max-width: 899px) {
   .reader {
     grid-template-columns: 1fr;
+  }
+
+  /* Phones: the assistant first; the unit list (often 100+ items) goes below it. */
+  .readerMain {
+    order: -1;
   }
 }
 
