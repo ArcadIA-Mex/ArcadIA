@@ -24,6 +24,7 @@ export function TeacherLayout({ children }: { children: ReactNode }) {
         <NavLink to="/docente/tareas">{t.activity}</NavLink>
         <NavLink to="/docente/calificar">{t.grading}</NavLink>
         <NavLink to="/docente/monitor">{t.students}</NavLink>
+        <NavLink to="/docente/presentaciones">{locale === 'es' ? 'Recursos' : 'Resources'}</NavLink>
       </nav>
       <Link to="/docente/monitor" aria-label={t.activity} className={s.bell}><img src={bell} alt="" /></Link>
       <details className={s.account}>

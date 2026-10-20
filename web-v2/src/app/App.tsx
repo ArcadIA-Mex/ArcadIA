@@ -6,7 +6,7 @@ import type { RouteObject } from 'react-router';
 import { AuthProvider, RequireRole, RedirectIfAuthed, useAuth, roleHome } from '@/auth';
 import { ROLES } from '@/global';
 import { I18nProvider, useI18n } from '@/i18n';
-import { buttonClass } from '@/ui';
+import { buttonClass, ConfirmProvider, ToastProvider } from '@/ui';
 import { HomePage } from '@/features/site/HomePage';
 import { LevelPage, PricingPage, ContactPage, LegalPage } from '@/features/site/PublicPages';
 import { SiteLayout, siteStyles as s } from '@/features/site/SiteLayout';
@@ -15,9 +15,15 @@ import { AccountPage } from '@/features/auth/AccountPage';
 import { pendingRoutes } from './pendingRoutes';
 import { GradingPage } from '@/features/teacher/GradingPage';
 import { TeacherDashboard } from '@/features/teacher/TeacherDashboard';
+import { TeacherWorkspace } from '@/features/teacher/TeacherWorkspace';
+import { teacherRoutes } from './teacherRoutes';
 
 export function Providers({children, client}: {children:ReactNode; client:QueryClient}) {
-  return <I18nProvider><QueryClientProvider client={client}><AuthProvider>{children}</AuthProvider></QueryClientProvider></I18nProvider>;
+  return <I18nProvider><QueryClientProvider client={client}><AuthProvider><FeedbackProviders>{children}</FeedbackProviders></AuthProvider></QueryClientProvider></I18nProvider>;
+}
+function FeedbackProviders({children}: {children:ReactNode}) {
+  const { t } = useI18n();
+  return <ToastProvider closeLabel={t('ui.close')}><ConfirmProvider defaultLabels={{confirm:t('ui.confirm'),cancel:t('ui.cancel')}}>{children}</ConfirmProvider></ToastProvider>;
 }
 function RouteEffects() {
   const location = useLocation();
@@ -56,6 +62,7 @@ export function buildRoutes(): RouteObject[] {
     {path:'/registro',element:<RedirectIfAuthed><AuthPage register /></RedirectIfAuthed>},
     {path:'/docente/calificar',element:<RequireRole role="docente"><GradingPage /></RequireRole>},
     {path:'/docente',element:<RequireRole role="docente"><TeacherDashboard /></RequireRole>},
+    {element:<RequireRole role="docente"><TeacherWorkspace /></RequireRole>, children:teacherRoutes},
     ...ROLES.flatMap(role => [
       ...pendingRoutes[role].map(path => ({path,element:<RequireRole role={role}><PendingPage /></RequireRole>})),
       {path:`/${role}/cuenta`,element:<RequireRole role={role}><AccountPage /></RequireRole>},

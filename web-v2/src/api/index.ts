@@ -1,4 +1,6 @@
 import { get, post } from './client';
+export * from './endpoints';
+export { isRetryable } from './errors';
 export { ApiError, NetworkError, messageForError } from './errors';
 export { setUnauthorizedHandler } from './client';
 export { tokenStore } from './tokenStore';

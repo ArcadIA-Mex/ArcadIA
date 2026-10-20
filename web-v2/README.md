@@ -1,6 +1,6 @@
 # ArcadIA web v2
 
-Frontend migration on `feat/new-webpage`, based on the **Arcadia design systems** page in the supplied Figma board. The existing `web/` application is unchanged.
+Frontend migration on `feat/web-v2`, based on the **Arcadia design systems** page in the supplied Figma board. The teacher migration is in progress; see [HANDOFF.md](HANDOFF.md) for verified capabilities, remaining backend dependencies, and the next requirements.
 
 ## Local development
 
@@ -25,9 +25,9 @@ PATH="/Users/sean/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/
 - Login and invite-code registration: `357:1026` and `357:1070`.
 - School intake: `370:1075`, routed through the existing contact URL.
 - Existing level, pricing, contact and draft legal pages retained with shared styling. These pages have no dedicated final frame on the selected board.
-- English/Español in the public header and account settings at `/{role}/cuenta`. Preference uses the existing `arcadia.lang` browser storage key, updates document language, and preserves forms and URLs when switched.
+- English/Español in the public header and account settings at `/{role}/cuenta`. The latest requirement is to move language switching exclusively into settings; the public-header switch still needs removal. Preference uses the existing `arcadia.lang` browser storage key, updates document language, and preserves forms and URLs when switched.
 - Existing auth contracts, session storage, role guards and same-role `next` redirects. Password recovery explains the existing school-admin process. Account settings retain password change and logout.
-- Role-area URLs are registered as guarded migration placeholders. Their dashboards and workflows belong to later steps; this is not a replacement deployment for the full existing app.
+- Teacher routes now have guarded, lazy-loaded workflow pages and shared navigation. Student and administrator pages remain migration placeholders. Some advanced teacher tools require backend endpoints that are not implemented yet; see the handoff.
 
 Backend calls use public build configuration `PUBLIC_API_URL` (default `http://localhost:3001`). The authentication endpoints are `/api/auth/login`, `/register`, `/me`, `/change-password` and `/logout`. No credentials or secrets are included. The UI does not supply a registration role; the school-issued code determines it.
 
@@ -51,4 +51,4 @@ npm run build
 
 The build in `dist/` excludes temporary material. `npm run preview -- --port 3002` serves it. For the local route-contract audit, run `node temp/scripts/check-routes.mjs` while `temp/` is present.
 
-Interaction tests mock API responses; they do not create accounts or send contact messages. Local browser checks use the already-installed Chrome and save results in `temp/qa/`. No deployment, commit or push is part of this stage.
+Interaction tests mock API responses; they do not create accounts or send contact messages. The latest teacher pass passed type checking, 38 tests, and a production build. Browser visual review and live-backend verification remain pending; the user will review in their own browser. No deployment, commit or push is part of this stage.
