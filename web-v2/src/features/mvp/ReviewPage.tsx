@@ -1,3 +1,5 @@
+import { RubricDraft } from '@/features/teacher/GradingPage';
+import { FileDownload } from '@/features/work/FileDownload';
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -19,7 +21,8 @@ export function ReviewPage() {
     <QueryState query={detail}>{d => <>
       <PageHeader title={d.assignment.title} subtitle={`${d.assignment.subject} · ${d.assignment.group_name}`} />
       <Card><RichText text={d.assignment.instructions} /></Card>
-      <Regrade id={id} rubric={d.assignment.rubric} max={d.assignment.max_score} />
+      <RubricDraft />
+      {d.assignment.assignment_type !== 'upload' && <Regrade id={id} rubric={d.assignment.rubric} max={d.assignment.max_score} />}
       {!d.submissions.length && <EmptyState title={t('review.empty')} />}
       {d.submissions.map(s => <SubmissionCard key={`${s.id}:${s.released}:${s.score}:${s.ai_score}:${s.feedback}`} assignment={d.assignment} submission={s} />)}
     </>}</QueryState>
@@ -66,6 +69,7 @@ function SubmissionCard({ assignment, submission: s }: { assignment: AssignmentS
   return <Card aria-label={t('review.panelTitle', { name: `${s.nombre} ${s.apellido}` })}><Stack gap={3}>
     <CardHeader title={`${s.nombre} ${s.apellido}`} action={<Badge tone={s.released ? 'success' : 'info'}>{t(s.released ? 'reviewStatus.released' : s.ai_score !== null ? 'reviewStatus.draft' : 'reviewStatus.ungraded')}</Badge>} />
     {answers ? <ol>{assignment.questions.map((q, i) => <li key={i}><strong>{q.text}</strong><p>{answers[i] ?? '—'}</p></li>)}</ol> : <RichText text={s.content} />}
+    {s.filename && <FileDownload filename={s.filename} load={() => teacher.submissionFile(s.id)} />}
     {s.ai_score !== null && <Muted>{t('mvp.draft', { score: s.ai_score })}</Muted>}
     <TextField type="number" min={0} max={assignment.max_score} step={1} label={t('mvp.score', { max: assignment.max_score })} value={score} onChange={e => setScore(e.target.value)} />
     <TextArea label={t('review.feedback')} value={feedback} onChange={e => setFeedback(e.target.value)} />

@@ -123,63 +123,40 @@ export function TrendsPage() {
                         <p className={styles.opener}>{p.monday_opener}</p>
                       </Stack>
                     )}
-                    <Stack gap={2}>
-                      <h3>{t('trends.clusters')}</h3>
-                      {p.friction_clusters.map((c) => (
-                        <div key={c.concept} className={styles.cluster}>
-                          <div className={styles.clusterHead}>
-                            <strong>{c.concept}</strong>
-                            <Badge tone={SEVERITY_TONE[c.severity]}>{t(`trends.severity.${c.severity}`)}</Badge>
-                          </div>
-                          <Muted>{t('trends.students', { n: c.student_count, prompts: c.prompt_count, rate: c.reask_rate })}</Muted>
-                          <dl className={styles.dl}>
-                            {c.misconception && (
-                              <>
-                                <dt>{t('trends.misconception')}</dt>
-                                <dd>{c.misconception}</dd>
-                              </>
-                            )}
-                            {c.suggestion && (
-                              <>
-                                <dt>{t('trends.suggestion')}</dt>
-                                <dd>{c.suggestion}</dd>
-                              </>
-                            )}
-                            {c.prescription && (
-                              <>
-                                <dt>{t('trends.prescription')}</dt>
-                                <dd>{c.prescription}</dd>
-                              </>
-                            )}
-                          </dl>
-                        </div>
-                      ))}
-                    </Stack>
-                    <Grid min={280}>
+                    {p.friction_clusters.length > 0 ? (
                       <Stack gap={2}>
+                        <h3>{t('trends.clusters')}</h3>
+                        {p.friction_clusters.map((c) => (
+                          <div key={c.concept} className={styles.cluster}>
+                            <div className={styles.clusterHead}>
+                              <strong>{c.concept}</strong>
+                              <Badge tone={SEVERITY_TONE[c.severity]}>{t(`trends.severity.${c.severity}`)}</Badge>
+                            </div>
+                            <Muted>{t('trends.students', { n: c.student_count, prompts: c.prompt_count, rate: c.reask_rate })}</Muted>
+                            <dl className={styles.dl}>
+                              {c.misconception && <><dt>{t('trends.misconception')}</dt><dd>{c.misconception}</dd></>}
+                              {c.suggestion && <><dt>{t('trends.suggestion')}</dt><dd>{c.suggestion}</dd></>}
+                              {c.prescription && <><dt>{t('trends.prescription')}</dt><dd>{c.prescription}</dd></>}
+                            </dl>
+                          </div>
+                        ))}
+                      </Stack>
+                    ) : <Muted>{t('trends.clustersEmpty')}</Muted>}
+                    {(p.at_risk.length > 0 || p.coverage_gaps.length > 0) && <Grid min={280}>
+                      {p.at_risk.length > 0 && <Stack gap={2}>
                         <h3>{t('trends.atRisk')}</h3>
                         <ul className={styles.list}>
-                          {p.at_risk.map((s) => (
-                            <li key={s.id}>
-                              <Link to={`/docente/alumnos/${s.id}`}>
-                                {s.nombre} {s.apellido}
-                              </Link>
-                              <Muted>{s.reason === 'rephrase' ? t('trends.rephrase', { n: s.rephrase_count ?? 0 }) : t('trends.silent')}</Muted>
-                            </li>
-                          ))}
+                          {p.at_risk.map((s) => <li key={s.id}><Link to={`/docente/alumnos/${s.id}`}>{s.nombre} {s.apellido}</Link><Muted>{s.reason === 'rephrase' ? t('trends.rephrase', { n: s.rephrase_count ?? 0 }) : t('trends.silent')}</Muted></li>)}
                         </ul>
-                      </Stack>
-                      <Stack gap={2}>
+                      </Stack>}
+                      {p.coverage_gaps.length > 0 && <Stack gap={2}>
                         <h3>{t('trends.gaps')}</h3>
                         <ul className={styles.list}>
-                          {p.coverage_gaps.map((g) => (
-                            <li key={`${g.grade}-${g.group_name}-${g.subject}`}>
-                              {t(gradeKey(g.grade))} · {g.group_name} <Muted>{g.subject}</Muted>
-                            </li>
-                          ))}
+                          {p.coverage_gaps.slice(0, 6).map((g) => <li key={`${g.grade}-${g.group_name}-${g.subject}`}>{t(gradeKey(g.grade))} · {g.group_name} <Muted>{g.subject}</Muted></li>)}
                         </ul>
-                      </Stack>
-                    </Grid>
+                        {p.coverage_gaps.length > 6 && <Muted>{t('trends.moreClasses', { n: p.coverage_gaps.length - 6 })}</Muted>}
+                      </Stack>}
+                    </Grid>}
                   </Stack>
                 </Card>
               )}

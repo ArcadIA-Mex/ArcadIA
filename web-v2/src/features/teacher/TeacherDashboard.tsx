@@ -56,7 +56,6 @@ export function TeacherDashboard() {
               <img src={activityChevron} className={s.activityChevron} alt="" />
             </Link></li>)}</ul>}
         </Card>
-        <Link className={s.rubric} to="/docente/calificar"><strong>{t.rubric}</strong><span>{t.rubricBody}</span><img src={arrow} alt="" /></Link>
       </aside>
     </div>
   </TeacherLayout>;

@@ -26,8 +26,8 @@ export function SiteHeader() {
   const { t } = useI18n();
   const { user } = useAuth();
   return <><a className={styles.skip} href="#main-content">{t('v2.skip')}</a><header className={styles.header}>
-    <Link to="/" aria-label={`ArcadIA · ${t('v2.home')}`}><Logo /></Link>
-    <nav className={styles.headerActions} aria-label={t('v2.mainNav')}><LanguageSelect />
+    <Link to={user ? roleHome(user.role) : '/'} aria-label={`ArcadIA · ${t('v2.home')}`}><Logo /></Link>
+    <nav className={styles.headerActions} aria-label={t('v2.mainNav')}>
       {user ? <Link className={`${buttonClass('secondary')} ${styles.pill} ${styles.outline}`} to={`${roleHome(user.role)}/cuenta`}>{t('v2.settings')}</Link> : <>
         <Link className={`${buttonClass('secondary')} ${styles.pill} ${styles.outline}`} to="/ingresar">{t('site.nav.login')}</Link>
         <Link className={`${buttonClass()} ${styles.pill}`} to="/registro">{t('site.nav.register')}</Link>

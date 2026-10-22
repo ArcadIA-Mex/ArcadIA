@@ -1,9 +1,7 @@
 import { useRef, useState } from 'react';
-import { FileText, UploadCloud, ClipboardCheck } from 'lucide-react';
-import { Link } from 'react-router';
+import { FileText, UploadCloud } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { Button } from '@/ui';
-import { SiteLayout } from '@/features/site/SiteLayout';
 import s from './grading.module.css';
 
 const messages = {
@@ -25,7 +23,7 @@ const messages = {
   },
 };
 
-export function GradingPage() {
+export function RubricDraft() {
   const { locale } = useI18n();
   const t = messages[locale];
   const input = useRef<HTMLInputElement>(null);
@@ -46,10 +44,7 @@ export function GradingPage() {
     setFile(candidate);
   }
 
-  return <SiteLayout><div className={s.page}>
-    <Link to="/docente" className={s.back}>← {t.back}</Link>
-    <header className={s.heading}><span className={s.badge}>{t.draft}</span><h1>{t.title}</h1><p>{t.intro}</p></header>
-    <div className={s.columns}>
+  return <div>
       <section className={s.card} aria-labelledby="rubric-title">
         <div className={s.sectionTitle}><span className={s.number}>1</span><h2 id="rubric-title">{t.rubric}</h2></div>
         <p>{t.description}</p>
@@ -71,7 +66,5 @@ export function GradingPage() {
         </div>}</div>
         <p id="rubric-local" className={s.note}>{t.local}</p>
       </section>
-      <aside className={s.next}><ClipboardCheck size={32} aria-hidden="true" /><h2>{t.next}</h2><p>{t.later}</p></aside>
-    </div>
-  </div></SiteLayout>;
+  </div>;
 }

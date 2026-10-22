@@ -1,5 +1,6 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { StrictMode } from 'react';
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { buildRoutes, Providers } from './App';
@@ -19,7 +20,7 @@ function show(path:string) {
   return router;
 }
 beforeEach(() => {
-  localStorage.clear(); tokenStore.clear();
+  localStorage.clear(); sessionStorage.clear(); tokenStore.clear();
   fetchMock = vi.fn<typeof fetch>().mockResolvedValue(response({error:'unavailable'},503));
   vi.stubGlobal('fetch',fetchMock);
   vi.stubGlobal('scrollTo',vi.fn());
@@ -38,19 +39,16 @@ it.each([
   ['/docente/%2e%2e%2fadmin','docente','/docente'], ['/docente\\evil','docente','/docente'],
   ['/estudiante/trabajo','docente','/docente'], ['/docente?view=all','docente','/docente?view=all'],
 ] as const)('allows only normalized same-role destinations: %s',(next,role,expected)=>expect(safeNext(next,role)).toBe(expected));
-it('keeps form values, URL and translated validation when switching languages, then persists the choice',async()=>{
+it('keeps form values and URL while language control stays out of the public header',async()=>{
   const router = show('/ingresar?next=%2Festudiante%2Ftrabajo');
   const email = await screen.findByLabelText('Correo electrónico');
   await userEvent.type(email,'bad-address');
   await userEvent.click(screen.getByRole('button',{name:'Entrar a mi aula'}));
   expect(screen.getByText('Escribe un correo electrónico válido.')).toBeInTheDocument();
-  await userEvent.selectOptions(screen.getByRole('combobox',{name:'Idioma'}),'en');
-  expect(screen.getByLabelText('Email')).toHaveValue('bad-address');
-  expect(screen.getByText('Enter a valid email address.')).toBeInTheDocument();
-  expect(document.documentElement.lang).toBe('en'); expect(localStorage.getItem('arcadia.lang')).toBe('en');
+  expect(screen.queryByRole('combobox',{name:'Idioma'})).not.toBeInTheDocument();
   expect(router.state.location.search).toBe('?next=%2Festudiante%2Ftrabajo');
   expect(fetchMock).not.toHaveBeenCalled();
-  cleanup(); show('/ingresar'); await screen.findByLabelText('Email');
+  expect(screen.getByLabelText('Correo electrónico')).toHaveValue('bad-address');
 });
 it('logs in with the existing API shape and preserves a same-role deep link',async()=>{
   fetchMock.mockResolvedValue(response({token:'unit-test-session',user:student}));
@@ -89,7 +87,7 @@ it('allows language selection in settings and preserves a cached session through
   show('/estudiante/cuenta');
   await screen.findByRole('heading',{name:'Configuración de cuenta'});
   const selectors=screen.getAllByRole('combobox',{name:'Idioma'});
-  await userEvent.selectOptions(selectors[1]!,'en');
+  await userEvent.selectOptions(selectors[0]!,'en');
   expect(screen.getByRole('heading',{name:'Account settings'})).toBeInTheDocument();
   expect(localStorage.getItem('arcadia.lang')).toBe('en');
   expect(tokenStore.get()).toBe('unit-test-session');
@@ -98,9 +96,32 @@ it('shows a retry state for a session that cannot be verified instead of destroy
   tokenStore.set('unit-test-session'); fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
   show('/estudiante'); await screen.findByRole('button',{name:'Intentar de nuevo'});
   expect(tokenStore.get()).toBe('unit-test-session');
-  fetchMock.mockResolvedValue(response(student));
+  fetchMock.mockImplementation(async input => response(String(input).includes('/student/work') ? {assignments: [], quizzes: []} : student));
   await userEvent.click(screen.getByRole('button',{name:'Intentar de nuevo'}));
-  await screen.findByRole('heading',{name:'Esta página está en preparación'});
+  await screen.findByRole('heading',{name:'Inicio'});
+});
+it('rejects an OAuth callback token without the browser transaction',async()=>{
+  tokenStore.clear(); sessionStorage.setItem('arcadia.google.transaction','expected-browser-transaction');
+  window.location.hash = '#token=attacker-token';
+  show('/ingresar/google?tx=attacker-transaction');
+  await screen.findByRole('heading',{name:'No se pudo completar el acceso con Google.'});
+  expect(fetchMock).not.toHaveBeenCalled();
+  window.location.hash = '';
+});
+it('does not create a Google browser transaction during StrictMode render',async()=>{
+  const client = new QueryClient({defaultOptions:{queries:{retry:false,gcTime:0},mutations:{retry:false}}});
+  clients.push(client);
+  const router = createMemoryRouter(buildRoutes(),{initialEntries:['/ingresar']}); routers.push(router);
+  render(<StrictMode><Providers client={client}><RouterProvider router={router} /></Providers></StrictMode>);
+  await screen.findByRole('button',{name:'Continuar con Google'});
+  expect(sessionStorage.getItem('arcadia.google.transaction')).toBeNull();
+});
+it('keeps Google OAuth unavailable errors inside the login screen',async()=>{
+  show('/ingresar');
+  await userEvent.click(await screen.findByRole('button',{name:'Continuar con Google'}));
+  await screen.findByText('El acceso con Google no está disponible. Usa tu correo y contraseña.');
+  expect(String(fetchMock.mock.calls[0]![0])).toMatch(/\/api\/auth\/google\/start\?response=json/);
+  expect(sessionStorage.getItem('arcadia.google.transaction')).toBeNull();
 });
 it('clears a rejected session and returns to sign in',async()=>{
   tokenStore.set('unit-test-session'); fetchMock.mockResolvedValue(response({error:'expired'},401));

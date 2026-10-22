@@ -31,6 +31,7 @@ export const es = {
   },
   "questionTypes": {
     "open": "Abierta",
+    "short": "Respuesta corta",
     "mcq": "Opción múltiple",
     "true_false": "Verdadero / falso",
     "fill_blank": "Completar"
@@ -379,8 +380,8 @@ export const es = {
     "changesNote": "Los cambios aparecen en el inicio de docentes y estudiantes en menos de un minuto."
   },
   "caps": {
-    "title": "Límites de IA",
-    "subtitle": "Cuántas preguntas puede enviar cada estudiante a los agentes por día.",
+    "title": "Límites de IA por clase",
+    "subtitle": "Cuántas preguntas pueden enviar al día los estudiantes de cada clase a los agentes.",
     "settings": "Límite diario",
     "dailyCap": "Preguntas por estudiante al día",
     "buscaCap": "Búsquedas rápidas (Busca) al día",
@@ -391,9 +392,12 @@ export const es = {
     "addOverride": "Agregar excepción",
     "class": "Clase",
     "classCap": "Límite",
+    "enabled": "Activos",
     "removeOverride": "Quitar excepción",
     "save": "Guardar límites",
     "saved": "Límites guardados. Aplican en menos de un minuto.",
+    "classLimitsCaption": "Límites diarios de preguntas de IA por clase",
+    "noClasses": "Aún no hay clases activas.",
     "invalid": "Los límites deben ser números enteros entre 1 y 200.",
     "lastChange": "Último cambio: {name}, {date}",
     "usageTitle": "Uso de hoy",
@@ -901,6 +905,7 @@ export const es = {
     "refreshing": "Analizando…",
     "refreshed": "Análisis actualizado con {n} preguntas.",
     "clusters": "Temas donde se atoran",
+    "clustersEmpty": "Aún no hay patrones repetidos de temas.",
     "severity": {
       "high": "Alta",
       "medium": "Media",
@@ -912,21 +917,11 @@ export const es = {
     "prescription": "Práctica",
     "atRisk": "Estudiantes a revisar",
     "rephrase": "Pregunta lo mismo varias veces ({n})",
-    "silent": "No ha usado los agentes",
+    "silent": "Sin actividad reciente con agentes",
     "gaps": "Grupos sin actividad",
+    "moreClasses": "+{n} más",
     "opener": "Para abrir la próxima clase",
     "empty": "Aún no hay suficientes preguntas para mostrar tendencias."
-  },
-  "tlimits": {
-    "title": "Límites por grupo",
-    "subtitle": "Puedes bajar el límite diario de un grupo. El máximo lo fija la administración de tu escuela.",
-    "caption": "Límites de preguntas por grupo",
-    "colClass": "Grupo",
-    "colDaily": "Preguntas al día",
-    "colBusca": "Búsquedas al día",
-    "enabled": "Activos",
-    "save": "Guardar",
-    "saved": "Límite actualizado."
   },
   "topics": {
     "title": "Lo que preguntan mis estudiantes",
@@ -1383,6 +1378,12 @@ export const es = {
   },
   "errors": {
     "generic": "Algo salió mal. Intenta de nuevo.",
+    "bookContentMissing": "No hay contenido del libro para {subject} en este grado. Pide al administrador que ingrese los PDF de la materia.",
+    "bookTopicNotInIndex": "\"{topic}\" no está en el índice del libro de {subject}. Elige un tema de la lista.",
+    "bookTopicContentMissing": "No se encontró contenido del libro para ese tema. Prueba en español (ej. «comprensión lectora») o palabras del libro.",
+    "bookTopicOffTopic": "El libro no tiene contenido directo sobre \"{topic}\". Puede que use otra terminología. Prueba reformular el tema.",
+    "bookUnitContentMissing": "El libro no tiene contenido sobre \"{unit}\". No se puede generar una tarea verificada para esta unidad.",
+    "bookDescriptionContentMissing": "No se encontró contenido del libro para esa descripción. Elige una unidad del índice.",
     "notFoundTitle": "Página no encontrada",
     "notFoundBody": "La página que buscas no existe o cambió de lugar.",
     "backHome": "Volver al inicio",
@@ -1407,6 +1408,11 @@ export const es = {
       "submit": "Entrar a mi aula",
       "submitting": "Entrando…",
       "or": "o",
+      "google": "Continuar con Google",
+      "googleLoading": "Iniciando sesión con Google…",
+      "googleFailed": "No se pudo completar el acceso con Google.",
+      "googleUnavailable": "El acceso con Google no está disponible. Usa tu correo y contraseña.",
+      "googleRequiresPassword": "Este correo debe verificarse con tu contraseña escolar. Usa tu correo y contraseña.",
       "noAccount": "¿No tienes una cuenta?",
       "signupLink": "Regístrate gratis",
       "emptyError": "Completa tu correo y contraseña.",

@@ -225,6 +225,20 @@ describe('question types — the bug report: "4 MCQ" produced open-ended prompts
     const b = await body(await generate({ tocItemId: unitIdFor('Triángulos y ángulos') }))
     for (const q of b.questions) expect(q.type).toBe('open')
   })
+
+  test('explicit question type choices are sent to the model as a balanced mix', async () => {
+    const calls = installRecordingAI(ASSIGNMENT_JSON_MIXED_TYPES)
+    await generate({
+      tocItemId: unitIdFor('Triángulos y ángulos'),
+      questionCount: 5,
+      questionTypes: ['open', 'short', 'mcq'],
+    })
+    const call = calls.find((c) => c.systemPrompt.includes('CONTEXTO DEL LIBRO'))
+    expect(call).toBeDefined()
+    expect(call!.systemPrompt).toContain('Usa exclusivamente estos tipos: open, short, mcq')
+    expect(call!.systemPrompt).toContain('2 open, 2 short, 1 mcq')
+    expect(call!.systemPrompt).toContain('"short" es una respuesta breve')
+  })
 })
 
 describe('students never see the answer key before submitting', () => {

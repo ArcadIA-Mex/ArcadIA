@@ -6,6 +6,7 @@ function page<M>(path: string, load: () => Promise<M>, name: keyof M): RouteObje
 }
 
 export const teacherRoutes: RouteObject[] = [
+  page('/docente/calificar', () => import('@/features/teacher/AssessmentsPage'), 'AssessmentsPage'),
   page('/docente/tareas', () => import('@/features/assignments/AssignmentsPage'), 'AssignmentsPage'),
   page('/docente/tareas/nueva', () => import('@/features/assignments/NewAssignmentPage'), 'NewAssignmentPage'),
   page('/docente/tareas/:id', () => import('@/features/mvp/ReviewPage'), 'ReviewPage'),
@@ -25,7 +26,6 @@ export const teacherRoutes: RouteObject[] = [
   page('/docente/monitor', () => import('@/features/insights/MonitorPage'), 'MonitorPage'),
   page('/docente/tendencias', () => import('@/features/insights/TrendsPage'), 'TrendsPage'),
   page('/docente/preguntas', () => import('@/features/insights/TopicsPage'), 'TopicsPage'),
-  page('/docente/limites', () => import('@/features/insights/TeacherLimitsPage'), 'TeacherLimitsPage'),
   page('/docente/lecciones', () => import('@/features/lessons/LessonsPage'), 'LessonsPage'),
   page('/docente/lecciones/:id', () => import('@/features/lessons/LessonEditorPage'), 'LessonEditorPage'),
   page('/docente/exportar', () => import('@/features/exporter/ExportPage'), 'ExportPage'),

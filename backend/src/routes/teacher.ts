@@ -1,3 +1,4 @@
+import { downloadAssignmentFile } from '../services/assignmentFiles'
 import { atomicRoute } from '../db/atomicRoute'
 import { Hono } from 'hono'
 import { db, lockPublication } from '../db/runtime'
@@ -8,7 +9,7 @@ import { callAI } from '../services/openai'
 import { normalizeText } from '../services/queryExpander'
 import { renumberPublishedQuizzes } from '../services/publishedQuizzes'
 import { renumberPublishedAssignments } from '../services/publishedAssignments'
-import { validateTypedQuestion } from '../services/questionTypes'
+import { normalizeQuestionType, validateTypedQuestion, type QuestionType } from '../services/questionTypes'
 import {
   defaultAssignmentType,
   gradeSubmissionWithAI,
@@ -711,52 +712,13 @@ function computeConceptRephrasers(clusters: ConceptCluster[], itemsMap: Map<stri
   return rephrasers
 }
 
-// Prompt limits
-teacherRoutes.get('/limits', async (c) => {
-  const user = c.get('user')
-  const grade = c.req.query('grade')
-  const group = c.req.query('group')
-  const rows = (await db.query(`
-    SELECT * FROM prompt_limits
-    WHERE school_id = ? AND (grade = ? OR grade IS NULL) AND (group_name = ? OR group_name IS NULL)
-    ORDER BY grade, group_name
-  `).all(user.schoolId, grade ? Number(grade) : null, group ?? null)) as any[]
-  return c.json(rows)
-})
-
-teacherRoutes.put('/limits', async (c) => {
-  const user = c.get('user')
-  const body = await c.req.json().catch(() => null)
-  if (!body) return c.json({ error: 'Datos requeridos' }, 400)
-
-  const owned = await db.query('SELECT id FROM classes WHERE teacher_id = ? AND school_id = ? AND grade = ? AND group_name = ? AND is_active = 1')
-    .get(user.sub, user.schoolId, body.grade, body.groupName)
-  if (!owned) return c.json({ error: 'Clase no asignada' }, 403)
-  if (![body.dailyLimit, body.buscaDailyLimit].every(n => Number.isInteger(n) && n >= 1 && n <= 200)) {
-    return c.json({ error: 'Los límites deben ser enteros entre 1 y 200' }, 400)
-  }
-
-  const existing = (await db.query(`
-    SELECT id FROM prompt_limits
-    WHERE school_id = ? AND grade = ? AND group_name = ? AND student_id IS NULL
-  `).get(user.schoolId, body.grade ?? null, body.groupName ?? null)) as any
-
-  if (existing) {
-    await db.run(`
-      UPDATE prompt_limits SET daily_limit = ?, busca_daily_limit = ?, is_enabled = ?, updated_by = ?, updated_at = ${db.now}
-      WHERE id = ?
-    `, [body.dailyLimit ?? 30, body.buscaDailyLimit ?? 10, body.isEnabled ? 1 : 0, user.sub, existing.id])
-  } else {
-    await db.run(`
-      INSERT INTO prompt_limits (id, school_id, grade, group_name, daily_limit, busca_daily_limit, is_enabled, updated_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `, [newId(), user.schoolId, body.grade ?? null, body.groupName ?? null,
-        body.dailyLimit ?? 30, body.buscaDailyLimit ?? 10, body.isEnabled ? 1 : 0, user.sub])
-  }
-  return c.json({ ok: true })
-})
-
 // Key concepts
+// Keep the old URLs as an explicit authorization boundary while clients move
+// to /api/admin/limits. Teachers receive 403 instead of accidentally retaining
+// access through a stale client; administrators get a clear migration error.
+teacherRoutes.get('/limits', requireRole('admin'), (c) => c.json({ error: 'Usa /api/admin/limits' }, 410))
+teacherRoutes.put('/limits', requireRole('admin'), (c) => c.json({ error: 'Usa /api/admin/limits' }, 410))
+
 teacherRoutes.get('/concepts', async (c) => {
   const user = c.get('user')
   const rows = (await db.query(`
@@ -1035,6 +997,8 @@ teacherRoutes.post('/quiz', async (c) => {
   if (chunkCount === 0) {
     return c.json({
       error: `No hay contenido del libro para ${subject} en este grado. Pide al administrador que ingrese los PDF de la materia.`,
+      errorCode: 'book_content_missing',
+      errorParams: { subject },
     }, 400)
   }
 
@@ -1079,6 +1043,8 @@ teacherRoutes.post('/quiz', async (c) => {
           .slice(0, 15)
         return c.json({
           error: `"${topic}" no está en el índice del libro de ${subject}. Elige un tema de la lista.`,
+          errorCode: 'book_topic_not_in_index',
+          errorParams: { topic, subject },
           topicNotFound: true,
           availableTopics,
         }, 422)
@@ -1096,6 +1062,7 @@ teacherRoutes.post('/quiz', async (c) => {
   if (chunks.length === 0) {
     return c.json({
       error: 'No se encontró contenido del libro para ese tema. Prueba en español (ej. «comprensión lectora») o palabras del libro.',
+      errorCode: 'book_topic_content_missing',
     }, 400)
   }
 
@@ -1111,6 +1078,8 @@ teacherRoutes.post('/quiz', async (c) => {
     if (onTopicCount === 0) {
       return c.json({
         error: `El libro no tiene contenido directo sobre "${topic}". Puede que use otra terminología. Prueba reformular el tema.`,
+        errorCode: 'book_topic_off_topic',
+        errorParams: { topic },
       }, 400)
     }
   }
@@ -1411,17 +1380,22 @@ teacherRoutes.post('/assignments/generate', async (c) => {
   if ((await getSubjectChunkCount(grade, subject)) === 0) {
     return c.json({
       error: `No hay contenido del libro para ${subject} en este grado. Pide al administrador que ingrese los PDF de la materia.`,
+      errorCode: 'book_content_missing',
+      errorParams: { subject },
       noBookContent: true,
     }, 400)
   }
 
-  // The free-text prompt is the only place a question count shows up (there's
-  // no separate numQuestions field like the quiz generator has) — parse it so
-  // a "20 preguntas" request retrieves enough chunks and gets enough output
-  // budget to actually support 20 distinct grounded questions, instead of
-  // silently capping at whatever a flat limit of 10 chunks / 1800 tokens can hold.
+  // Prefer the form's explicit count, while retaining prompt parsing for older
+  // clients. The count controls retrieval and output budget so a request for
+  // many distinct questions is not silently capped by the default limits.
   const countMatch = prompt.match(/(\d+)\s*(pregunta|question)/i)
-  const requestedCount = countMatch ? Math.min(Math.max(Number(countMatch[1]), 1), 40) : null
+  const requestedCount = Number.isFinite(Number(body.questionCount))
+    ? Math.min(Math.max(Number(body.questionCount), 1), 40)
+    : countMatch ? Math.min(Math.max(Number(countMatch[1]), 1), 40) : null
+  const requestedQuestionTypes: QuestionType[] = Array.isArray(body.questionTypes)
+    ? [...new Set(body.questionTypes.map((type: unknown) => normalizeQuestionType(type)))]
+    : []
 
   // The unit name carries the topic; the teacher's prompt describes the format.
   const retrievalQuery = [unit?.unit_name, prompt].filter(Boolean).join(' ')
@@ -1436,6 +1410,8 @@ teacherRoutes.post('/assignments/generate', async (c) => {
       error: unit
         ? `El libro no tiene contenido sobre "${unit.unit_name}". No se puede generar una tarea verificada para esta unidad.`
         : 'No se encontró contenido del libro para esa descripción. Elige una unidad del índice.',
+      errorCode: unit ? 'book_unit_content_missing' : 'book_description_content_missing',
+      ...(unit ? { errorParams: { unit: unit.unit_name } } : {}),
       unitEmpty: true,
     }, 422)
   }
@@ -1450,6 +1426,26 @@ CIENCIAS EXACTAS — EJERCICIOS OBLIGATORIOS:
 - PROHIBIDO: "¿Qué es…?", "Describe…", "Explica…". Usa: Calcula, Resuelve, Encuentra, Determina.
 - NIVEL SECUNDARIA: nunca aritmética elemental (7+5, 9×6). Usa fracciones, álgebra, geometría o varios pasos.
 ` : ''
+
+  const questionTypePlan = requestedQuestionTypes.length > 0
+    ? requestedCount
+      ? (() => {
+          const base = Math.floor(requestedCount / requestedQuestionTypes.length)
+          const remainder = requestedCount % requestedQuestionTypes.length
+          return requestedQuestionTypes
+            .map((type, index) => `${base + (index < remainder ? 1 : 0)} ${type}`)
+            .join(', ')
+        })()
+      : requestedQuestionTypes.join(', ')
+    : ''
+  const questionTypeBlock = questionTypePlan
+    ? `
+FORMATO SOLICITADO POR EL DOCENTE:
+- Usa exclusivamente estos tipos: ${requestedQuestionTypes.join(', ')}.
+- Distribuye las ${requestedCount ?? 'preguntas'} entre ellos como sigue: ${questionTypePlan}.
+- No sustituyas un tipo por otro. En particular, "short" es una respuesta breve de una o dos frases sin opciones; "open" es una respuesta desarrollada.
+`
+    : ''
 
   const systemPrompt = `Eres un asistente para maestros de secundaria en México.
 Generas tareas ancladas EXCLUSIVAMENTE en el libro de texto SEP proporcionado.
@@ -1474,6 +1470,7 @@ REGLAS OBLIGATORIAS:
    sustituyas el formato pedido por otro — en particular, no conviertas una
    solicitud de preguntas abiertas, de completar espacios o de comprensión
    lectora en preguntas de opción múltiple.
+${questionTypeBlock}
 
 TIPO DE TAREA — elige "assignmentType" ANTES de escribir las preguntas:
 
@@ -1484,7 +1481,7 @@ TIPO DE TAREA — elige "assignmentType" ANTES de escribir las preguntas:
   por pregunta.
 
 - "qa": el maestro pidió una LISTA de preguntas — de cualquier tipo
-  individual (opción múltiple, verdadero/falso, completar espacios, o
+  individual (opción múltiple, verdadero/falso, respuesta corta, completar espacios, o
   preguntas abiertas numeradas). Usa "qa" incluso si TODAS las preguntas son
   de tipo "open"; "qa" describe la estructura (una lista numerada), no el
   tipo de cada pregunta.
@@ -1517,6 +1514,9 @@ tipos: por ejemplo "2 de opción múltiple y 1 abierta" produce dos preguntas
 - "open" (abierta / de análisis / ensayo / "completa los espacios" narrativo):
   { "type": "open", "text": "…", "points": N, "fuentes": ["F1"] }
 
+- "short" (respuesta corta de una o dos frases, sin opciones):
+  { "type": "short", "text": "…", "points": N, "fuentes": ["F1"] }
+
 - "mcq" (opción múltiple): EXACTAMENTE 4 opciones. "answer" debe copiar
   textualmente una de las opciones, sin cambiar ni una letra. Las 3 opciones
   incorrectas deben ser del mismo tema y verosímiles — NUNCA datos inventados
@@ -1545,6 +1545,9 @@ CONTEXTO DEL LIBRO (${subject}${unit ? `, ${unit.unit_name}` : ''}):
 ${context}`
 
   const maxTok = Math.max(1800, (requestedCount ?? 8) * 220)
+  const generationPrompt = requestedCount
+    ? `${prompt}\n\nREQUISITO DEL FORMULARIO: genera ${requestedCount} preguntas distintas, si el contenido verificable lo permite.`
+    : prompt
 
   // Parses one AI response into typed, cited questions — shared by the first
   // attempt and the retry below so both go through identical validation.
@@ -1592,7 +1595,7 @@ ${context}`
 
   const result = await callAI({
     systemPrompt,
-    userMessage: prompt,
+    userMessage: generationPrompt,
     maxTokens: maxTok,
     temperature: 0.4,
   })
@@ -1623,7 +1626,7 @@ cuando el CONTEXTO DEL LIBRO tiene contenido relevante al tema, como en este
 caso. Genera TANTAS preguntas distintas y verificables como el contexto
 permita, aunque sean muchas menos de las pedidas. Incluso 1 pregunta es mejor
 que un arreglo vacío.`,
-      userMessage: prompt,
+      userMessage: generationPrompt,
       maxTokens: maxTok,
       temperature: 0.5,
     })
@@ -1669,14 +1672,15 @@ teacherRoutes.post('/assignments', atomicRoute(async (c) => {
   const user = c.get('user')
   await lockPublication(`publications:${user.sub}`)
   const body = await c.req.json().catch(() => null)
-  if (!body?.classId || !body?.instructions) {
+  if (!body?.classId || typeof body?.instructions !== 'string' || !body.instructions.trim()) {
     return c.json({ error: 'Clase e instrucciones son requeridos' }, 400)
   }
   const cls = (await getTeacherClass(user.sub, String(body.classId)))
   if (!cls) return c.json({ error: 'Clase no encontrada' }, 404)
 
   const assignmentType: AssignmentType =
-    body.assignmentType === 'qa' ? 'qa'
+    body.assignmentType === 'upload' ? 'upload'
+    : body.assignmentType === 'qa' ? 'qa'
     : body.assignmentType === 'comprehension' ? 'comprehension'
     : defaultAssignmentType(cls.subject)
 
@@ -1761,7 +1765,7 @@ teacherRoutes.post('/assignments', atomicRoute(async (c) => {
     )
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `, [id, user.sub, cls.school_id, cls.id, cls.grade, cls.group_name, cls.subject,
-      numberedTitle, finalInstructions,
+      assignmentType === 'upload' ? customTitle || `Tarea ${assignmentNumber}` : numberedTitle, assignmentType === 'upload' ? instructions : finalInstructions,
       body.dueAt ?? null, assignmentType, questionsJson, maxScore, assignmentNumber,
       rubric, autoRelease, sourcesJson, unitId])
   return c.json({
@@ -1816,8 +1820,9 @@ teacherRoutes.get('/assignments/:id/submissions', async (c) => {
   const submissions = (await db.query(`
     SELECT s.id, s.content, s.score, s.feedback, s.status, s.submitted_at, s.graded_at,
            s.ai_score, s.ai_feedback, s.grading_method, s.released,
-           u.nombre, u.apellido, u.id as student_id
+           u.nombre, u.apellido, u.id as student_id, f.filename, f.mime_type, f.size_bytes
     FROM assignment_submissions s
+    LEFT JOIN assignment_files f ON f.submission_id = s.id
     JOIN users u ON u.id = s.student_id
     WHERE s.assignment_id = ?
     ORDER BY s.submitted_at DESC
@@ -1845,6 +1850,8 @@ teacherRoutes.post('/assignments/:id/ai-grade', async (c) => {
     FROM published_assignments WHERE id = ? AND teacher_id = ?
   `).get(assignmentId, user.sub)) as any
   if (!assignment) return c.json({ error: 'Tarea no encontrada' }, 404)
+
+  if (assignment.assignment_type === 'upload') return c.json({ error: 'Las entregas de archivos requieren revisión manual' }, 400)
 
   const maxScore = Math.min(100, Math.max(1, Number(body.maxScore) || assignment.max_score || 100))
   await db.run('UPDATE published_assignments SET rubric = ?, max_score = ? WHERE id = ?', [rubric, maxScore, assignmentId])
@@ -2123,7 +2130,6 @@ teacherRoutes.get('/pedagogy', async (c) => {
 
   // ── Silent students — students in this class with no recent activity ──
   const silentCutoff7 = Math.floor(Date.now() / 1000) - 7 * 86400
-  const silentCutoff21 = Math.floor(Date.now() / 1000) - 21 * 86400
   const scope = await subjectScope(user.sub, user.schoolId, 'owned')
   const silentParams: any[] = []
   let silentSQL = `
@@ -2139,8 +2145,8 @@ teacherRoutes.get('/pedagogy', async (c) => {
   silentParams.push(user.sub, ...scope.params, user.sub, user.schoolId)
   if (gradeQ) { silentSQL += ' AND u.grade = ?'; silentParams.push(Number(gradeQ)) }
   if (groupQ) { silentSQL += ' AND u.group_name = ?'; silentParams.push(groupQ) }
-  silentParams.push(silentCutoff7, silentCutoff21)
-  silentSQL += ` GROUP BY u.id HAVING MAX(p.created_at) IS NOT NULL AND MAX(p.created_at) < ? AND MAX(p.created_at) > ? ORDER BY last_seen ASC LIMIT 10`
+  silentParams.push(silentCutoff7)
+  silentSQL += ` GROUP BY u.id HAVING MAX(p.created_at) IS NULL OR MAX(p.created_at) < ? ORDER BY CASE WHEN MAX(p.created_at) IS NULL THEN 0 ELSE 1 END, last_seen ASC LIMIT 10`
   const silentStudents = (await db.query(silentSQL).all(...silentParams)) as any[]
 
   // ── Coverage gaps with subject normalization ──
@@ -3007,3 +3013,5 @@ teacherRoutes.delete('/bulk-grade/sessions/:id', atomicRoute(async (c) => {
   await db.run('DELETE FROM bulk_grading_sessions WHERE id = ?', [sessionId])
   return c.json({ ok: true })
 }))
+
+teacherRoutes.get('/submissions/:id/file', c => downloadAssignmentFile(c, 'docente'))

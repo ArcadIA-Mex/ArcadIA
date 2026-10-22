@@ -8,7 +8,7 @@ const tools = [
   ['quizzes', 'quizGen.title'], ['materiales', 'materials.title'], ['presentaciones', 'decks.title'],
   ['lecciones', 'lessons.title'], ['notas', 'notes.title'], ['monitor', 'monitor.title'],
   ['tendencias', 'trends.title'], ['preguntas', 'topics.title'], ['conceptos', 'concepts.title'],
-  ['limites', 'tlimits.title'], ['exportar', 'exporter.title'],
+  ['exportar', 'exporter.title'],
 ] as const;
 
 export function TeacherWorkspace() {
@@ -16,7 +16,7 @@ export function TeacherWorkspace() {
   return <TeacherLayout><div className={s.workspace}>
     <nav className={s.tools} aria-label={locale === 'es' ? 'Herramientas docentes' : 'Teacher tools'}>
       {tools.map(([path, key]) => <NavLink key={path} to={`/docente/${path}`}>
-        {key ? t(key) : locale === 'es' ? 'Rúbrica PDF' : 'PDF rubric'}
+        {key ? t(key) : locale === 'es' ? 'Evaluaciones' : 'Assessments'}
       </NavLink>)}
     </nav>
     <div className={s.content}><Outlet /></div>

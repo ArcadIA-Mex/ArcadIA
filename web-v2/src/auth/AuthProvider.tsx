@@ -41,6 +41,7 @@ interface AuthValue {
   retry: () => void;
   login: (email: string, password: string) => Promise<User>;
   register: (data: RegisterData) => Promise<User>;
+  completeSession: (token: string) => Promise<User>;
   logout: () => void;
 }
 
@@ -146,6 +147,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
   });
 
+  const completeSession = useCallback(async (token: string) => {
+    tokenStore.set(token);
+    const u = fromApiUser(await authApi.me());
+    setUser(u);
+    return u;
+  }, [setUser]);
+
   // Error reports carry the role (never the name or email).
   const role = userQuery.data?.role ?? null;
   useEffect(() => setMonitoringRole(role), [role]);
@@ -161,9 +169,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       retry: () => { void userQuery.refetch(); },
       login: (email, password) => loginAsync({ email, password }),
       register: (data) => registerAsync(data),
+      completeSession,
       logout,
     }),
-    [userQuery.data, userQuery.isPending, userQuery.isError, userQuery.refetch, loginAsync, registerAsync, logout],
+    [userQuery.data, userQuery.isPending, userQuery.isError, userQuery.refetch, loginAsync, registerAsync, completeSession, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -2,15 +2,17 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Sparkles } from 'lucide-react';
-import type { AssignmentType, GeneratedQuestion, GenerateAssignmentData, QuestionSource } from '@/api';
+import type { AssignmentType, GeneratedQuestion, GenerateAssignmentData, QuestionSource, QuestionType } from '@/api';
 import { messageForError, teacher } from '@/api';
 import { gradeKey, useI18n } from '@/i18n';
 import { endOfDaySeconds } from '@/lib/time';
-import { BackLink, Button, Card, EmptyState, FormError, Muted, PageHeader, QueryState, Select, Stack, TextArea, TextField, useToast } from '@/ui';
+import { BackLink, Button, Card, Checkbox, EmptyState, FormError, Muted, PageHeader, QueryState, Select, Stack, TextArea, TextField, useToast } from '@/ui';
 import styles from './assignments.module.css';
 import type { SelectedUnit } from './CurriculumPicker';
 import { CurriculumPicker } from './CurriculumPicker';
 import { QuestionEditor } from './QuestionEditor';
+
+const GENERATABLE_QUESTION_TYPES: QuestionType[] = ['open', 'short', 'mcq', 'true_false', 'fill_blank'];
 
 interface Draft {
   classId: string;
@@ -25,7 +27,7 @@ interface Draft {
 }
 
 export function NewAssignmentPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const qc = useQueryClient();
@@ -34,6 +36,8 @@ export function NewAssignmentPage() {
   const [classId, setClassId] = useState<string | null>(() => params.get('classId'));
   const [unit, setUnit] = useState<SelectedUnit | null>(null);
   const [prompt, setPrompt] = useState('');
+  const [questionCount, setQuestionCount] = useState('5');
+  const [questionTypes, setQuestionTypes] = useState<QuestionType[]>(['open']);
   const [promptError, setPromptError] = useState<string>();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -89,7 +93,9 @@ export function NewAssignmentPage() {
     if (!activeClassId) return;
     if (!prompt.trim()) return setPromptError(t('assign.promptRequired'));
     setPromptError(undefined);
-    generate.mutate({ prompt: prompt.trim(), classId: activeClassId!, tocItemId: unit?.tocItemId });
+    const count = Number(questionCount);
+    if (!Number.isInteger(count) || count < 1 || count > 40) return setPromptError(locale === 'es' ? 'Elige entre 1 y 40 preguntas.' : 'Choose between 1 and 40 questions.');
+    generate.mutate({ prompt: prompt.trim(), classId: activeClassId!, tocItemId: unit?.tocItemId, questionCount: count, questionTypes });
   }
 
   function onPublish() {
@@ -106,6 +112,12 @@ export function NewAssignmentPage() {
     publish.mutate(draft);
   }
 
+  function onUseGeneratedQuestions() {
+    setDraft(null);
+    setFormError(null);
+    setPromptError(undefined);
+  }
+
   const update = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
   const setQuestion = (i: number, q: GeneratedQuestion) =>
     setDraft((d) => (d ? { ...d, questions: d.questions.map((x, j) => (j === i ? q : x)) } : d));
@@ -118,6 +130,7 @@ export function NewAssignmentPage() {
       return { ...d, questions: qs };
     });
   const pointsTotal = draft?.questions.reduce((s, q) => s + (q.points || 0), 0) ?? 0;
+  const isFileSubmission = draft?.type === 'upload';
 
   return (
     <Stack>
@@ -156,19 +169,64 @@ export function NewAssignmentPage() {
               <Card>
                 <div className={styles.step}>
                   <h2 className={styles.stepTitle}>{t('assign.stepGenerate')}</h2>
-                  <TextArea
-                    label={t('assign.prompt')}
-                    placeholder={t('assign.promptPh')}
-                    rows={3}
-                    value={prompt}
-                    error={promptError}
-                    onChange={(e) => setPrompt(e.target.value)}
-                  />
-                  <div>
-                    <Button icon={<Sparkles size={16} />} loading={generate.isPending} onClick={onGenerate}>
-                      {generate.isPending ? t('assign.generating') : t('assign.generate')}
-                    </Button>
-                  </div>
+                  {!isFileSubmission && (
+                    <>
+                      <Button variant="secondary" disabled={generate.isPending || publish.isPending} onClick={() => {
+                        if (activeClassId) setDraft({ classId: activeClassId, unitId: null, fuentes: [], type: 'upload', title: '', instructions: '', maxScore: '100', due: '', questions: [] });
+                      }}>{locale === 'es' ? 'Crear tarea con entrega de archivo' : 'Create a file submission assignment'}</Button>
+                      <Muted>{locale === 'es' ? 'Escribe una descripción sin generar preguntas. Los estudiantes entregarán un archivo.' : 'Write a description without generating questions. Students will submit a file.'}</Muted>
+                      <TextArea
+                        label={t('assign.prompt')}
+                        placeholder={t('assign.promptPh')}
+                        rows={3}
+                        value={prompt}
+                        error={promptError}
+                        onChange={(e) => setPrompt(e.target.value)}
+                      />
+                      <TextField
+                        label={locale === 'es' ? 'Número de preguntas' : 'Number of questions'}
+                        type="number"
+                        min={1}
+                        max={40}
+                        value={questionCount}
+                        disabled={generate.isPending}
+                        onChange={(e) => setQuestionCount(e.target.value)}
+                      />
+                      <fieldset className={styles.typeOptions}>
+                        <legend>{locale === 'es' ? 'Tipos de pregunta' : 'Question types'}</legend>
+                        <div className={styles.typeOptionsList}>
+                          {GENERATABLE_QUESTION_TYPES.map((type) => {
+                            const selected = questionTypes.includes(type);
+                            return (
+                              <Checkbox
+                                key={type}
+                                label={t(`questionTypes.${type}`)}
+                                checked={selected}
+                                disabled={selected && questionTypes.length === 1}
+                                onChange={() => setQuestionTypes((current) => selected ? current.filter((item) => item !== type) : [...current, type])}
+                              />
+                            );
+                          })}
+                        </div>
+                        <Muted>{locale === 'es' ? 'Si eliges varios tipos, la IA los repartirá de forma equilibrada.' : 'When you choose multiple types, AI distributes them as evenly as possible.'}</Muted>
+                      </fieldset>
+                      <div>
+                        <Button icon={<Sparkles size={16} />} loading={generate.isPending} onClick={onGenerate}>
+                          {generate.isPending ? t('assign.generating') : t('assign.generate')}
+                        </Button>
+                      </div>
+                    </>
+                  )}
+                  {isFileSubmission && (
+                    <>
+                      <Muted>{locale === 'es' ? 'Entrega de archivo seleccionada. Configura las instrucciones y publica la tarea.' : 'File submission selected. Configure the instructions and publish the assignment.'}</Muted>
+                      <div>
+                        <Button variant="secondary" disabled={publish.isPending} onClick={onUseGeneratedQuestions}>
+                          {locale === 'es' ? 'Usar preguntas generadas' : 'Use generated questions instead'}
+                        </Button>
+                      </div>
+                    </>
+                  )}
                 </div>
               </Card>
 
@@ -217,7 +275,7 @@ export function NewAssignmentPage() {
                         </div>
                       </>
                     ) : (
-                      <Muted>{t('assign.comprehension')}</Muted>
+                      <Muted>{draft.type === 'upload' ? (locale === 'es' ? 'Entrega de archivo · Revisión manual del docente' : 'File submission · Teacher reviews and grades manually') : t('assign.comprehension')}</Muted>
                     )}
                   </div>
                 </Card>

@@ -6,8 +6,106 @@ import { signAccessToken, verifyToken } from '../utils/jwt'
 import { newId } from '../utils/id'
 import { authMiddleware } from '../middleware/auth'
 import { loginRateLimit } from '../middleware/rateLimit'
+import { env } from '../utils/env'
+import { createHmac, randomUUID } from 'node:crypto'
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 
 export const authRoutes = new Hono()
+
+function oauthSecret() { return env('JWT_SECRET') ?? 'arcadia-development-oauth-secret' }
+function signGoogleState(value: string) { return createHmac('sha256', oauthSecret()).update(value).digest('base64url') }
+function makeGoogleState(returnTo: string, nonce: string) {
+  const payload = Buffer.from(JSON.stringify({ returnTo, nonce, exp: Date.now() + 10 * 60 * 1000 })).toString('base64url')
+  return `${payload}.${signGoogleState(payload)}`
+}
+function readGoogleState(state: string | null) {
+  if (!state) return null
+  const [payload, signature] = state.split('.')
+  if (!payload || !signature || signGoogleState(payload) !== signature) return null
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { returnTo?: string; nonce?: string; exp?: number }
+    if (!parsed.exp || parsed.exp < Date.now()) return null
+    const returnTo = typeof parsed.returnTo === 'string' && /^https?:\/\//.test(parsed.returnTo) ? parsed.returnTo : null
+    return returnTo && typeof parsed.nonce === 'string' && parsed.nonce.length > 20 ? { returnTo, nonce: parsed.nonce } : null
+  } catch { return null }
+}
+function googleConfigured() { return !!(env('GOOGLE_CLIENT_ID') && env('GOOGLE_CLIENT_SECRET') && env('GOOGLE_REDIRECT_URI') && env('GOOGLE_FRONTEND_ORIGIN')) }
+function trustedGoogleEmail(email: string, hostedDomain: unknown) {
+  const domain = email.toLowerCase().split('@')[1]
+  if (domain === 'gmail.com' || domain === 'googlemail.com') return true
+  return typeof hostedDomain === 'string' && hostedDomain.trim().length > 0
+}
+
+authRoutes.get('/google/start', async (c) => {
+  const jsonResponse = c.req.query('response') === 'json'
+  if (!googleConfigured()) return c.json({ error: 'Google OAuth no está configurado.' }, 503)
+  const configuredOrigin = env('GOOGLE_FRONTEND_ORIGIN')!.replace(/\/+$/, '')
+  const requestedReturnTo = c.req.query('returnTo')
+  const returnTo = requestedReturnTo?.startsWith(`${configuredOrigin}/`) ? requestedReturnTo : `${configuredOrigin}/ingresar/google`
+  const nonce = randomUUID()
+  await db.run(`DELETE FROM google_oauth_transactions WHERE expires_at < ${db.now}`)
+  await db.run('INSERT INTO google_oauth_transactions (nonce, return_to, expires_at) VALUES (?, ?, ?)', [nonce, returnTo, Math.floor(Date.now() / 1000) + 600])
+  setCookie(c, 'arcadia_google_oauth', nonce, { httpOnly: true, sameSite: 'Lax', secure: c.req.url.startsWith('https://'), maxAge: 600, path: '/api/auth/google' })
+  const url = new URL('https://accounts.google.com/o/oauth2/v2/auth')
+  url.search = new URLSearchParams({
+    client_id: env('GOOGLE_CLIENT_ID')!, redirect_uri: env('GOOGLE_REDIRECT_URI')!, response_type: 'code',
+    scope: 'openid email profile', access_type: 'online', state: makeGoogleState(returnTo, nonce), prompt: 'select_account',
+  }).toString()
+  if (jsonResponse) return c.json({ url: url.toString() })
+  return c.redirect(url.toString(), 302)
+})
+
+authRoutes.get('/google/callback', async (c) => {
+  const state = readGoogleState(c.req.query('state') ?? null)
+  const returnTo = state?.returnTo ?? `${env('GOOGLE_FRONTEND_ORIGIN') ?? ''}/ingresar`
+  const fail = (code: string) => { deleteCookie(c, 'arcadia_google_oauth', { path: '/api/auth/google' }); return c.redirect(`${returnTo}${returnTo.includes('?') ? '&' : '?'}oauth_error=${encodeURIComponent(code)}`, 302) }
+  if (!state || !googleConfigured()) return fail('oauth_unavailable')
+  const browserNonce = getCookie(c, 'arcadia_google_oauth')
+  if (!browserNonce || browserNonce !== state.nonce) return fail('oauth_state_mismatch')
+  const transaction = await db.query(`
+    UPDATE google_oauth_transactions
+    SET consumed_at = ${db.now}
+    WHERE nonce = ?
+      AND return_to = ?
+      AND expires_at > ${db.now}
+      AND consumed_at IS NULL
+    RETURNING nonce
+  `).get(state.nonce, state.returnTo)
+  if (!transaction) return fail('oauth_state_replayed')
+  const code = c.req.query('code')
+  if (!code) return fail('oauth_denied')
+  try {
+    const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ code, client_id: env('GOOGLE_CLIENT_ID')!, client_secret: env('GOOGLE_CLIENT_SECRET')!, redirect_uri: env('GOOGLE_REDIRECT_URI')!, grant_type: 'authorization_code' }),
+    })
+    if (!tokenResponse.ok) return fail('oauth_exchange_failed')
+    const tokenBody = await tokenResponse.json() as { access_token?: string }
+    if (!tokenBody.access_token) return fail('oauth_exchange_failed')
+    const profileResponse = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: `Bearer ${tokenBody.access_token}` } })
+    if (!profileResponse.ok) return fail('oauth_profile_failed')
+    const profile = await profileResponse.json() as { sub?: string; email?: string; email_verified?: boolean; hd?: string }
+    if (!profile.sub || !profile.email || profile.email_verified !== true) return fail('oauth_email_unverified')
+    const user = await db.query(`SELECT u.*, s.name as school_name FROM users u JOIN schools s ON u.school_id = s.id WHERE lower(u.email) = lower(?) AND u.is_active = 1`).get(profile.email) as any
+    if (!user) return fail('oauth_account_not_found')
+    if (user.google_subject && user.google_subject !== profile.sub) return fail('oauth_identity_mismatch')
+    if (!user.google_subject && !trustedGoogleEmail(profile.email, profile.hd)) return fail('oauth_link_requires_password')
+    const linked = await db.query('SELECT id FROM users WHERE google_subject = ? AND id <> ?').get(profile.sub, user.id) as any
+    if (linked) return fail('oauth_account_linked')
+    const claimedUser = await db.query(`
+      UPDATE users
+      SET google_subject = ?, last_login = ${db.now}
+      WHERE id = ? AND is_active = 1 AND (google_subject IS NULL OR google_subject = ?)
+      RETURNING id, google_subject, password_hash, role, school_id, grade, group_name
+    `).get(profile.sub, user.id, profile.sub) as any
+    if (!claimedUser || claimedUser.google_subject !== profile.sub) return fail('oauth_identity_mismatch')
+    const accessToken = await signAccessToken({ sub: claimedUser.id, role: claimedUser.role, schoolId: claimedUser.school_id, grade: claimedUser.grade ?? undefined, groupName: claimedUser.group_name ?? undefined }, claimedUser.password_hash)
+    return c.redirect(`${returnTo}#token=${encodeURIComponent(accessToken)}`, 302)
+  } catch (error) {
+    console.error('[auth/google] callback failed:', error)
+    return fail('oauth_failed')
+  }
+})
 
 authRoutes.post('/login', loginRateLimit(), async (c) => {
   const body = await c.req.json().catch(() => null)

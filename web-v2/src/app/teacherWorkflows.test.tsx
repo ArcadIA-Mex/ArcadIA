@@ -92,3 +92,79 @@ it('saves class notes using the existing backend rather than proposed file endpo
   expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({content:'Bring notebooks'});
   expect(fetchMock.mock.calls.some(([input])=>path(input).startsWith('/api/files/'))).toBe(false);
 });
+
+it('keeps assessments in the teacher workspace and opens assignment review', async () => {
+  const base=fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (input,init)=> path(input).endsWith('/teacher/assignments') ? json([{id:'a1', title:'Project',subject:'Science',group_name:'A',pending_count:2}]) : base(input,init));
+  show('/docente/calificar');
+  expect(await screen.findByRole('heading',{name:'Assessments'})).toBeInTheDocument();
+  expect(screen.getByRole('navigation',{name:'Teacher tools'})).toBeInTheDocument();
+  expect(await screen.findByRole('link',{name:'Review assignment'})).toHaveAttribute('href','/docente/tareas/a1');
+  expect(screen.queryByLabelText('Choose PDF')).not.toBeInTheDocument();
+});
+it('publishes a description-only file assignment without generating questions', async () => {
+  const base=fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (input,init)=> path(input).endsWith('/teacher/assignments') && init?.method==='POST' ? json({id:'new-file'}) : base(input,init));
+  show('/docente/tareas/nueva');
+  await userEvent.click(await screen.findByRole('button',{name:'Create a file submission assignment'}));
+  expect(screen.queryByLabelText('Number of questions')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button',{name:'Use generated questions instead'}));
+  expect(screen.getByLabelText('Number of questions')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button',{name:'Create a file submission assignment'}));
+  const textareas=screen.getAllByRole('textbox').filter(el=>el.tagName==='TEXTAREA');
+  await userEvent.type(textareas[textareas.length-1]!, 'Submit your project as a document.');
+  await userEvent.click(screen.getByRole('button',{name:/^Publish/}));
+  await waitFor(()=>expect(routers[0]?.state.location.pathname).toBe('/docente/tareas/new-file'));
+  const call=fetchMock.mock.calls.find(([input,init])=>path(input).endsWith('/teacher/assignments')&&init?.method==='POST');
+  expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({assignmentType:'upload',instructions:'Submit your project as a document.',classId:cls.id});
+  expect(fetchMock.mock.calls.some(([input])=>path(input).endsWith('/assignments/generate'))).toBe(false);
+});
+it('sends the selected question types when generating an assignment', async () => {
+  const base=fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (input,init)=> path(input).endsWith('/teacher/assignments/generate') ? json({
+    assignmentType:'qa', title:'Practice', instructions:'Answer these questions.', suggestedMaxScore:50,
+    questions:[{text:'Explain the idea.', points:10, type:'open', fuentes:[]}], fuentes:[], books:[], unitId:null, unitName:null, discipline:null,
+  }) : base(input,init));
+  show('/docente/tareas/nueva');
+  await userEvent.type(await screen.findByLabelText('What assignment would you like to create?'), 'Practice the unit');
+  await userEvent.click(screen.getByLabelText('Short response'));
+  await userEvent.click(screen.getByLabelText('Multiple choice'));
+  await userEvent.click(screen.getByRole('button',{name:'Generate with AI'}));
+  await waitFor(()=>expect(fetchMock.mock.calls.some(([input,init])=>path(input).endsWith('/teacher/assignments/generate')&&init?.method==='POST')).toBe(true));
+  const call=fetchMock.mock.calls.find(([input,init])=>path(input).endsWith('/teacher/assignments/generate')&&init?.method==='POST');
+  expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({questionCount:5,questionTypes:['open','short','mcq']});
+});
+it('shows shared class notes in the student workspace', async () => {
+  const studentUser={...user,role:'estudiante',grade:7,groupName:'A'};
+  localStorage.setItem('arcadia.user.v3',JSON.stringify(studentUser));
+  fetchMock.mockImplementation(async (input)=> {
+    const url=path(input);
+    if(url.endsWith('/auth/me')) return json(studentUser);
+    if(url.endsWith('/student/class-notes')) return json([{id:'n1',class_id:'class-1',subject:'Science',teacher_nombre:'Laura',teacher_apellido:'Prueba',note_date:'2026-10-22',content:'Review the water cycle.',files:[],created_at:0,updated_at:0}]);
+    return json({},404);
+  });
+  show('/estudiante/notas');
+  expect(await screen.findByRole('heading',{name:'Class notes'})).toBeInTheDocument();
+  expect(await screen.findByText('Review the water cycle.')).toBeInTheDocument();
+  expect(screen.getByText('Science')).toBeInTheDocument();
+});
+it('submits a student file only after confirmation and renders the saved submission', async () => {
+  const studentUser={...user,role:'estudiante'};
+  localStorage.setItem('arcadia.user.v3',JSON.stringify(studentUser));
+  let submitted=false;
+  fetchMock.mockImplementation(async (input,init)=>{
+    const url=path(input);
+    if(url.endsWith('/auth/me')) return json(studentUser);
+    if(url.endsWith('/submit-file') && init?.method==='POST') {submitted=true;return json({id:'s1'},201);}
+    if(url.endsWith('/assignments/a1')) return json({id:'a1',title:'Project',subject:'Science',instructions:'Upload your work.',questions:[],assignment_type:'upload',max_score:100,submission_id:submitted?'s1':null,score:null,status:submitted?'pending':null,file:submitted?{filename:'work.txt'}:null});
+    return json({},404);
+  });
+  show('/estudiante/trabajo/tarea/a1');
+  await userEvent.upload(await screen.findByLabelText('Submission file'),new File(['My work'],'work.txt',{type:'text/plain'}));
+  await userEvent.click(screen.getByRole('button',{name:/^Submit/}));
+  expect(submitted).toBe(false);
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button',{name:/Submit/}));
+  expect(await screen.findByRole('button',{name:'Download work.txt'})).toBeInTheDocument();
+  const call=fetchMock.mock.calls.find(([input])=>path(input).endsWith('/submit-file'));
+  expect(JSON.parse(String(call?.[1]?.body)).file).toEqual({filename:'work.txt',file_data:btoa('My work')});
+});

@@ -76,6 +76,66 @@ adminRoutes.patch('/users/:id', async (c) => {
   return c.json({ ok: true })
 })
 
+// School-wide and class-level AI question limits. These are administrative
+// controls because they affect every student in a class, regardless of which
+// teacher is currently assigned to it.
+adminRoutes.get('/limits', async (c) => {
+  const user = c.get('user')
+  const gradeQ = c.req.query('grade')
+  const groupQ = c.req.query('group')
+  const params: any[] = [user.schoolId]
+  let scope = ''
+  if (gradeQ !== undefined) { scope += ' AND grade = ?'; params.push(Number(gradeQ)) }
+  if (groupQ !== undefined) { scope += ' AND group_name = ?'; params.push(groupQ) }
+  const rows = (await db.query(`
+    SELECT id, grade, group_name, daily_limit, busca_daily_limit, is_enabled, updated_at
+    FROM prompt_limits
+    WHERE school_id = ? AND student_id IS NULL${scope}
+    ORDER BY grade, group_name
+  `).all(...params)) as any[]
+  return c.json(rows)
+})
+
+adminRoutes.put('/limits', async (c) => {
+  const user = c.get('user')
+  const body = await c.req.json().catch(() => null)
+  if (!body) return c.json({ error: 'Datos requeridos' }, 400)
+
+  const grade = body.grade == null || body.grade === '' ? null : Number(body.grade)
+  const groupName = body.groupName == null || body.groupName === '' ? null : String(body.groupName).trim().toUpperCase()
+  if (grade == null && groupName == null) return c.json({ error: 'Se requiere grado o grupo' }, 400)
+  if (grade != null && ![6, 7, 8, 10, 11, 12].includes(grade)) return c.json({ error: 'Grado inválido' }, 400)
+  if (groupName != null && !/^[A-Z0-9]{1,3}$/.test(groupName)) return c.json({ error: 'Grupo inválido' }, 400)
+
+  const dailyLimit = Number(body.dailyLimit)
+  const buscaDailyLimit = Number(body.buscaDailyLimit)
+  if (![dailyLimit, buscaDailyLimit].every(Number.isInteger) || dailyLimit < 1 || dailyLimit > 200 || buscaDailyLimit < 1 || buscaDailyLimit > 200) {
+    return c.json({ error: 'Los límites deben ser enteros entre 1 y 200' }, 400)
+  }
+
+  const existing = (await db.query(`
+    SELECT id FROM prompt_limits
+    WHERE school_id = ? AND student_id IS NULL
+      AND (grade = ? OR (grade IS NULL AND ? IS NULL))
+      AND (group_name = ? OR (group_name IS NULL AND ? IS NULL))
+  `).get(user.schoolId, grade, grade, groupName, groupName)) as any
+  const enabled = body.isEnabled === false ? 0 : 1
+  if (existing) {
+    await db.run(`
+      UPDATE prompt_limits SET daily_limit = ?, busca_daily_limit = ?, is_enabled = ?, updated_by = ?, updated_at = ${db.now}
+      WHERE id = ? AND school_id = ?
+    `, [dailyLimit, buscaDailyLimit, enabled, user.sub, existing.id, user.schoolId])
+    return c.json({ id: existing.id, updated: true })
+  }
+
+  const id = newId()
+  await db.run(`
+    INSERT INTO prompt_limits (id, school_id, grade, group_name, daily_limit, busca_daily_limit, is_enabled, updated_by)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `, [id, user.schoolId, grade, groupName, dailyLimit, buscaDailyLimit, enabled, user.sub])
+  return c.json({ id, updated: false }, 201)
+})
+
 // Invite codes
 adminRoutes.get('/invite-codes', async (c) => {
   const user = c.get('user')

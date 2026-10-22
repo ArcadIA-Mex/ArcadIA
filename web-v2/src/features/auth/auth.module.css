@@ -12,6 +12,7 @@
 .switchGroup { width: 100%; display: grid; gap: 20px; text-align: center; margin-top: -12px; }
 .switchGroup p { font-size: 15px; color: var(--site-muted); }
 .switchGroup a { color: var(--site-green-text); font: 700 14px/1.5 var(--site-label); text-decoration: none; }
+.googleButton { display: block; width: 100%; margin: 16px 0; padding: 12px 16px; border: 1px solid var(--site-border); border-radius: 999px; color: var(--site-ink); text-align: center; text-decoration: none; font: 700 14px/1.5 var(--site-label); background: white; }
 .divider { display: flex; align-items: center; gap: 12px; color: var(--site-muted); font-size: 13px; }
 .divider > span { flex: 1; overflow: hidden; height: 1px; }
 .divider img { display: block; max-width: none; }

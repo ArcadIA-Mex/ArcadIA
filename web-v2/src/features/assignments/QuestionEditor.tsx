@@ -4,7 +4,7 @@ import { useI18n } from '@/i18n';
 import { Button, Row, Select, TextArea, TextField } from '@/ui';
 import styles from './assignments.module.css';
 
-const TYPES: QuestionType[] = ['open', 'mcq', 'true_false', 'fill_blank'];
+const TYPES: QuestionType[] = ['open', 'short', 'mcq', 'true_false', 'fill_blank'];
 
 function withType(q: GeneratedQuestion, type: QuestionType): GeneratedQuestion {
   if (type === 'mcq') return { ...q, type, options: q.options?.length === 4 ? q.options : ['', '', '', ''], answer: undefined };

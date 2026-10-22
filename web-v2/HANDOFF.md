@@ -79,13 +79,13 @@ Unused copied admin/student/proposed-review components were moved into `temp/ref
 
 These are explicitly requested and **not claimed complete by this handoff**:
 
-1. **Empty assignments and uploads:** a teacher can create an empty assignment, provide a description, post it to students, and students can upload their work. Support the complete teacher/student workflow, not only a generated-question assignment. File storage, ownership/access, submission state and backend contracts must be integrated.
-2. **Authenticated logo destination:** clicking Arcadia after login must take the user to their role dashboard, not the prospective-user landing page. TeacherLayout already links to `/docente`; audit other layouts, including account and rubric screens that use SiteLayout, for consistent role-aware behavior.
-3. **Settings-only language control:** English/Español switching must be available exclusively in user settings. Remove other product language switches while retaining preference persistence, translations and stable routes.
-4. **Rubric workflow location:** remove the “grade from a rubric” dashboard bubble/action and place that functionality within assignments. Preserve the local-only PDF constraint until ingestion is separately implemented. This instruction concerns the grading action, not deleting student grade data.
-5. **Student chatbot:** include a chatbot in the student dashboard and integrate the existing authorized student chat capabilities as appropriate.
-6. **OAuth:** complete OAuth login, including backend/provider callback handling and session/role behavior. Existing password login does not satisfy this requirement. Provider choice and configuration are not established here; never put provider secrets in the frontend.
-7. **Custom assignment amount:** assignment creation must accept a custom amount rather than only preset native-select choices. A custom accessible selector with numeric entry is acceptable. The exact amount field is not named in the user's request; inspect assignment creation and confirm the intended field if ambiguous. Retain validation and backend limits.
+1. **Empty assignments and uploads:** Implemented for description-only file assignments. Students can submit one validated PDF, DOCX, TXT, PNG, or JPG up to 10 MB; teacher/student ownership checks, duplicate prevention, manual review, download, release, and deletion cleanup are covered by the new backend contracts and tests.
+2. **Authenticated logo destination:** Implemented. SiteLayout now sends authenticated users to their role dashboard, and the teacher/student workspaces use the same role-aware destination.
+3. **Settings-only language control:** Implemented. The public header no longer exposes a language switch; account settings retain the persisted English/Español control.
+4. **Rubric workflow location:** Implemented. The standalone dashboard rubric action is removed; the local-only PDF rubric draft is embedded in assignment review. PDF ingestion remains intentionally local-only.
+5. **Student chatbot:** Implemented on the student dashboard using the existing authorized `explica` agent and backend daily-limit controls.
+6. **OAuth:** Google OAuth start/callback/session linking is implemented. It links existing school-managed accounts only for verified Gmail identities or matching Google Workspace hosted domains; other school-domain addresses must use the existing account password instead of automatic linking. Unknown accounts are rejected. Configure the server-only `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, and `GOOGLE_FRONTEND_ORIGIN` variables before enabling it.
+7. **Custom assignment amount:** Implemented as an explicit accessible numeric question-count field (1–40) for generated assignments, passed through to grounded generation and retained alongside prompt-based count parsing.
 
 ## Design references and remaining fidelity work
 

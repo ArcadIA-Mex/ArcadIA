@@ -9,9 +9,9 @@
  * is actually well-formed before it reaches a student.
  */
 
-export type QuestionType = 'open' | 'mcq' | 'true_false' | 'fill_blank'
+export type QuestionType = 'open' | 'short' | 'mcq' | 'true_false' | 'fill_blank'
 
-const VALID_TYPES = new Set<string>(['open', 'mcq', 'true_false', 'fill_blank'])
+const VALID_TYPES = new Set<string>(['open', 'short', 'mcq', 'true_false', 'fill_blank'])
 
 export function normalizeQuestionType(raw: unknown): QuestionType {
   const t = String(raw ?? '').trim().toLowerCase()
@@ -80,6 +80,8 @@ export function validateTypedQuestion(raw: RawGeneratedQuestion): TypedQuestionF
     if (!answer) return null
     return { type, answer }
   }
+
+  if (type === 'short') return { type }
 
   return { type: 'open' }
 }

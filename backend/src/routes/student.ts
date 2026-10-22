@@ -1,3 +1,6 @@
+import { bodyLimit } from 'hono/body-limit'
+import { atomicRoute } from '../db/atomicRoute'
+import { validateAssignmentFile, downloadAssignmentFile } from '../services/assignmentFiles'
 import { Hono } from 'hono'
 import { db, isPostgres, withTransaction } from '../db/runtime'
 import { mexicoDayStart } from '../utils/calendar'
@@ -272,6 +275,50 @@ studentRoutes.get('/schedule', async (c) => {
   return c.json(rows)
 })
 
+// Class notes published by teachers to the student's grade and group.
+studentRoutes.get('/class-notes', async (c) => {
+  const user = c.get('user')
+  if (!user.grade || !user.groupName) return c.json([])
+  const dateFilter = c.req.query('date')
+  const params: any[] = [user.schoolId, user.grade, user.groupName]
+  let sql = `
+    SELECT n.id, n.class_id, n.note_date, n.content, n.created_at, n.updated_at,
+           c.subject, u.nombre as teacher_nombre, u.apellido as teacher_apellido
+    FROM class_notes n
+    JOIN classes c ON c.id = n.class_id AND c.school_id = ? AND c.grade = ? AND c.group_name = ? AND c.is_active = 1
+    JOIN users u ON u.id = c.teacher_id
+  `
+  if (dateFilter) {
+    sql += ' WHERE n.note_date = ?'
+    params.push(dateFilter)
+  }
+  sql += ' ORDER BY n.note_date DESC, c.subject ASC'
+  const rows = (await db.query(sql).all(...params)) as any[]
+  const notes = await Promise.all(rows.map(async (note) => {
+    const files = (await db.query(`
+      SELECT id, note_id, filename, mime_type, file_size, created_at
+      FROM class_note_files WHERE note_id = ? ORDER BY created_at ASC
+    `).all(note.id)) as any[]
+    return { ...note, files }
+  }))
+  return c.json(notes)
+})
+
+// Students may download attachments only from notes belonging to their class.
+studentRoutes.get('/class-note-files/:fileId', async (c) => {
+  const user = c.get('user')
+  const fileId = c.req.param('fileId')
+  const file = (await db.query(`
+    SELECT f.id, f.filename, f.mime_type, f.file_data
+    FROM class_note_files f
+    JOIN class_notes n ON n.id = f.note_id
+    JOIN classes c ON c.id = n.class_id
+    WHERE f.id = ? AND c.school_id = ? AND c.grade = ? AND c.group_name = ? AND c.is_active = 1
+  `).get(fileId, user.schoolId, user.grade, user.groupName)) as any
+  if (!file) return c.json({ error: 'Archivo no encontrado' }, 404)
+  return c.json(file)
+})
+
 studentRoutes.get('/work', async (c) => {
   const user = c.get('user')
   const grade = user.grade
@@ -462,6 +509,7 @@ studentRoutes.get('/assignments/:id', async (c) => {
     feedback: released ? row.feedback : null,
     submitted_at: row.submitted_at,
     grade_pending: row.status === 'graded' && !released,
+    file: row.submission_id ? await db.query('SELECT filename, mime_type, size_bytes FROM assignment_files WHERE submission_id = ?').get(row.submission_id) : null,
   })
 })
 
@@ -479,6 +527,8 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
   const existing = (await db.query('SELECT id FROM assignment_submissions WHERE assignment_id = ? AND student_id = ?')
     .get(assignmentId, user.sub))
   if (existing) return c.json({ error: 'Ya enviaste esta tarea' }, 409)
+
+  if (row.assignment_type === 'upload') return c.json({ error: 'Adjunta tu archivo para entregar esta tarea' }, 400)
 
   let content: string
   if (row.assignment_type === 'qa') {
@@ -587,3 +637,25 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
     grade_pending: !gradingError && !released,
   }, 201)
 })
+
+// File and submission are committed together; no orphaned uploads or partial submissions.
+studentRoutes.post('/assignments/:id/submit-file', bodyLimit({ maxSize: 15 * 1024 * 1024 }), atomicRoute(async c => {
+  const user = c.get('user')
+  const assignment = await db.query(`SELECT id FROM published_assignments
+    WHERE id = ? AND school_id = ? AND grade = ? AND group_name = ? AND assignment_type = 'upload'`)
+    .get(c.req.param('id'), user.schoolId, user.grade, user.groupName)
+  if (!assignment) return c.json({ error: 'Tarea no encontrada' }, 404)
+  const existing = await db.query('SELECT id FROM assignment_submissions WHERE assignment_id = ? AND student_id = ?').get(c.req.param('id'), user.sub)
+  if (existing) return c.json({ error: 'Ya enviaste esta tarea' }, 409)
+  const body = await c.req.json().catch(() => null)
+  const file = validateAssignmentFile(body?.file)
+  if (!file) return c.json({ error: 'Archivo inválido. PDF, DOCX, TXT, PNG o JPG, no vacío, máximo 10 MB.' }, 400)
+  if (body?.content != null && (typeof body.content !== 'string' || body.content.length > 10000)) return c.json({ error: 'Comentario inválido' }, 400)
+  const id = newId()
+  await db.run(`INSERT INTO assignment_submissions (id, assignment_id, student_id, content, status)
+    VALUES (?, ?, ?, ?, 'pending')`, [id, c.req.param('id'), user.sub, body?.content?.trim() ?? ''])
+  await db.run(`INSERT INTO assignment_files (submission_id, filename, mime_type, size_bytes, file_data)
+    VALUES (?, ?, ?, ?, ?)`, [id, file.filename, file.mime_type, file.size_bytes, file.file_data])
+  return c.json({ id, status: 'pending' }, 201)
+}))
+studentRoutes.get('/submissions/:id/file', c => downloadAssignmentFile(c, 'estudiante'))

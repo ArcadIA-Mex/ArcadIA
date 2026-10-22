@@ -30,7 +30,8 @@ export const en = {
     "privacySummary": "Consult your school’s privacy notice. Consent recording is awaiting implementation."
   },
   "questionTypes": {
-    "open": "Open answer",
+    "open": "Open-ended",
+    "short": "Short response",
     "mcq": "Multiple choice",
     "true_false": "True / false",
     "fill_blank": "Fill in the blank"
@@ -379,8 +380,8 @@ export const en = {
     "changesNote": "Changes appear on teacher and student home screens within a minute."
   },
   "caps": {
-    "title": "AI limits",
-    "subtitle": "How many questions each student can send to agents per day.",
+    "title": "AI limits by class",
+    "subtitle": "How many questions students in each class can send to agents per day.",
     "settings": "Daily limit",
     "dailyCap": "Questions per student per day",
     "buscaCap": "Quick searches (Busca) per day",
@@ -391,9 +392,12 @@ export const en = {
     "addOverride": "Add exception",
     "class": "Class",
     "classCap": "Limit",
+    "enabled": "Enabled",
     "removeOverride": "Remove exception",
     "save": "Save limits",
     "saved": "Limits saved. They take effect within a minute.",
+    "classLimitsCaption": "Daily AI question limits by class",
+    "noClasses": "No active classes yet.",
     "invalid": "Limits must be whole numbers between 1 and 200.",
     "lastChange": "Last changed by {name}, {date}",
     "usageTitle": "Today’s usage",
@@ -901,6 +905,7 @@ export const en = {
     "refreshing": "Analyzing…",
     "refreshed": "Analysis updated with {n} questions.",
     "clusters": "Topics students struggle with",
+    "clustersEmpty": "No recurring topic patterns yet.",
     "severity": {
       "high": "High",
       "medium": "Medium",
@@ -912,21 +917,11 @@ export const en = {
     "prescription": "Practice",
     "atRisk": "Students to check on",
     "rephrase": "Asks the same question repeatedly ({n})",
-    "silent": "Has not used the agents",
+    "silent": "No recent agent activity",
     "gaps": "Classes without activity",
+    "moreClasses": "+{n} more",
     "opener": "For your next class opener",
     "empty": "There are not enough questions to show trends yet."
-  },
-  "tlimits": {
-    "title": "Class limits",
-    "subtitle": "You can lower a class’s daily limit. Your school administrator sets the maximum.",
-    "caption": "Question limits by class",
-    "colClass": "Class",
-    "colDaily": "Questions per day",
-    "colBusca": "Searches per day",
-    "enabled": "Enabled",
-    "save": "Save",
-    "saved": "Limit updated."
   },
   "topics": {
     "title": "What my students ask",
@@ -1383,6 +1378,12 @@ export const en = {
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
+    "bookContentMissing": "There is no textbook content for {subject} in this grade. Ask an administrator to upload the subject PDFs.",
+    "bookTopicNotInIndex": "\"{topic}\" is not in the {subject} textbook index. Choose a topic from the list.",
+    "bookTopicContentMissing": "No textbook content was found for that topic. Try Spanish (for example, “comprensión lectora”) or words from the textbook.",
+    "bookTopicOffTopic": "The textbook has no direct content about \"{topic}\". It may use different terminology. Try rephrasing the topic.",
+    "bookUnitContentMissing": "The textbook has no content about \"{unit}\". A verified assignment cannot be generated for this unit.",
+    "bookDescriptionContentMissing": "No textbook content was found for that description. Choose a unit from the index.",
     "notFoundTitle": "Page not found",
     "notFoundBody": "The page you are looking for does not exist or has moved.",
     "backHome": "Back to home",
@@ -1407,6 +1408,11 @@ export const en = {
       "submit": "Enter my classroom",
       "submitting": "Logging in…",
       "or": "or",
+      "google": "Continue with Google",
+      "googleLoading": "Signing you in with Google…",
+      "googleFailed": "Google sign-in could not be completed.",
+      "googleUnavailable": "Google sign-in is unavailable. Use your email and password.",
+      "googleRequiresPassword": "This email must be verified with your school password. Use your email and password.",
       "noAccount": "Don't have an account?",
       "signupLink": "Sign up free",
       "emptyError": "Enter your email and password.",

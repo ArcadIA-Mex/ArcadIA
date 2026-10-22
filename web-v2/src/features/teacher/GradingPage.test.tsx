@@ -1,13 +1,11 @@
-import type { ReactNode } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { I18nProvider } from '@/i18n';
-import { GradingPage } from './GradingPage';
+import { RubricDraft } from './GradingPage';
 
-vi.mock('@/features/site/SiteLayout', () => ({ SiteLayout: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
 
 function show(locale: 'en' | 'es' = 'en') {
-  render(<I18nProvider locale={locale}><MemoryRouter><GradingPage /></MemoryRouter></I18nProvider>);
+  render(<I18nProvider locale={locale}><MemoryRouter><RubricDraft /></MemoryRouter></I18nProvider>);
 }
 
 it('selects, replaces and removes a rubric without a network request', () => {
