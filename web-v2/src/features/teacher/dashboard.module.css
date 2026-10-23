@@ -1,5 +1,9 @@
-.shell { --dashboard-bg: #faf8f3; --dashboard-border: #e8e5d3; --dashboard-mint: #b5dccf; min-height: 100vh; background: var(--dashboard-bg); color: var(--color-text); font-family: var(--font-body); }
-.header { min-height: 91px; padding: 20px max(24px, calc((100vw - 1280px) / 2)); display: flex; align-items: center; gap: 32px; border-bottom: 1px solid var(--dashboard-border); }
+.shell { --dashboard-bg: #faf8f3; --color-dropdown-background: var(--dashboard-bg); --dashboard-border: #e8e5d3; --dashboard-mint: #b5dccf; position: relative; isolation: isolate; min-height: 100vh; overflow-x: clip; background: var(--dashboard-bg); color: var(--color-text); font-family: var(--font-body); }
+.decorations { composes: decorations from '../../ui/WorkspaceDecorations.module.css'; }
+.decorationTop { composes: decorationTop from '../../ui/WorkspaceDecorations.module.css'; }
+.decorationMint { composes: decorationMint from '../../ui/WorkspaceDecorations.module.css'; }
+.decorationYellow { composes: decorationYellow from '../../ui/WorkspaceDecorations.module.css'; }
+.header { position: relative; z-index: 10; min-height: 91px; padding: 20px max(24px, calc((100vw - 1280px) / 2)); display: flex; align-items: center; gap: 32px; border-bottom: 1px solid var(--dashboard-border); background: color-mix(in srgb, var(--dashboard-bg) 94%, transparent); }
 .navigation { display: flex; gap: 32px; align-items: center; flex: 1; justify-content: center; }
 .navigation a { font-size: 18px; font-weight: 700; color: var(--color-text-muted); text-decoration: none; white-space: nowrap; }
 .navigation a[aria-current] { color: var(--color-primary); text-decoration: underline; text-underline-offset: 8px; }
@@ -11,20 +15,28 @@
 .avatar span { position: absolute; font-size: 11px; font-weight: 700; }
 .identity { display: grid; gap: 2px; min-width: 64px; }
 .identity small { color: var(--color-text-muted); }
-.accountMenu { position: absolute; right: 0; top: 55px; z-index: 5; background: var(--color-surface); border: 1px solid var(--dashboard-border); border-radius: 12px; padding: 16px; min-width: 190px; display: grid; gap: 12px; }
+.accountMenu { position: absolute; right: 0; top: 55px; z-index: 20; background: var(--color-dropdown-background); border: 1px solid var(--dashboard-border); border-radius: 12px; padding: 16px; min-width: 190px; display: grid; gap: 12px; }
 .accountMenu a { color: var(--color-link); }
 .skip { position: absolute; top: -80px; z-index: 10; padding: 12px; background: var(--color-surface); }
 .skip:focus { top: 0; }
+.shell > main { position: relative; z-index: 1; }
 .hero { height: 398px; background: var(--dashboard-mint); position: relative; overflow: hidden; }
 .greeting { position: relative; z-index: 1; max-width: 1280px; margin: auto; padding: 88px 46px; }
 .greeting h1 { font-size: 48px; line-height: 1.25; letter-spacing: -.24px; margin: 0; max-width: 600px; position: relative; width: fit-content; }
 .greeting h1 img { position: absolute; right: -30px; top: -40px; }
 .greeting p { margin: 12px 0; font-size: 24px; line-height: 1.25; color: #4b5b66; max-width: 430px; }
+.heroActions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 24px; }
+.heroActions a { display: inline-flex; align-items: center; gap: 8px; padding: 11px 16px; border-radius: 5px; font-size: 14px; font-weight: 700; text-decoration: none; }
+.primaryAction { background: #1cab7c; color: #fff; }
+.primaryAction:hover { background: #15533e; }
+.secondaryAction { background: #fff; color: #15533e; border: 1px solid #15533e; }
+.secondaryAction:hover { background: #eff6f2; }
 .greenShape { position: absolute; width: 346px; height: 248px; border-radius: 137px; background: #98c5b6; left: 41%; top: 175px; }
 .yellowShape { position: absolute; width: 261px; height: 248px; border-radius: 137px; background: #fcf2d4; left: 55.5%; top: 123px; }
 .heroPhoto { position: absolute; right: 0; top: 24px; width: 461px; height: 310px; mask: url('../../assets/teacher/mask.svg') center / 100% 100% no-repeat; }
 .heroPhoto img { position: absolute; width: 467.613px; height: 343.633px; max-width: none; left: -6.453px; top: -33.709px; object-fit: cover; }
 .content { position: relative; z-index: 2; max-width: 1280px; margin: -101px auto 0; padding-bottom: 80px; display: grid; grid-template-columns: minmax(0, 884px) minmax(0, 368px); gap: 32px; }
+.primary { min-width: 0; display: grid; align-content: start; gap: 24px; }
 .classGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .classCard { min-height: 205px; padding: 32px; display: flex; flex-direction: column; text-decoration: none; color: inherit; border: 1px solid var(--dashboard-border); border-radius: 7px; background: #f4f0fe; transition: box-shadow .15s; }
 .classCard:hover { box-shadow: 0 4px 16px #15533e20; }
@@ -43,6 +55,11 @@
 .cardChevron, .activityChevron { transform: rotate(-90deg); flex-shrink: 0; }
 .all { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 16px; color: var(--color-primary); font-weight: 700; text-decoration: none; }
 .side { display: grid; gap: 20px; align-content: start; }
+.activityPanel { display: grid; gap: 24px; margin-top: 32px; padding: 24px; }
+.activityHeader { display: flex; align-items: start; justify-content: space-between; gap: 24px; }
+.activityHeader h2 { margin: 0; font-size: 24px; }
+.activityHeader p { margin: 8px 0 0; color: var(--color-text-muted); }
+.activityHeader > :last-child { min-width: 220px; }
 .activities { padding: 28px 24px; border: 2px solid var(--dashboard-border); border-radius: 7px; background: var(--dashboard-bg); }
 .sectionHeading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
 .sectionHeading h2 { font-size: 20px; margin: 0; }

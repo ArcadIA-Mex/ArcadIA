@@ -8,7 +8,6 @@ export const pendingRoutes: Record<Role, readonly string[]> = {
     "/estudiante/explorar",
     "/estudiante/explorar/libro/:book",
     "/estudiante/explorar/libro/:book/unidad/:unitId",
-    "/estudiante/trabajo/quiz/:id",
     "/estudiante/perfil"
   ],
   "docente": [],

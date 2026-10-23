@@ -1,0 +1,27 @@
+/* Shared content bounds for the student workspace and its drilldowns. */
+.container {
+  width: min(1280px, calc(100% - 48px));
+  min-width: 0;
+  margin-inline: auto;
+}
+
+.columns {
+  composes: container;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 368px;
+  gap: 32px;
+}
+
+.columns > * { min-width: 0; }
+
+@media (max-width: 1050px) {
+  .columns { grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; }
+}
+
+@media (max-width: 950px) {
+  .columns { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+}
+
+@media (max-width: 600px) {
+  .container { width: calc(100% - 32px); }
+}

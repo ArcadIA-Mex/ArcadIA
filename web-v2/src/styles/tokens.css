@@ -42,6 +42,7 @@
   --color-success: var(--palette-success);
   --color-danger: var(--palette-error);
   --color-focus: var(--palette-green-ink);
+  --color-select-background: var(--palette-mint);
 
   /* Use installed fonts, falling back to the OS. Font files are not bundled.
    * SF Pro Display/Rounded are the specimen families; guide labels say

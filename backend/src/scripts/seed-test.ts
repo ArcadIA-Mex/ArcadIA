@@ -77,7 +77,9 @@ async function main() {
     [t2Id, 'teacher2@test.com', pw, schoolId, adminId])
 
   // ── Classes ───────────────────────────────────────────────────────
-  // Teacher 0 → Grade 6, Group A only
+  // Teacher 0 → Grade 6, Group A only. student0 below shares this class by
+  // matching the same school, grade, and group (the enrollment model used by
+  // the backend).
   const class0Id = id()
   db.run(`INSERT INTO classes (id, teacher_id, school_id, grade, group_name, subject)
     VALUES (?, ?, ?, 6, 'A', 'Saberes y Pensamiento Científico')`,

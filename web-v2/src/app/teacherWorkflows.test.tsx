@@ -39,8 +39,8 @@ afterEach(()=>{cleanup();routers.splice(0).forEach(r=>r.dispose());clients.splic
 
 it('maps every former teacher placeholder to a screen',()=>{
   expect(pendingRoutes.docente).toEqual([]);
-  expect(teacherRoutes).toHaveLength(23);
-  expect(new Set(teacherRoutes.map(r=>r.path)).size).toBe(23);
+  expect(teacherRoutes).toHaveLength(25);
+  expect(new Set(teacherRoutes.map(r=>r.path)).size).toBe(25);
 });
 it('loads teacher classes and preserves class detail URLs',async()=>{
   show('/docente/clases');
@@ -95,12 +95,22 @@ it('saves class notes using the existing backend rather than proposed file endpo
 
 it('keeps assessments in the teacher workspace and opens assignment review', async () => {
   const base=fetchMock.getMockImplementation()!;
-  fetchMock.mockImplementation(async (input,init)=> path(input).endsWith('/teacher/assignments') ? json([{id:'a1', title:'Project',subject:'Science',group_name:'A',pending_count:2}]) : base(input,init));
+  fetchMock.mockImplementation(async (input,init)=> {
+    if (path(input).endsWith('/teacher/assignments')) return json([{id:'a1', title:'Project',subject:'Science',group_name:'A',pending_count:2}]);
+    if (path(input).endsWith('/assignments/a1/submissions')) return json({assignment:{id:'a1',title:'Project',subject:'Science',group_name:'A',instructions:'Submit your project.',assignment_type:'upload',questions:[]},submissions:[]});
+    return base(input,init);
+  });
   show('/docente/calificar');
   expect(await screen.findByRole('heading',{name:'Assessments'})).toBeInTheDocument();
-  expect(screen.getByRole('navigation',{name:'Teacher tools'})).toBeInTheDocument();
-  expect(await screen.findByRole('link',{name:'Review assignment'})).toHaveAttribute('href','/docente/tareas/a1');
+  expect(screen.queryByRole('navigation',{name:'Teacher tools'})).not.toBeInTheDocument();
+  const review = await screen.findByRole('link',{name:'Review assignment'});
+  expect(review).toHaveAttribute('href','/docente/tareas/a1?from=assessments');
   expect(screen.queryByLabelText('Choose PDF')).not.toBeInTheDocument();
+  await userEvent.click(review);
+  const back = await screen.findByRole('link',{name:'Assessments Project'});
+  expect(screen.getByRole('heading',{name:'Project'})).toBeInTheDocument();
+  await userEvent.click(back);
+  expect(await screen.findByRole('heading',{name:'Assessments'})).toBeInTheDocument();
 });
 it('publishes a description-only file assignment without generating questions', async () => {
   const base=fetchMock.getMockImplementation()!;

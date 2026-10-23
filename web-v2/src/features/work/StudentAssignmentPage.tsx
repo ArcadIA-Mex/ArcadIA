@@ -21,8 +21,9 @@ export function StudentAssignmentPage() {
   const { id = '' } = useParams();
   const { t } = useI18n();
   const detail = useQuery({ queryKey: ['student', 'assignment', id], queryFn: () => student.assignment(id) });
-  return <Stack><BackLink to="/estudiante/trabajo">{t('work.back')}</BackLink>
-    <QueryState query={detail}>{d => <Assignment key={`${d.id}:${d.submission_id}`} d={d} />}</QueryState></Stack>;
+  return <Stack>
+    <QueryState query={detail}>{d => <><BackLink to="/estudiante/trabajo" current={d.title}>{t('work.back')}</BackLink><Assignment key={`${d.id}:${d.submission_id}`} d={d} /></>}</QueryState>
+  </Stack>;
 }
 function Assignment({ d }: { d: StudentAssignmentDetail }) {
   const { t, locale } = useI18n();

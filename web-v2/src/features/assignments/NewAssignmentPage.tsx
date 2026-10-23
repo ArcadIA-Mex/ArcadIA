@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Sparkles } from 'lucide-react';
@@ -6,7 +6,8 @@ import type { AssignmentType, GeneratedQuestion, GenerateAssignmentData, Questio
 import { messageForError, teacher } from '@/api';
 import { gradeKey, useI18n } from '@/i18n';
 import { endOfDaySeconds } from '@/lib/time';
-import { BackLink, Button, Card, Checkbox, EmptyState, FormError, Muted, PageHeader, QueryState, Select, Stack, TextArea, TextField, useToast } from '@/ui';
+import { Button, Card, Checkbox, EmptyState, FormError, Muted, QueryState, Select, TextArea, TextField, useToast } from '@/ui';
+import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 import styles from './assignments.module.css';
 import type { SelectedUnit } from './CurriculumPicker';
 import { CurriculumPicker } from './CurriculumPicker';
@@ -43,6 +44,15 @@ export function NewAssignmentPage() {
   const [formError, setFormError] = useState<string | null>(null);
 
   const activeClassId = classes.data?.find(c => c.id === classId)?.id ?? classes.data?.[0]?.id ?? null;
+  const from = params.get('from');
+  const parentPath = from === 'activity' ? '/docente/actividades/nueva' : from === 'assessments' ? '/docente/calificar' : from === 'class' && activeClassId ? `/docente/clases/${encodeURIComponent(activeClassId)}` : '/docente/tareas';
+  const parentLabel = from === 'activity' ? (locale === 'es' ? 'Actividad' : 'Activity') : from === 'assessments' ? (locale === 'es' ? 'Evaluaciones' : 'Assessments') : from === 'class' ? t('tclass.studentBack') : t('assign.title');
+
+  useEffect(() => {
+    if (params.get('type') === 'upload' && activeClassId && !draft) {
+      setDraft({ classId: activeClassId, unitId: null, fuentes: [], type: 'upload', title: '', instructions: '', maxScore: '100', due: '', questions: [] });
+    }
+  }, [activeClassId, draft, params]);
 
   const generate = useMutation({
     mutationFn: (data: GenerateAssignmentData) => teacher.generateAssignment(data),
@@ -84,7 +94,7 @@ export function NewAssignmentPage() {
     onSuccess: (res) => {
       toast.success(t('assign.published'));
       void qc.invalidateQueries({ queryKey: ['teacher', 'assignments'] });
-      navigate(`/docente/tareas/${res.id}`);
+      navigate(`/docente/tareas/${res.id}${from === 'assessments' ? '?from=assessments' : ''}`);
     },
     onError: (err) => toast.error(messageForError(err, t('errors.generic'))),
   });
@@ -132,19 +142,28 @@ export function NewAssignmentPage() {
   const pointsTotal = draft?.questions.reduce((s, q) => s + (q.points || 0), 0) ?? 0;
   const isFileSubmission = draft?.type === 'upload';
 
+  const steps = locale === 'es' ? ['Configuración', 'Contenido', 'Revisar y publicar'] : ['Configuration', 'Content', 'Review & publish'];
+  const activeStep = draft ? 3 : prompt.trim() ? 2 : 1;
+
   return (
-    <Stack>
-      <div>
-        <BackLink to="/docente/tareas">{t('assign.title')}</BackLink>
-        <PageHeader title={t('assign.newTitle')} subtitle={t('assign.newSubtitle')} />
-      </div>
+    <TeacherFrame title={t('assign.newTitle')} subtitle={t('assign.newSubtitle')} surface
+      back={{ to: parentPath, label: parentLabel, current: t('assign.newTitle') }}>
+
+      <nav className={styles.progress} aria-label={locale === 'es' ? 'Pasos de la tarea' : 'Assignment steps'}>
+        {steps.map((label, index) => {
+          const step = index + 1;
+          return <div key={label} className={`${styles.progressStep} ${step <= activeStep ? styles.progressStepActive : ''}`}>
+            <span>{step}</span><strong>{label}</strong>
+          </div>;
+        })}
+      </nav>
 
       <QueryState query={classes}>
         {(list) =>
           list.length === 0 ? (
             <EmptyState title={t('home.teacher.noClasses')} text={t('home.teacher.noClassesText')} />
           ) : (
-            <>
+            <div className={styles.assignmentSteps}>
               <Card>
                 <div className={styles.step}>
                   <h2 className={styles.stepTitle}>{t('assign.stepSource')}</h2>
@@ -292,10 +311,10 @@ export function NewAssignmentPage() {
                   </Button>
                 </div>
               )}
-            </>
+            </div>
           )
         }
       </QueryState>
-    </Stack>
+    </TeacherFrame>
   );
 }

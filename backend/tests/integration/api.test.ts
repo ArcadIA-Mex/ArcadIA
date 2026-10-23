@@ -78,6 +78,13 @@ describe('auth and tenancy', () => {
     expect(t2.map((c: any) => c.id)).toEqual([IDS.class2])
   })
 
+  test('student dashboard includes enrolled classes before a timetable is configured', async () => {
+    const rows = await body(await app.request('/api/student/schedule', authed(await asStudent1())))
+    expect(rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: IDS.class1, subject: SUBJECT_1, grade: 7, group_name: 'A' }),
+    ]))
+  })
+
   test('a forged token for another school is confined to that school', async () => {
     // The middleware trusts the JWT, so route handlers must scope by it.
     const token = await tokenFor(IDS.teacher1, 'docente')

@@ -1,3 +1,4 @@
+import { ResourceFrame } from '@/features/teacher/ResourceFrame';
 import { useDeferredValue, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileText, Trash2, Upload } from 'lucide-react';
@@ -12,7 +13,7 @@ import { uploadFile } from '@/features/files/useUpload';
 import { formatDate, gradeKey, useI18n } from '@/i18n';
 import { formatBytes } from '@/lib/bytes';
 import type { Column } from '@/ui';
-import { Badge, Button, Card, Checkbox, Dialog, EmptyState, FormError, Meter, Muted, PageHeader, QueryState, Row, Stack, Table, TextField, useConfirm, useToast } from '@/ui';
+import { Badge, Button, Card, Checkbox, Dialog, EmptyState, FormError, Meter, Muted, QueryState, Row, Stack, Table, TextField, useConfirm, useToast } from '@/ui';
 
 const MAX_BYTES = 25 * 1024 * 1024;
 
@@ -90,8 +91,7 @@ export function MaterialsPage() {
   ];
 
   return (
-    <Stack>
-      <PageHeader
+    <ResourceFrame current={t('materials.title')}
         title={t('materials.title')}
         subtitle={t('materials.subtitle')}
         actions={
@@ -99,7 +99,7 @@ export function MaterialsPage() {
             {t('materials.upload')}
           </Button>
         }
-      />
+      >
       {quota.data && (
         <Card>
           <Stack gap={2}>
@@ -141,7 +141,7 @@ export function MaterialsPage() {
       </QueryState>
       <Muted>{t('materials.visibility')}</Muted>
       {uploadOpen && <UploadDialog onClose={() => setUploadOpen(false)} onDone={refresh} />}
-    </Stack>
+    </ResourceFrame>
   );
 }
 

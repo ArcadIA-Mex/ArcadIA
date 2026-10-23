@@ -2,7 +2,7 @@
 .label { font-size: var(--text-h6); font-weight: var(--font-weight-medium); line-height: var(--line-height-h6); }
 .control {
   display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-height);
-  padding: var(--control-padding-y, var(--space-3)) var(--space-4); background: var(--color-surface);
+  padding: var(--control-padding-y, var(--space-3)) var(--space-4); background: var(--color-select-background);
   border: 1.5px solid var(--color-border-control); border-radius: var(--radius-input);
 }
 .control:focus-within { outline: var(--focus-outline); outline-offset: var(--focus-offset); }
@@ -13,6 +13,8 @@
 .control input:focus, .control select:focus { outline: none; }
 .control input::placeholder, .textarea::placeholder { color: var(--color-text-muted); opacity: 1; }
 .control svg { flex-shrink: 0; }
+.control:has(select) { background: var(--color-dropdown-background, var(--color-select-background)); }
+.control select option { background: var(--color-dropdown-background, var(--color-select-background)); color: var(--color-text); }
 .control:has(:disabled), .textarea:disabled { background: var(--color-disabled); cursor: not-allowed; }
 .invalid .control, .invalid .textarea { border-color: var(--color-danger); }
 .hint, .error { font-size: var(--text-caption); line-height: var(--line-height-caption); letter-spacing: var(--tracking-caption); }

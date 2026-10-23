@@ -9,7 +9,8 @@ import { lessons } from '@/api/proposed';
 import { groundedOnly, isGrounded } from '@/features/grounding/grounding';
 import { SourceList, UngroundedBlock } from '@/features/grounding/Sources';
 import { gradeKey, useI18n } from '@/i18n';
-import { BackLink, Badge, Button, Muted, PageHeader, QueryState, Row, Stack, Tabs, TextArea, useToast } from '@/ui';
+import { Badge, Button, Muted, QueryState, Row, Tabs, TextArea, useToast } from '@/ui';
+import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 import { exportLessonDocx, exportLessonPptx } from './lessonExport';
 import styles from './lessons.module.css';
 
@@ -17,12 +18,11 @@ export function LessonEditorPage() {
   const { id = '' } = useParams();
   const { t } = useI18n();
   const plan = useQuery({ queryKey: ['teacher', 'lesson', id], queryFn: () => lessons.get(id) });
-  return (
-    <Stack>
-      <BackLink to="/docente/lecciones">{t('lessons.back')}</BackLink>
-      <QueryState optionalService query={plan}>{(p) => <Editor key={p.id} initial={p} />}</QueryState>
-    </Stack>
-  );
+  if (!plan.data) return <TeacherFrame surface title={t('lessons.title')}
+    back={{ to: '/docente/lecciones', label: t('lessons.back'), current: t('lessons.title') }}>
+    <QueryState optionalService query={plan}>{() => null}</QueryState>
+  </TeacherFrame>;
+  return <Editor key={plan.data.id} initial={plan.data} />;
 }
 
 type LineTarget = { section: number; line: number } | { part: 'objective' | 'script' | 'checks'; line: number };
@@ -138,9 +138,8 @@ function Editor({ initial }: { initial: LessonPlan }) {
   );
 
   return (
-    <>
-      <PageHeader
-        overline={labels.subtitle}
+    <TeacherFrame surface
+        back={{ to: '/docente/lecciones', label: t('lessons.back'), current: plan.unit_name }}
         title={plan.unit_name}
         subtitle={t('lessons.sections', { n: plan.minutes })}
         actions={
@@ -156,7 +155,8 @@ function Editor({ initial }: { initial: LessonPlan }) {
             </Button>
           </Row>
         }
-      />
+      >
+      <Muted>{labels.subtitle}</Muted>
       <Tabs
         label={t('lessons.formats')}
         value={format}
@@ -243,6 +243,6 @@ function Editor({ initial }: { initial: LessonPlan }) {
           </>
         )}
       </article>
-    </>
+    </TeacherFrame>
   );
 }

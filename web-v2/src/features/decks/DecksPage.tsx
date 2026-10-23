@@ -10,7 +10,8 @@ import { CurriculumPicker } from '@/features/assignments/CurriculumPicker';
 import { ClassFilter } from '@/features/insights/ClassFilter';
 import { formatDate, gradeKey, useI18n } from '@/i18n';
 import type { Column } from '@/ui';
-import { Button, Card, CardHeader, EmptyState, FormError, Muted, PageHeader, QueryState, Select, Stack, Table, TextField, useConfirm, useToast } from '@/ui';
+import { Button, Card, CardHeader, EmptyState, FormError, Muted, QueryState, Select, Stack, Table, TextField, useConfirm, useToast } from '@/ui';
+import { ResourceFrame } from '@/features/teacher/ResourceFrame';
 import styles from './decks.module.css';
 
 const TEXTBOOK = 'textbook';
@@ -100,8 +101,7 @@ export function DecksPage() {
   ];
 
   return (
-    <Stack>
-      <PageHeader title={t('decks.title')} subtitle={t('decks.subtitle')} />
+    <ResourceFrame title={t('decks.title')} subtitle={t('decks.subtitle')} current={t('decks.title')}>
       <Card>
         <CardHeader title={t('decks.newTitle')} />
         <Stack gap={5}>
@@ -137,6 +137,6 @@ export function DecksPage() {
       <QueryState optionalService query={list}>
         {(rows) => (rows.length === 0 ? <EmptyState title={t('decks.empty')} text={t('decks.emptyText')} /> : <Table caption={t('decks.listCaption')} columns={columns} rows={rows} rowKey={(d) => d.id} emptyText="" />)}
       </QueryState>
-    </Stack>
+    </ResourceFrame>
   );
 }

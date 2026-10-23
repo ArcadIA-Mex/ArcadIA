@@ -1,16 +1,18 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { QuizQuestion } from '@/api';
 import { teacher, messageForError } from '@/api';
 import { useI18n, gradeKey } from '@/i18n';
-import { BackLink, Button, Card, EmptyState, FormError, PageHeader, QueryState, Select, Stack, TextArea, TextField, useConfirm } from '@/ui';
+import { Button, Card, EmptyState, FormError, QueryState, Select, Stack, TextArea, TextField, useConfirm } from '@/ui';
+import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 import { CurriculumPicker } from '@/features/assignments/CurriculumPicker';
 import type { SelectedUnit } from '@/features/assignments/CurriculumPicker';
 
 export function NewQuizPage() {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const qc = useQueryClient();
   const confirm = useConfirm();
   const classes = useQuery({ queryKey: ['teacher', 'classes'], queryFn: teacher.classes });
@@ -25,8 +27,10 @@ export function NewQuizPage() {
   const generate = useMutation({mutationFn: () => teacher.quiz(topic.trim() || unit!.title, active!.grade, active!.subject, Number(count), locale), onSuccess: result => {setQuestions(result.questions);setError('');}, onError: e => setError(messageForError(e,t('errors.generic')))});
   const publish = useMutation({mutationFn: () => teacher.publishQuiz(active!.id, questions), onSuccess: result => {void qc.invalidateQueries({queryKey:['teacher']});navigate(`/docente/quizzes/${result.id}`);}, onError: e => setError(messageForError(e,t('errors.generic')))});
   const busy = generate.isPending || publish.isPending;
+  const fromActivity = params.get('from') === 'activity';
   function update(index: number, patch: Partial<QuizQuestion>) {setQuestions(prev => prev.map((q,i)=>i===index?{...q,...patch}:q));}
-  return <Stack><BackLink to="/docente/quizzes">{t('quizGen.title')}</BackLink><PageHeader title={t('quizGen.new')} />
+  return <TeacherFrame title={t('quizGen.new')} subtitle={t('quizGen.subtitle')} surface
+    back={{ to: fromActivity ? '/docente/actividades/nueva' : '/docente/quizzes', current: t('quizGen.new'), label: fromActivity ? (locale === 'es' ? 'Actividad' : 'Activity') : t('quizGen.title') }}>
     <QueryState query={classes}>{list => !list.length ? <EmptyState title={t('home.teacher.noClasses')} /> : <>
       <Card><Stack gap={4}>
         <Select label={t('assign.class')} disabled={busy} value={active?.id ?? ''} onChange={e=>{setClassId(e.target.value);setUnit(null);setTopic('');setQuestions([]);}} options={list.map(c=>({value:c.id,label:`${t(gradeKey(c.grade))} · ${c.group_name} · ${c.subject}`}))} />
@@ -43,5 +47,5 @@ export function NewQuizPage() {
       </Stack></Card>)}<div><Button loading={publish.isPending} disabled={busy} onClick={async()=>{if(questions.some(q=>!q.pregunta.trim()||q.opciones.length<2||q.opciones.some(o=>!o.trim())||!q.opciones.includes(q.respuesta))) return setError(copy.invalidQuestions);if(await confirm({title:copy.confirm,message:copy.body,confirmLabel:copy.publish})) publish.mutate();}}>{copy.publish}</Button></div></>}
       <FormError>{error}</FormError>
     </>}</QueryState>
-  </Stack>;
+  </TeacherFrame>;
 }

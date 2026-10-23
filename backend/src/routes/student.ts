@@ -269,7 +269,6 @@ studentRoutes.get('/schedule', async (c) => {
     JOIN users u ON u.id = c.teacher_id
     WHERE c.school_id = ? AND c.grade = ? AND c.group_name = ?
       AND c.is_active = 1
-      AND c.day_of_week IS NOT NULL AND c.start_time IS NOT NULL
     ORDER BY c.day_of_week, c.start_time
   `).all(user.schoolId, user.grade, user.groupName)) as any[]
   return c.json(rows)

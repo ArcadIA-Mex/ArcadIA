@@ -9,19 +9,19 @@ import { formatSource, groundedOnly, isGrounded } from '@/features/grounding/gro
 import { SourceList, UngroundedBlock } from '@/features/grounding/Sources';
 import { gradeKey, useI18n } from '@/i18n';
 import { exportPptx } from '@/lib/pptx';
-import { BackLink, Button, FormError, Muted, PageHeader, QueryState, Row, Stack, TextArea, TextField, useToast } from '@/ui';
+import { Button, FormError, Muted, QueryState, Row, TextArea, TextField, useToast } from '@/ui';
+import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 import styles from './decks.module.css';
 
 export function DeckEditorPage() {
   const { id = '' } = useParams();
   const { t } = useI18n();
   const deck = useQuery({ queryKey: ['teacher', 'deck', id], queryFn: () => decks.get(id) });
-  return (
-    <Stack>
-      <BackLink to="/docente/presentaciones">{t('decks.back')}</BackLink>
-      <QueryState optionalService query={deck}>{(d) => <Editor key={d.id} initial={d} />}</QueryState>
-    </Stack>
-  );
+  if (!deck.data) return <TeacherFrame surface title={t('decks.title')}
+    back={{ to: '/docente/presentaciones', label: t('decks.back'), current: t('decks.title') }}>
+    <QueryState optionalService query={deck}>{() => null}</QueryState>
+  </TeacherFrame>;
+  return <Editor key={deck.data.id} initial={deck.data} />;
 }
 
 function Editor({ initial }: { initial: SlideDeck }) {
@@ -80,9 +80,8 @@ function Editor({ initial }: { initial: SlideDeck }) {
   }
 
   return (
-    <>
-      <PageHeader
-        overline={`${t(gradeKey(deck.grade))} · ${deck.subject} · ${deck.unit_name}`}
+    <TeacherFrame surface
+        back={{ to: '/docente/presentaciones', label: t('decks.back'), current: deck.title }}
         title={deck.title}
         subtitle={t('decks.summary', { n: deck.slides.length, source: deck.source_title })}
         actions={
@@ -95,7 +94,8 @@ function Editor({ initial }: { initial: SlideDeck }) {
             </Button>
           </Row>
         }
-      />
+      >
+      <Muted>{`${t(gradeKey(deck.grade))} · ${deck.subject} · ${deck.unit_name}`}</Muted>
       <FormError>{error}</FormError>
       <TextField label={t('decks.deckTitle')} value={deck.title} onChange={(e) => setDeck((d) => ({ ...d, title: e.target.value }))} />
       {hidden > 0 && <Muted>{t('grounding.hiddenCount', { n: hidden })}</Muted>}
@@ -134,6 +134,6 @@ function Editor({ initial }: { initial: SlideDeck }) {
           );
         })}
       </ol>
-    </>
+    </TeacherFrame>
   );
 }

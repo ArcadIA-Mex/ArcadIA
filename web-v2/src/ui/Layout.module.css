@@ -33,10 +33,10 @@
 .back {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
-  margin-bottom: var(--space-3);
+  gap: 10px;
+  margin-bottom: 20px;
   font-family: var(--font-heading);
-  font-size: var(--text-label);
+  font-size: 15px;
   font-weight: 700;
   color: var(--color-text-muted);
   text-decoration: none;
@@ -44,6 +44,14 @@
 
 .back:hover {
   color: var(--color-text);
+}
+
+.backCurrent {
+  max-width: min(420px, 42vw);
+  overflow: hidden;
+  color: var(--color-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .formError {

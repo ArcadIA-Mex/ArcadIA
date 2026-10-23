@@ -15,16 +15,21 @@ export function TeacherLayout({ children }: { children: ReactNode }) {
   const t = dashboardMessages[locale];
   const initials = `${user?.nombre.charAt(0) ?? ''}${user?.apellido.charAt(0) ?? ''}`;
   return <div className={s.shell}>
+    <div className={s.decorations} aria-hidden="true">
+      <span className={s.decorationTop} />
+      <span className={s.decorationMint} />
+      <span className={s.decorationYellow} />
+    </div>
     <a href="#main-content" className={s.skip}>{t.skip}</a>
     <header className={s.header}>
       <Link to="/docente" aria-label={`ArcadIA · ${t.home}`}><Logo /></Link>
       <nav className={s.navigation} aria-label={t.navigation}>
         <NavLink to="/docente" end>{t.home}</NavLink>
         <NavLink to="/docente/clases">{t.classes}</NavLink>
-        <NavLink to="/docente/tareas">{t.activity}</NavLink>
+        <NavLink to="/docente/actividades/nueva">{t.activity}</NavLink>
         <NavLink to="/docente/calificar">{t.grading}</NavLink>
         <NavLink to="/docente/monitor">{t.students}</NavLink>
-        <NavLink to="/docente/presentaciones">{locale === 'es' ? 'Recursos' : 'Resources'}</NavLink>
+        <NavLink to="/docente/recursos">{locale === 'es' ? 'Recursos' : 'Resources'}</NavLink>
       </nav>
       <Link to="/docente/monitor" aria-label={t.activity} className={s.bell}><img src={bell} alt="" /></Link>
       <details className={s.account}>

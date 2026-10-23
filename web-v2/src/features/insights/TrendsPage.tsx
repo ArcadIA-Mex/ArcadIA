@@ -6,7 +6,8 @@ import { messageForError, teacher } from '@/api';
 import type { MessageKey } from '@/i18n';
 import { formatDate, formatNumber, gradeKey, useI18n } from '@/i18n';
 import type { Tone } from '@/ui';
-import { Badge, Button, Card, CardHeader, ColumnChart, EmptyState, Grid, Meter, Muted, PageHeader, QueryState, Select, Stack, useToast } from '@/ui';
+import { TeacherFrame } from '@/features/teacher/TeacherFrame';
+import { Badge, Button, Card, CardHeader, ColumnChart, EmptyState, Grid, Meter, Muted, QueryState, Select, Stack, useToast } from '@/ui';
 import homeStyles from '../home/Home.module.css';
 import { ClassFilter, WithClasses } from './ClassFilter';
 import styles from './insights.module.css';
@@ -39,8 +40,8 @@ export function TrendsPage() {
   };
 
   return (
-    <Stack>
-      <PageHeader title={t('trends.title')} subtitle={t('trends.subtitle')} />
+    <TeacherFrame surface title={t('trends.title')} subtitle={t('trends.subtitle')}
+      back={{ to: '/docente/monitor', label: t('monitor.title'), current: t('trends.title') }}>
       <WithClasses query={classes}>
         {(list) => (
           <>
@@ -164,6 +165,6 @@ export function TrendsPage() {
           </>
         )}
       </WithClasses>
-    </Stack>
+    </TeacherFrame>
   );
 }

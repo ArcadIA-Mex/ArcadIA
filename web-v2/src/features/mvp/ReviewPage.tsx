@@ -1,32 +1,35 @@
 import { RubricDraft } from '@/features/teacher/GradingPage';
 import { FileDownload } from '@/features/work/FileDownload';
 import { useState } from 'react';
-import { useParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { messageForError, teacher } from '@/api';
 import type { AssignmentSubmissionsResponse } from '@/api';
 import { useI18n } from '@/i18n';
 import { parseAnswers } from '@/lib/submission';
-import { BackLink, Badge, Button, Card, CardHeader, EmptyState, FormError, Muted, PageHeader, QueryState, RichText, Stack, TextArea, TextField, useConfirm, useToast } from '@/ui';
+import { Badge, Button, Card, CardHeader, EmptyState, FormError, Muted, QueryState, RichText, Stack, TextArea, TextField, useConfirm, useToast } from '@/ui';
+import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 
 type Submission = AssignmentSubmissionsResponse['submissions'][number];
 
 /** Existing API's explicit teacher review-and-release workflow. No invented approval states. */
 export function ReviewPage() {
   const { id = '' } = useParams();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const [params] = useSearchParams();
+  const fromAssessments = params.get('from') === 'assessments';
   const detail = useQuery({ queryKey: ['teacher', 'assignment-submissions', id], queryFn: () => teacher.assignmentSubmissions(id) });
-  return <Stack>
-    <BackLink to="/docente/tareas">{t('review.back')}</BackLink>
+  return <TeacherFrame surface title={detail.data?.assignment.title ?? t('assign.title')}
+    subtitle={detail.data ? `${detail.data.assignment.subject} · ${detail.data.assignment.group_name}` : undefined}
+    back={{ to: fromAssessments ? '/docente/calificar' : '/docente/tareas', label: fromAssessments ? (locale === 'es' ? 'Evaluaciones' : 'Assessments') : t('review.back'), current: detail.data?.assignment.title ?? t('assign.title') }}>
     <QueryState query={detail}>{d => <>
-      <PageHeader title={d.assignment.title} subtitle={`${d.assignment.subject} · ${d.assignment.group_name}`} />
       <Card><RichText text={d.assignment.instructions} /></Card>
       <RubricDraft />
       {d.assignment.assignment_type !== 'upload' && <Regrade id={id} rubric={d.assignment.rubric} max={d.assignment.max_score} />}
       {!d.submissions.length && <EmptyState title={t('review.empty')} />}
       {d.submissions.map(s => <SubmissionCard key={`${s.id}:${s.released}:${s.score}:${s.ai_score}:${s.feedback}`} assignment={d.assignment} submission={s} />)}
     </>}</QueryState>
-  </Stack>;
+  </TeacherFrame>;
 }
 
 function Regrade({ id, rubric, max }: { id: string; rubric: string | null; max: number }) {

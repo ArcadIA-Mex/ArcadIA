@@ -4,7 +4,8 @@ import { teacher } from '@/api';
 import type { TeacherQuizHistoryAttempt } from '@/api';
 import { formatDateTime, useI18n } from '@/i18n';
 import type { Column } from '@/ui';
-import { BackLink, EmptyState, PageHeader, QueryState, Stack, Table } from '@/ui';
+import { TeacherFrame } from '@/features/teacher/TeacherFrame';
+import { EmptyState, QueryState, Table } from '@/ui';
 
 /** Read-only results from the live quiz-history contract. */
 export function QuizReviewPage() {
@@ -16,9 +17,12 @@ export function QuizReviewPage() {
     { key: 'score', header: t('quizGen.colScore'), render: a => `${a.score} / ${a.total}`, numeric: true },
     { key: 'date', header: t('quizGen.colCreated'), render: a => formatDateTime(a.submitted_at, locale) },
   ];
-  return <Stack><BackLink to="/docente/quizzes">{t('quizGen.title')}</BackLink><QueryState query={history}>{data => {
+  const selectedQuiz = history.data?.quizzes.find(q => q.id === id);
+  return <TeacherFrame surface title={selectedQuiz?.title ?? t('quizGen.title')}
+    subtitle={selectedQuiz ? `${selectedQuiz.subject} · ${selectedQuiz.group_name}` : undefined}
+    back={{ to: '/docente/quizzes', label: t('quizGen.title'), current: selectedQuiz?.title ?? t('quizGen.title') }}><QueryState query={history}>{data => {
     const quiz = data.quizzes.find(q => q.id === id);
     if (!quiz) return <EmptyState title={locale === 'es' ? 'Cuestionario no encontrado' : 'Quiz not found'} />;
-    return <><PageHeader title={quiz.title} subtitle={`${quiz.subject} · ${quiz.group_name}`} /><Table caption={t('quizGen.attemptsCaption')} columns={columns} rows={data.attempts} rowKey={a => a.id} emptyText={t('users.empty')} /></>;
-  }}</QueryState></Stack>;
+    return <Table caption={t('quizGen.attemptsCaption')} columns={columns} rows={data.attempts} rowKey={a => a.id} emptyText={t('users.empty')} />;
+  }}</QueryState></TeacherFrame>;
 }

@@ -10,7 +10,8 @@ import { uploadFile } from '@/features/files/useUpload';
 import { jobProgress, useJob } from '@/features/files/useJob';
 import { useI18n } from '@/i18n';
 import type { Column, Tone } from '@/ui';
-import { BackLink, Badge, Button, buttonClass, Card, Meter, Muted, PageHeader, QueryState, Row, Select, Stack, Table, useToast } from '@/ui';
+import { TeacherFrame } from '@/features/teacher/TeacherFrame';
+import { Badge, Button, buttonClass, Card, Meter, Muted, QueryState, Row, Select, Stack, Table, useToast } from '@/ui';
 
 const MAX_FILES = 40;
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -80,8 +81,9 @@ export function BatchGradingPage() {
   const grading = job.data && (job.data.status === 'queued' || job.data.status === 'running');
 
   return (
-    <Stack>
-      <BackLink to={`/docente/tareas/${id}`}>{t('batch.back')}</BackLink>
+    <TeacherFrame surface title={t('batch.title')} subtitle={t('batch.subtitle')}
+      back={{ to: `/docente/tareas/${id}`, label: t('batch.back'), current: t('batch.title') }}
+      actions={<Link to={`/docente/tareas/${id}`} className={buttonClass('secondary')}>{t('batch.toReview')}</Link>}>
       <QueryState optionalService query={session}>
         {(s) => {
           const columns: Column<BatchDocument>[] = [
@@ -142,16 +144,7 @@ export function BatchGradingPage() {
 
           return (
             <>
-              <PageHeader
-                overline={s.assignment_title}
-                title={t('batch.title')}
-                subtitle={t('batch.subtitle')}
-                actions={
-                  <Link to={`/docente/tareas/${id}`} className={buttonClass('secondary')}>
-                    {t('batch.toReview')}
-                  </Link>
-                }
-              />
+              <Muted>{s.assignment_title}</Muted>
               <FileDrop
                 label={t('batch.drop')}
                 hint={t('batch.dropHint')}
@@ -196,6 +189,6 @@ export function BatchGradingPage() {
           );
         }}
       </QueryState>
-    </Stack>
+    </TeacherFrame>
   );
 }

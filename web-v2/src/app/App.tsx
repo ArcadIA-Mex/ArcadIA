@@ -1,8 +1,10 @@
 import { StudentWorkspace } from '@/features/work/StudentWorkspace';
 import { StudentWorkPage } from '@/features/work/StudentWorkPage';
 import { StudentAssignmentPage } from '@/features/work/StudentAssignmentPage';
+import { StudentQuizPage } from '@/features/work/StudentQuizPage';
 import { StudentDashboardPage } from '@/features/work/StudentDashboardPage';
 import { StudentNotesPage } from '@/features/work/StudentNotesPage';
+import { StudentSubjectPage } from '@/features/work/StudentSubjectPage';
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -72,8 +74,10 @@ export function buildRoutes(): RouteObject[] {
     {element:<RequireRole role="estudiante"><StudentWorkspace /></RequireRole>, children:[
       {path:'/estudiante', element:<StudentDashboardPage />},
       {path:'/estudiante/notas', element:<StudentNotesPage />},
+      {path:'/estudiante/materias/:subject', element:<StudentSubjectPage />},
       {path:'/estudiante/trabajo', element:<StudentWorkPage />},
       {path:'/estudiante/trabajo/tarea/:id', element:<StudentAssignmentPage />},
+      {path:'/estudiante/trabajo/quiz/:id', element:<StudentQuizPage />},
     ]},
     ...ROLES.flatMap(role => [
       ...pendingRoutes[role].map(path => ({path,element:<RequireRole role={role}><PendingPage /></RequireRole>})),

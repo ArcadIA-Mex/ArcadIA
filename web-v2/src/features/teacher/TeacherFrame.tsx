@@ -1,0 +1,35 @@
+import type { ReactNode } from 'react';
+import { BackLink } from '@/ui';
+import styles from './teacherFrame.module.css';
+
+type TeacherFrameProps = {
+  title: string;
+  subtitle?: string;
+  children: ReactNode;
+  className?: string;
+  back?: { to: string; label: string; current: string };
+  surface?: boolean;
+  actions?: ReactNode;
+};
+
+/** Shared full-width frame used by the primary teacher destinations. */
+export function TeacherFrame({ title, subtitle, children, className = '', back, surface = false, actions }: TeacherFrameProps) {
+  return (
+    <div className={`${styles.page} ${className}`}>
+      <section className={styles.hero}>
+        <div className={styles.heroCopy}>
+          {back && <div className={styles.breadcrumb}><BackLink to={back.to} current={back.current}>{back.label}</BackLink></div>}
+          <h1>{title}</h1>
+          {subtitle && <p>{subtitle}</p>}
+        </div>
+        <span className={styles.heroShape} aria-hidden="true" />
+      </section>
+      <div className={styles.content}>
+        {surface ? <div className={styles.surface}>
+          {actions && <div className={styles.toolbar}>{actions}</div>}
+          {children}
+        </div> : children}
+      </div>
+    </div>
+  );
+}

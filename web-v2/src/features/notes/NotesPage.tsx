@@ -7,18 +7,19 @@ import { FileDrop } from '@/features/files/FileDrop';
 import { formatDate, gradeKey, useI18n } from '@/i18n';
 import { downloadBlob } from '@/lib/download';
 import { isoDay } from '@/lib/time';
-import { Button, Card, CardHeader, EmptyState, FormError, PageHeader, QueryState, Row, Select, Stack, TextArea, TextField, useConfirm, useToast } from '@/ui';
+import { Button, Card, CardHeader, EmptyState, FormError, QueryState, Row, Select, Stack, TextArea, TextField, useConfirm, useToast } from '@/ui';
+import { ResourceFrame } from '@/features/teacher/ResourceFrame';
 
 export function NotesPage() {
   const { t } = useI18n();
   const classes = useQuery({queryKey:['teacher','classes'],queryFn:teacher.classes});
   const [classId,setClassId] = useState('');
   const [date,setDate] = useState(isoDay());
-  return <Stack><PageHeader title={t('notes.title')} subtitle={t('notes.subtitle')} /><QueryState query={classes}>{list=>{
+  return <ResourceFrame title={t('notes.title')} subtitle={t('notes.subtitle')} current={t('notes.title')}><QueryState query={classes}>{list=>{
     const cls=list.find(c=>c.id===classId)??list[0];
     if(!cls) return <EmptyState title={t('home.teacher.noClasses')} />;
     return <><Row gap={4}><Select label={t('notes.class')} value={cls.id} onChange={e=>setClassId(e.target.value)} options={list.map(c=>({value:c.id,label:`${t(gradeKey(c.grade))} · ${c.group_name} · ${c.subject}`}))} /><TextField label={t('notes.date')} type="date" value={date} onChange={e=>{if(e.target.value)setDate(e.target.value);}} /></Row><ClassNotes key={`${cls.id}:${date}`} classId={cls.id} date={date} /></>;
-  }}</QueryState></Stack>;
+  }}</QueryState></ResourceFrame>;
 }
 function ClassNotes({classId,date}:{classId:string;date:string}) {
   const {t,locale}=useI18n();const qc=useQueryClient();const toast=useToast();const confirm=useConfirm();
