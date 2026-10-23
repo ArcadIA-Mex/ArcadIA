@@ -1,0 +1,12 @@
+/* Shared hero geometry, based on the student Work page. */
+.hero {
+  height: 290px;
+  position: relative;
+  overflow: hidden;
+  border-radius: 7px;
+  background: #b5dccf;
+}
+
+@media (max-width: 760px) {
+  .hero { height: 240px; }
+}

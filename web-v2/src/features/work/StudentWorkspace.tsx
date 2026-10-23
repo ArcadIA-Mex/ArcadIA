@@ -15,7 +15,6 @@ export function StudentWorkspace() {
   const grade = user?.grade ? t(gradeKey(user.grade)) : '';
   return <div className={s.shell}>
     <div className={s.decorations} aria-hidden="true">
-      <span className={s.decorationTop} />
       <span className={s.decorationMint} />
       <span className={s.decorationYellow} />
     </div>

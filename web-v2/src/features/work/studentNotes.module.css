@@ -1,29 +1,28 @@
 .page { min-height: calc(100vh - 91px); position: relative; overflow: hidden; background: transparent; color: #151515; }
-.hero { height: 290px; box-sizing: border-box; position: relative; overflow: hidden; border-radius: 7px; background: #b5dccf; }
-.heroCopy { position: absolute; z-index: 1; top: 93px; left: max(24px, calc((100vw - 1188px) / 2)); width: 631px; }
-.heroCopy h1 { width: 631px; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 48px; line-height: 1.25; letter-spacing: -.24px; font-weight: 800; }
-.heroCopy p { width: 516px; margin: 9px 0 0; color: #4b5b66; font-size: 20px; line-height: 1.25; letter-spacing: -.1px; }
-.heroPhoto { position: absolute; top: 71px; left: calc(50% - 47px); width: 262px; height: 157px; object-fit: cover; border-radius: 11px; }
-.heroDecoration { position: absolute; top: 58px; left: max(24px, calc((100vw - 1294px) / 2)); width: 53px; height: 58px; transform: rotate(-88.11deg); }
-.aiCard { position: absolute; z-index: 2; top: 66px; left: calc(50% + 291px); width: 342px; height: 162px; box-sizing: border-box; border: 2px solid #e8e5d3; border-radius: 7px; background: #faf8f3; }
-.aiArtwork { position: absolute; top: 36px; left: 29px; width: 90px; height: 90px; }
-.aiIcon { position: absolute; inset: 0; width: 90px; height: 90px; }
-.aiAccent { position: absolute; top: 28px; left: 24px; width: 41px; height: 34px; }
-.aiCopy { position: absolute; top: 37px; left: 140px; width: 175px; }
+.hero { composes: hero from './studentHero.module.css'; height: auto; min-height: 290px; }
+.heroCopy { composes: container from './studentLayout.module.css'; position: relative; z-index: 1; min-height: 290px; padding-block: 40px; display: grid; grid-template-columns: minmax(0, 1fr) 240px 320px; align-items: center; gap: 32px; }
+.heroText { composes: text from '../../ui/WorkspaceHeroHeading.module.css'; align-self: start; margin-top: 58px; padding-left: 18px; }
+.heroDecoration { composes: accentLeft from '../../ui/WorkspaceHeroHeading.module.css'; }
+.heroPhoto { display: block; width: 100%; height: 157px; object-fit: cover; border-radius: 11px; }
+.aiCard { min-width: 0; min-height: 162px; display: grid; grid-template-columns: 80px minmax(0, 1fr) 16px; align-items: center; gap: 16px; padding: 24px; border: 2px solid #e8e5d3; border-radius: 7px; background: #faf8f3; }
+.aiArtwork { position: relative; width: 80px; height: 80px; }
+.aiIcon { position: absolute; inset: 0; width: 100%; height: 100%; }
+.aiAccent { position: absolute; top: 25px; left: 21px; width: 37px; height: 30px; }
+.aiCopy { min-width: 0; }
 .aiCopy h2 { margin: 0; font-size: 20px; line-height: 1.25; }
-.aiCopy p { margin: 19px 0 0; color: #6b7280; font-size: 14px; line-height: 1.25; }
-.aiLink { position: absolute; top: 111px; left: 309px; width: 9px; height: 16px; }
-.aiLink img { width: 100%; height: 100%; }
-.content { composes: container from './studentLayout.module.css'; position: relative; z-index: 1; padding-bottom: 80px; }
-.controls { min-width: 0; margin-top: 49px; display: flex; flex-wrap: wrap; align-items: stretch; gap: 16px; }
+.aiCopy p { margin: 16px 0 0; color: #6b7280; font-size: 14px; line-height: 1.35; }
+.aiLink { display: grid; place-items: center; min-height: 32px; }
+.aiLink img { width: 9px; height: 16px; }
+.content { composes: container from './studentLayout.module.css'; position: relative; z-index: 1; padding-block: 48px 80px; }
+.controls { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 24px; }
 .gradeSelect { position: relative; width: 262px; flex: 0 0 262px; }
-.gradeSelect select { width: 100%; height: 41px; box-sizing: border-box; appearance: none; padding: 0 36px 0 22px; border: 2px solid #cfcfcf; border-radius: 7px; background: #b5dccf; color: #151515; font: 500 15px/1.25 var(--font-body); }
+.gradeSelect select { width: 100%; height: 41px; box-sizing: border-box; appearance: none; padding: 0 36px 0 22px; border: 2px solid #cfcfcf; border-radius: 7px; background: #faf8f3; color: #151515; font: 500 15px/1.25 var(--font-body); }
 .gradeSelect img { pointer-events: none; position: absolute; top: 13px; right: 18px; width: 14px; height: 14px; transform: rotate(90deg); }
 .filterChips { display: flex; align-items: stretch; gap: 13px; min-width: 0; overflow-x: auto; }
 .filterChip { height: 41px; display: inline-flex; align-items: center; justify-content: center; gap: 12px; padding: 0 29px; border: 2px solid #cfcfcf; border-radius: 17px; background: #fff; color: #151515; font: 500 15px/1.25 var(--font-body); white-space: nowrap; cursor: pointer; }
 .filterChipActive { border-color: #a9a9a9; background: #1cab7c; color: #fff; }
 .filterChip img { width: 13px; height: 23px; }
-.searchBox { position: relative; min-width: 0; flex: 1 1 240px; margin-left: auto; }
+.searchBox { position: relative; min-width: 0; flex: 0 1 300px; margin-left: auto; }
 .searchBox input { width: 100%; height: 41px; box-sizing: border-box; padding: 0 44px 0 46px; border: 2px solid #cfcfcf; border-radius: 5px; background: #fff; color: #4b5b66; font: 500 15px/1.25 var(--font-body); }
 .searchBox img { position: absolute; top: 10px; left: 16px; width: 20px; height: 20px; }
 .catalogGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 38px 35px; margin-top: 39px; }
@@ -39,27 +38,27 @@
 .subjectCard:hover { transform: translateY(-2px); box-shadow: 0 7px 18px #15533e1a; }
 .subjectImage { display: block; width: 100%; height: 145px; object-fit: cover; border-radius: 15px 15px 0 0; }
 .subjectCardBody {
-  position: relative;
-  display: flex;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 20px;
   flex: 1;
-  flex-direction: column;
   align-items: center;
-  gap: 12px;
-  min-height: 150px;
-  padding: 38px 20px 20px;
+  gap: 14px;
+  min-height: 112px;
+  padding: 18px;
   border: 1px solid #e8e5d3;
   border-top: 0;
   border-radius: 0 0 15px 15px;
   background: #faf8f3;
-  text-align: center;
 }
-.languageIcon { position: absolute; top: -24px; left: 50%; transform: translateX(-50%); width: 48px; height: 48px; }
-.subjectCardBody h2 { width: 100%; margin: 0; font-size: 20px; line-height: 1.25; letter-spacing: -.1px; overflow-wrap: anywhere; }
-.unitTag { display: inline-flex; margin-top: auto; padding: 4px 12px; border-radius: 999px; background: #b5dccf; color: #15533e; font-size: 12px; line-height: 1.4; white-space: nowrap; }
+.languageIcon { width: 48px; height: 48px; }
+.subjectCopy { min-width: 0; display: grid; justify-items: start; gap: 8px; }
+.subjectCardBody h2 { margin: 0; font-size: 20px; line-height: 1.25; letter-spacing: -.1px; overflow-wrap: anywhere; }
+.subjectChevron { width: 20px; color: #6b7280; }
+.unitTag { display: inline-flex; padding: 4px 12px; border-radius: 999px; background: #b5dccf; color: #15533e; font-size: 12px; line-height: 1.4; white-space: nowrap; }
 .emptyCatalog { grid-column: 1 / -1; width: 100%; padding: 40px; border: 1px dashed #d8d4c2; border-radius: 15px; background: #fff; }
 .emptyCatalog h2 { margin: 0; font-size: 24px; }
 .emptyCatalog p { margin: 8px 0 0; color: #6b7280; }
-.loadingGrid { composes: container from './studentLayout.module.css'; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 38px 35px; margin-top: 419px; }
+.loadingGrid { composes: container from './studentLayout.module.css'; padding-block: 48px 80px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 38px 35px; }
 .loadingCard { height: 295px; border-radius: 15px; background: #eeeade; animation: pulse 1.3s ease-in-out infinite alternate; }
 @keyframes pulse { to { opacity: .45; } }
 .srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
@@ -89,35 +88,26 @@
 .legacyEmpty h2 { margin: 0; font-size: 20px; }
 .legacyEmpty p { margin: 8px 0 0; color: #6b7280; font-size: 14px; }
 
-@media (max-width: 1400px) {
-  .aiCard { left: auto; right: 24px; }
+@media (max-width: 1350px) {
+  .heroCopy { grid-template-columns: minmax(0, 1fr) 210px 300px; gap: 24px; }
+  .heroText { padding-left: 40px; }
+  .aiCard { padding: 20px; gap: 12px; }
 }
-@media (max-width: 1120px) {
-  .heroCopy { left: 48px; }
-  .heroPhoto { left: auto; right: 320px; }
-  .aiCard { right: 24px; width: 310px; }
-  .controls { width: 100%; }
+@media (max-width: 1050px) {
+  .heroCopy { grid-template-columns: minmax(0, 1fr) 300px; }
+  .heroPhoto { display: none; }
 }
-@media (max-width: 800px) {
-  .hero { height: 330px; }
-  .heroCopy { top: 72px; left: 24px; width: calc(100% - 48px); }
-  .heroCopy h1 { width: 100%; font-size: 40px; }
-  .heroCopy p { width: min(516px, 100%); }
-  .heroPhoto { top: 190px; right: 24px; width: 220px; height: 132px; }
-  .aiCard { top: 355px; right: 24px; }
-  .content { margin-top: 190px; }
-  .controls { height: auto; flex-wrap: wrap; gap: 12px; }
-  .filterChips { margin-left: 0; }
-  .searchBox { width: 100%; flex-basis: 100%; }
-  .catalogGrid { margin-top: 75px; }
+@media (max-width: 760px) {
+  .heroCopy { grid-template-columns: minmax(0, 1fr); gap: 28px; padding-block: 48px 24px; }
+  .heroText { margin-top: 0; }
+  .aiCard { min-height: 132px; }
+  .content { padding-top: 28px; }
 }
 @media (max-width: 620px) {
-  .heroCopy h1 { font-size: 34px; }
-  .heroPhoto { right: 16px; width: 190px; height: 114px; }
-  .aiCard { left: 16px; right: 16px; width: auto; }
-  .content { margin-top: 190px; }
+  .controls { gap: 12px; }
   .gradeSelect { width: 100%; flex-basis: 100%; }
   .filterChips { width: 100%; overflow-x: auto; }
+  .searchBox { width: 100%; flex-basis: 100%; }
   .legacyPage { padding: 28px 16px 56px; }
   .legacyCard { padding: 20px; }
   .legacyNoteHeader { display: block; }

@@ -7,8 +7,8 @@ import type { StudentWorkAssignment, StudentWorkQuiz } from '@/api';
 import { useAuth } from '@/auth';
 import { formatDate, gradeKey, useI18n } from '@/i18n';
 import { QueryState } from '@/ui';
-import roundMascot from '@/assets/figma/student-dashboard/hero-round.png';
-import bookMascot from '@/assets/figma/student-dashboard/hero-book.png';
+import flourish from '@/assets/teacher/flourish.svg';
+import { DashboardHeroBackdrop } from '@/ui/DashboardHeroBackdrop';
 import bookPhoto from '@/assets/figma/student-dashboard/subject-books.jpeg';
 import flame from '@/assets/figma/student-dashboard/icon-8.svg';
 import assignmentIcon from '@/assets/figma/student-dashboard/icon-6.svg';
@@ -54,13 +54,12 @@ export function StudentDashboardPage() {
 
   return <div className={s.page}>
     <section className={s.hero} aria-labelledby="student-greeting">
-      <span className={s.heroShape} aria-hidden="true" />
+      <DashboardHeroBackdrop />
       <div className={s.heroCopy}>
         <div className={s.greeting}>
-          <h1 id="student-greeting">{t('home.greeting', { name })}</h1>
+          <h1 id="student-greeting">{t('home.greeting', { name })}<img className={s.heroAccent} src={flourish} alt="" /></h1>
           <p>{t('home.student.weekSummary')}</p>
         </div>
-        <div className={s.mascotGroup} aria-hidden="true"><img className={s.heroRound} src={roundMascot} alt="" /><img className={s.heroBook} src={bookMascot} alt="" /></div>
       </div>
     </section>
     <div className={s.layout}>

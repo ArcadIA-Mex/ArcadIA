@@ -8,6 +8,7 @@ import { formatDate, useI18n } from '@/i18n';
 import { nowSeconds } from '@/lib/time';
 import { Badge, QueryState, Tabs } from '@/ui';
 import styles from './studentWork.module.css';
+import flourish from '@/assets/figma/student-notes/hero-decoration.svg';
 
 type WorkStatus = 'pending' | 'submitted' | 'graded';
 
@@ -18,8 +19,7 @@ export function StudentWorkPage() {
   return (
     <div className={styles.page}>
       <section className={styles.hero}>
-        <div className={styles.heroCopy}><h1>{t('work.title')}</h1><p>{t('work.subtitle')}</p></div>
-        <span className={styles.heroShape} aria-hidden="true" />
+        <div className={styles.heroCopy}><div className={styles.heroText}><h1>{t('work.title')}<img className={styles.heroAccent} src={flourish} alt="" /></h1><p>{t('work.subtitle')}</p></div></div>
       </section>
       <QueryState query={work}>
         {(data) => (

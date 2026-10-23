@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { Download, FileText } from 'lucide-react';
+import { ChevronRight, Download, FileText } from 'lucide-react';
 import { student } from '@/api';
 import type { BookInfo, ClassNote } from '@/api';
 import { useAuth } from '@/auth';
@@ -49,24 +49,12 @@ export function StudentNotesPage() {
     });
   }, [books.data, category, enrolledSubjects, search]);
 
-  if (books.isPending || schedule.isPending) return <div className={s.page}><div className={s.loadingGrid}>{Array.from({ length: 4 }, (_, index) => <div className={s.loadingCard} key={index} />)}</div></div>;
+  if (books.isPending || schedule.isPending) return <div className={s.page}><SubjectsHero locale={locale} /><div className={s.loadingGrid}>{Array.from({ length: 4 }, (_, index) => <div className={s.loadingCard} key={index} />)}</div></div>;
   if (books.isError) return <LegacyClassNotes query={classNotes} locale={locale} />;
-  if (schedule.isError) return <div className={s.page}><div className={s.emptyCatalog}><h2>{locale === 'es' ? 'No se pudieron cargar tus materias' : 'Your subjects could not be loaded'}</h2><p>{locale === 'es' ? 'Intenta actualizar la página para volver a cargar tus clases.' : 'Refresh the page to load your classes again.'}</p></div></div>;
+  if (schedule.isError) return <div className={s.page}><SubjectsHero locale={locale} /><div className={s.content}><div className={s.emptyCatalog}><h2>{locale === 'es' ? 'No se pudieron cargar tus materias' : 'Your subjects could not be loaded'}</h2><p>{locale === 'es' ? 'Intenta actualizar la página para volver a cargar tus clases.' : 'Refresh the page to load your classes again.'}</p></div></div></div>;
 
   return <div className={s.page}>
-    <section className={s.hero}>
-      <img className={s.heroDecoration} src={heroDecoration} alt="" />
-      <img className={s.heroPhoto} src={heroPhoto} alt="" />
-      <div className={s.heroCopy}>
-        <h1>{locale === 'es' ? 'Mis materias' : 'My subjects'}</h1>
-        <p>{locale === 'es' ? 'Explora todos los temas de tu grado y empieza a aprender' : 'Explore every topic in your grade and start learning'}</p>
-      </div>
-    </section>
-    <section className={s.aiCard} aria-labelledby="student-ai-title">
-      <div className={s.aiArtwork}><img className={s.aiIcon} src={aiIcon} alt="" /><img className={s.aiAccent} src={aiAccent} alt="" /></div>
-      <div className={s.aiCopy}><h2 id="student-ai-title">{locale === 'es' ? 'Asistente IA' : 'AI assistant'}</h2><p>{locale === 'es' ? 'Explora cualquier materia con la ayuda de IA.' : 'Explore any subject with help from AI.'}</p></div>
-      <Link className={s.aiLink} to="/estudiante/agentes" aria-label={locale === 'es' ? 'Abrir asistente IA' : 'Open AI assistant'}><img src={arrowIcon} alt="" /></Link>
-    </section>
+    <SubjectsHero locale={locale} />
     <main className={s.content}>
       <div className={s.controls}>
         <label className={s.gradeSelect}><span className={s.srOnly}>{locale === 'es' ? 'Grado' : 'Grade'}</span><select value={grade} onChange={() => undefined} aria-label={locale === 'es' ? 'Grado' : 'Grade'}><option>{grade}</option></select><img src={filterChevron} alt="" /></label>
@@ -84,11 +72,28 @@ export function StudentNotesPage() {
   </div>;
 }
 
+function SubjectsHero({ locale }: { locale: 'es' | 'en' }) {
+  return <section className={s.hero}>
+    <div className={s.heroCopy}>
+      <div className={s.heroText}>
+        <h1>{locale === 'es' ? 'Mis materias' : 'My subjects'}<img className={s.heroDecoration} src={heroDecoration} alt="" /></h1>
+        <p>{locale === 'es' ? 'Explora todos los temas de tu grado y empieza a aprender' : 'Explore every topic in your grade and start learning'}</p>
+      </div>
+      <img className={s.heroPhoto} src={heroPhoto} alt="" />
+      <section className={s.aiCard} aria-labelledby="student-ai-title">
+        <div className={s.aiArtwork}><img className={s.aiIcon} src={aiIcon} alt="" /><img className={s.aiAccent} src={aiAccent} alt="" /></div>
+        <div className={s.aiCopy}><h2 id="student-ai-title">{locale === 'es' ? 'Asistente IA' : 'AI assistant'}</h2><p>{locale === 'es' ? 'Explora cualquier materia con la ayuda de IA.' : 'Explore any subject with help from AI.'}</p></div>
+        <Link className={s.aiLink} to="/estudiante/agentes" aria-label={locale === 'es' ? 'Abrir asistente IA' : 'Open AI assistant'}><img src={arrowIcon} alt="" /></Link>
+      </section>
+    </div>
+  </section>;
+}
+
 function SubjectCard({ book, image, locale }: { book: BookInfo; image: string; locale: 'es' | 'en' }) {
   const units = Number(book.unit_count) || 0;
   return <Link className={s.subjectCard} to={`/estudiante/materias/${encodeURIComponent(book.subject)}`}>
     <img className={s.subjectImage} src={image} alt="" />
-    <div className={s.subjectCardBody}><img className={s.languageIcon} src={languageIcon} alt="" /><h2 title={book.subject}>{book.subject}</h2><span className={s.unitTag}>{units} {locale === 'es' ? 'unidades' : 'units'}</span></div>
+    <div className={s.subjectCardBody}><img className={s.languageIcon} src={languageIcon} alt="" /><div className={s.subjectCopy}><h2 title={book.subject}>{book.subject}</h2><span className={s.unitTag}>{units} {locale === 'es' ? 'unidades' : 'units'}</span></div><ChevronRight className={s.subjectChevron} size={24} aria-hidden="true" /></div>
   </Link>;
 }
 

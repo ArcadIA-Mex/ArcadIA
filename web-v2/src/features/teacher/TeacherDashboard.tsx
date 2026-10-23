@@ -9,7 +9,7 @@ import { useAuth } from '@/auth';
 import { formatDateTime, formatNumber, useI18n } from '@/i18n';
 import type { Column } from '@/ui';
 import { Button, Card, Select, Skeleton, StatCard, StatGrid, Table } from '@/ui';
-import photo from '@/assets/site/home/imgRectangle14.png';
+import { DashboardHeroBackdrop } from '@/ui/DashboardHeroBackdrop';
 import flourish from '@/assets/teacher/flourish.svg';
 import arrow from '@/assets/teacher/arrow.svg';
 import cardChevron from '@/assets/teacher/card-chevron.svg';
@@ -42,14 +42,14 @@ export function TeacherDashboard() {
   const retry = (action: () => void) => <div role="alert" className={s.state}><p>{t.loadError}</p><Button variant="secondary" onClick={action}>{t.retry}</Button></div>;
   return <TeacherLayout>
     <section className={s.hero}>
-      <div className={s.greeting}><h1>{t.greeting} {user?.nombre}!<img src={flourish} alt="" /></h1><p>{t.summary}</p></div>
-      <span className={s.greenShape} aria-hidden="true" /><span className={s.yellowShape} aria-hidden="true" />
-      <div className={s.heroPhoto}><img src={photo} alt={t.photo} /></div>
+      <div className={s.greeting}><div className={s.heroText}><h1>{t.greeting} {user?.nombre}!<img className={s.heroAccent} src={flourish} alt="" /></h1><p>{t.summary}</p></div></div>
+      <DashboardHeroBackdrop />
     </section>
     <div className={s.content}>
       <div className={s.primary}>
         <DashboardChatPreview audience="teacher" />
-        <section aria-label={t.classes}>
+        <section aria-labelledby="teacher-classes-title">
+          <div className={s.sectionHeading}><h2 id="teacher-classes-title">{t.classes}</h2></div>
           {classes.isPending ? <div role="status" aria-label={t.loading} className={s.classGrid}>{Array.from({length: 6}, (_, i) => <Skeleton key={i} height={205} />)}</div>
             : classes.isError ? retry(() => { void classes.refetch(); })
             : !classes.data.length ? <Card className={s.state}><h2>{t.noClasses}</h2><p>{t.noClassesBody}</p></Card>

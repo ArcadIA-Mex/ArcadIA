@@ -25,3 +25,15 @@
 @media (max-width: 600px) {
   .container { width: calc(100% - 32px); }
 }
+
+/* Keep the first content row at the same point on the shared hero. */
+.overlap {
+  position: relative;
+  z-index: 2;
+  margin-top: -74px;
+  padding-bottom: 80px;
+}
+
+@media (max-width: 760px) {
+  .overlap { margin-top: -36px; }
+}

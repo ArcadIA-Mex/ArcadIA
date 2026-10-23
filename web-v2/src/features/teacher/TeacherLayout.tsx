@@ -16,7 +16,6 @@ export function TeacherLayout({ children }: { children: ReactNode }) {
   const initials = `${user?.nombre.charAt(0) ?? ''}${user?.apellido.charAt(0) ?? ''}`;
   return <div className={s.shell}>
     <div className={s.decorations} aria-hidden="true">
-      <span className={s.decorationTop} />
       <span className={s.decorationMint} />
       <span className={s.decorationYellow} />
     </div>

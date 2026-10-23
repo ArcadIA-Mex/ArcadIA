@@ -5,39 +5,13 @@
   color: #151515;
 }
 
-.hero {
-  height: 290px;
-  position: relative;
-  overflow: hidden;
-  border-radius: 7px;
-  background: #b5dccf;
-}
-
-.heroCopy {
-  position: relative;
-  z-index: 1;
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 78px 46px;
-}
-
-.heroCopy h1 {
-  margin: 0;
-  font-size: 48px;
-  line-height: 1.1;
-  letter-spacing: -.04em;
-  font-weight: 800;
-}
-
-.heroCopy p { max-width: 520px; margin: 14px 0 0; color: #4b5b66; font-size: 20px; line-height: 1.25; }
-.heroShape { position: absolute; top: 48px; left: 61%; width: 346px; height: 248px; border-radius: 137px; background: #98c5b6; }
+.hero { composes: hero from './studentHero.module.css'; }
+.heroCopy { composes: copy from '../../ui/WorkspaceHeroHeading.module.css'; }
+.heroText { composes: text from '../../ui/WorkspaceHeroHeading.module.css'; }
+.heroAccent { composes: accentLeft from '../../ui/WorkspaceHeroHeading.module.css'; }
 
 .layout {
-  composes: columns from './studentLayout.module.css';
-  position: relative;
-  z-index: 2;
-  margin-top: -74px;
-  padding-bottom: 80px;
+  composes: columns overlap from './studentLayout.module.css';
 }
 
 .sections {
@@ -174,12 +148,6 @@
 }
 
 @media (max-width: 760px) {
-  .hero { height: 240px; }
-  .heroCopy { padding: 54px 24px; }
-  .heroCopy h1 { font-size: 36px; }
-  .heroCopy p { font-size: 17px; }
-  .heroShape { left: 66%; opacity: .55; transform: scale(.72); transform-origin: top left; }
-  .layout { margin-top: -36px; }
   .sectionHeader { align-items: flex-start; flex-direction: column; gap: 12px; }
   .item { padding: 13px 14px; }
 }
