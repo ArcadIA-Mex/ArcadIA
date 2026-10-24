@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { nowSeconds } from '@/lib/time';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
@@ -27,7 +28,9 @@ export function NewActivityPage() {
   const { locale } = useI18n();
   const isSpanish = locale === 'es';
   const assignments = useQuery({ queryKey: ['teacher', 'assignments', 'new-activity'], queryFn: teacher.assignments });
-  const upcoming = useMemo(() => (assignments.data ?? []).filter(item => item.due_at && item.due_at >= Date.now() / 1000).slice(0, 3), [assignments.data]);
+  // Captured once per visit; render stays pure.
+  const [now] = useState(nowSeconds);
+  const upcoming = useMemo(() => (assignments.data ?? []).filter(item => item.due_at && item.due_at >= now).slice(0, 3), [assignments.data, now]);
   const recent = useMemo(() => (assignments.data ?? []).slice().sort((a, b) => b.created_at - a.created_at).slice(0, 2), [assignments.data]);
   const date = (value: number | null) => value ? new Intl.DateTimeFormat(isSpanish ? 'es-MX' : 'en-US', { day: 'numeric', month: 'short' }).format(value * 1000) : '';
   return <TeacherFrame title={isSpanish ? 'Nueva actividad' : 'New activity'} subtitle={isSpanish ? 'Elige el tipo de actividad que quieres crear' : 'Choose the type of activity you want to create'}>

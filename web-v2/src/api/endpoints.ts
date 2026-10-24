@@ -26,6 +26,8 @@ export const student = {
   books: () => get<BookInfo[]>('/api/student/books'),
   tocByBook: (bookTitle: string) =>
     get<TocItem[]>(`/api/student/toc-book/${encodeURIComponent(bookTitle)}`),
+  bookPage: (bookTitle: string, page: number) =>
+    get<BookPage>(`/api/student/book-page?book=${encodeURIComponent(bookTitle)}&page=${page}`),
   work: () => get<StudentWork>('/api/student/work'),
   quizHistory: (subject?: string) =>
     get<StudentQuizHistoryItem[]>(
@@ -527,6 +529,8 @@ export interface CreateAssignmentData {
   assignmentType?: AssignmentType;
   questions?: AssignmentQuestion[];
   maxScore?: number;
+  /** Teacher's own grading criteria. Submissions are AI-graded against it as a draft. */
+  rubric?: string;
 }
 
 export interface PublishedAssignmentMeta {
@@ -875,3 +879,11 @@ export interface AdminClass {
 }
 
 // ── Bulk grading types ────────────────────────────────────────────────────────
+
+export interface BookPage {
+  book: string;
+  page: number;
+  firstPage: number;
+  lastPage: number;
+  text: string;
+}

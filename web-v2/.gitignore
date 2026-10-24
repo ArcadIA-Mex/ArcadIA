@@ -7,3 +7,9 @@ coverage/
 
 # Local planning, prototypes and reference assets; not part of the final app.
 /temp/
+
+# Local wrangler state and Playwright output
+.wrangler/
+test-results/
+test-results-mvp/
+playwright-report/

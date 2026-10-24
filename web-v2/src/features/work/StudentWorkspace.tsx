@@ -30,7 +30,7 @@ export function StudentWorkspace() {
       <div className={s.headerActions}>
         <button className={s.iconButton} type="button" aria-label={es ? 'Notificaciones' : 'Notifications'}><img src={headerBell} alt="" /></button>
         <details className={s.account}>
-          <summary><span className={s.avatar}><img src={headerAvatar} alt="" /><span className={s.avatarInitials}>{initials || 'A'}</span></span><span className={s.identity}><strong>{user?.nombre ?? ''}</strong><small>{grade}</small></span><img className={s.accountChevron} src={headerChevron} alt="" /></summary>
+          <summary><span className="sr-only">{es ? 'Opciones de cuenta' : 'Account options'}</span><span className={s.avatar}><img src={headerAvatar} alt="" /><span className={s.avatarInitials}>{initials || 'A'}</span></span><span className={s.identity}><strong>{user?.nombre ?? ''}</strong><small>{grade}</small></span><img className={s.accountChevron} src={headerChevron} alt="" /></summary>
           <div className={s.accountMenu}><Link to="/estudiante/cuenta">{es ? 'Ajustes' : 'Settings'}</Link><Button variant="ghost" onClick={logout}>{es ? 'Cerrar sesión' : 'Log out'}</Button></div>
         </details>
       </div>

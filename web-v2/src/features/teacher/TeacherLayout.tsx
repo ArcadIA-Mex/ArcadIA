@@ -32,7 +32,8 @@ export function TeacherLayout({ children }: { children: ReactNode }) {
       </nav>
       <Link to="/docente/monitor" aria-label={t.activity} className={s.bell}><img src={bell} alt="" /></Link>
       <details className={s.account}>
-        <summary aria-label={t.account}>
+        <summary>
+          <span className="sr-only">{t.account}</span>
           <span className={s.avatar}><img src={avatar} alt="" /><span>{initials}</span></span>
           <span className={s.identity}><strong>{user?.nombre}</strong><small>{t.teacher}</small></span>
           <img src={chevron} alt="" />

@@ -78,13 +78,13 @@ export function AuthPage({ register = false }: { register?: boolean }) {
             <TextField label={t('auth.register.nombre')} placeholder={t('auth.register.nombrePh')} autoComplete="given-name" {...field('nombre')} />
             <TextField label={t('auth.register.apellido')} placeholder={t('auth.register.apellidoPh')} autoComplete="family-name" {...field('apellido')} />
           </>}
-          <TextField className={register ? styles.registerEmail : undefined} label={t('auth.login.email')} type="email" placeholder={t('auth.login.emailPh')} icon={<img src={mail} alt="" />} autoComplete="email" {...field('email')} />
-          <div><TextField label={t('auth.login.password')} type="password" placeholder="••••••••" icon={<img src={lock} alt="" />} revealIcon={<img src={eye} alt="" />} revealLabels={revealLabels} autoComplete={register ? 'new-password' : 'current-password'} hint={register ? t('auth.register.passwordHint') : undefined} {...field('password')} />
+          <TextField className={register ? styles.registerEmail : undefined} label={t('auth.login.email')} type="email" placeholder={t('auth.login.emailPh')} icon={<img src={mail} alt="" />} autoComplete="email" data-testid={register ? undefined : 'login-email'} {...field('email')} />
+          <div><TextField label={t('auth.login.password')} type="password" placeholder="••••••••" icon={<img src={lock} alt="" />} revealIcon={<img src={eye} alt="" />} revealLabels={revealLabels} autoComplete={register ? 'new-password' : 'current-password'} data-testid={register ? undefined : 'login-password'} hint={register ? t('auth.register.passwordHint') : undefined} {...field('password')} />
             {!register && <button type="button" className={styles.forgot} onClick={() => dialog.current?.showModal()}>{t('auth.login.forgot')}</button>}
           </div>
         </fieldset>
         {(failure != null || googleFailure) && <FormError>{failureText}</FormError>}
-        <Button type="submit" className={siteStyles.pill} block loading={busy}>{busy ? t(register ? 'auth.register.submitting' : 'auth.login.submitting') : t(register ? 'auth.register.submit' : 'v2.enter')}</Button>
+        <Button type="submit" className={siteStyles.pill} block loading={busy} data-testid={register ? undefined : 'login-submit'}>{busy ? t(register ? 'auth.register.submitting' : 'auth.login.submitting') : t(register ? 'auth.register.submit' : 'v2.enter')}</Button>
       </form>
       <div className={styles.switchGroup}><div className={styles.divider}><span><img src={line} alt="" /></span>{t('auth.login.or')}<span><img src={line} alt="" /></span></div>
         {!register && <button type="button" className={styles.googleButton} onClick={() => void beginGoogleLogin()} disabled={googleBusy} aria-busy={googleBusy}>
@@ -111,6 +111,8 @@ export function GoogleCallbackPage() {
     const transaction = query.get('tx');
     const expected = window.sessionStorage.getItem('arcadia.google.transaction');
     window.sessionStorage.removeItem('arcadia.google.transaction');
+    // The callback reads and clears one-time values from the URL and session storage, so it runs once in an effect.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!token || failure || !transaction || !expected || transaction !== expected) { setError(true); return; }
     void completeSession(token).then(user => navigate(safeNext(new URLSearchParams(window.location.search).get('next'), user.role), { replace: true })).catch(() => setError(true));
   }, [completeSession, navigate]);

@@ -20,6 +20,8 @@ import { SiteLayout, siteStyles as s } from '@/features/site/SiteLayout';
 import { AuthPage, GoogleCallbackPage } from '@/features/auth/AuthPages';
 import { AccountPage } from '@/features/auth/AccountPage';
 import { pendingRoutes } from './pendingRoutes';
+import { NotFound } from './pages/SystemPages';
+export { NotFound } from './pages/SystemPages';
 import { TeacherDashboard } from '@/features/teacher/TeacherDashboard';
 import { TeacherWorkspace } from '@/features/teacher/TeacherWorkspace';
 import { teacherRoutes } from './teacherRoutes';
@@ -47,10 +49,6 @@ function RouteEffects() {
 function PendingPage() {
   const {t, locale} = useI18n(); const {user} = useAuth();
   return <SiteLayout><div className={s.content}><h1>{t('v2.pendingTitle')}</h1><p>{t('v2.pendingBody')}</p>{user?.role === 'docente' && <p><Link className={buttonClass()} to="/docente/calificar">{locale === 'es' ? 'Calificar trabajos' : 'Grade assignments'}</Link></p>}{user?.role === 'admin' && <p><Link className={buttonClass()} to="/admin/limites">{t('caps.title')}</Link></p>}{user && <div><Link className={`${buttonClass()} ${s.pill}`} to={`${roleHome(user.role)}/cuenta`}>{t('v2.settings')}</Link></div>}</div></SiteLayout>;
-}
-export function NotFound() {
-  const {t} = useI18n();
-  return <SiteLayout><div className={s.content}><h1>{t('v2.notFound')}</h1><Link to="/">{t('v2.backHome')}</Link></div></SiteLayout>;
 }
 function RouteError() {
   const {t} = useI18n();

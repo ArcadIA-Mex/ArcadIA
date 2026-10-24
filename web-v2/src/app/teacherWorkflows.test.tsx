@@ -55,10 +55,10 @@ it('rejects student access to teacher workflows without fetching teacher data',a
   await waitFor(()=>expect(routers[0]?.state.location.pathname).toBe('/estudiante'));
   expect(fetchMock.mock.calls.some(([input])=>path(input).includes('/teacher/'))).toBe(false);
 });
-it('shows an unavailable service explicitly and prevents slide generation',async()=>{
+it('keeps slides behind its feature flag and never loads the generator',async()=>{
   show('/docente/presentaciones');
-  expect(await screen.findByText('This tool is not available yet')).toBeInTheDocument();
-  expect(screen.getByRole('button',{name:/Generate/i})).toBeDisabled();
+  expect(await screen.findByText('Coming soon')).toBeInTheDocument();
+  expect(screen.queryByRole('button',{name:/Generate/i})).not.toBeInTheDocument();
   expect(fetchMock.mock.calls.some(([,init])=>init?.method==='POST')).toBe(false);
 });
 it('generates and publishes a quiz with the live API contract and text answer',async()=>{

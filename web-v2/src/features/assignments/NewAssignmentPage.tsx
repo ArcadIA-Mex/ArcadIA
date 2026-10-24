@@ -50,6 +50,8 @@ export function NewAssignmentPage() {
 
   useEffect(() => {
     if (params.get('type') === 'upload' && activeClassId && !draft) {
+      // Opens the upload draft once the teacher's classes load (?type=upload links).
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setDraft({ classId: activeClassId, unitId: null, fuentes: [], type: 'upload', title: '', instructions: '', maxScore: '100', due: '', questions: [] });
     }
   }, [activeClassId, draft, params]);
@@ -149,7 +151,8 @@ export function NewAssignmentPage() {
     <TeacherFrame title={t('assign.newTitle')} subtitle={t('assign.newSubtitle')} surface
       back={{ to: parentPath, label: parentLabel, current: t('assign.newTitle') }}>
 
-      <nav className={styles.progress} aria-label={locale === 'es' ? 'Pasos de la tarea' : 'Assignment steps'}>
+      {/* Scrolls sideways on phones, so it takes focus for keyboard users. */}
+      <nav className={styles.progress} aria-label={locale === 'es' ? 'Pasos de la tarea' : 'Assignment steps'} tabIndex={0}>
         {steps.map((label, index) => {
           const step = index + 1;
           return <div key={label} className={`${styles.progressStep} ${step <= activeStep ? styles.progressStepActive : ''}`}>
