@@ -1,0 +1,201 @@
+/* Figma hero bands: mint (#b5dccf) on home and creation screens, pink on subject pages. */
+.mint {
+  --hero-bg: var(--color-mint);
+}
+
+.pink {
+  --hero-bg: var(--color-pink-soft);
+}
+
+.band {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  min-height: 200px;
+  padding: var(--space-6) 0 var(--space-8);
+}
+
+/* Full-bleed background, from the top bar down past the heading. */
+.band::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: calc(-1 * var(--content-pad-top, var(--space-8)));
+  bottom: calc(-1 * var(--hero-overlap, 120px));
+  left: 50%;
+  width: 100vw;
+  transform: translateX(-50%);
+  background: var(--hero-bg);
+}
+
+.card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  min-height: 200px;
+  padding: var(--space-8) var(--space-10);
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--hero-bg);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.title {
+  position: relative;
+  font-size: var(--text-page);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.sparkle {
+  position: absolute;
+  top: -34px;
+  left: -40px;
+  width: 44px;
+  transform: rotate(-88deg);
+}
+
+.subtitle {
+  color: var(--color-text-muted);
+  font-size: var(--text-lead-lg);
+  font-weight: 500;
+}
+
+.art {
+  position: relative;
+  flex-shrink: 0;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+}
+
+/* Classroom art: pill and circle behind a photo with one big rounded corner. */
+.classroom {
+  position: relative;
+  display: block;
+  width: 520px;
+  height: 260px;
+}
+
+.pill,
+.circle,
+.photo {
+  position: absolute;
+}
+
+.pill {
+  left: 0;
+  bottom: -40px;
+  width: 260px;
+  height: 190px;
+  border-radius: 999px;
+  background: var(--color-mint-strong);
+}
+
+.circle {
+  left: 150px;
+  bottom: -20px;
+  width: 200px;
+  height: 190px;
+  border-radius: 50%;
+  background: var(--color-yellow-soft);
+}
+
+.photo {
+  right: 0;
+  top: 0;
+  width: 320px;
+  height: 220px;
+  object-fit: cover;
+  border-radius: 160px 12px 12px 12px;
+}
+
+.compact {
+  width: 380px;
+  height: 180px;
+}
+
+.compact .pill {
+  display: none;
+}
+
+.compact .circle {
+  left: 20px;
+  bottom: auto;
+  top: 10px;
+  width: 160px;
+  height: 160px;
+}
+
+.compact .photo {
+  top: 0;
+  width: 220px;
+  height: 180px;
+  border-radius: 110px 110px 40px 110px;
+}
+
+.mascots {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-6);
+}
+
+.mascots img {
+  height: 120px;
+  width: auto;
+}
+
+.photoArt {
+  width: 220px;
+  height: 130px;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+}
+
+@media (max-width: 1100px) {
+  .classroom {
+    width: 340px;
+  }
+
+  .classroom .pill {
+    display: none;
+  }
+
+  .classroom .circle {
+    left: 0;
+  }
+
+  .classroom .photo {
+    width: 240px;
+  }
+}
+
+@media (max-width: 899px) {
+  .art {
+    display: none;
+  }
+
+  .band {
+    min-height: 0;
+  }
+
+  .card {
+    min-height: 0;
+    padding: var(--space-6);
+  }
+
+  .sparkle {
+    display: none;
+  }
+}

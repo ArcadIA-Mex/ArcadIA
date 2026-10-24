@@ -2,10 +2,10 @@
   width: min(480px, calc(100vw - 32px));
   padding: 0;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   background: var(--color-surface);
   color: var(--color-text);
-  box-shadow: 0 24px 48px rgba(29, 48, 61, 0.16);
+  box-shadow: var(--shadow-lg);
 }
 
 .wide {
@@ -13,7 +13,7 @@
 }
 
 .dialog::backdrop {
-  background: rgba(29, 48, 61, 0.4);
+  background: rgba(21, 21, 21, 0.4);
 }
 
 .body {
@@ -58,7 +58,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
-  box-shadow: 0 12px 24px rgba(29, 48, 61, 0.12);
+  box-shadow: var(--shadow-md);
 }
 
 .toast p {

@@ -14,9 +14,12 @@ test('assignment: publish, submit, AI draft, release, student sees the grade', a
     await navTo(page, 'Tareas');
     await page.getByRole('link', { name: 'Nueva tarea' }).first().click();
     await page.getByRole('button', { name: /Despejar una incógnita/ }).click();
-    await page.getByLabel('¿Qué tarea quieres crear?').fill('Practicar cómo despejar x');
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await page.getByLabel('¿Qué tipo de preguntas quieres incluir?').fill('Practicar cómo despejar x');
     await page.getByRole('button', { name: 'Generar con IA' }).click();
-    await expect(page.getByRole('heading', { name: '3. Revisa y publica' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Vista previa de preguntas \([1-9]/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await expect(page.getByRole('heading', { name: '3. Revisar y publicar' })).toBeVisible();
     await page.getByRole('button', { name: 'Publicar tarea' }).click();
     await expect(page.getByRole('heading', { name: title })).toBeVisible();
     await logout(page);
@@ -24,7 +27,7 @@ test('assignment: publish, submit, AI draft, release, student sees the grade', a
 
   await test.step('student answers and submits', async () => {
     await login(page, 'estudiante', { navigate: false });
-    await navTo(page, 'Mi trabajo');
+    await navTo(page, 'Trabajo');
     await page.getByRole('link', { name: new RegExp(title) }).click();
     await page.getByLabel('Tu respuesta (1)').fill('Dejar la incógnita sola usando operaciones inversas.');
     await page.getByRole('radio', { name: 'x = 6' }).check();
@@ -47,16 +50,16 @@ test('assignment: publish, submit, AI draft, release, student sees the grade', a
     await expect(page.getByRole('button', { name: 'Calificar con IA' })).toBeDisabled();
     await page.getByRole('button', { name: 'Aprobar borradores' }).click();
     // Anchored to the toast: the page also says "Los estudiantes solo ven calificaciones publicadas."
-    await expect(page.getByText(/^\d+ calificaciones aprobadas\.$/)).toBeVisible();
+    await expect(page.getByText(/^\d+ calificaci(ón|ones) aprobadas?\.$/)).toBeVisible();
     await page.getByRole('button', { name: 'Publicar aprobadas' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Publicar aprobadas' }).click();
-    await expect(page.getByText(/^\d+ calificaciones publicadas\.$/)).toBeVisible();
+    await expect(page.getByText(/^\d+ calificaci(ón|ones) publicadas?\.$/)).toBeVisible();
     await logout(page);
   });
 
   await test.step('student sees the released grade', async () => {
     await login(page, 'estudiante', { navigate: false });
-    await navTo(page, 'Mi trabajo');
+    await navTo(page, 'Trabajo');
     await page.getByRole('tab', { name: 'Calificadas' }).click();
     const item = page.getByRole('listitem').filter({ hasText: title });
     await expect(item).toContainText(/\d+ \/ 100/);

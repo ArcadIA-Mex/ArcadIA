@@ -14,6 +14,12 @@ describe('i18n', () => {
     expect(translate('en', 'assign.title')).toBe('Assignments');
   });
 
+  it('uses the singular variant when n is 1', () => {
+    expect(translate('es', 'review.releaseAllTitle', { n: 1 })).toBe('¿Publicar 1 calificación?');
+    expect(translate('es', 'review.releaseAllTitle', { n: 3 })).toBe('¿Publicar 3 calificaciones?');
+    expect(translate('en', 'quizReview.releasedAll', { n: 1 })).toBe('1 grade published.');
+  });
+
   it('returns the key when it does not exist', () => {
     expect(translate('es', 'nope.missing' as MessageKey)).toBe('nope.missing');
   });

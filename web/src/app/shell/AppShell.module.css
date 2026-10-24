@@ -1,7 +1,10 @@
+/* Figma in-app header (e.g. 357:745): logo, centered text links, actions on the right. */
 .shell {
-  display: grid;
-  grid-template-columns: var(--sidebar-width) 1fr;
+  display: flex;
+  flex-direction: column;
   min-height: 100vh;
+  /* Hero bands bleed to the viewport edges; clip keeps 100vw from adding a scrollbar. */
+  overflow-x: clip;
 }
 
 .skip {
@@ -11,41 +14,88 @@
   z-index: 100;
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-sm);
-  background: var(--color-navy);
-  color: var(--color-text-inverse);
+  background: var(--color-text);
+  color: var(--color-surface);
 }
 
 .skip:focus {
   top: var(--space-4);
 }
 
-.sidebar {
+.topbar {
   position: sticky;
   top: 0;
+  z-index: 10;
   display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-  height: 100vh;
-  padding: var(--space-6) var(--space-4);
-  border-right: 1px solid var(--color-border);
-  background: var(--color-surface);
+  align-items: center;
+  gap: var(--space-10);
+  height: var(--topbar-height);
+  padding: 0 var(--space-20);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-page);
 }
 
 .brand {
+  display: inline-flex;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+}
+
+.topNav {
   display: flex;
-  flex-direction: column;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
   gap: var(--space-2);
-  padding: 0 var(--space-3);
+  min-width: 0;
 }
 
-.roleLabel {
+.topLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
   font-family: var(--font-heading);
-  font-size: var(--text-overline);
-  font-weight: 800;
-  text-transform: uppercase;
-  color: var(--color-primary-strong);
+  font-size: var(--text-lead);
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
 }
 
+.topLink:hover {
+  color: var(--color-text);
+}
+
+.topLink[aria-current='page'] {
+  color: var(--color-green-dark);
+  box-shadow: inset 0 -3px 0 var(--color-green-dark);
+  border-radius: 0;
+}
+
+.topActions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.content {
+  --content-pad-top: var(--space-8);
+  position: relative;
+  isolation: isolate;
+  flex: 1;
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--content-pad-top) var(--space-10) var(--space-16);
+}
+
+/* Shared by the mobile "Más" dialog. */
 .nav {
   display: flex;
   flex-direction: column;
@@ -61,7 +111,7 @@
   color: var(--color-text-muted);
   font-family: var(--font-heading);
   font-size: var(--text-button);
-  font-weight: 700;
+  font-weight: 600;
   text-decoration: none;
 }
 
@@ -71,72 +121,43 @@
 }
 
 .navLink[aria-current='page'] {
-  background: var(--color-primary-tint);
-  color: var(--color-primary-strong);
-}
-
-.school {
-  margin-top: auto;
-  padding: 0 var(--space-3);
-  font-size: var(--text-label);
-  color: var(--color-text-muted);
-}
-
-.main {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.topbar {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-4);
-  height: var(--topbar-height);
-  padding: 0 var(--space-8);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-cream);
-}
-
-.topbarLogo {
-  display: none;
-  margin-right: auto;
-}
-
-.content {
-  width: 100%;
-  max-width: var(--content-max);
-  margin: 0 auto;
-  padding: var(--space-8);
+  background: var(--color-mint-soft);
+  color: var(--color-green-dark);
 }
 
 .bottomNav {
   display: none;
 }
 
-@media (max-width: 1023px) {
-  .shell {
-    grid-template-columns: 1fr;
-  }
-
-  .sidebar {
-    display: none;
-  }
-
+@media (max-width: 1279px) {
   .topbar {
+    gap: var(--space-6);
+    padding: 0 var(--space-8);
+  }
+
+  .topLink {
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--text-button);
+  }
+}
+
+@media (max-width: 1023px) {
+  .topbar {
+    height: 64px;
     padding: 0 var(--space-4);
   }
 
-  .topbarLogo {
-    display: block;
+  .topNav {
+    display: none;
+  }
+
+  .topActions {
+    margin-left: auto;
   }
 
   .content {
-    padding: var(--space-6) var(--space-4) calc(72px + var(--space-6));
+    --content-pad-top: var(--space-6);
+    padding: var(--content-pad-top) var(--space-4) calc(72px + var(--space-6));
   }
 
   .bottomNav {
@@ -159,21 +180,18 @@
     align-items: center;
     justify-content: center;
     gap: 2px;
-    font-family: var(--font-heading);
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--color-text-muted);
-    text-decoration: none;
-  }
-
-  .bottomLink {
     border: 0;
     background: none;
+    font-family: var(--font-heading);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--color-text-muted);
+    text-decoration: none;
     cursor: pointer;
   }
 
   .bottomLink[aria-current='page'] {
-    color: var(--color-primary-strong);
+    color: var(--color-green-dark);
   }
 }
 
@@ -181,14 +199,17 @@
   position: relative;
 }
 
+/* Account button: mint avatar with initials, name over role, chevron. */
 .menuButton {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
-  border: 1px solid var(--color-border);
+  gap: var(--space-3);
+  padding: var(--space-1);
+  border: 0;
   border-radius: var(--radius-pill);
-  background: var(--color-surface);
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
   cursor: pointer;
 }
 
@@ -196,19 +217,31 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
-  background: var(--color-tint-sage);
+  background: var(--color-mint);
   font-family: var(--font-heading);
-  font-size: var(--text-label);
-  font-weight: 800;
+  font-size: var(--text-caption);
+  font-weight: 700;
+}
+
+.menuWho {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
 }
 
 .menuName {
   font-family: var(--font-heading);
-  font-size: var(--text-label);
+  font-size: var(--text-button);
   font-weight: 700;
+}
+
+.menuRole {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-text-muted);
 }
 
 .menu {
@@ -216,12 +249,19 @@
   top: calc(100% + var(--space-2));
   right: 0;
   z-index: 20;
+  display: flex;
+  flex-direction: column;
   min-width: 240px;
   padding: var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
-  box-shadow: 0 12px 24px rgba(29, 48, 61, 0.12);
+  box-shadow: var(--shadow-md);
+}
+
+.menuLeft {
+  right: auto;
+  left: 0;
 }
 
 .menuHeader {
@@ -246,7 +286,7 @@
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text);
-  font-size: var(--text-button);
+  font-size: var(--text-label);
   text-align: left;
   text-decoration: none;
   cursor: pointer;
@@ -255,6 +295,12 @@
 .menuItem:hover,
 .menuItem:focus-visible {
   background: var(--color-sand);
+}
+
+.menuItem[aria-current='page'] {
+  background: var(--color-mint-soft);
+  color: var(--color-green-dark);
+  font-weight: 600;
 }
 
 .lang {
@@ -270,12 +316,12 @@
   background: var(--color-surface);
   font-family: var(--font-heading);
   font-size: var(--text-label);
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
 }
 
-@media (max-width: 599px) {
-  .menuName {
+@media (max-width: 1279px) {
+  .menuWho {
     display: none;
   }
 }
@@ -284,16 +330,11 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin-right: auto;
 }
 
-/* Phones: the top bar also holds the logo, so the demo control shrinks to its icon. */
+/* Phones: the demo control shrinks to its icon. */
 @media (max-width: 767px) {
   .demoWide {
     display: none;
   }
 }
-
-.breadcrumb { display: flex; align-items: center; gap: var(--space-3); margin-right: auto; font-size: var(--text-label); }
-.breadcrumb a { color: var(--color-primary-strong); text-underline-offset: 3px; }
-@media (max-width: 1023px) { .breadcrumb { display: none; } }

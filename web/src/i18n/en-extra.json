@@ -1020,5 +1020,12 @@
   "agents.destaca": "Destaca",
   "agents.planifica": "Planifica",
   "agents.busca": "Busca",
-  "agents.evalua": "Evalúa"
+  "agents.evalua": "Evalúa",
+  "review.approvedAllOne": "1 grade approved.",
+  "review.releasedAllOne": "1 grade published.",
+  "review.releaseAllTitleOne": "Publish 1 grade?",
+  "quizReview.approvedAllOne": "1 grade approved.",
+  "quizReview.releasedAllOne": "1 grade published.",
+  "quizReview.releaseAllTitleOne": "Publish 1 grade?",
+  "review.aiGradedOne": "The AI graded 1 submission as a draft."
 }

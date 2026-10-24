@@ -9,7 +9,7 @@ describe('login', () => {
     await userEvent.type(await screen.findByTestId('login-email'), 'docente@demo.mx');
     await userEvent.type(screen.getByTestId('login-password'), DEMO_PASSWORD);
     await userEvent.click(screen.getByTestId('login-submit'));
-    expect(await screen.findByRole('heading', { name: 'Hola, Guadalupe' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Hola, Guadalupe/ })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/docente');
     expect(window.localStorage.getItem('arcadia.token')).toBe('mock.docente@demo.mx');
   });
@@ -57,7 +57,7 @@ describe('registration', () => {
   it('creates the account with an invite code', async () => {
     const { router } = renderApp('/registro');
     await fill('segura123');
-    expect(await screen.findByRole('heading', { name: 'Hola, Mariana' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Hola, Mariana/ })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/estudiante');
   });
 

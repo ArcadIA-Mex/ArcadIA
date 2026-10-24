@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router';
 import { gatedPage, page } from './lazy';
 import { MVP_MODE } from '@/lib/env';
 
+const newActivity = () => import('@/features/activities/NewActivityPage');
 const assignments = () => import('@/features/assignments/AssignmentsPage');
 const newAssignment = () => import('@/features/assignments/NewAssignmentPage');
 const review = () => MVP_MODE ? import('@/features/mvp/ReviewPage') : import('@/features/assignments/ReviewPage');
@@ -29,6 +30,7 @@ const home = () => import('@/features/home/TeacherHome');
 
 export const teacherRoutes: RouteObject[] = [
   { index: true, ...page(home, 'TeacherHome') },
+  { path: 'actividades/nueva', ...page(newActivity, 'NewActivityPage') },
   { path: 'tareas', ...page(assignments, 'AssignmentsPage') },
   { path: 'tareas/nueva', ...page(newAssignment, 'NewAssignmentPage') },
   { path: 'tareas/:id', ...page(review, 'ReviewPage') },

@@ -1394,7 +1394,7 @@ teacherRoutes.post('/assignments/generate', async (c) => {
     ? Math.min(Math.max(Number(body.questionCount), 1), 40)
     : countMatch ? Math.min(Math.max(Number(countMatch[1]), 1), 40) : null
   const requestedQuestionTypes: QuestionType[] = Array.isArray(body.questionTypes)
-    ? [...new Set(body.questionTypes.map((type: unknown) => normalizeQuestionType(type)))]
+    ? [...new Set<QuestionType>(body.questionTypes.map((type: unknown) => normalizeQuestionType(type)))]
     : []
 
   // The unit name carries the topic; the teacher's prompt describes the format.
@@ -1752,9 +1752,10 @@ teacherRoutes.post('/assignments', atomicRoute(async (c) => {
   const numberedTitle = assignmentType === 'qa'
     ? `Preguntas y respuestas ${assignmentNumber}`
     : `Text Analysis ${assignmentNumber}`
-  const customTitle = body?.title ? String(body.title).trim() : ''
+  // The teacher's own title is the title; renumbering only rewrites generated ones.
+  const customTitle = body?.title ? String(body.title).trim().slice(0, 200) : ''
+  const title = customTitle || numberedTitle
   const instructions = String(body.instructions).trim()
-  const finalInstructions = customTitle ? `${customTitle}\n\n${instructions}` : instructions
 
   const id = newId()
   await db.run(`
@@ -1765,7 +1766,7 @@ teacherRoutes.post('/assignments', atomicRoute(async (c) => {
     )
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `, [id, user.sub, cls.school_id, cls.id, cls.grade, cls.group_name, cls.subject,
-      assignmentType === 'upload' ? customTitle || `Tarea ${assignmentNumber}` : numberedTitle, assignmentType === 'upload' ? instructions : finalInstructions,
+      assignmentType === 'upload' ? customTitle || `Tarea ${assignmentNumber}` : title, instructions,
       body.dueAt ?? null, assignmentType, questionsJson, maxScore, assignmentNumber,
       rubric, autoRelease, sourcesJson, unitId])
   return c.json({

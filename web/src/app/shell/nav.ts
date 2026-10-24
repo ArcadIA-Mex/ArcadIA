@@ -23,9 +23,9 @@ export interface NavItem {
 const ALL_NAV: Record<Role, NavItem[]> = {
   estudiante: [
     { path: '', label: 'nav.home', icon: House },
-    { path: 'agentes', label: 'nav.agents', icon: Sparkles },
     { path: 'explorar', label: 'nav.explore', icon: BookOpen },
     { path: 'trabajo', label: 'nav.work', icon: NotebookPen },
+    { path: 'agentes', label: 'nav.agents', icon: Sparkles },
     { path: 'perfil', label: 'nav.profile', icon: UserRound },
   ],
   docente: [
@@ -59,7 +59,7 @@ const ALL_NAV: Record<Role, NavItem[]> = {
 };
 
 const MVP_PATHS: Record<Role, string[]> = {
-  estudiante: ['', 'agentes', 'explorar', 'trabajo', 'perfil'],
+  estudiante: ['', 'explorar', 'trabajo', 'agentes', 'perfil'],
   docente: ['', 'clases', 'tareas', 'monitor', 'cuenta'],
   admin: ['', 'usuarios', 'clases', 'cuenta'],
 };

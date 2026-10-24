@@ -15,20 +15,25 @@ describe('teacher assignments', () => {
     signIn('docente@demo.mx');
     const { router } = renderApp('/docente/tareas/nueva');
     await userEvent.click(await screen.findByRole('button', { name: /Despejar una incógnita/ }));
-    await userEvent.type(screen.getByLabelText('¿Qué tarea quieres crear?'), 'Practicar ecuaciones');
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+    expect(await screen.findByRole('heading', { name: '2. Contenido' })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('¿Qué tipo de preguntas quieres incluir?'), 'Practicar ecuaciones');
     await userEvent.click(screen.getByRole('button', { name: 'Generar con IA' }));
-    expect(await screen.findByRole('heading', { name: '3. Revisa y publica' })).toBeInTheDocument();
-    expect(screen.getAllByRole('listitem', { name: /Pregunta \d/ })).toHaveLength(4);
+    expect(await screen.findByRole('heading', { name: 'Vista previa de preguntas (4)' })).toBeInTheDocument();
+    // Answer keys are visible so the teacher can catch a wrong AI key before publishing.
+    expect(screen.getAllByText(/^Respuesta correcta: /).length).toBeGreaterThan(0);
 
     await userEvent.click(screen.getByRole('button', { name: 'Quitar pregunta 4' }));
-    expect(screen.getAllByRole('listitem', { name: /Pregunta \d/ })).toHaveLength(3);
+    expect(screen.getByRole('heading', { name: 'Vista previa de preguntas (3)' })).toBeInTheDocument();
 
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+    expect(await screen.findByRole('heading', { name: '3. Revisar y publicar' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Publicar tarea' }));
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/docente\/tareas\/a-\d+$/));
     expect(await screen.findByRole('heading', { name: 'Despejar una incógnita: práctica guiada' })).toBeInTheDocument();
   });
 
-  it('keeps the selected class fixed while assignment generation is pending', async () => {
+  it('keeps the step and blocks a second request while generation is pending', async () => {
     const original = teacher.generateAssignment;
     let finish!: () => void;
     const gate = new Promise<void>(resolve => { finish = resolve; });
@@ -40,26 +45,51 @@ describe('teacher assignments', () => {
       signIn('docente@demo.mx');
       renderApp('/docente/tareas/nueva');
       await userEvent.click(await screen.findByRole('button', { name: /Despejar una incógnita/ }));
-      await userEvent.type(screen.getByLabelText('¿Qué tarea quieres crear?'), 'Practicar ecuaciones');
-      const select = screen.getByLabelText('Clase');
-      expect(select).toBeEnabled();
-      const selected = (select as HTMLSelectElement).value;
-      await userEvent.click(screen.getByRole('button', { name: 'Generar con IA' }));
-      await waitFor(() => expect(generate).toHaveBeenCalled());
-      await waitFor(() => expect(select).toBeDisabled());
-      expect((select as HTMLSelectElement).value).toBe(selected);
+      await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+      await userEvent.type(await screen.findByLabelText('¿Qué tipo de preguntas quieres incluir?'), 'Practicar ecuaciones');
+      const button = screen.getByRole('button', { name: 'Generar con IA' });
+      await userEvent.click(button);
+      await waitFor(() => expect(generate).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(screen.getByRole('button', { name: /Generando/ })).toBeDisabled());
       finish();
-      expect(await screen.findByRole('heading', { name: '3. Revisa y publica' })).toBeInTheDocument();
-      expect(select).toBeEnabled();
+      expect(await screen.findByRole('heading', { name: 'Vista previa de preguntas (4)' })).toBeInTheDocument();
+      expect(generate).toHaveBeenCalledTimes(1);
     } finally {
       finish();
       generate.mockRestore();
     }
   });
 
+  it('sends the teacher\'s own rubric with the assignment', async () => {
+    const create = vi.spyOn(teacher, 'createAssignment');
+    try {
+      signIn('docente@demo.mx');
+      renderApp('/docente/tareas/nueva');
+      await userEvent.click(await screen.findByRole('button', { name: /Despejar una incógnita/ }));
+      await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+      await userEvent.type(await screen.findByLabelText('¿Qué tipo de preguntas quieres incluir?'), 'Practicar ecuaciones');
+      await userEvent.click(screen.getByRole('button', { name: 'Generar con IA' }));
+      await screen.findByRole('heading', { name: 'Vista previa de preguntas (4)' });
+      await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Partir de las preguntas' }));
+      const criteria = screen.getByLabelText('Criterios');
+      expect((criteria as HTMLTextAreaElement).value).toMatch(/^Pregunta 1: .+\(\d+\)$/m);
+      await userEvent.clear(criteria);
+      await userEvent.type(criteria, 'Procedimiento (60){enter}Resultado (40)');
+      await userEvent.click(screen.getByRole('button', { name: 'Publicar tarea' }));
+
+      await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+      expect(create.mock.calls[0]![0].rubric).toBe('Procedimiento (60)\nResultado (40)');
+    } finally {
+      create.mockRestore();
+    }
+  });
+
   it('asks for a description before generating', async () => {
     signIn('docente@demo.mx');
     renderApp('/docente/tareas/nueva');
+    await userEvent.click(await screen.findByRole('button', { name: 'Continuar' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Generar con IA' }));
     expect(screen.getByText('Describe la tarea que quieres crear.')).toBeInTheDocument();
   });
@@ -101,7 +131,7 @@ describe('grade review (US-03)', () => {
     signIn('docente@demo.mx');
     renderApp('/docente/tareas/a-1');
     await userEvent.click(await screen.findByRole('button', { name: 'Calificar con IA' }));
-    expect(await screen.findByText('La IA calificó 1 entregas como borrador.')).toBeInTheDocument();
+    expect(await screen.findByText('La IA calificó 1 entrega como borrador.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Aprobar borradores' }));
     expect(await screen.findByText('2 calificaciones aprobadas.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Publicar aprobadas' }));

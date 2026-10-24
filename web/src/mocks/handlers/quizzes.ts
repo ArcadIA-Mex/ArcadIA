@@ -97,7 +97,7 @@ export const quizHandlers = [
     const cls = db.classes.find((c) => c.id === body.classId && c.teacher_ids.includes(u.id));
     if (!cls) return forbidden();
     if (body.time_limit_minutes !== null && (body.time_limit_minutes < 5 || body.time_limit_minutes > 120)) return badRequest('El tiempo debe estar entre 5 y 120 minutos');
-    const number = db.quizzes.filter((q) => q.class_id === cls.id).length + 1;
+    const number = Math.max(0, ...db.quizzes.filter((q) => q.class_id === cls.id).map((q) => q.quiz_number)) + 1;
     const quiz = {
       id: newId('q'), class_id: cls.id, teacher_id: u.id, teacher_nombre: u.nombre, teacher_apellido: u.apellido,
       title: `Quiz ${number}`, topic: body.topic, questions: body.questions, time_limit_minutes: body.time_limit_minutes, quiz_number: number, created_at: nowS(),

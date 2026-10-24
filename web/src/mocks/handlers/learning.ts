@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw';
-import type { AgentName, BookInfo, ScheduleClassRow, StudentQuizDetail, TocItem } from '@/api';
+import type { AgentName, BookInfo, BookPage, CurriculumNode, ScheduleClassRow, StudentQuizDetail, TocItem } from '@/api';
 import type { AgentResponseExtras, OpenAnswerGrade, QuizAttemptSession, StudentQuizExtras } from '@/api/proposed';
 import type { MockQuizQuestion } from '../db';
 import { db } from '../db';
@@ -103,6 +103,27 @@ export const learningHandlers = [
       { book_title: 'Lenguajes. Segundo grado', file_name: 'lenguajes-2.pdf', subject: 'Lenguajes', unit_count: 6, max_page: 260 },
     ];
     return HttpResponse.json(books);
+  }),
+
+  // Demo text per page: the unit that covers the page, as the real endpoint returns OCR text.
+  http.get(api('/student/book-page'), async ({ request }) => {
+    const u = requireRole(request, 'estudiante');
+    if (isResponse(u)) return u;
+    await latency();
+    const url = new URL(request.url);
+    if (url.searchParams.get('book') !== LIBRO) return notFound();
+    const firstPage = 60;
+    const lastPage = 240;
+    const page = Math.min(lastPage, Math.max(firstPage, Math.trunc(Number(url.searchParams.get('page'))) || firstPage));
+    const units = db.curriculum['c-1']!.books[0]!.disciplines.flatMap((d) => d.units.flatMap((x) => [x, ...x.children]));
+    const covering = units
+      .filter((x: CurriculumNode) => x.pageStart !== null && x.pageStart <= page && (x.pageEnd ?? x.pageStart) >= page)
+      .sort((a, b) => b.depth - a.depth)[0];
+    const text = covering
+      ? `${covering.title}\n\nEn estas páginas trabajarás ${covering.title.toLowerCase()}. Lee con atención los ejemplos y resuelve los ejercicios en tu cuaderno.\n\nRecuerda: para despejar una incógnita, aplica la operación inversa en ambos lados de la igualdad y comprueba tu resultado.`
+      : '';
+    const body: BookPage = { book: LIBRO, page, firstPage, lastPage, text };
+    return HttpResponse.json(body);
   }),
 
   http.get(api('/student/toc-book/:book'), async ({ request, params }) => {

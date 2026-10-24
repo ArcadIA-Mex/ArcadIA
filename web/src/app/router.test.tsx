@@ -15,10 +15,10 @@ describe('routing', () => {
 
   it.each([
     ['/ingresar', 'Iniciar sesión'],
-    ['/registro', /Ingresa el código/],
+    ['/registro', 'Crea tu cuenta'],
   ])('renders %s', async (path, text) => {
     renderApp(path);
-    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: text })).toBeInTheDocument();
   });
 
   it('shows 404 for unknown routes', async () => {
@@ -36,7 +36,7 @@ describe('routing', () => {
   it('sends a user to their own role area', async () => {
     signIn('estudiante@demo.mx');
     const { router } = renderApp('/admin');
-    expect(await screen.findByRole('heading', { name: 'Hola, Valeria' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Hola, Valeria/ })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/estudiante');
   });
 
@@ -81,9 +81,9 @@ it('switches assignment UI between English and Spanish without leaving the scree
   await screen.findByRole('heading', { name: 'Nueva tarea' });
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Idioma' }), 'en');
   expect(await screen.findByRole('heading', { name: 'New assignment' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Generate with AI' })).toBeInTheDocument();
-  expect(screen.getByLabelText('What assignment would you like to create?')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument();
+  expect(screen.getByLabelText('Assignment title')).toBeInTheDocument();
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'es');
-  expect(await screen.findByRole('button', { name: 'Generar con IA' })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Continuar' })).toBeInTheDocument();
   expect(router.state.location.pathname).toBe('/docente/tareas/nueva');
 });

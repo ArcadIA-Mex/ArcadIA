@@ -40,7 +40,7 @@ export function UiPage() {
 
   return (
     <main className={styles.page}>
-      <PageHeader overline="UI kit" title="Componentes" subtitle="Cada componente y estado." actions={<Button icon={<Plus size={16} />}>Acción</Button>} />
+      <PageHeader plain overline="UI kit" title="Componentes" subtitle="Cada componente y estado." actions={<Button icon={<Plus size={16} />}>Acción</Button>} />
 
       <section className={styles.section}>
         <h2>Buttons</h2>

@@ -54,8 +54,11 @@ export function AccountMenu() {
         <span className={styles.avatar} aria-hidden>
           {initials}
         </span>
-        <span className={styles.menuName}>{user.nombre}</span>
-        <ChevronDown size={14} aria-hidden />
+        <span className={styles.menuWho}>
+          <span className={styles.menuName}>{user.nombre}</span>
+          <span className={styles.menuRole}>{t(`nav.roles.${user.role}`)}</span>
+        </span>
+        <ChevronDown size={18} aria-hidden />
       </button>
       {open && (
         <div id={menuId} role="menu" className={styles.menu}>
@@ -64,6 +67,7 @@ export function AccountMenu() {
               {user.nombre} {user.apellido}
             </p>
             <p className={styles.menuEmail}>{user.email}</p>
+            {user.schoolName && <p className={styles.menuEmail}>{user.schoolName}</p>}
           </div>
           <Link role="menuitem" className={styles.menuItem} to={`${roleHome(user.role)}/cuenta`} onClick={() => setOpen(false)}>
             <UserRound size={16} aria-hidden /> {t('nav.account')}

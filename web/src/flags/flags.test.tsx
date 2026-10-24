@@ -21,7 +21,7 @@ function recordRequests() {
   return { paths, stop: () => server.events.removeListener('request:start', listener) };
 }
 
-const sidebar = () => screen.getAllByRole('navigation', { name: 'Navegación principal' })[0]!;
+const topNav = () => screen.getAllByRole('navigation', { name: 'Navegación principal' })[0]!;
 const bottomBar = () => screen.getAllByRole('navigation', { name: 'Navegación principal' })[1]!;
 
 describe('feature flags: soon', () => {
@@ -31,7 +31,8 @@ describe('feature flags: soon', () => {
     renderApp('/docente/tendencias');
     expect(await screen.findByRole('heading', { level: 1, name: 'Tendencias' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Me interesa' })).toBeInTheDocument();
-    expect(within(sidebar()).getByRole('link', { name: 'Tendencias Próximamente' })).toHaveAttribute('href', '/docente/tendencias');
+    await userEvent.click(within(topNav()).getByRole('button', { name: 'Más' }));
+    expect(within(topNav()).getByRole('link', { name: 'Tendencias Próximamente' })).toHaveAttribute('href', '/docente/tendencias');
     // Give any stray query time to fire before checking.
     await new Promise((r) => setTimeout(r, 50));
     requests.stop();
@@ -41,7 +42,7 @@ describe('feature flags: soon', () => {
   it('keeps soon items out of the mobile bottom bar and puts them under Más', async () => {
     signIn('docente@demo.mx');
     renderApp('/docente');
-    await screen.findByRole('heading', { name: 'Hola, Guadalupe' });
+    await screen.findByRole('heading', { name: /Hola, Guadalupe/ });
     const bar = bottomBar();
     expect(within(bar).queryByRole('link', { name: /Próximamente/ })).not.toBeInTheDocument();
     await userEvent.click(within(bar).getByRole('button', { name: 'Más' }));
@@ -87,8 +88,9 @@ describe('feature flags: off', () => {
     signIn('docente@demo.mx');
     renderApp('/docente/tendencias');
     expect(await screen.findByRole('heading', { name: 'Página no encontrada' })).toBeInTheDocument();
-    expect(within(sidebar()).queryByRole('link', { name: /Tendencias/ })).not.toBeInTheDocument();
-    expect(within(sidebar()).getByRole('link', { name: 'Monitor' })).toBeInTheDocument();
+    await userEvent.click(within(topNav()).getByRole('button', { name: 'Más' }));
+    expect(within(topNav()).queryByRole('link', { name: /Tendencias/ })).not.toBeInTheDocument();
+    expect(within(topNav()).getByRole('link', { name: 'Monitor' })).toBeInTheDocument();
   });
 
   it('hides the Evalúa card', async () => {
@@ -106,7 +108,8 @@ describe('feature flags: on', () => {
     signIn('docente@demo.mx');
     renderApp('/docente/tendencias');
     expect(await screen.findByRole('group', { name: 'Preguntas por día en el periodo' })).toBeInTheDocument();
-    expect(within(sidebar()).getByRole('link', { name: 'Tendencias' })).toBeInTheDocument();
+    await userEvent.click(within(topNav()).getByRole('button', { name: 'Más' }));
+    expect(within(topNav()).getByRole('link', { name: 'Tendencias' })).toBeInTheDocument();
   });
 
   it('falls back to the pilot defaults when the flags call fails', async () => {
