@@ -6,6 +6,7 @@ import type { StudentWorkAssignment, StudentWorkQuiz, TocItem } from '@/api';
 import { useAuth } from '@/auth';
 import { formatDate, gradeKey, useI18n } from '@/i18n';
 import { QueryState } from '@/ui';
+import { unitPath } from '@/features/explore/paths';
 import assistantExplain from '@/assets/figma/student-subject/assistant-icon-explain.svg';
 import assistantResum from '@/assets/figma/student-subject/assistant-icon-resum.svg';
 import assistantHighlight from '@/assets/figma/student-subject/assistant-icon-highlight.svg';
@@ -28,13 +29,7 @@ export function StudentSubjectPage() {
   const { locale, t } = useI18n();
   const subject = decodeURIComponent(encodedSubject ?? '');
   const toc = useQuery({ queryKey: ['student', 'toc', subject], queryFn: () => student.toc(subject), enabled: Boolean(subject) });
-  const work = useQuery({ queryKey: ['student', 'work', 'subject'], queryFn: () => student.work() });
   const entries = useMemo(() => (toc.data ?? []).slice().sort((a, b) => a.item_order - b.item_order), [toc.data]);
-  const pending = useMemo<WorkItem[]>(() => {
-    const assignments: WorkItem[] = (work.data?.assignments ?? []).filter(item => item.submission_id === null && item.subject === subject).map(item => ({ ...item, kind: 'assignment' as const }));
-    const quizzes: WorkItem[] = (work.data?.quizzes ?? []).filter(item => item.submitted_at === null && item.subject === subject).map(item => ({ ...item, kind: 'quiz' as const }));
-    return [...assignments, ...quizzes].sort((a, b) => a.created_at - b.created_at).slice(0, 2);
-  }, [subject, work.data]);
   const subtitle = user?.grade ? t(gradeKey(user.grade)) : (locale === 'es' ? 'Tu curso' : 'Your course');
   return <div className={s.page}>
     <nav className={s.breadcrumbs} aria-label={locale === 'es' ? 'Ruta de navegación' : 'Breadcrumb'}>
@@ -64,7 +59,7 @@ export function StudentSubjectPage() {
       </div>
       <aside className={s.sidebar}>
         <AssistantPanel locale={locale} subject={subject} />
-        <section className={s.nextCard}><div className={s.nextHeader}><h2>{locale === 'es' ? 'Próxima tarea' : 'Next assignment'}</h2><Link to="/estudiante/trabajo">{locale === 'es' ? 'Ver todas' : 'View all'}<img className={s.arrowRight} src={arrowRight} alt="" /></Link></div><QueryState query={work}>{() => pending.length === 0 ? <p className={s.empty}>{locale === 'es' ? 'No tienes tareas pendientes.' : 'You have no pending work.'}</p> : <ul className={s.workList}>{pending.map(item => <WorkRow key={`${item.kind}-${item.id}`} item={item} locale={locale} />)}</ul>}</QueryState></section>
+        <NextWorkCard locale={locale} subject={subject} />
         <section className={s.callout}>
           <img className={s.calloutMask} src={calloutMask} alt="" />
           <img className={s.calloutDecoration} src={calloutDecoration} alt="" />
@@ -82,7 +77,18 @@ const assistantItems = [
   { icon: assistantSearch, esTitle: 'Busca', enTitle: 'Search', esDescription: 'Búsqueda rápida (clase)', enDescription: 'Quick class search', agent: 'search' },
 ] as const;
 
-function AssistantPanel({ locale, subject }: { locale: 'es' | 'en'; subject: string }) {
+/** Pending work for one subject (the two oldest), shared with the book and unit pages. */
+export function NextWorkCard({ locale, subject }: { locale: 'es' | 'en'; subject: string }) {
+  const work = useQuery({ queryKey: ['student', 'work', 'subject'], queryFn: () => student.work() });
+  const pending = useMemo<WorkItem[]>(() => {
+    const assignments: WorkItem[] = (work.data?.assignments ?? []).filter(item => item.submission_id === null && (!subject || item.subject === subject)).map(item => ({ ...item, kind: 'assignment' as const }));
+    const quizzes: WorkItem[] = (work.data?.quizzes ?? []).filter(item => item.submitted_at === null && (!subject || item.subject === subject)).map(item => ({ ...item, kind: 'quiz' as const }));
+    return [...assignments, ...quizzes].sort((a, b) => a.created_at - b.created_at).slice(0, 2);
+  }, [subject, work.data]);
+  return <section className={s.nextCard}><div className={s.nextHeader}><h2>{locale === 'es' ? 'Próxima tarea' : 'Next assignment'}</h2><Link to="/estudiante/trabajo">{locale === 'es' ? 'Ver todas' : 'View all'}<img className={s.arrowRight} src={arrowRight} alt="" /></Link></div><QueryState query={work}>{() => pending.length === 0 ? <p className={s.empty}>{locale === 'es' ? 'No tienes tareas pendientes.' : 'You have no pending work.'}</p> : <ul className={s.workList}>{pending.map(item => <WorkRow key={`${item.kind}-${item.id}`} item={item} locale={locale} />)}</ul>}</QueryState></section>;
+}
+
+export function AssistantPanel({ locale, subject }: { locale: 'es' | 'en'; subject: string }) {
   return <section className={s.assistantCard}>
     <div className={s.assistantHeader}><h2>{locale === 'es' ? 'Asistente IA' : 'AI assistant'}</h2><Link to={`/estudiante/agentes?subject=${encodeURIComponent(subject)}`}>{locale === 'es' ? 'Ver todas' : 'View all'}<img className={s.arrowRight} src={arrowRight} alt="" /></Link></div>
     <ul className={s.assistantList}>
@@ -92,7 +98,8 @@ function AssistantPanel({ locale, subject }: { locale: 'es' | 'en'; subject: str
 }
 
 function TocRow({ item, number }: { item: TocItem; number: number }) {
-  return <Link className={`${s.tocRow} ${number === 1 ? s.firstRow : ''}`} to={`/estudiante/agentes?subject=${encodeURIComponent(item.subject ?? item.book_title)}&topic=${encodeURIComponent(item.unit_name)}`}><span className={s.number}>{number}</span><span className={s.rowTitle}>{item.unit_name}</span><img className={s.tocChevron} src={subjectChevron} alt="" /></Link>;
+  const to = item.id ? unitPath(item.book_title, item) : `/estudiante/agentes?subject=${encodeURIComponent(item.subject ?? item.book_title)}&topic=${encodeURIComponent(item.unit_name)}`;
+  return <Link className={`${s.tocRow} ${number === 1 ? s.firstRow : ''}`} to={to}><span className={s.number}>{number}</span><span className={s.rowTitle}>{item.unit_name}</span><img className={s.tocChevron} src={subjectChevron} alt="" /></Link>;
 }
 
 function WorkRow({ item, locale }: { item: WorkItem; locale: 'es' | 'en' }) {

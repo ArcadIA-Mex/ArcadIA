@@ -25,6 +25,7 @@ export { NotFound } from './pages/SystemPages';
 import { TeacherDashboard } from '@/features/teacher/TeacherDashboard';
 import { TeacherWorkspace } from '@/features/teacher/TeacherWorkspace';
 import { teacherRoutes } from './teacherRoutes';
+import { studentRoutes } from './studentRoutes';
 import { AdminLimitsPage } from '@/features/insights/AdminLimitsPage';
 
 export function Providers({children, client}: {children:ReactNode; client:QueryClient}) {
@@ -76,6 +77,7 @@ export function buildRoutes(): RouteObject[] {
       {path:'/estudiante/trabajo', element:<StudentWorkPage />},
       {path:'/estudiante/trabajo/tarea/:id', element:<StudentAssignmentPage />},
       {path:'/estudiante/trabajo/quiz/:id', element:<StudentQuizPage />},
+      ...studentRoutes,
     ]},
     ...ROLES.flatMap(role => [
       ...pendingRoutes[role].map(path => ({path,element:<RequireRole role={role}><PendingPage /></RequireRole>})),

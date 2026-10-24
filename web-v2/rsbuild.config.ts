@@ -83,8 +83,9 @@ export default defineConfig(({ command }) => {
     server: {
       // 3002 matches the backend ALLOWED_ORIGINS in the README; override with PORT.
       port: Number(process.env.PORT) || 3002,
-      // SPA fallback so deep links like /docente/tareas load on refresh.
-      historyApiFallback: true,
+      // SPA fallback so deep links like /docente/tareas load on refresh. Book titles contain
+      // dots ("…. Segundo grado"), so URLs with a dot are app routes too, not files.
+      historyApiFallback: { disableDotRule: true },
     },
   };
 });

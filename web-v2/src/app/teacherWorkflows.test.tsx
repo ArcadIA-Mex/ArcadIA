@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { PRIVACY_NOTICE_VERSION } from '@/features/privacy/version';
 import userEvent from '@testing-library/user-event';
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -161,6 +162,8 @@ it('shows shared class notes in the student workspace', async () => {
 it('submits a student file only after confirmation and renders the saved submission', async () => {
   const studentUser={...user,role:'estudiante'};
   localStorage.setItem('arcadia.user.v3',JSON.stringify(studentUser));
+  // The student privacy summary opens once per session; this test is about the upload.
+  sessionStorage.setItem(`arcadia.privacy-summary.${studentUser.id}.${PRIVACY_NOTICE_VERSION}`,'1');
   let submitted=false;
   fetchMock.mockImplementation(async (input,init)=>{
     const url=path(input);

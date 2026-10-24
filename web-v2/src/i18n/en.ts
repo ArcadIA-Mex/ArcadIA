@@ -1,4 +1,5 @@
 import { enV2 } from './v2';
+import { screensEn } from './messages/screens';
 
 // Existing application messages retained for the migrated teacher workflows.
 export const en = {
@@ -1546,5 +1547,6 @@ export const en = {
     "12": "12th grade"
   }
 },
+  ...screensEn,
   v2: enV2,
 } as const;

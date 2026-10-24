@@ -1,4 +1,5 @@
 import { esV2 } from './v2';
+import { screensEs } from './messages/screens';
 
 // Existing application messages retained for the migrated teacher workflows.
 export const es = {
@@ -1546,5 +1547,6 @@ export const es = {
     "12": "6° semestre"
   }
 },
+  ...screensEs,
   v2: esV2,
 } as const;
