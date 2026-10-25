@@ -19,8 +19,8 @@ export function AttentionPanel({ classes, assignments, now }: { classes: Teacher
   });
   const toReview = useMemo(() => assignments.filter((a) => (a.pending_count ?? 0) > 0).sort((a, b) => (b.pending_count ?? 0) - (a.pending_count ?? 0)), [assignments]);
   const inactive = useMemo(() => rosters.flatMap((r, i) => (r.data ?? [])
-    .filter((st) => st.last_activity === null || now - st.last_activity > WEEK)
-    .map((st) => ({ ...st, group: groups[i]! }))), [rosters, groups, now]);
+    .map((st) => ({ ...st, seen: st.last_seen === undefined ? st.last_activity : st.last_seen, group: groups[i]! }))
+    .filter((st) => st.seen === null || now - st.seen > WEEK)), [rosters, groups, now]);
   const loading = rosters.some((r) => r.isPending);
   const pendingTotal = toReview.reduce((sum, a) => sum + (a.pending_count ?? 0), 0);
 
@@ -46,7 +46,7 @@ export function AttentionPanel({ classes, assignments, now }: { classes: Teacher
           {inactive.slice(0, 5).map((st) => <li key={`${st.group.grade}-${st.group.group_name}-${st.id}`}><Link to={`/docente/alumnos/${encodeURIComponent(st.id)}`}>
             <strong>{st.nombre} {st.apellido}</strong>
             <span>{t(gradeKey(st.group.grade))} · {st.group.group_name}</span>
-            <em>{st.last_activity === null ? (es ? 'Nunca ha usado ArcadIA' : 'Never used ArcadIA') : (es ? `Hace ${Math.floor((now - st.last_activity) / 86400)} días` : `${Math.floor((now - st.last_activity) / 86400)} days ago`)}</em>
+            <em>{st.seen === null ? (es ? 'Nunca ha usado ArcadIA' : 'Never used ArcadIA') : (es ? `Hace ${Math.floor((now - st.seen) / 86400)} días` : `${Math.floor((now - st.seen) / 86400)} days ago`)}</em>
           </Link></li>)}
         </ul>}
       </div>

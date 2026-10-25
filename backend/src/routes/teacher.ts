@@ -2621,7 +2621,8 @@ teacherRoutes.get('/students/:grade/:group', async (c) => {
   const students = (await db.query(`
     SELECT u.id, u.nombre, u.apellido,
            COUNT(p.id) as prompts_today,
-           MAX(p.created_at) as last_activity
+           MAX(p.created_at) as last_activity,
+           (SELECT MAX(pl.created_at) FROM prompt_logs pl WHERE pl.user_id = u.id) as last_seen
     FROM users u
     LEFT JOIN prompt_logs p ON p.user_id = u.id AND p.created_at >= ?
     WHERE u.school_id = ? AND u.grade = ? AND u.group_name = ? AND u.role = 'estudiante' AND u.is_active = 1

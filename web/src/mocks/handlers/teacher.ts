@@ -110,10 +110,11 @@ export const teacherHandlers = [
     if (isResponse(u)) return u;
     const cls = teacherClasses(u.id).find((c) => String(c.grade) === params.grade && c.group_name === params.group);
     const activity: Record<string, [number, number | null]> = {
-      'u-stu-1': [12, now - 600], 's-2': [7, now - 3600], 's-3': [0, now - 3 * 86400], 's-4': [0, null], 's-5': [5, now - 7200], 's-6': [2, now - 86400],
+      'u-stu-1': [12, now - 600], 's-2': [7, now - 3600], 's-3': [0, now - 9 * 86400], 's-4': [0, null], 's-5': [5, now - 7200], 's-6': [2, now - 86400],
     };
     const rows: StudentStat[] = (cls?.student_ids ?? []).map((id) => ({
-      id, ...studentName(id), prompts_today: activity[id]?.[0] ?? 0, last_activity: activity[id]?.[1] ?? null,
+      id, ...studentName(id), prompts_today: activity[id]?.[0] ?? 0,
+      last_activity: (activity[id]?.[1] ?? 0) >= now - 86400 ? activity[id]![1] : null, last_seen: activity[id]?.[1] ?? null,
     }));
     return HttpResponse.json(rows);
   }),
