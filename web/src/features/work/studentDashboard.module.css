@@ -107,6 +107,15 @@
   .greeting { max-width: calc(100% - 24px); }
 }
 
+/* Real progress on the subject cards and the "Mi progreso" card. */
+.subjectDetail { margin: 8px 0 0; color: var(--color-text-subtle); font-size: 13px; }
+.progressCard { padding: 20px 24px; border: 1px solid #e8e5d3; border-radius: 7px; background: #faf8f3; }
+.progressCard h2 { margin: 0 0 14px; font-size: 18px; }
+.progressCard dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.progressCard dl div { display: grid; gap: 4px; padding: 12px; border-radius: 7px; background: #e5f1ec; }
+.progressCard dt { color: var(--color-text-subtle); font-size: 12px; line-height: 1.3; }
+.progressCard dd { margin: 0; font-size: 22px; font-weight: 800; }
+
 /* Continue reading: the last unit the student had open. */
 .continueCard { display: flex; align-items: center; gap: 18px; padding: 20px 24px; border: 2px solid #15533e; border-radius: 7px; background: #e5f1ec; }
 .continueIcon { width: 52px; height: 52px; flex: 0 0 52px; display: grid; place-items: center; border-radius: 10px; background: #15533e; color: #fff; }
