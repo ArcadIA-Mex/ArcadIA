@@ -14,6 +14,7 @@ describe('normalizeQuestionType', () => {
     expect(normalizeQuestionType('true_false')).toBe('true_false')
     expect(normalizeQuestionType('fill_blank')).toBe('fill_blank')
     expect(normalizeQuestionType('open')).toBe('open')
+    expect(normalizeQuestionType('short')).toBe('short')
   })
 
   test('an unknown or missing type defaults to open', () => {
@@ -117,14 +118,21 @@ describe('validateTypedQuestion — open', () => {
   })
 })
 
+describe('validateTypedQuestion — short', () => {
+  test('accepts a short response without options or an answer key', () => {
+    expect(validateTypedQuestion({ type: 'short' })).toEqual({ type: 'short' })
+  })
+})
+
 describe('isDeterministicType', () => {
   test('mcq and true_false are graded by exact match', () => {
     expect(isDeterministicType('mcq')).toBe(true)
     expect(isDeterministicType('true_false')).toBe(true)
   })
 
-  test('open and fill_blank go through the AI rubric grader', () => {
+  test('open, short and fill_blank go through the AI rubric grader', () => {
     expect(isDeterministicType('open')).toBe(false)
+    expect(isDeterministicType('short')).toBe(false)
     expect(isDeterministicType('fill_blank')).toBe(false)
   })
 })

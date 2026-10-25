@@ -4,7 +4,8 @@ import type { SchoolInsights } from '@/api/proposed';
 import { insights } from '@/api/proposed';
 import { formatDate, formatNumber, gradeKey, useI18n } from '@/i18n';
 import type { Column } from '@/ui';
-import { Card, CardHeader, ColumnChart, EmptyState, Grid, Muted, PageHeader, QueryState, Select, Stack, Table, TextField } from '@/ui';
+import { Card, CardHeader, ColumnChart, EmptyState, Grid, Muted, QueryState, Select, Stack, Table, TextField } from '@/ui';
+import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 import filterStyles from '../insights/insights.module.css';
 import { GRADES } from './grades';
 
@@ -29,11 +30,20 @@ export function InsightsPage() {
   ];
 
   return (
-    <Stack>
-      <PageHeader title={t('insights.title')} subtitle={t('insights.subtitle')} />
+    <TeacherFrame surface title={t('insights.title')} subtitle={t('insights.subtitle')}>
       <div className={filterStyles.filters}>
-        <Select label={t('insights.grade')} value={grade} onChange={(e) => setGrade(e.target.value)} options={[{ value: '', label: t('insights.allGrades') }, ...GRADES.map((g) => ({ value: String(g), label: t(gradeKey(g)) }))]} />
-        <Select label={t('insights.subject')} value={subject} onChange={(e) => setSubject(e.target.value)} options={[{ value: '', label: t('insights.allSubjects') }, ...SUBJECTS.map((s) => ({ value: s, label: s }))]} />
+        <Select
+          label={t('insights.grade')}
+          value={grade}
+          onChange={(e) => setGrade(e.target.value)}
+          options={[{ value: '', label: t('insights.allGrades') }, ...GRADES.map((g) => ({ value: String(g), label: t(gradeKey(g)) }))]}
+        />
+        <Select
+          label={t('insights.subject')}
+          value={subject}
+          onChange={(e) => setSubject(e.target.value)}
+          options={[{ value: '', label: t('insights.allSubjects') }, ...SUBJECTS.map((s) => ({ value: s, label: s }))]}
+        />
         <TextField label={t('insights.from')} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
         <TextField label={t('insights.to')} type="date" value={to} onChange={(e) => setTo(e.target.value)} />
       </div>
@@ -49,25 +59,39 @@ export function InsightsPage() {
                   <CardHeader title={t('insights.volumeTitle')} />
                   <ColumnChart
                     label={t('insights.volumeLabel')}
-                    data={d.weeks.map((w) => ({ key: w.week, label: formatDate(new Date(`${w.week}T12:00:00`), locale, { day: 'numeric', month: 'short' }), value: w.count }))}
+                    data={d.weeks.map((w) => ({
+                      key: w.week,
+                      label: formatDate(new Date(`${w.week}T12:00:00`), locale, { day: 'numeric', month: 'short' }),
+                      value: w.count,
+                    }))}
                     formatValue={n}
                   />
                 </Card>
                 <Card>
                   <CardHeader title={t('insights.bloomTitle')} />
-                  <ColumnChart label={t('insights.bloomLabel')} data={d.bloom.map((b) => ({ key: b.level, label: t(`insights.bloom.${b.level}`), value: b.count }))} formatValue={n} />
+                  <ColumnChart
+                    label={t('insights.bloomLabel')}
+                    data={d.bloom.map((b) => ({ key: b.level, label: t(`insights.bloom.${b.level}`), value: b.count }))}
+                    formatValue={n}
+                  />
                   <p>{t('insights.depthSummary', { pct: Math.round(beyondRecall * 100) })}</p>
                 </Card>
               </Grid>
               <Stack gap={3}>
                 <h2>{t('insights.subjectsTitle')}</h2>
-                <Table caption={t('insights.subjectsCaption')} columns={columns} rows={d.by_subject} rowKey={(r) => `${r.grade}-${r.subject}`} emptyText={t('insights.empty')} />
+                <Table
+                  caption={t('insights.subjectsCaption')}
+                  columns={columns}
+                  rows={d.by_subject}
+                  rowKey={(r) => `${r.grade}-${r.subject}`}
+                  emptyText={t('insights.empty')}
+                />
                 {d.suppressed_groups > 0 && <Muted>{t('insights.suppressed', { n: d.suppressed_groups, min: d.min_group_size })}</Muted>}
               </Stack>
             </>
           );
         }}
       </QueryState>
-    </Stack>
+    </TeacherFrame>
   );
 }

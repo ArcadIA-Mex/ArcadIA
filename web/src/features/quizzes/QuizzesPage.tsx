@@ -6,7 +6,8 @@ import { messageForError, teacher } from '@/api';
 import type { TeacherQuizHistoryExtras } from '@/api/proposed';
 import { formatDate, formatDateTime, gradeKey, useI18n } from '@/i18n';
 import type { Column } from '@/ui';
-import { Badge, Button, buttonClass, EmptyState, PageHeader, QueryState, Stack, Table, useConfirm, useToast } from '@/ui';
+import { Badge, Button, buttonClass, EmptyState, QueryState, Stack, Table, useConfirm, useToast } from '@/ui';
+import { ResourceFrame } from '@/features/teacher/ResourceFrame';
 
 export function QuizzesPage() {
   const { t, locale } = useI18n();
@@ -70,16 +71,11 @@ export function QuizzesPage() {
   ];
 
   return (
-    <Stack>
-      <PageHeader
-        title={t('quizGen.title')}
-        subtitle={t('quizGen.subtitle')}
-        actions={
-          <Link to="/docente/quizzes/nuevo" className={buttonClass('primary')}>
-            <Plus size={16} aria-hidden /> {t('quizGen.new')}
-          </Link>
-        }
-      />
+    <ResourceFrame title={t('quizGen.title')} subtitle={t('quizGen.subtitle')} current={t('quizGen.title')} actions={
+      <Link to="/docente/quizzes/nuevo" className={buttonClass('primary')}>
+        <Plus size={16} aria-hidden /> {t('quizGen.new')}
+      </Link>
+    }>
       <QueryState query={history}>
         {(h) =>
           h.quizzes.length === 0 ? (
@@ -95,6 +91,6 @@ export function QuizzesPage() {
           )
         }
       </QueryState>
-    </Stack>
+    </ResourceFrame>
   );
 }

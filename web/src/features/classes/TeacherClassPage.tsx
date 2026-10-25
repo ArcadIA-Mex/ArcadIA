@@ -6,7 +6,8 @@ import { teacher } from '@/api';
 import type { MessageKey } from '@/i18n';
 import { formatDateTime, formatNumber, gradeKey, useI18n } from '@/i18n';
 import type { Column } from '@/ui';
-import { BackLink, buttonClass, Card, CardHeader, Grid, Meter, Muted, PageHeader, QueryState, Row, Stack, StatCard, StatGrid, Table } from '@/ui';
+import { TeacherFrame } from '@/features/teacher/TeacherFrame';
+import { buttonClass, Card, CardHeader, Grid, Meter, Muted, QueryState, Row, Stack, StatCard, StatGrid, Table } from '@/ui';
 import homeStyles from '../home/Home.module.css';
 import styles from './classes.module.css';
 import { PromptFeed } from './PromptFeed';
@@ -16,29 +17,20 @@ export function TeacherClassPage() {
   const { t, locale } = useI18n();
   const cls = useQuery({ queryKey: ['teacher', 'class', id], queryFn: () => teacher.classById(id) });
 
+  const title = cls.data ? `${t(gradeKey(cls.data.grade))} · ${cls.data.group_name}` : t('tclass.title');
   return (
-    <Stack>
-      <BackLink to="/docente/clases">{t('tclass.back')}</BackLink>
+    <TeacherFrame surface title={title} subtitle={cls.data?.subject}
+      back={{ to: '/docente/clases', label: t('tclass.back'), current: title }}
+      actions={cls.data && <Row gap={3}>
+        <Link to={`/docente/tareas/nueva?classId=${encodeURIComponent(cls.data.id)}&from=class`} className={buttonClass('primary')}>{t('assign.new')}</Link>
+        <Link to={`/docente/clases/${cls.data.id}/sesion`} className={buttonClass('secondary')}>
+          <Radio size={16} aria-hidden /> <span>{t('tclass.live')}</span>
+        </Link>
+      </Row>}>
       <QueryState query={cls}>
-        {(c) => (
-          <>
-            <PageHeader
-              overline={c.subject}
-              title={`${t(gradeKey(c.grade))} · ${c.group_name}`}
-              actions={
-                <Row gap={3}>
-                  <Link to={`/docente/tareas/nueva?classId=${encodeURIComponent(c.id)}`} className={buttonClass('primary')}>{t('assign.new')}</Link>
-                  <Link to={`/docente/clases/${c.id}/sesion`} className={buttonClass('secondary')}>
-                    <Radio size={16} aria-hidden /> <span>{t('tclass.live')}</span>
-                  </Link>
-                </Row>
-              }
-            />
-            <ClassBody grade={c.grade} group={c.group_name} locale={locale} />
-          </>
-        )}
+        {c => <ClassBody grade={c.grade} group={c.group_name} locale={locale} />}
       </QueryState>
-    </Stack>
+    </TeacherFrame>
   );
 }
 

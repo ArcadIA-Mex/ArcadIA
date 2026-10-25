@@ -11,10 +11,11 @@ export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
   error?: string;
   /** Labels for the show/hide toggle on password fields. */
   revealLabels?: { show: string; hide: string };
+  revealIcon?: ReactNode;
 }
 
 export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField(
-  { label, icon, hint, error, type = 'text', id, className, revealLabels, ...rest },
+  { label, icon, hint, error, type = 'text', id, className, revealLabels, revealIcon, disabled, 'aria-describedby': externalDescription, 'aria-invalid': externalInvalid, ...rest },
   ref,
 ) {
   const autoId = useId();
@@ -34,19 +35,21 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
           ref={ref}
           id={inputId}
           type={isPassword && revealed ? 'text' : type}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy}
+          aria-invalid={error ? true : externalInvalid}
+          aria-describedby={[externalDescription, describedBy].filter(Boolean).join(' ') || undefined}
+          disabled={disabled}
           {...rest}
         />
         {isPassword && (
           <button
             type="button"
             className={styles.iconButton}
+            disabled={disabled}
             onClick={() => setRevealed((r) => !r)}
             aria-label={revealed ? (revealLabels?.hide ?? 'Ocultar contraseña') : (revealLabels?.show ?? 'Mostrar contraseña')}
             aria-pressed={revealed}
           >
-            {revealed ? <EyeOff size={16} /> : <Eye size={16} />}
+            {revealed ? <EyeOff size={16} /> : revealIcon ?? <Eye size={16} />}
           </button>
         )}
       </div>

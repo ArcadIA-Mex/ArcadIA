@@ -19,6 +19,18 @@ export const demoUsers: Record<string, ApiUser> = {
     groupName: 'B',
     ...school,
   },
+  // Backend seed-compatible credentials. These aliases intentionally use the
+  // same IDs as the demo pair so both accounts resolve to mock class c-1.
+  'student0@test.com': {
+    id: 'u-stu-1',
+    email: 'student0@test.com',
+    nombre: 'Valeria',
+    apellido: 'Ortiz Ramírez',
+    role: 'estudiante',
+    grade: 7,
+    groupName: 'B',
+    ...school,
+  },
   'estudiante.nuevo@demo.mx': {
     id: 'u-stu-2',
     email: 'estudiante.nuevo@demo.mx',
@@ -32,6 +44,14 @@ export const demoUsers: Record<string, ApiUser> = {
   'docente@demo.mx': {
     id: 'u-doc-1',
     email: 'docente@demo.mx',
+    nombre: 'Guadalupe',
+    apellido: 'Hernández Ríos',
+    role: 'docente',
+    ...school,
+  },
+  'teacher0@test.com': {
+    id: 'u-doc-1',
+    email: 'teacher0@test.com',
     nombre: 'Guadalupe',
     apellido: 'Hernández Ríos',
     role: 'docente',

@@ -197,6 +197,13 @@ export function initDB() {
     created_at INTEGER DEFAULT (unixepoch())
   )`)
 
+  db.run(`CREATE TABLE IF NOT EXISTS google_oauth_transactions (
+    nonce TEXT PRIMARY KEY,
+    return_to TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    consumed_at INTEGER
+  )`)
+
   db.run(`CREATE TABLE IF NOT EXISTS pdf_chunks (
     id TEXT PRIMARY KEY,
     grade INTEGER NOT NULL,
@@ -380,6 +387,14 @@ export function initDB() {
     UNIQUE(assignment_id, student_id)
   )`)
 
+  db.run(`CREATE TABLE IF NOT EXISTS assignment_files (
+  submission_id TEXT PRIMARY KEY REFERENCES assignment_submissions(id) ON DELETE CASCADE,
+  filename TEXT NOT NULL,
+  mime_type TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL,
+  file_data TEXT NOT NULL
+)`)
+
   db.run(`CREATE INDEX IF NOT EXISTS idx_published_quizzes_class ON published_quizzes(school_id, grade, group_name, subject)`)
   db.run(`CREATE INDEX IF NOT EXISTS idx_published_assignments_class ON published_assignments(school_id, grade, group_name, subject)`)
 
@@ -405,6 +420,7 @@ export function initDB() {
     // instead of persisted, so neither the teacher's review UI nor the CSV
     // export could ever show it.
     `ALTER TABLE assignment_submissions ADD COLUMN question_breakdown TEXT`,
+    `ALTER TABLE users ADD COLUMN google_subject TEXT`,
   ]) { try { db.run(col) } catch {} }
 
   repairInvisibleGrades()

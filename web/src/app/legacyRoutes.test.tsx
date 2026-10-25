@@ -1,0 +1,45 @@
+import { matchRoutes } from 'react-router';
+import type { RouteObject } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import { buildRoutes } from './App';
+import { pendingRoutes } from './pendingRoutes';
+
+/**
+ * Every URL the old web/ app served on staging (Oct 2026), with params filled in. Links and
+ * bookmarks to these must keep working: each one has to reach a real screen, not the 404
+ * catch-all or a migration placeholder.
+ */
+const WEB_URLS = [
+  '/', '/secundaria', '/preparatoria', '/precios', '/contacto', '/privacidad', '/terminos', '/ingresar', '/registro',
+  '/estudiante', '/estudiante/agentes', '/estudiante/agentes/evalua', '/estudiante/agentes/explica',
+  '/estudiante/explorar', '/estudiante/explorar/materia/Lenguajes', '/estudiante/explorar/libro/Lenguajes',
+  '/estudiante/explorar/libro/Lenguajes/unidad/u-1', '/estudiante/trabajo', '/estudiante/trabajo/tarea/a-1',
+  '/estudiante/trabajo/quiz/q-1', '/estudiante/perfil', '/estudiante/cuenta',
+  '/docente', '/docente/actividades/nueva', '/docente/tareas', '/docente/tareas/nueva', '/docente/tareas/a-1',
+  '/docente/tareas/a-1/lote', '/docente/clases', '/docente/clases/c-1', '/docente/clases/c-1/sesion', '/docente/alumnos/s-1',
+  '/docente/quizzes', '/docente/quizzes/nuevo', '/docente/quizzes/q-1', '/docente/conceptos', '/docente/materiales',
+  '/docente/presentaciones', '/docente/presentaciones/d-1', '/docente/notas', '/docente/monitor', '/docente/tendencias',
+  '/docente/preguntas', '/docente/limites', '/docente/lecciones', '/docente/lecciones/l-1', '/docente/exportar', '/docente/cuenta',
+  '/admin', '/admin/usuarios', '/admin/consentimiento', '/admin/clases', '/admin/clases/c-1', '/admin/limites',
+  '/admin/analitica', '/admin/aprendizaje', '/admin/libros', '/admin/libros/revision', '/admin/cuenta',
+];
+
+const pending = new Set(Object.values(pendingRoutes).flat());
+
+function leaf(url: string): RouteObject | undefined {
+  return matchRoutes(buildRoutes(), url)?.at(-1)?.route;
+}
+
+describe('URLs from web/', () => {
+  it.each(WEB_URLS)('%s reaches a real screen', (url) => {
+    const route = leaf(url);
+    expect(route, `${url} has no route`).toBeDefined();
+    expect(route?.path === '*' || route?.path?.endsWith('/*'), `${url} falls through to the 404 page`).toBe(false);
+    expect(pending.has(route?.path ?? ''), `${url} is still a migration placeholder`).toBe(false);
+  });
+
+  it('still shows the 404 page for unknown URLs', () => {
+    expect(leaf('/no-existe')?.path).toBe('*');
+    expect(leaf('/docente/no-existe')?.path).toBe('/docente/*');
+  });
+});

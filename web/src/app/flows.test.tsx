@@ -1,0 +1,169 @@
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { StrictMode } from 'react';
+import { QueryClient } from '@tanstack/react-query';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { buildRoutes, Providers } from './App';
+import { tokenStore } from '@/api';
+import { safeNext } from '@/auth';
+
+const student = {id:'test-user', email:'student@example.test', nombre:'Test', apellido:'Student',role:'estudiante',schoolId:'test-school',schoolName:'Test School'};
+const clients: QueryClient[] = [];
+const routers: ReturnType<typeof createMemoryRouter>[] = [];
+const response = (body:unknown,status=200) => new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
+let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
+function show(path:string) {
+  const client = new QueryClient({defaultOptions:{queries:{retry:false,gcTime:0},mutations:{retry:false}}});
+  clients.push(client);
+  const router = createMemoryRouter(buildRoutes(),{initialEntries:[path]}); routers.push(router);
+  render(<Providers client={client}><RouterProvider router={router} /></Providers>);
+  return router;
+}
+beforeEach(() => {
+  localStorage.clear(); sessionStorage.clear(); tokenStore.clear();
+  fetchMock = vi.fn<typeof fetch>().mockResolvedValue(response({error:'unavailable'},503));
+  vi.stubGlobal('fetch',fetchMock);
+  vi.stubGlobal('scrollTo',vi.fn());
+  // Node's Request rejects jsdom AbortSignals. These mocked-fetch tests exercise
+  // navigation URLs and methods, not native fetch cancellation.
+  const NativeRequest = globalThis.Request;
+  vi.stubGlobal('Request', class extends NativeRequest {
+    constructor(input: RequestInfo | URL, init?: RequestInit) { super(input, {...init, signal: undefined}); }
+  });
+});
+afterEach(() => {cleanup(); routers.splice(0).forEach(r=>r.dispose()); clients.splice(0).forEach(c=>c.clear()); tokenStore.clear(); vi.unstubAllGlobals();});
+it.each([
+  ['/docente/clases/42?tab=alumnos','docente','/docente/clases/42?tab=alumnos'],
+  ['/docente-other','docente','/docente'], ['//evil.test','docente','/docente'],
+  ['/docente/../admin','docente','/docente'], ['/docente/%2e%2e/admin','docente','/docente'],
+  ['/docente/%2e%2e%2fadmin','docente','/docente'], ['/docente\\evil','docente','/docente'],
+  ['/estudiante/trabajo','docente','/docente'], ['/docente?view=all','docente','/docente?view=all'],
+] as const)('allows only normalized same-role destinations: %s',(next,role,expected)=>expect(safeNext(next,role)).toBe(expected));
+it('keeps form values and URL while language control stays out of the public header',async()=>{
+  const router = show('/ingresar?next=%2Festudiante%2Ftrabajo');
+  const email = await screen.findByLabelText('Correo electrónico');
+  await userEvent.type(email,'bad-address');
+  await userEvent.click(screen.getByRole('button',{name:'Entrar a mi aula'}));
+  expect(screen.getByText('Escribe un correo electrónico válido.')).toBeInTheDocument();
+  expect(screen.queryByRole('combobox',{name:'Idioma'})).not.toBeInTheDocument();
+  expect(router.state.location.search).toBe('?next=%2Festudiante%2Ftrabajo');
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(screen.getByLabelText('Correo electrónico')).toHaveValue('bad-address');
+});
+it('logs in with the existing API shape and preserves a same-role deep link',async()=>{
+  fetchMock.mockResolvedValue(response({token:'unit-test-session',user:student}));
+  const router = show('/ingresar?next=%2Festudiante%2Ftrabajo%3Fview%3Dopen');
+  await userEvent.type(await screen.findByLabelText('Correo electrónico'),student.email);
+  await userEvent.type(screen.getByLabelText('Contraseña'),'unit-test-password');
+  await userEvent.click(screen.getByRole('button',{name:'Entrar a mi aula'}));
+  await waitFor(()=>expect(router.state.location.pathname).toBe('/estudiante/trabajo'));
+  expect(router.state.location.search).toBe('?view=open');
+  const [url,options] = fetchMock.mock.calls[0]!;
+  expect(String(url)).toMatch(/\/api\/auth\/login$/);
+  expect(JSON.parse(options!.body as string)).toEqual({email:student.email,password:'unit-test-password'});
+});
+it('registers through a school invite without sending a role selected by the browser',async()=>{
+  fetchMock.mockResolvedValue(response({token:'unit-test-session',user:student}));
+  const router = show('/registro');
+  await userEvent.type(await screen.findByLabelText('Código de acceso'),'TEST-CODE');
+  await userEvent.type(screen.getByLabelText('Nombre'),'Test'); await userEvent.type(screen.getByLabelText('Apellido'),'Student');
+  await userEvent.type(screen.getByLabelText('Correo electrónico'),student.email);
+  await userEvent.type(screen.getByLabelText('Contraseña'),'short');
+  await userEvent.click(screen.getByRole('button',{name:'Crear cuenta'}));
+  expect(fetchMock).not.toHaveBeenCalled();
+  await userEvent.clear(screen.getByLabelText('Contraseña')); await userEvent.type(screen.getByLabelText('Contraseña'),'unit-test-password');
+  await userEvent.click(screen.getByRole('button',{name:'Crear cuenta'}));
+  await waitFor(()=>expect(router.state.location.pathname).toBe('/estudiante'));
+  expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({code:'TEST-CODE',nombre:'Test',apellido:'Student',email:student.email,password:'unit-test-password'});
+});
+it('keeps the unauthenticated route and query as the next destination',async()=>{
+  const router = show('/docente/clases/class-1?tab=work');
+  await screen.findByLabelText('Correo electrónico');
+  expect(new URLSearchParams(router.state.location.search).get('next')).toBe('/docente/clases/class-1?tab=work');
+});
+it('allows language selection in settings and preserves a cached session through a network failure',async()=>{
+  tokenStore.set('unit-test-session'); localStorage.setItem('arcadia.user.v3',JSON.stringify(student));
+  fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+  show('/estudiante/cuenta');
+  await screen.findByRole('heading',{name:'Configuración de cuenta'});
+  const selectors=screen.getAllByRole('combobox',{name:'Idioma'});
+  await userEvent.selectOptions(selectors[0]!,'en');
+  expect(screen.getByRole('heading',{name:'Account settings'})).toBeInTheDocument();
+  expect(localStorage.getItem('arcadia.lang')).toBe('en');
+  expect(tokenStore.get()).toBe('unit-test-session');
+});
+it('shows a retry state for a session that cannot be verified instead of destroying it',async()=>{
+  tokenStore.set('unit-test-session'); fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+  show('/estudiante'); await screen.findByRole('button',{name:'Intentar de nuevo'});
+  expect(tokenStore.get()).toBe('unit-test-session');
+  fetchMock.mockImplementation(async input => response(String(input).includes('/student/work') ? {assignments: [], quizzes: []} : student));
+  await userEvent.click(screen.getByRole('button',{name:'Intentar de nuevo'}));
+  await screen.findByRole('heading',{name:'Inicio'});
+});
+it('rejects an OAuth callback token without the browser transaction',async()=>{
+  tokenStore.clear(); sessionStorage.setItem('arcadia.google.transaction','expected-browser-transaction');
+  window.location.hash = '#token=attacker-token';
+  show('/ingresar/google?tx=attacker-transaction');
+  await screen.findByRole('heading',{name:'No se pudo completar el acceso con Google.'});
+  expect(fetchMock).not.toHaveBeenCalled();
+  window.location.hash = '';
+});
+it('does not create a Google browser transaction during StrictMode render',async()=>{
+  const client = new QueryClient({defaultOptions:{queries:{retry:false,gcTime:0},mutations:{retry:false}}});
+  clients.push(client);
+  const router = createMemoryRouter(buildRoutes(),{initialEntries:['/ingresar']}); routers.push(router);
+  render(<StrictMode><Providers client={client}><RouterProvider router={router} /></Providers></StrictMode>);
+  await screen.findByRole('button',{name:'Continuar con Google'});
+  expect(sessionStorage.getItem('arcadia.google.transaction')).toBeNull();
+});
+it('keeps Google OAuth unavailable errors inside the login screen',async()=>{
+  show('/ingresar');
+  await userEvent.click(await screen.findByRole('button',{name:'Continuar con Google'}));
+  await screen.findByText('El acceso con Google no está disponible. Usa tu correo y contraseña.');
+  expect(String(fetchMock.mock.calls[0]![0])).toMatch(/\/api\/auth\/google\/start\?response=json/);
+  expect(sessionStorage.getItem('arcadia.google.transaction')).toBeNull();
+});
+it('clears a rejected session and returns to sign in',async()=>{
+  tokenStore.set('unit-test-session'); fetchMock.mockResolvedValue(response({error:'expired'},401));
+  show('/estudiante'); await screen.findByLabelText('Correo electrónico');
+  expect(tokenStore.get()).toBeNull();
+});
+it('does not report contact success without explicit server confirmation and retains input for retry',async()=>{
+  fetchMock.mockResolvedValue(response({ok:false})); show('/contacto');
+  await userEvent.type(await screen.findByLabelText('Nombre *'),'Test Contact');
+  await userEvent.type(screen.getByLabelText('Correo electrónico *'),'contact@example.test');
+  await userEvent.type(screen.getByLabelText('Mensaje *'),'Test message');
+  await userEvent.click(screen.getByRole('button',{name:'Enviar mensaje'}));
+  await screen.findByText(/No pudimos confirmar el envío/);
+  expect(screen.getByLabelText('Mensaje *')).toHaveValue('Test message');
+  fetchMock.mockResolvedValue(response({ok:true}));
+  await userEvent.click(screen.getByRole('button',{name:'Enviar mensaje'}));
+  await screen.findByRole('status'); expect(screen.getByText('¡Gracias! Te contactaremos pronto.')).toBeInTheDocument();
+});
+it('sends every school intake field through the existing contact contract',async()=>{
+  fetchMock.mockResolvedValue(response({ok:true})); show('/contacto?tipo=escuela');
+  await userEvent.type(await screen.findByLabelText('Nombre de la escuela *'),'Test School');
+  await userEvent.selectOptions(screen.getByLabelText('Nivel educativo *'),'secondary');
+  await userEvent.selectOptions(screen.getByLabelText('Tipo de institución *'),'public');
+  await userEvent.type(screen.getByLabelText('CCT *'),'TEST-CCT');
+  await userEvent.selectOptions(screen.getByLabelText('Estado *'),'Jalisco');
+  await userEvent.type(screen.getByLabelText('Correo institucional *'),'school@example.test');
+  await userEvent.type(screen.getByLabelText('Sitio web (opcional)'),'https://school.example.test');
+  await userEvent.type(screen.getByLabelText('Teléfono de contacto *'),'5551234567');
+  await userEvent.click(screen.getByRole('button',{name:'Regístrate en ArcadIA'}));
+  await screen.findByRole('status');
+  const [url,options] = fetchMock.mock.calls[0]!;
+  expect(String(url)).toMatch(/\/api\/public\/contact$/);
+  const data=JSON.parse(options!.body as string);
+  expect(Object.keys(data).sort()).toEqual(['email','message','name','role','school']);
+  for(const value of ['secondary','public','TEST-CCT','Jalisco','https://school.example.test','5551234567']) expect(data.message).toContain(value);
+});
+it('keeps double submissions from creating two login requests',async()=>{
+  let resolve!: (response:Response)=>void;
+  fetchMock.mockImplementation(()=>new Promise(r=>{resolve=r;}));
+  show('/ingresar'); await userEvent.type(await screen.findByLabelText('Correo electrónico'),student.email);
+  await userEvent.type(screen.getByLabelText('Contraseña'),'unit-test-password');
+  await userEvent.dblClick(screen.getByRole('button',{name:'Entrar a mi aula'}));
+  expect(fetchMock).toHaveBeenCalledTimes(1); expect(screen.getByRole('button',{name:'Entrando…'})).toBeDisabled();
+  await act(async()=>resolve(response({token:'unit-test-session',user:student})));
+});

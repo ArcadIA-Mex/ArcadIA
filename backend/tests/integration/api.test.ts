@@ -7,7 +7,7 @@ import { app } from '../../src/index'
 import { db } from '../../src/db/client'
 import { installDefaultAI, installFailingAI, installFixedAI } from '../helpers/ai'
 import { IDS, SUBJECT_1, resetAll, seedCurriculum } from '../helpers/fixtures'
-import { asStudent1, asStudent3, asTeacher1, asTeacher2, authed, tokenFor } from '../helpers/auth'
+import { asAdmin, asStudent1, asStudent3, asTeacher1, asTeacher2, authed, tokenFor } from '../helpers/auth'
 
 async function body<T = any>(res: Response): Promise<T> {
   return (await res.json()) as T
@@ -78,12 +78,35 @@ describe('auth and tenancy', () => {
     expect(t2.map((c: any) => c.id)).toEqual([IDS.class2])
   })
 
+  test('student dashboard includes enrolled classes before a timetable is configured', async () => {
+    const rows = await body(await app.request('/api/student/schedule', authed(await asStudent1())))
+    expect(rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: IDS.class1, subject: SUBJECT_1, grade: 7, group_name: 'A' }),
+    ]))
+  })
+
   test('a forged token for another school is confined to that school', async () => {
     // The middleware trusts the JWT, so route handlers must scope by it.
     const token = await tokenFor(IDS.teacher1, 'docente')
     const res = await app.request('/api/teacher/classes', authed(token))
     const rows = await body(res)
     expect(rows.every((c: any) => c.teacher_id === IDS.teacher1 || c.id === IDS.class1)).toBe(true)
+  })
+
+  test('class question limits are managed by administrators, not teachers', async () => {
+    expect((await app.request('/api/admin/limits', authed(await asTeacher1()))).status).toBe(403)
+    expect((await app.request('/api/teacher/limits', authed(await asTeacher1()))).status).toBe(403)
+
+    const admin = await asAdmin()
+    const saved = await app.request('/api/admin/limits', authed(admin, {
+      method: 'PUT',
+      body: { grade: 7, groupName: 'A', dailyLimit: 42, buscaDailyLimit: 12, isEnabled: true },
+    }))
+    expect(saved.status).toBe(201)
+    const rows = await body(await app.request('/api/admin/limits', authed(admin)))
+    expect(rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ grade: 7, group_name: 'A', daily_limit: 42, busca_daily_limit: 12, is_enabled: 1 }),
+    ]))
   })
 })
 

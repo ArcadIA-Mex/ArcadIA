@@ -1,7 +1,7 @@
 import { callAI } from './openai'
 import { isDeterministicType, normalizeQuestionType, type QuestionType } from './questionTypes'
 
-export type AssignmentType = 'comprehension' | 'qa'
+export type AssignmentType = 'comprehension' | 'qa' | 'upload'
 
 export interface AssignmentQuestion {
   text: string
@@ -206,7 +206,7 @@ IMPORTANTE: Aplica TODAS las instrucciones de la rúbrica. No omitas ningún cri
  * exact text of the option they picked, so comparing it to the stored correct
  * option is not an approximation of correctness, it IS correctness — routing
  * these through an AI rubric call would add cost and a real chance of the
- * model misjudging an objectively right-or-wrong answer. Only open and
+ * model misjudging an objectively right-or-wrong answer. Open, short and
  * fill_blank questions go through the AI, and only for their own points.
  */
 export async function gradeSubmissionWithAI(opts: {
@@ -219,6 +219,7 @@ export async function gradeSubmissionWithAI(opts: {
   subject: string
   studentName: string
 }): Promise<AIGradeResult> {
+  if (opts.assignmentType === 'upload') throw new Error('File submissions require manual review')
   const submission = parseSubmissionContent(opts.submissionContent, opts.assignmentType)
   const isQA = opts.assignmentType === 'qa' && opts.questions.length > 0
 

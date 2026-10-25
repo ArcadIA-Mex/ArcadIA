@@ -5,7 +5,8 @@ import type { TeacherAssignmentListItem } from '@/api';
 import { messageForError, teacher } from '@/api';
 import { formatDate, gradeKey, useI18n } from '@/i18n';
 import type { Column } from '@/ui';
-import { Badge, Button, buttonClass, EmptyState, PageHeader, QueryState, Stack, Table, useConfirm, useToast } from '@/ui';
+import { TeacherFrame } from '@/features/teacher/TeacherFrame';
+import { Badge, Button, buttonClass, EmptyState, QueryState, Table, useConfirm, useToast } from '@/ui';
 import styles from './assignments.module.css';
 
 export function AssignmentsPage() {
@@ -72,8 +73,8 @@ export function AssignmentsPage() {
   ];
 
   return (
-    <Stack>
-      <PageHeader
+    <TeacherFrame surface
+      back={{ to: '/docente/actividades/nueva', label: locale === 'es' ? 'Actividad' : 'Activity', current: t('assign.title') }}
         title={t('assign.title')}
         subtitle={t('assign.subtitle')}
         actions={
@@ -81,7 +82,7 @@ export function AssignmentsPage() {
             <Plus size={16} aria-hidden /> {t('assign.new')}
           </Link>
         }
-      />
+      >
       <QueryState query={list}>
         {(rows) =>
           rows.length === 0 ? (
@@ -99,6 +100,6 @@ export function AssignmentsPage() {
           )
         }
       </QueryState>
-    </Stack>
+    </TeacherFrame>
   );
 }

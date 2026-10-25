@@ -5,7 +5,8 @@ import { admin } from '@/api';
 import type { MessageKey } from '@/i18n';
 import { formatNumber, gradeKey, useI18n } from '@/i18n';
 import type { Column } from '@/ui';
-import { Badge, Card, CardHeader, Grid, Meter, Muted, PageHeader, QueryState, Select, Stack, Table } from '@/ui';
+import { Badge, Card, CardHeader, Grid, Meter, Muted, QueryState, Select, Stack, Table } from '@/ui';
+import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 import homeStyles from '../home/Home.module.css';
 
 type GradeRow = AdminAnalytics['byGrade'][number];
@@ -39,23 +40,28 @@ export function AnalyticsPage() {
   const contentColumns: Column<RagStatus>[] = [
     { key: 'book', header: t('analytics.colBook'), render: (r) => <strong>{r.book_title}</strong> },
     { key: 'grade', header: t('analytics.colGrade'), render: (r) => t(gradeKey(r.grade)) },
-    { key: 'chunks', header: t('analytics.colChunks'), numeric: true, render: (r) => (r.chunk_count ? n(r.chunk_count) : <Badge tone="danger">{t('analytics.noContent')}</Badge>) },
+    {
+      key: 'chunks',
+      header: t('analytics.colChunks'),
+      numeric: true,
+      render: (r) => (r.chunk_count ? n(r.chunk_count) : <Badge tone="danger">{t('analytics.noContent')}</Badge>),
+    },
   ];
 
   return (
-    <Stack>
-      <PageHeader
-        title={t('analytics.title')}
-        subtitle={t('analytics.subtitle')}
-        actions={
-          <Select
-            label={t('analytics.period')}
-            value={String(days)}
-            onChange={(e) => setDays(Number(e.target.value))}
-            options={[7, 30, 90].map((d) => ({ value: String(d), label: t('analytics.days', { n: d }) }))}
-          />
-        }
-      />
+    <TeacherFrame
+      surface
+      title={t('analytics.title')}
+      subtitle={t('analytics.subtitle')}
+      actions={
+        <Select
+          label={t('analytics.period')}
+          value={String(days)}
+          onChange={(e) => setDays(Number(e.target.value))}
+          options={[7, 30, 90].map((d) => ({ value: String(d), label: t('analytics.days', { n: d }) }))}
+        />
+      }
+    >
       <QueryState query={analytics}>
         {(a) => {
           const agentTotal = a.byAgent.reduce((s, x) => s + x.count, 0);
@@ -63,7 +69,13 @@ export function AnalyticsPage() {
             <Grid min={340}>
               <Stack gap={3}>
                 <h2>{t('analytics.byGradeTitle')}</h2>
-                <Table caption={t('analytics.byGradeCaption')} columns={gradeColumns} rows={a.byGrade} rowKey={(g) => String(g.grade)} emptyText={t('home.admin.groupsEmpty')} />
+                <Table
+                  caption={t('analytics.byGradeCaption')}
+                  columns={gradeColumns}
+                  rows={a.byGrade}
+                  rowKey={(g) => String(g.grade)}
+                  emptyText={t('home.admin.groupsEmpty')}
+                />
               </Stack>
               <Card>
                 <CardHeader title={t('home.admin.byAgentTitle')} />
@@ -92,12 +104,18 @@ export function AnalyticsPage() {
         <QueryState query={content}>
           {(rows) => (
             <>
-              <Table caption={t('analytics.contentCaption')} columns={contentColumns} rows={rows} rowKey={(r) => `${r.grade}-${r.book_title}`} emptyText={t('users.empty')} />
+              <Table
+                caption={t('analytics.contentCaption')}
+                columns={contentColumns}
+                rows={rows}
+                rowKey={(r) => `${r.grade}-${r.book_title}`}
+                emptyText={t('users.empty')}
+              />
               <Muted>{t('analytics.contentNote')}</Muted>
             </>
           )}
         </QueryState>
       </Stack>
-    </Stack>
+    </TeacherFrame>
   );
 }

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { messageForError } from '@/api/errors';
+import { ApiError, messageForError } from '@/api/errors';
 import { useI18n } from '@/i18n';
 import { Button } from './Button';
 import { ErrorState, Skeleton } from './Surface';
@@ -13,14 +13,20 @@ export function QueryState<T>({
   query,
   children,
   skeleton,
+  optionalService = false,
 }: {
   query: UseQueryResult<T>;
   children: (data: T) => ReactNode;
   skeleton?: ReactNode;
+  optionalService?: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   if (query.isPending) return <>{skeleton ?? <Skeleton height={120} />}</>;
   if (query.isError) {
+    if (optionalService && query.error instanceof ApiError && [404, 501].includes(query.error.status)) {
+      return <ErrorState title={locale === 'es' ? 'Esta herramienta aún no está disponible' : 'This tool is not available yet'}
+        text={locale === 'es' ? 'Puedes continuar trabajando con tus clases, tareas y cuestionarios.' : 'You can continue working with your classes, assignments and quizzes.'} />;
+    }
     return (
       <ErrorState
         title={t('home.loadError')}

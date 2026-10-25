@@ -6,7 +6,8 @@ import { useAuth } from '@/auth';
 import { gradeKey, useI18n } from '@/i18n';
 import { buildEssayPromptQuestion, needsEssayFallback } from '@/lib/comprehensionPdf';
 import { assignmentQuestionsToPdf, openExamPrintWindow, todayMX } from '@/lib/exportPdf';
-import { Button, Card, Checkbox, EmptyState, PageHeader, QueryState, Select, Stack, TextArea, useToast } from '@/ui';
+import { Button, Card, Checkbox, EmptyState, QueryState, Select, Stack, TextArea, useToast } from '@/ui';
+import { ResourceFrame } from '@/features/teacher/ResourceFrame';
 
 const TYPES = ['EXAMEN', 'TAREA', 'PRÁCTICA'] as const;
 
@@ -51,8 +52,7 @@ export function ExportPage() {
   });
 
   return (
-    <Stack>
-      <PageHeader title={t('exporter.title')} subtitle={t('exporter.subtitle')} />
+    <ResourceFrame title={t('exporter.title')} subtitle={t('exporter.subtitle')} current={t('exporter.title')}>
       <QueryState query={list}>
         {(rows) => {
           if (rows.length === 0) return <EmptyState title={t('exporter.none')} />;
@@ -80,6 +80,6 @@ export function ExportPage() {
           );
         }}
       </QueryState>
-    </Stack>
+    </ResourceFrame>
   );
 }

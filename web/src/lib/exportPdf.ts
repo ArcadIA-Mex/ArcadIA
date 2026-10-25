@@ -440,7 +440,7 @@ export function assignmentQuestionsToPdf(
   questions: Array<{
     text: string;
     points: number;
-    type?: 'open' | 'mcq' | 'true_false' | 'fill_blank';
+    type?: 'open' | 'short' | 'mcq' | 'true_false' | 'fill_blank';
     options?: string[];
     answer?: string;
   }>,

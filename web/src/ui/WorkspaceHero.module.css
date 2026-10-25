@@ -1,0 +1,62 @@
+/* Shared dashboard hero geometry, color, and responsive typography. */
+.hero {
+  min-height: 398px;
+  position: relative;
+  overflow: hidden;
+  border-radius: 7px;
+  background: #b5dccf;
+}
+
+.heroCopy {
+  position: relative;
+  z-index: 1;
+  max-width: 1284px;
+  margin: 0 auto;
+  padding: 73px 48px 125px;
+  box-sizing: border-box;
+}
+
+.heroCopy h1 {
+  overflow-wrap: anywhere;
+  max-width: 780px;
+  margin: 0;
+  font-size: 48px;
+  line-height: 1.25;
+  letter-spacing: -.24px;
+  font-weight: 800;
+}
+
+.heroCopy p {
+  max-width: 660px;
+  margin: 12px 0;
+  color: #4b5b66;
+  font-size: 24px;
+  line-height: 1.25;
+}
+
+.heroShape {
+  position: absolute;
+  left: 52.6%;
+  top: 49px;
+  width: 346px;
+  height: 248px;
+  border-radius: 137px;
+  background: #98c5b6;
+}
+
+@media (max-width: 1250px) {
+  .heroCopy { padding-left: 32px; padding-right: 32px; }
+}
+
+@media (max-width: 900px) {
+  .hero { min-height: 290px; }
+  .heroCopy { padding: 64px 24px 72px; }
+  .heroCopy h1 { font-size: 40px; }
+  .heroCopy p { font-size: 20px; }
+  .heroShape { left: 60%; top: 70px; opacity: .55; transform: scale(.75); transform-origin: top left; }
+}
+
+@media (max-width: 600px) {
+  .heroCopy h1 { font-size: 34px; }
+  .heroCopy p { font-size: 18px; }
+}

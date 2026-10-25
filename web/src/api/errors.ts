@@ -1,5 +1,5 @@
 import { translate } from '@/i18n/I18nProvider';
-import type { Locale } from '@/i18n/types';
+import type { Locale, MessageKey } from '@/i18n/types';
 /**
  * Error types shared by the API client and the screens that render failures.
  *
@@ -37,6 +37,15 @@ export class NetworkError extends Error {
   }
 }
 
+const errorTranslations: Record<string, MessageKey> = {
+  book_content_missing: 'errors.bookContentMissing',
+  book_topic_not_in_index: 'errors.bookTopicNotInIndex',
+  book_topic_content_missing: 'errors.bookTopicContentMissing',
+  book_topic_off_topic: 'errors.bookTopicOffTopic',
+  book_unit_content_missing: 'errors.bookUnitContentMissing',
+  book_description_content_missing: 'errors.bookDescriptionContentMissing',
+};
+
 /**
  * Classify a thrown value from `fetch`.
  *
@@ -68,6 +77,9 @@ export function messageForError(err: unknown, fallback: string, language?: Local
       : translate(locale, 'transport.offline');
   }
   if (err instanceof ApiError) {
+    const body = err.body as { errorCode?: unknown; errorParams?: Record<string, string | number> } | null;
+    const translation = typeof body?.errorCode === 'string' ? errorTranslations[body.errorCode] : undefined;
+    if (translation) return translate(locale, translation, body?.errorParams);
     const msg = err.message || fallback;
     // Server errors get a short support code the user can quote.
     return err.status >= 500 && err.requestId ? translate(locale, 'transport.support', { message: msg, code: err.requestId.slice(0, 8) }) : msg;

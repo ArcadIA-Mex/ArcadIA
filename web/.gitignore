@@ -1,8 +1,15 @@
-node_modules
-dist
+node_modules/
+dist/
+coverage/
 .env
-.env.local
-.wrangler
-test-results
-test-results-mvp
-playwright-report
+.env.*
+*.local
+
+# Local planning, prototypes and reference assets; not part of the final app.
+/temp/
+
+# Local wrangler state and Playwright output
+.wrangler/
+test-results/
+test-results-mvp/
+playwright-report/

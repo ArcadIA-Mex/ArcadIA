@@ -21,26 +21,24 @@ export async function login(page: Page, role: DemoRole, { navigate = true } = {}
   await page.getByTestId('login-password').fill(DEMO_PASSWORD);
   await page.getByTestId('login-submit').click();
   await expect(page).toHaveURL(new RegExp(`${DEMO[role].home}(/|$)`));
-  await expect(page.getByRole('button', { name: 'Menú de cuenta' })).toContainText(DEMO[role].name);
+  await expect(accountMenu(page)).toContainText(DEMO[role].name);
 }
 
-/** Logs out through the account menu and waits for the login form. */
+/** The header's account disclosure (name, role and the settings/sign-out menu). */
+export function accountMenu(page: Page) {
+  return page.locator('header details summary', { hasText: 'Opciones de cuenta' });
+}
+
+/** Logs out through the header account menu and waits for the login form. */
 export async function logout(page: Page) {
-  await page.getByRole('button', { name: 'Menú de cuenta' }).click();
-  await page.getByRole('menuitem', { name: 'Cerrar sesión' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Cerrar sesión' }).click();
+  await accountMenu(page).click();
+  await page.locator('header details').getByRole('button', { name: 'Cerrar sesión' }).click();
   await expect(page.getByTestId('login-email')).toBeVisible();
 }
 
 /** Client-side navigation through the app's own nav (keeps the mock data). */
 export async function navTo(page: Page, label: string) {
-  const link = page.getByRole('navigation').getByRole('link', { name: label, exact: true }).first();
-  if (!(await link.isVisible())) {
-    // Desktop top bar: links past the first few sit under "Más".
-    const more = page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('button', { name: 'Más' });
-    await more.locator('visible=true').first().click();
-  }
-  await link.click();
+  await page.getByRole('navigation').getByRole('link', { name: label, exact: true }).first().click();
 }
 
 /**

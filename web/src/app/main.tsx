@@ -1,12 +1,10 @@
-import '@fontsource-variable/inter';
-import '@/ui/tokens.css';
-import '@/ui/global.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, RouterProvider } from 'react-router';
 import { installGlobalErrorHandlers } from '@/lib/monitoring';
-import { Providers } from './Providers';
-import { buildRoutes } from './router';
+import { App } from './App';
+import '@fontsource-variable/sora';
+import '@fontsource-variable/geist';
+import '@/styles/global.css';
 
 async function enableMocks() {
   // PUBLIC_API_MOCKS=1 serves the API from MSW so screens work without a backend.
@@ -22,17 +20,8 @@ async function enableMocks() {
 
 installGlobalErrorHandlers();
 
-const router = createBrowserRouter(buildRoutes({ dev: import.meta.env.DEV }));
-
 const root = document.getElementById('root');
-if (!root) throw new Error('Missing #root element');
-
+if (!root) throw new Error('Missing application root.');
 void enableMocks().then(() => {
-  createRoot(root).render(
-    <StrictMode>
-      <Providers>
-        <RouterProvider router={router} />
-      </Providers>
-    </StrictMode>,
-  );
+  createRoot(root).render(<StrictMode><App /></StrictMode>);
 });

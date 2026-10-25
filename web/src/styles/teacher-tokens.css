@@ -1,0 +1,10 @@
+/* Compatibility aliases for migrated teacher controls. Existing v2 tokens win. */
+:root {
+  --chart-1: #149468;
+  --chart-grid: #ece7d6;
+  --text-stat: 36px;
+  --radius-xl: 24px;
+  --shadow-md: 0 12px 12px rgba(29, 48, 61, 0.03);
+  --focus-ring: 0 0 0 3px rgba(28, 171, 124, 0.35);
+  --topbar-height: 64px;
+}

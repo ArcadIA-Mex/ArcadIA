@@ -1,0 +1,49 @@
+.card {
+  container-type: inline-size;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 20px;
+  min-width: 0;
+  min-height: 268px;
+  padding: 32px 24px 20px;
+  border: 1px solid #e8e5d3;
+  border-radius: 17px;
+  color: inherit;
+  text-decoration: none;
+  transition: transform .15s, box-shadow .15s;
+}
+
+.card:hover { transform: translateY(-2px); box-shadow: 0 8px 18px #15533e1e; }
+.mint { background: #eff6f2; }
+.lavender { background: #f4f0fd; }
+.coral { background: #fdf0ed; }
+.yellow { background: #fcf7ec; }
+
+.content {
+  display: grid;
+  grid-template-columns: clamp(72px, 26cqi, 104px) minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+}
+
+.image { width: 100%; aspect-ratio: 1; object-fit: contain; }
+.copy { display: grid; gap: 12px; min-width: 0; }
+.copy h2 {
+  margin: 0;
+  font-size: clamp(24px, 8cqi, 28px);
+  line-height: 1.2;
+  letter-spacing: -.16px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.copy p { margin: 0; color: #4b5b66; font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
+/* Keep navigation clear of the description, even when translated copy grows. */
+.chevron { justify-self: end; color: #151515; }
+
+/* Respond to the card's width, including layouts with a sidebar. */
+@container (max-width: 280px) {
+  .content { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; }
+  .image { width: 72px; }
+}

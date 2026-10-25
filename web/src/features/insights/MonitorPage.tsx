@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Pause, Play } from 'lucide-react';
+import { ChevronRight, MessageCircleQuestion, Pause, Play, TrendingUp } from 'lucide-react';
 import { teacher } from '@/api';
 import { PromptFeed } from '@/features/classes/PromptFeed';
 import { intlLocale, useI18n } from '@/i18n';
-import { Button, Card, EmptyState, Muted, PageHeader, QueryState, Select, Stack } from '@/ui';
+import { Button, Card, EmptyState, Muted, QueryState, Select, Stack } from '@/ui';
+import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 import { ClassFilter, WithClasses } from './ClassFilter';
 import styles from './insights.module.css';
 
@@ -25,8 +27,20 @@ export function MonitorPage() {
   });
 
   return (
-    <Stack>
-      <PageHeader title={t('monitor.title')} subtitle={t('monitor.subtitle')} />
+    <TeacherFrame surface title={t('monitor.title')} subtitle={t('monitor.subtitle')} className={styles.monitorPage}>
+      <Stack>
+        <div className={styles.monitorLinks} aria-label={locale === 'es' ? 'Análisis de estudiantes' : 'Student insights'}>
+          <Link to="/docente/tendencias" className={styles.monitorLink}>
+            <span className={styles.monitorIcon}><TrendingUp size={28} aria-hidden="true" /></span>
+            <span><strong>{t('trends.title')}</strong><small>{t('trends.subtitle')}</small></span>
+            <ChevronRight size={24} aria-hidden="true" />
+          </Link>
+          <Link to="/docente/preguntas" className={styles.monitorLink}>
+            <span className={styles.monitorIcon}><MessageCircleQuestion size={28} aria-hidden="true" /></span>
+            <span><strong>{t('topics.title')}</strong><small>{t('topics.subtitle')}</small></span>
+            <ChevronRight size={24} aria-hidden="true" />
+          </Link>
+        </div>
       <WithClasses query={classes}>
         {(list) => (
           <>
@@ -57,6 +71,7 @@ export function MonitorPage() {
           </>
         )}
       </WithClasses>
-    </Stack>
+      </Stack>
+    </TeacherFrame>
   );
 }

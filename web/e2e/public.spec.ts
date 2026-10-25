@@ -23,5 +23,5 @@ test('school contact form validates and sends', async ({ page }) => {
 
 test('unknown routes show the 404 page', async ({ page }) => {
   await page.goto('/no-existe');
-  await expect(page.getByRole('heading', { name: 'Página no encontrada' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No encontramos esta página' })).toBeVisible();
 });

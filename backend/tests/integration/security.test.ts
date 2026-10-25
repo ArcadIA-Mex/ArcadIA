@@ -2,7 +2,7 @@ import { beforeEach, expect, test } from 'bun:test'
 import { app } from '../../src/index'
 import { db } from '../../src/db/client'
 import { resetAll, IDS, SCHOOL_ID, SUBJECT_1 } from '../helpers/fixtures'
-import { asTeacher1, asStudent1, asAdmin, authed } from '../helpers/auth'
+import { asTeacher1, asStudent1, asStudent3, asAdmin, authed } from '../helpers/auth'
 import { setAIHandler } from '../../src/services/openai'
 import { signingSecret } from '../../src/utils/jwt'
 import { SignJWT } from 'jose'
@@ -71,6 +71,28 @@ test('trends exclude other subjects and pedagogy excludes other groups', async (
   expect(refresh.status).toBe(200)
   expect((await refresh.json() as any).prompt_count).toBe(0)
   expect((await app.request('/api/teacher/pedagogy/debug', authed(token))).status).toBe(403)
+})
+test('pedagogy includes students who have never used an agent', async () => {
+  const token = await asTeacher1()
+  const pedagogy = await (await app.request('/api/teacher/pedagogy?grade=7&group=A', authed(token))).json() as any
+  expect(pedagogy.at_risk.filter((row: any) => row.reason === 'silent').map((row: any) => row.id).sort()).toEqual([IDS.student1, IDS.student2].sort())
+})
+test('students can read notes and attachments from their own class only', async () => {
+  db.run('INSERT INTO class_notes (id, class_id, teacher_id, note_date, content) VALUES (?, ?, ?, ?, ?)', ['note-1', IDS.class1, IDS.teacher1, '2026-10-22', 'Review the water cycle.'])
+  db.run('INSERT INTO class_note_files (id, note_id, class_id, teacher_id, filename, mime_type, file_size, file_data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', ['note-file-1', 'note-1', IDS.class1, IDS.teacher1, 'review.txt', 'text/plain', 4, 'dGVzdA=='])
+
+  const student = await asStudent1()
+  const notes = await app.request('/api/student/class-notes', authed(student))
+  expect(notes.status).toBe(200)
+  expect((await notes.json() as any)[0]).toMatchObject({ subject: SUBJECT_1, content: 'Review the water cycle.' })
+  const file = await app.request('/api/student/class-note-files/note-file-1', authed(student))
+  expect(file.status).toBe(200)
+  expect((await file.json() as any).file_data).toBe('dGVzdA==')
+
+  const otherStudent = await asStudent3()
+  expect((await app.request('/api/student/class-notes', authed(otherStudent))).status).toBe(200)
+  expect(await (await app.request('/api/student/class-notes', authed(otherStudent))).json()).toEqual([])
+  expect((await app.request('/api/student/class-note-files/note-file-1', authed(otherStudent))).status).toBe(404)
 })
 test('Mexico City midnight does not follow UTC host midnight', () => {
   expect(mexicoDayStart(Date.parse('2026-10-13T05:59:59Z'))).toBe(Date.parse('2026-10-12T06:00:00Z') / 1000)

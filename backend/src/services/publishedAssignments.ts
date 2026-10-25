@@ -29,7 +29,7 @@ export async function renumberPublishedAssignments(
     for (const [index, a] of remaining.entries()) {
       const n = index + 1
       await db.run(
-        'UPDATE published_assignments SET assignment_number = ?, title = ? WHERE id = ?',
+        "UPDATE published_assignments SET assignment_number = ?, title = CASE WHEN assignment_type = 'upload' THEN title ELSE ? END WHERE id = ?",
         [n, titleFor(a, n), a.id],
       )
     }

@@ -4,7 +4,8 @@ import { messageForError } from '@/api';
 import type { TextbookRequest } from '@/api/proposed';
 import { textbooks } from '@/api/proposed';
 import { useI18n } from '@/i18n';
-import { Button, Dialog, EmptyState, PageHeader, QueryState, Row, Stack, TextArea, useToast } from '@/ui';
+import { Button, Dialog, EmptyState, QueryState, Row, Stack, TextArea, useToast } from '@/ui';
+import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 import { RequestCard } from './TextbooksPage';
 
 /** Internal queue for ArcadIA staff: approve (starts ingestion) or reject with a reason. */
@@ -29,8 +30,7 @@ export function StaffReviewPage() {
   });
 
   return (
-    <Stack>
-      <PageHeader title={t('books.staffTitle')} subtitle={t('books.staffSubtitle')} />
+    <TeacherFrame surface title={t('books.staffTitle')} subtitle={t('books.staffSubtitle')}>
       <QueryState query={queue}>
         {(rows) =>
           rows.length === 0 ? (
@@ -45,7 +45,11 @@ export function StaffReviewPage() {
                   actions={
                     r.status === 'requested' && (
                       <Row gap={2}>
-                        <Button onClick={() => approve.mutate(r.id)} loading={approve.isPending && approve.variables === r.id} aria-label={`${t('books.approve')}: ${r.title}`}>
+                        <Button
+                          onClick={() => approve.mutate(r.id)}
+                          loading={approve.isPending && approve.variables === r.id}
+                          aria-label={`${t('books.approve')}: ${r.title}`}
+                        >
                           {t('books.approve')}
                         </Button>
                         <Button variant="danger" onClick={() => setRejecting(r)} aria-label={`${t('books.reject')}: ${r.title}`}>
@@ -61,7 +65,7 @@ export function StaffReviewPage() {
         }
       </QueryState>
       {rejecting && <RejectDialog request={rejecting} onClose={() => setRejecting(null)} onDone={refresh} />}
-    </Stack>
+    </TeacherFrame>
   );
 }
 
@@ -89,11 +93,7 @@ function RejectDialog({ request, onClose, onDone }: { request: TextbookRequest; 
           <Button variant="ghost" onClick={onClose}>
             {t('ui.cancel')}
           </Button>
-          <Button
-            variant="danger"
-            onClick={() => (reason.trim() ? reject.mutate() : setError(t('books.reasonRequired')))}
-            loading={reject.isPending}
-          >
+          <Button variant="danger" onClick={() => (reason.trim() ? reject.mutate() : setError(t('books.reasonRequired')))} loading={reject.isPending}>
             {t('books.reject')}
           </Button>
         </>

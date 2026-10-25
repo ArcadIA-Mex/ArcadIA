@@ -1,0 +1,26 @@
+.panel {
+  min-width: 0;
+  padding: 28px;
+  border: 1px solid #e8e5d3;
+  border-radius: 16px;
+  background: #faf8f3;
+  box-shadow: 0 6px 20px rgb(21 83 62 / 4%);
+}
+
+.header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.identity { display: inline-flex; align-items: center; gap: 10px; color: #15533e; font-size: 14px; font-weight: 800; }
+.icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: #dff1e9; }
+.preview { color: var(--color-text-subtle); font-size: 12px; }
+.panel h2 { max-width: 620px; margin: 0 0 24px; font-size: 28px; line-height: 1.25; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.composer { min-width: 0; padding: 16px; border: 1px solid #d8ded5; border-radius: 12px; background: #fff; }
+.composer:focus-within { outline: var(--focus-outline); outline-offset: var(--focus-offset); }
+.composer textarea { display: block; width: 100%; min-height: 64px; padding: 0; border: 0; outline: none; background: transparent; color: #151515; font: inherit; font-size: 16px; line-height: 1.5; resize: vertical; }
+.composer textarea::placeholder { color: var(--color-text-subtle); opacity: 1; }
+.composerFooter { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 12px; }
+.composerFooter p { margin: 0; color: var(--color-text-subtle); font-size: 12px; line-height: 1.5; }
+.composerFooter button { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: #dff1e9; color: #547e6e; cursor: not-allowed; }
+
+@media (max-width: 600px) {
+  .panel { padding: 20px; }
+  .panel h2 { font-size: 24px; }
+}

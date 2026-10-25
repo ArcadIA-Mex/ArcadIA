@@ -67,11 +67,13 @@ try {
   await request('student','/api/student/work','GET',undefined,401)
   tokens.student = await signAccessToken({sub:IDS.student1,role:'estudiante',schoolId:SCHOOL_ID,grade:7,groupName:'A'})
   await request('teacher','/api/teacher/pedagogy/debug','GET',undefined,403)
-  for(const path of ['classes','monitor','trends','limits','concepts','quizzes','quiz-history','assignments','pedagogy','class-stats?grade=7&group=A','dashboard','class-activity?grade=7&group=A','bulk-grade/sessions',`classes/${IDS.class1}`,`student/${IDS.student1}`,`student/${IDS.student1}/prompts`,'students/7/A',`class-notes/${IDS.class1}`,`book-context?grade=7&subject=${encodeURIComponent(SUBJECT_1)}`,`curriculum?classId=${IDS.class1}`]) {
+  for(const path of ['classes','monitor','trends','concepts','quizzes','quiz-history','assignments','pedagogy','class-stats?grade=7&group=A','dashboard','class-activity?grade=7&group=A','bulk-grade/sessions',`classes/${IDS.class1}`,`student/${IDS.student1}`,`student/${IDS.student1}/prompts`,'students/7/A',`class-notes/${IDS.class1}`,`book-context?grade=7&subject=${encodeURIComponent(SUBJECT_1)}`,`curriculum?classId=${IDS.class1}`]) {
     await request('teacher','/api/teacher/'+path)
   }
   for(const path of ['limits','books','history','stats','schedule','work','quiz-history',`toc/${encodeURIComponent(SUBJECT_1)}`]) await request('student','/api/student/'+path)
-  for(const path of ['users','invite-codes','analytics','teacher-stats','classes','rag-status']) await request('admin','/api/admin/'+path)
+  for(const path of ['users','invite-codes','analytics','teacher-stats','classes','rag-status','limits']) await request('admin','/api/admin/'+path)
+  // Group limits moved from teachers to admins; the old teacher endpoint is admin-only now.
+  await request('teacher','/api/teacher/limits','GET',undefined,403)
   await request('student','/api/admin/users','GET',undefined,403)
   await pg`INSERT INTO prompt_limits(id,school_id,grade,group_name,daily_limit) VALUES ('default',${SCHOOL_ID},7,NULL,30),('specific',${SCHOOL_ID},7,'A',5)`
   const limits=await request('student','/api/student/limits')
