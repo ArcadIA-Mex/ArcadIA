@@ -16,6 +16,8 @@ import cardChevron from '@/assets/teacher/card-chevron.svg';
 import activityChevron from '@/assets/teacher/activity-chevron.svg';
 import folder from '@/assets/teacher/folder.svg';
 import { TeacherLayout } from './TeacherLayout';
+import { AttentionPanel } from './AttentionPanel';
+import { nowSeconds } from '@/lib/time';
 import { DashboardChatPreview } from '@/ui/DashboardChatPreview';
 import { dashboardMessages } from './dashboardMessages';
 import s from './dashboard.module.css';
@@ -39,6 +41,7 @@ export function TeacherDashboard() {
     enabled: Boolean(selected),
   });
   const upcoming = upcomingAssignments(assignments.data ?? []);
+  const [now] = useState(nowSeconds);
   const retry = (action: () => void) => <div role="alert" className={s.state}><p>{t.loadError}</p><Button variant="secondary" onClick={action}>{t.retry}</Button></div>;
   return <TeacherLayout>
     <section className={s.hero}>
@@ -47,6 +50,7 @@ export function TeacherDashboard() {
     </section>
     <div className={s.content}>
       <div className={s.primary}>
+        {classes.isSuccess && assignments.isSuccess && <AttentionPanel classes={classes.data} assignments={assignments.data} now={now} />}
         <DashboardChatPreview audience="teacher" />
         <section aria-labelledby="teacher-classes-title">
           <div className={s.sectionHeading}><h2 id="teacher-classes-title">{t.classes}</h2></div>

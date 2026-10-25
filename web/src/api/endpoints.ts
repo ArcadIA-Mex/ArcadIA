@@ -706,7 +706,10 @@ export interface StudentStat {
   nombre: string;
   apellido: string;
   prompts_today: number;
+  /** Latest prompt in the last 24 hours. */
   last_activity: number | null;
+  /** Latest prompt ever; older backends don't send it. */
+  last_seen?: number | null;
 }
 
 export interface AdminUser {
