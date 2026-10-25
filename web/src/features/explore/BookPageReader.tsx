@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { ApiError, student } from '@/api';
 import { formatNumber, useI18n } from '@/i18n';
 import { Button, ErrorState, Muted, Skeleton } from '@/ui';
-import styles from './explore.module.css';
+import styles from './reader.module.css';
 
 /**
  * The textbook page a unit starts on, as extracted text, with previous/next. The backend keeps

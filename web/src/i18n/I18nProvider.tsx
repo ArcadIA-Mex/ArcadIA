@@ -24,9 +24,7 @@ function interpolate(text: string, vars?: Vars): string {
 
 /** Translate outside React (tests, non-component code). Falls back to Spanish, then the key. */
 export function translate(locale: Locale, key: MessageKey, vars?: Vars): string {
-  const find = (k: string) => (locale === 'en' ? lookup(en, k as MessageKey) : undefined) ?? lookup(es, k as MessageKey);
-  // Singular: with n = 1, a sibling key ending in "One" wins ("1 calificación", not "1 calificaciones").
-  const text = (vars?.n === 1 || vars?.n === '1' ? find(`${key}One`) : undefined) ?? find(key) ?? key;
+  const text = (locale === 'en' ? lookup(en, key) : undefined) ?? lookup(es, key) ?? key;
   return interpolate(text, vars);
 }
 

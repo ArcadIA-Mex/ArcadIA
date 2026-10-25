@@ -7,7 +7,8 @@ import type { ManagedClass } from '@/api/proposed';
 import { classesAdmin } from '@/api/proposed';
 import { gradeKey, useI18n } from '@/i18n';
 import type { Column } from '@/ui';
-import { Badge, Button, Dialog, FormError, Muted, PageHeader, QueryState, Stack, Table, useToast } from '@/ui';
+import { Badge, Button, Dialog, FormError, Muted, QueryState, Stack, Table, useToast } from '@/ui';
+import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 import styles from './admin.module.css';
 import type { ClassFormValue } from './ClassForm';
 import { ClassForm, emptyClassForm, toClassInput } from './ClassForm';
@@ -50,26 +51,32 @@ export function ClassesPage() {
   ];
 
   return (
-    <Stack>
-      <PageHeader
-        title={t('classesAdmin.title')}
-        subtitle={t('classesAdmin.subtitle')}
-        actions={
-          <Button icon={<Plus size={16} />} onClick={() => setCreating(true)}>
-            {t('classesAdmin.create')}
-          </Button>
-        }
-      />
+    <TeacherFrame
+      surface
+      title={t('classesAdmin.title')}
+      subtitle={t('classesAdmin.subtitle')}
+      actions={
+        <Button icon={<Plus size={16} />} onClick={() => setCreating(true)}>
+          {t('classesAdmin.create')}
+        </Button>
+      }
+    >
       <QueryState query={classes}>
         {(rows) => (
           <Stack gap={3}>
-            <Table caption={t('classesAdmin.caption')} columns={columns} rows={[...rows].sort((a, b) => b.is_active - a.is_active || a.grade - b.grade)} rowKey={(c) => c.id} emptyText={t('users.empty')} />
+            <Table
+              caption={t('classesAdmin.caption')}
+              columns={columns}
+              rows={[...rows].sort((a, b) => b.is_active - a.is_active || a.grade - b.grade)}
+              rowKey={(c) => c.id}
+              emptyText={t('users.empty')}
+            />
             <Muted>{t('classesAdmin.changesNote')}</Muted>
           </Stack>
         )}
       </QueryState>
       {creating && <CreateClassDialog onClose={() => setCreating(false)} />}
-    </Stack>
+    </TeacherFrame>
   );
 }
 

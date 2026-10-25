@@ -49,19 +49,11 @@ test('real API: admin setup, teacher assignment, student submission, reviewed re
   await logout(page);
 
   await login(page, 'teacher1@test.com', '/docente');
-  await page.getByRole('link', { name: 'Nueva tarea', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Idioma' }).selectOption('en');
-  await expect(page.getByRole('heading', { name: 'New assignment', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible();
-  await page.getByRole('combobox', { name: 'Language' }).selectOption('es');
+  await page.goto('/docente/tareas/nueva');
   await page.getByLabel('Clase', { exact: true }).selectOption('class-7a-saberes');
-  await page.getByLabel('Título de la tarea').fill('Triángulos: práctica');
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await page.getByLabel('¿Qué tipo de preguntas quieres incluir?').fill('Practicar triángulos');
+  await page.getByLabel('¿Qué tarea quieres crear?').fill('Practicar triángulos');
   await page.getByRole('button', { name: 'Generar con IA' }).click();
-  await expect(page.getByRole('heading', { name: /Vista previa de preguntas \([1-9]/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await expect(page.getByRole('heading', { name: '3. Revisar y publicar' })).toBeVisible();
+  await page.getByLabel('Título', { exact: true }).fill('Triángulos: práctica');
   await page.getByRole('button', { name: 'Publicar tarea' }).click();
   await expect(page).not.toHaveURL(/\/nueva$/);
   await expect(page).toHaveURL(/\/docente\/tareas\/[a-z0-9-]+$/);
@@ -71,9 +63,11 @@ test('real API: admin setup, teacher assignment, student submission, reviewed re
   await logout(page);
 
   await login(page, 'student1@test.com', '/estudiante');
+  // web/'s explore URL now lands on Mis materias.
   await page.goto('/estudiante/explorar');
-  await page.getByRole('link', { name: /^Saberes y Pensamiento Científico\s*\d+ unidades$/ }).click();
-  await expect(page.getByRole('link', { name: /Libro de Saberes y Pensamiento Científico/ })).toBeVisible();
+  await expect(page).toHaveURL(/\/estudiante\/notas$/);
+  await page.getByRole('link', { name: /Saberes y Pensamiento Científico/ }).first().click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Saberes y Pensamiento Científico' })).toBeVisible();
   await page.goto('/estudiante/agentes/explica');
   await page.getByLabel('Materia (opcional)').selectOption('Saberes y Pensamiento Científico');
   await page.getByLabel('Escribe tu pregunta').fill('¿Cómo construyo un triángulo?');
@@ -97,10 +91,10 @@ test('real API: admin setup, teacher assignment, student submission, reviewed re
   await page.getByRole('button', { name: 'Entregar tarea', exact: true }).click();
   await translateButton(page.getByRole('dialog').getByRole('button', { name: 'Entregar tarea' }));
   await page.getByRole('dialog').getByRole('button', { name: 'Entregar tarea' }).click();
-  await expect(page.getByText('Tu docente está revisando tu tarea')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'En revisión' })).toBeVisible();
   await expect(page.getByText('17 / 20')).toHaveCount(0);
   await page.goto('/estudiante/trabajo');
-  await page.getByRole('tab', { name: 'Entregadas', exact: true }).click();
+  await page.getByRole('tab', { name: 'Entregadas', exact: true }).first().click();
   await expect(page.getByRole('link', { name: /Triángulos: práctica/ })).toBeVisible();
   await logout(page);
 
@@ -118,14 +112,15 @@ test('real API: admin setup, teacher assignment, student submission, reviewed re
   await translateButton(page.getByRole('dialog').getByRole('button', { name: 'Revisar y publicar calificación' }));
   await page.getByRole('dialog').getByRole('button', { name: 'Revisar y publicar calificación' }).click();
   await expect(page.getByText('Calificación publicada.')).toBeVisible();
+  // Batch grading needs an endpoint the backend does not have yet, so live builds defer it.
+  await page.goto(`${teacherUrl}/lote`);
+  await expect(page.getByRole('heading', { name: 'Disponible en una próxima etapa' })).toBeVisible();
   await logout(page);
 
   await login(page, 'student1@test.com', '/estudiante', false);
   await page.goto(`/estudiante/trabajo/tarea/${assignmentId}`);
   await expect(page.getByText('18 / 20')).toBeVisible();
   await expect(page.getByText('Buen trabajo; revisa la justificación.')).toBeVisible();
-  await page.goto('/estudiante/trabajo/quiz/deferred');
-  await expect(page.getByRole('heading', { name: 'Disponible en una próxima etapa' })).toBeVisible();
   expect(errors).toEqual([]);
   expect(crashes).toEqual([]);
 });

@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Navigate, useParams } from 'react-router';
+import { Navigate, useParams, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { AgentOptions } from '@/api';
 import { student } from '@/api';
 import { useAuth } from '@/auth';
 import { useI18n } from '@/i18n';
-import { BackLink, IconBox, PageHeader, Row, Select, Stack, TextField } from '@/ui';
+import { IconBox, Row, Select, TextField } from '@/ui';
+import { StudentFrame } from '@/features/work/StudentFrame';
 import { AgentChat } from './AgentChat';
 import styles from './agents.module.css';
 import { AgentIcon } from './AgentIcon';
@@ -18,13 +19,15 @@ export function AgentPage() {
   const { agent } = useParams();
   const { t, locale } = useI18n();
   const books = useQuery({ queryKey: ['student', 'books'], queryFn: () => student.books() });
-  const [subject, setSubject] = useState('');
-  const [topic, setTopic] = useState('');
+  const [params] = useSearchParams();
+  // Links from the subject page and dashboard carry the subject and topic.
+  const [subject, setSubject] = useState(() => params.get('subject') ?? '');
+  const [topic, setTopic] = useState(() => params.get('topic') ?? '');
   const [tipo, setTipo] = useState<(typeof TIPOS)[number]>('resumen');
   const [sesiones, setSesiones] = useState('3');
 
   if (!isAgent(agent)) return <Navigate to="/estudiante/agentes" replace />;
-  const subjects = [...new Set(books.data?.map((b) => b.subject) ?? [])];
+  const subjects = [...new Set([...(books.data?.map((b) => b.subject) ?? []), ...(subject ? [subject] : [])])];
 
   const options: AgentOptions = {
     subject: subject || undefined,
@@ -34,16 +37,12 @@ export function AgentPage() {
   };
 
   return (
-    <Stack>
-      <div>
-        <BackLink to="/estudiante/agentes">{t('chat.back')}</BackLink>
-        <Row gap={4} align="flex-start">
-          <IconBox tint={AGENT_TINT[agent]} large>
-            <AgentIcon agent={agent} size={24} />
-          </IconBox>
-          <PageHeader title={t(`agents.${agent}`)} subtitle={t(`agentInfo.${agent}.desc`)} />
-        </Row>
-      </div>
+    <StudentFrame title={t(`agents.${agent}`)} subtitle={t(`agentInfo.${agent}.desc`)} back={{ to: '/estudiante/agentes', label: t('chat.back') }} surface>
+      <Row gap={4} align="center">
+        <IconBox tint={AGENT_TINT[agent]} large>
+          <AgentIcon agent={agent} size={24} />
+        </IconBox>
+      </Row>
       <div className={styles.options}>
         <Select
           label={t('chat.subject')}
@@ -60,6 +59,6 @@ export function AgentPage() {
         )}
       </div>
       <AgentChat key={`${user?.id}:${agent}`} agent={agent} options={options} storageKey={`arcadia.chat.${user?.schoolId}.${user?.id}.${agent}`} presets={topic.trim() ? presetsFor(agent, topic.trim(), locale) : []} />
-    </Stack>
+    </StudentFrame>
   );
 }

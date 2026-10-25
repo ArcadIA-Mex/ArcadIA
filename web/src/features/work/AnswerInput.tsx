@@ -34,5 +34,8 @@ export function AnswerInput({
   if (question.type === 'fill_blank') {
     return <TextField label={label} placeholder={t('work.answerPh')} value={value} onChange={(e) => onChange(e.target.value)} />;
   }
+  if (question.type === 'short') {
+    return <TextField label={label} placeholder={t('work.answerPh')} value={value} onChange={(e) => onChange(e.target.value)} />;
+  }
   return <TextArea label={label} placeholder={t('work.answerPh')} rows={4} value={value} onChange={(e) => onChange(e.target.value)} />;
 }

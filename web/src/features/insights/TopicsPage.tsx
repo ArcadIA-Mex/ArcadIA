@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { teacher } from '@/api';
 import { topics } from '@/api/proposed';
 import { formatDateTime, useI18n } from '@/i18n';
-import { Badge, Card, CardHeader, EmptyState, Meter, Muted, PageHeader, QueryState, Stack, Tabs } from '@/ui';
+import { Badge, Card, CardHeader, EmptyState, Meter, Muted, QueryState, Stack, Tabs } from '@/ui';
+import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 import { ClassFilter, WithClasses } from './ClassFilter';
 import styles from './insights.module.css';
 
@@ -17,8 +18,8 @@ export function TopicsPage() {
   const data = useQuery({ queryKey: ['teacher', 'topics', activeId, days], queryFn: () => topics.forClass(activeId, Number(days) as 7 | 30), enabled: !!activeId });
 
   return (
-    <Stack>
-      <PageHeader title={t('topics.title')} subtitle={t('topics.subtitle')} />
+    <TeacherFrame surface title={t('topics.title')} subtitle={t('topics.subtitle')}
+      back={{ to: '/docente/monitor', label: t('monitor.title'), current: t('topics.title') }}>
       <WithClasses query={classes}>
         {(list) => (
           <>
@@ -26,7 +27,7 @@ export function TopicsPage() {
               <ClassFilter classes={list} value={activeId} onChange={setClassId} label={t('topics.class')} />
               <Tabs label={t('topics.period')} value={days} onChange={setDays} tabs={[{ value: '7', label: t('topics.last7') }, { value: '30', label: t('topics.last30') }]} />
             </div>
-            <QueryState query={data}>
+            <QueryState optionalService query={data}>
               {(d) =>
                 d.units.length === 0 ? (
                   <EmptyState title={t('topics.empty')} />
@@ -69,6 +70,6 @@ export function TopicsPage() {
           </>
         )}
       </WithClasses>
-    </Stack>
+    </TeacherFrame>
   );
 }

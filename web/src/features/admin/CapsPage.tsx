@@ -6,7 +6,8 @@ import type { AiSettings, AiUsageRow, ManagedClass } from '@/api/proposed';
 import { aiSettings, classesAdmin } from '@/api/proposed';
 import { formatDateTime, gradeKey, useI18n } from '@/i18n';
 import type { Column } from '@/ui';
-import { Badge, Button, Card, CardHeader, FormError, Grid, Meter, Muted, PageHeader, QueryState, Select, Stack, Table, TextField, useToast } from '@/ui';
+import { Badge, Button, Card, CardHeader, FormError, Grid, Meter, Muted, QueryState, Select, Stack, Table, TextField, useToast } from '@/ui';
+import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 import styles from './admin.module.css';
 
 /** US-08: school-wide daily prompt cap with per-class overrides, enforced server-side. */
@@ -16,13 +17,12 @@ export function CapsPage() {
   const classes = useQuery({ queryKey: ['admin', 'classes'], queryFn: () => classesAdmin.list() });
 
   return (
-    <Stack>
-      <PageHeader title={t('caps.title')} subtitle={t('caps.subtitle')} />
+    <TeacherFrame surface title={t('caps.title')} subtitle={t('caps.subtitle')}>
       <Grid min={360}>
         <QueryState query={settings}>{(s) => <SettingsForm key={s.updated_at ?? 0} settings={s} classes={classes.data ?? []} />}</QueryState>
         <Usage />
       </Grid>
-    </Stack>
+    </TeacherFrame>
   );
 }
 
@@ -64,8 +64,24 @@ function SettingsForm({ settings, classes }: { settings: AiSettings; classes: Ma
     <Card>
       <CardHeader title={t('caps.settings')} />
       <Stack gap={5}>
-        <TextField label={t('caps.dailyCap')} hint={t('caps.capHint')} type="number" min={1} max={200} value={daily} onChange={(e) => setDaily(e.target.value)} />
-        <TextField label={t('caps.buscaCap')} hint={t('caps.capHint')} type="number" min={1} max={200} value={busca} onChange={(e) => setBusca(e.target.value)} />
+        <TextField
+          label={t('caps.dailyCap')}
+          hint={t('caps.capHint')}
+          type="number"
+          min={1}
+          max={200}
+          value={daily}
+          onChange={(e) => setDaily(e.target.value)}
+        />
+        <TextField
+          label={t('caps.buscaCap')}
+          hint={t('caps.capHint')}
+          type="number"
+          min={1}
+          max={200}
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+        />
         <Muted>{t('caps.resets', { time: settings.resets_at_label })}</Muted>
 
         <Stack gap={3}>
@@ -133,7 +149,11 @@ function Usage() {
       render: (r) => (
         <span className={styles.usageCell}>
           <Meter value={r.used_today / Math.max(1, r.cap)} label={`${r.nombre} ${r.apellido}`} />
-          {r.used_today >= r.cap ? <Badge tone="danger">{t('caps.atCap')}</Badge> : <span className="tabular">{t('caps.usage', { used: r.used_today, cap: r.cap })}</span>}
+          {r.used_today >= r.cap ? (
+            <Badge tone="danger">{t('caps.atCap')}</Badge>
+          ) : (
+            <span className="tabular">{t('caps.usage', { used: r.used_today, cap: r.cap })}</span>
+          )}
         </span>
       ),
     },
@@ -141,7 +161,9 @@ function Usage() {
   return (
     <Stack gap={3}>
       <h2>{t('caps.usageTitle')}</h2>
-      <QueryState query={usage}>{(rows) => <Table caption={t('caps.usageCaption')} columns={columns} rows={rows} rowKey={(r) => r.student_id} emptyText={t('users.empty')} />}</QueryState>
+      <QueryState query={usage}>
+        {(rows) => <Table caption={t('caps.usageCaption')} columns={columns} rows={rows} rowKey={(r) => r.student_id} emptyText={t('users.empty')} />}
+      </QueryState>
     </Stack>
   );
 }

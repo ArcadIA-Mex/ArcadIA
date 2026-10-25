@@ -5,15 +5,16 @@ import { admin, messageForError } from '@/api';
 import type { AdminClass } from '@/api';
 import { gradeKey, useI18n } from '@/i18n';
 import { GRADES, DAYS } from '@/features/admin/grades';
-import { BackLink, Button, Card, EmptyState, FormError, Muted, PageHeader, QueryState, Select, Stack, TextField, useToast } from '@/ui';
+import { Button, Card, EmptyState, FormError, Muted, QueryState, Select, Stack, TextField, useToast } from '@/ui';
+import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 
 export function ClassesPage() {
   const { t } = useI18n();
   const classes = useQuery({ queryKey: ['admin', 'classes'], queryFn: () => admin.classes() });
-  return <Stack><PageHeader title={t('classesAdmin.title')} />
+  return <TeacherFrame surface title={t('classesAdmin.title')} subtitle={t('mvp.classScope')}>
     <CreateClass />
     <QueryState query={classes}>{rows => rows.length ? <ul>{rows.map(c => <li key={c.id}><Link to={`/admin/clases/${c.id}`}>{t(gradeKey(c.grade))} · {c.group_name} · {c.subject}</Link> — {c.teacher_nombre} {c.teacher_apellido}</li>)}</ul> : <EmptyState title={t('home.teacher.noClasses')} />}</QueryState>
-  </Stack>;
+  </TeacherFrame>;
 }
 
 function CreateClass() {
@@ -41,10 +42,10 @@ export function ClassDetailPage() {
   const { id = '' } = useParams();
   const { t } = useI18n();
   const classes = useQuery({ queryKey: ['admin', 'classes'], queryFn: () => admin.classes() });
-  return <Stack><BackLink to="/admin/clases">{t('classesAdmin.back')}</BackLink><QueryState query={classes}>{rows => {
+  return <QueryState query={classes}>{rows => {
     const cls = rows.find(c => c.id === id);
     return cls ? <ClassDetail key={cls.id} cls={cls} /> : <EmptyState title={t('errors.notFoundBody')} />;
-  }}</QueryState></Stack>;
+  }}</QueryState>;
 }
 
 function ClassDetail({ cls }: { cls: AdminClass }) {
@@ -58,13 +59,13 @@ function ClassDetail({ cls }: { cls: AdminClass }) {
     mutationFn: () => admin.setClassSchedule(cls.id, { day_of_week: Number(day), start_time: start, end_time: end }),
     onSuccess: () => { toast.success(t('classesAdmin.scheduleSaved')); void qc.invalidateQueries({ queryKey: ['admin', 'classes'] }); },
   });
-  return <Card><Stack gap={3}>
-    <PageHeader plain title={`${t(gradeKey(cls.grade))} · ${cls.group_name} · ${cls.subject}`} subtitle={`${cls.teacher_nombre} ${cls.teacher_apellido}`} />
+  const name = `${t(gradeKey(cls.grade))} · ${cls.group_name} · ${cls.subject}`;
+  return <TeacherFrame surface title={name} subtitle={`${cls.teacher_nombre} ${cls.teacher_apellido}`} back={{ to: '/admin/clases', label: t('classesAdmin.back'), current: name }}><Stack gap={3}>
     <Muted>{t('mvp.classScope')}</Muted>
     <Select label={t('classesAdmin.day')} value={day} onChange={e => setDay(e.target.value)} options={DAYS.map(d => ({ value: String(d), label: t(`days.${d}` as 'days.1') }))} />
     <TextField type="time" label={t('classesAdmin.start')} value={start} onChange={e => setStart(e.target.value)} />
     <TextField type="time" label={t('classesAdmin.end')} value={end} onChange={e => setEnd(e.target.value)} />
     <FormError>{save.isError ? messageForError(save.error, t('errors.generic')) : null}</FormError>
     <div><Button disabled={!start || !end || start >= end} loading={save.isPending} onClick={() => save.mutate()}>{t('mvp.schedule')}</Button></div>
-  </Stack></Card>;
+  </Stack></TeacherFrame>;
 }

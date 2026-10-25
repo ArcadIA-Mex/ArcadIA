@@ -51,17 +51,14 @@ export function PageHeader({
   title,
   subtitle,
   actions,
-  plain,
 }: {
   overline?: string;
   title: string;
   subtitle?: ReactNode;
   actions?: ReactNode;
-  /** Skips the mint band (headers nested in cards). */
-  plain?: boolean;
 }) {
   return (
-    <header className={cx(styles.pageHeader, !plain && styles.pageHeaderBand)}>
+    <header className={styles.pageHeader}>
       <div>
         {overline && <p className={styles.overline}>{overline}</p>}
         <h1 className={styles.pageTitle}>{title}</h1>

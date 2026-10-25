@@ -1,126 +1,30 @@
-import { ArrowRight, BarChart3, BookOpen, MapPin, ShieldCheck } from 'lucide-react';
-import hero from '@/assets/brand/hero.jpg';
-import mascotPrepa from '@/assets/brand/mascot-preparatoria.png';
-import mascotSecundaria from '@/assets/brand/mascot-secundaria.png';
-import { AgentIcon } from '@/features/agents/AgentIcon';
-import { AGENT_KEYS, AGENT_TINT } from '@/features/agents/catalog';
+import { Link } from 'react-router';
 import { useI18n } from '@/i18n';
-import type { Tint } from '@/ui';
-import { IconBox } from '@/ui';
-import styles from './site.module.css';
-import { SiteLayout } from './SiteLayout';
-
-const PROP_TINT: Record<'sep' | 'safe' | 'mexico', string> = {
-  sep: 'var(--color-tint-sage)',
-  safe: 'var(--color-tint-lavender)',
-  mexico: 'rgba(253, 125, 118, 0.14)',
-};
-
-/** Public homepage (Figma 145:4). Server-rendered on the Cloudflare Worker; no private data. */
+import { buttonClass } from '@/ui';
+import hero from '@/assets/site/home/imgRectangle14.webp';
+import school from '@/assets/site/home/imgRectangle8.webp';
+import teacher from '@/assets/site/home/imgRectangle15.webp';
+import student from '@/assets/site/home/imgRectangle16.webp';
+import circle from '@/assets/site/home/imgEllipse19.svg';
+import circle2 from '@/assets/site/home/imgEllipse20.svg';
+import arrow from '@/assets/site/home/imgArrowRight.svg';
+import heroIcon from '@/assets/site/home/imgIcon.svg';
+import { SiteLayout, siteStyles as s } from './SiteLayout';
 export function HomePage() {
   const { t } = useI18n();
-  const stats: Array<{ key: 'students' | 'schools' | 'tools' | 'aligned'; tint: Tint }> = [
-    { key: 'students', tint: 'sage' },
-    { key: 'schools', tint: 'lavender' },
-    { key: 'tools', tint: 'yellow' },
-    { key: 'aligned', tint: 'coral' },
-  ];
-
-  return (
-    <SiteLayout>
-      <section className={styles.hero}>
-        <div className={styles.heroText}>
-          <h1 className={styles.headline}>
-            <span>{t('site.hero.line1')}</span> <span>{t('site.hero.line2')}</span>{' '}
-            <span className={styles.green}>{t('site.hero.line3')}</span> <span className={styles.green}>{t('site.hero.line4')}</span>
-          </h1>
-          <a href="/contacto" className={`${styles.pill} ${styles.pillSolid} ${styles.heroCta}`}>
-            {t('site.hero.cta')}
-          </a>
-          <p className={styles.heroBody}>{t('site.hero.body')}</p>
-          <ul className={styles.props}>
-            <li>
-              <span className={styles.propIcon} style={{ background: PROP_TINT.sep }}>
-                <BookOpen size={16} aria-hidden />
-              </span>
-              {t('site.hero.sep')}
-            </li>
-            <li>
-              <span className={styles.propIcon} style={{ background: PROP_TINT.safe }}>
-                <ShieldCheck size={16} aria-hidden />
-              </span>
-              {t('site.hero.safe')}
-            </li>
-            <li>
-              <span className={styles.propIcon} style={{ background: PROP_TINT.mexico }}>
-                <MapPin size={16} aria-hidden />
-              </span>
-              {t('site.hero.mexico')}
-            </li>
-          </ul>
-        </div>
-        <img className={styles.heroImage} src={hero} alt={t('site.hero.imageAlt')} width={560} height={440} fetchPriority="high" />
-      </section>
-
-      <section className={styles.levels} aria-labelledby="niveles">
-        <div className={styles.center}>
-          <p className={styles.overline}>{t('site.levels.overline')}</p>
-          <h2 id="niveles" className={styles.displayTitle}>
-            {t('site.levels.title')}
-          </h2>
-          <p className={styles.lead}>{t('site.levels.body')}</p>
-        </div>
-        <div className={styles.levelCards}>
-          {(['secundaria', 'preparatoria'] as const).map((level) => (
-            <article key={level} className={styles.levelCard}>
-              <img className={styles.mascot} src={level === 'secundaria' ? mascotSecundaria : mascotPrepa} alt="" width={level === 'secundaria' ? 416 : 211} height={level === 'secundaria' ? 215 : 211} loading="lazy" />
-              <h3 className={styles.levelName}>{t(`site.levels.${level}`)}</h3>
-              <span className={styles.gradesPill}>{t(`site.levels.${level}Grades`)}</span>
-              <p className={styles.levelBody}>{t(`site.levels.${level}Body`)}</p>
-              <a href={`/${level}`} className={`${styles.pill} ${styles.pillSolid} ${styles.levelCta}`}>
-                {t(`site.levels.${level}Cta`)} <ArrowRight size={14} aria-hidden />
-              </a>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className={styles.tools} aria-labelledby="herramientas">
-        <div>
-          <p className={styles.overline} style={{ color: 'var(--color-coral-text)' }}>
-            {t('site.tools.overline')}
-          </p>
-          <h2 id="herramientas" className={styles.sectionTitle}>
-            {t('site.tools.title')}
-          </h2>
-        </div>
-        <ul className={styles.toolGrid}>
-          {AGENT_KEYS.map((a) => (
-            <li key={a} className={styles.tool}>
-              <IconBox tint={AGENT_TINT[a]} large>
-                <AgentIcon agent={a} size={24} />
-              </IconBox>
-              <span className={styles.toolName}>{t(`agents.${a}`)}</span>
-              <span className={styles.toolDesc}>{t(`site.tools.${a}`)}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className={styles.stats}>
-        {stats.map((s) => (
-          <div key={s.key} className={styles.stat}>
-            <IconBox tint={s.tint}>
-              <BarChart3 size={20} />
-            </IconBox>
-            <div>
-              <p className={styles.statNumber}>{t(`site.stats.${s.key}`)}</p>
-              <p className={styles.statLabel}>{t(`site.stats.${s.key}Label`)}</p>
-              <p className={styles.statBody}>{t(`site.stats.${s.key}Body`)}</p>
-            </div>
-          </div>
-        ))}
-      </section>
-    </SiteLayout>
-  );
+  return <SiteLayout><section className={s.hero}>
+    <div className={s.heroCopy}><h1>{t('site.hero.line1')}<br />{t('site.hero.line2')}<br /><span>{t('site.hero.line3')}<br />{t('site.hero.line4')}</span></h1><p>{t('v2.heroBody')}</p>
+      <Link to="/registro" className={`${buttonClass()} ${s.compact}`}>{t('v2.join')}</Link></div>
+    <div className={s.heroArt}><img className={s.heroCircle} src={circle} alt="" /><div className={s.heroGreen} /><div className={s.heroPhoto}><img src={hero} alt={t('v2.classroomAlt')} /></div></div>
+  <img className={s.heroSmallIcon} src={heroIcon} alt="" /></section>
+  <section className={s.roles} aria-labelledby="roles-title">
+    <div className={s.sectionHeading}><p className={s.overline}>{t('v2.start')}</p><h2 id="roles-title">{t('v2.continue')}</h2><p>{t('v2.chooseRole')}</p></div>
+    <div className={s.roleCards}><img className={s.rolesCircle} src={circle} alt="" /><div className={s.rolesGreen} />{([{role:'docente', image:teacher, title:'teacher', cta:'teacherCta', alt:'teacherAlt'}, {role:'estudiante', image:student, title:'student', cta:'studentCta', alt:'studentAlt'}] as const).map(card => <article className={s.roleCard} key={card.role}>
+      <img className={s.rolePhoto} src={card.image} alt={t(`v2.${card.alt}`)} /><h3>{t(`v2.${card.title}`)}</h3><Link className={`${buttonClass()} ${s.pill}`} to={`/ingresar?next=%2F${card.role}`}>{t(`v2.${card.cta}`)}<img src={arrow} alt="" /></Link>
+    </article>)}</div>
+  </section>
+  <section className={s.schoolPromo} id="escuelas"><img className={s.promoCircle1} src={circle2} alt="" /><img className={s.promoCircle2} src={circle2} alt="" />
+    <div className={s.promoCopy}><h2>{t('v2.schoolTitle')}<br />{t('v2.schoolIn')} <span>ArcadIA</span></h2><p>{t('v2.schoolBody')}</p><Link to="/contacto?tipo=escuela" className={`${buttonClass()} ${s.compact}`}>{t('v2.join')}</Link></div>
+    <img className={s.schoolPhoto} src={school} alt={t('v2.classroomAlt')} />
+  </section></SiteLayout>;
 }

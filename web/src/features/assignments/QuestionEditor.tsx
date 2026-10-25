@@ -1,10 +1,11 @@
+import type { ReactNode } from 'react';
 import { ArrowDown, ArrowUp, BookOpen, Trash2 } from 'lucide-react';
 import type { GeneratedQuestion, QuestionType } from '@/api';
 import { useI18n } from '@/i18n';
 import { Button, Row, Select, TextArea, TextField } from '@/ui';
 import styles from './assignments.module.css';
 
-const TYPES: QuestionType[] = ['open', 'mcq', 'true_false', 'fill_blank'];
+const TYPES: QuestionType[] = ['open', 'short', 'mcq', 'true_false', 'fill_blank'];
 
 function withType(q: GeneratedQuestion, type: QuestionType): GeneratedQuestion {
   if (type === 'mcq') return { ...q, type, options: q.options?.length === 4 ? q.options : ['', '', '', ''], answer: undefined };
@@ -20,7 +21,7 @@ export function QuestionEditor({
   onChange,
   onRemove,
   onMove,
-  onDone,
+  answerKey,
 }: {
   index: number;
   total: number;
@@ -28,8 +29,8 @@ export function QuestionEditor({
   onChange: (q: GeneratedQuestion) => void;
   onRemove: () => void;
   onMove: (delta: -1 | 1) => void;
-  /** Collapses the editor back to its preview row. */
-  onDone?: () => void;
+  /** Optional line under the answer controls spelling out the correct answer. */
+  answerKey?: ReactNode;
 }) {
   const { t } = useI18n();
   const n = index + 1;
@@ -55,11 +56,6 @@ export function QuestionEditor({
           <Button variant="ghost" size="sm" onClick={onRemove} aria-label={`${t('assign.removeQuestion')} ${n}`}>
             <Trash2 size={16} />
           </Button>
-          {onDone && (
-            <Button variant="secondary" size="sm" onClick={onDone}>
-              {t('screens.wizard.doneEditing')}
-            </Button>
-          )}
         </Row>
       </div>
 
@@ -118,6 +114,8 @@ export function QuestionEditor({
       {question.type === 'fill_blank' && (
         <TextField label={t('assign.expected')} value={question.answer ?? ''} onChange={(e) => onChange({ ...question, answer: e.target.value })} />
       )}
+
+      {answerKey}
 
       {question.fuentes && question.fuentes.length > 0 && (
         <div className={styles.sources} aria-label={t('assign.sources')}>

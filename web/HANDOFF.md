@@ -1,5 +1,7 @@
 # ArcadIA web-v2 handoff
 
+> **History note (Oct 25, 2026):** this is Sean's handoff from `feat/web-v2`. That app has since replaced the earlier `web/`, so paths written as `web-v2/` are now `web/`, and the separate `web-v2` CI job and wrangler file are gone. See [README.md](README.md) for the current setup.
+
 Updated October 19, 2026. Working branch: `feat/web-v2`. This document distinguishes implemented frontend work from proposed backend contracts and future requirements. It is a durable project document; temporary migration references remain in ignored `temp/`.
 
 ## Project intent and working rules

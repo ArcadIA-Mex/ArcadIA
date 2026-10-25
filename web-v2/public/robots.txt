@@ -1,9 +1,0 @@
-User-agent: *
-Allow: /
-Disallow: /estudiante
-Disallow: /docente
-Disallow: /admin
-Disallow: /ingresar
-Disallow: /registro
-Disallow: /dev
-Sitemap: https://arcadialearning.org/sitemap.xml

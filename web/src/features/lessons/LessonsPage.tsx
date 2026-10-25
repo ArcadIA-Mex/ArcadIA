@@ -10,7 +10,8 @@ import { CurriculumPicker } from '@/features/assignments/CurriculumPicker';
 import { ClassFilter } from '@/features/insights/ClassFilter';
 import { formatDate, gradeKey, useI18n } from '@/i18n';
 import type { Column } from '@/ui';
-import { Button, Card, CardHeader, EmptyState, FormError, PageHeader, QueryState, Select, Stack, Table, TextField, useToast } from '@/ui';
+import { Button, Card, CardHeader, EmptyState, FormError, QueryState, Select, Stack, Table, TextField, useToast } from '@/ui';
+import { ResourceFrame } from '@/features/teacher/ResourceFrame';
 import styles from './lessons.module.css';
 
 /** US-11: generate a lesson outline and script for a unit. */
@@ -61,8 +62,7 @@ export function LessonsPage() {
   ];
 
   return (
-    <Stack>
-      <PageHeader title={t('lessons.title')} subtitle={t('lessons.subtitle')} />
+    <ResourceFrame title={t('lessons.title')} subtitle={t('lessons.subtitle')} current={t('lessons.title')}>
       <Card>
         <CardHeader title={t('lessons.newTitle')} />
         <Stack gap={5}>
@@ -90,15 +90,15 @@ export function LessonsPage() {
           {activeId && <CurriculumPicker classId={activeId} value={unit} onChange={setUnit} />}
           <FormError>{error}</FormError>
           <div>
-            <Button icon={<Sparkles size={16} />} onClick={onGenerate} loading={generate.isPending}>
+            <Button icon={<Sparkles size={16} />} onClick={onGenerate} loading={generate.isPending} disabled={!list.isSuccess || !classes.isSuccess || !activeId}>
               {generate.isPending ? t('lessons.generating') : t('lessons.generate')}
             </Button>
           </div>
         </Stack>
       </Card>
-      <QueryState query={list}>
+      <QueryState optionalService query={list}>
         {(rows) => (rows.length === 0 ? <EmptyState title={t('lessons.empty')} text={t('lessons.emptyText')} /> : <Table caption={t('lessons.listCaption')} columns={columns} rows={rows} rowKey={(p) => p.id} emptyText="" />)}
       </QueryState>
-    </Stack>
+    </ResourceFrame>
   );
 }
