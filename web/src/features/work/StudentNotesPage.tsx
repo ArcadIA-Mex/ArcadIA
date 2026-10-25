@@ -38,16 +38,18 @@ export function StudentNotesPage() {
   const [category, setCategory] = useState<'all' | 'core' | 'elective'>('all');
   const grade = user?.grade ? t(gradeKey(user.grade)) : (locale === 'es' ? 'Segundo de secundaria' : '7th grade');
   const enrolledSubjects = useMemo(() => new Set((Array.isArray(schedule.data) ? schedule.data : []).map((item) => item.subject)), [schedule.data]);
+  const hasEnrolledBooks = useMemo(() => (Array.isArray(books.data) ? books.data : []).some((book) => enrolledSubjects.has(book.subject)), [books.data, enrolledSubjects]);
   const filteredBooks = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
     return (Array.isArray(books.data) ? books.data : []).filter((book) => {
-      if (!enrolledSubjects.has(book.subject)) return false;
+      // A student with no classes yet (or classes with no matching books) still sees every book for their grade.
+      if (enrolledSubjects.size > 0 && hasEnrolledBooks && !enrolledSubjects.has(book.subject)) return false;
       if (query && !`${book.subject} ${book.book_title}`.toLocaleLowerCase().includes(query)) return false;
       // The books endpoint does not expose a category yet; keep the chips as
       // visual filters until that metadata is available instead of hiding all cards.
       return category === 'all' || category === 'core' || category === 'elective';
     });
-  }, [books.data, category, enrolledSubjects, search]);
+  }, [books.data, category, enrolledSubjects, hasEnrolledBooks, search]);
 
   if (books.isPending || schedule.isPending) return <div className={s.page}><SubjectsHero locale={locale} /><div className={s.loadingGrid}>{Array.from({ length: 4 }, (_, index) => <div className={s.loadingCard} key={index} />)}</div></div>;
   if (books.isError) return <LegacyClassNotes query={classNotes} locale={locale} />;

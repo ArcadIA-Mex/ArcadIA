@@ -173,6 +173,34 @@ it('spells out answer keys and sends the teacher rubric with the assignment', as
   const call=fetchMock.mock.calls.find(([input,init])=>path(input).endsWith('/teacher/assignments')&&init?.method==='POST');
   expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({rubric:'Question 1: Pick one. (10)\nQuestion 2: Fill it in. (10)'});
 });
+it('lists every book for the grade when the student has no classes, and only enrolled subjects when they do', async () => {
+  const studentUser={...user,role:'estudiante',grade:7,groupName:'A'};
+  localStorage.setItem('arcadia.user.v3',JSON.stringify(studentUser));
+  sessionStorage.setItem(`arcadia.privacy-summary.${studentUser.id}.${PRIVACY_NOTICE_VERSION}`,'1');
+  const books=[{book_title:'Ciencias 2',file_name:'c.pdf',subject:'Science',unit_count:5,max_page:200},{book_title:'Lenguajes 2',file_name:'l.pdf',subject:'Lenguajes',unit_count:6,max_page:220}];
+  let schedule:unknown[]=[];
+  fetchMock.mockImplementation(async (input)=> {
+    const url=path(input);
+    if(url.endsWith('/auth/me')) return json(studentUser);
+    if(url.endsWith('/student/books')) return json(books);
+    if(url.endsWith('/student/schedule')) return json(schedule);
+    return json({},404);
+  });
+  show('/estudiante/notas');
+  expect(await screen.findByRole('heading',{name:'Science'})).toBeInTheDocument();
+  expect(screen.getByRole('heading',{name:'Lenguajes'})).toBeInTheDocument();
+  schedule=[{...cls,subject:'Lenguajes',teacher_nombre:'Laura',teacher_apellido:'Prueba'}];
+  cleanup(); localStorage.setItem('arcadia.lang','en'); localStorage.setItem('arcadia.user.v3',JSON.stringify(studentUser));
+  show('/estudiante/notas');
+  expect(await screen.findByRole('heading',{name:'Lenguajes'})).toBeInTheDocument();
+  expect(screen.queryByRole('heading',{name:'Science'})).not.toBeInTheDocument();
+});
+it('says 1 student on a single-student class card', async () => {
+  const base=fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (input,init)=> path(input).endsWith('/teacher/classes') ? json([{...cls,student_count:1}]) : base(input,init));
+  show('/docente/clases');
+  expect(await screen.findByText('1 student')).toBeInTheDocument();
+});
 it('shows shared class notes in the student workspace', async () => {
   const studentUser={...user,role:'estudiante',grade:7,groupName:'A'};
   localStorage.setItem('arcadia.user.v3',JSON.stringify(studentUser));

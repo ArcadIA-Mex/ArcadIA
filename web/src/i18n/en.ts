@@ -439,6 +439,7 @@ export const en = {
     "title": "My classes",
     "subtitle": "Your classes and what they are asking the agents.",
     "card": "{students} students",
+    "cardOne": "1 student",
     "empty": "You have no assigned classes yet",
     "emptyText": "Your school administrator assigns classes.",
     "back": "My classes",

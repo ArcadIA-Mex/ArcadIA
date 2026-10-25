@@ -30,7 +30,7 @@ export function TeacherClassesPage() {
                       {t(gradeKey(c.grade))} · {c.group_name}
                     </span>
                     <span>{c.subject}</span>
-                    <Muted>{t('tclass.card', { students: c.student_count })}</Muted>
+                    <Muted>{c.student_count === 1 ? t('tclass.cardOne') : t('tclass.card', { students: c.student_count })}</Muted>
                     <Muted>{scheduleLabel({ day_of_week: c.day_of_week ?? null, start_time: c.start_time ?? null, end_time: c.end_time ?? null })}</Muted>
                   </Link>
                 ))}

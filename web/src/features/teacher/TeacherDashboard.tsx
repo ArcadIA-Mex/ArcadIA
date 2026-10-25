@@ -59,7 +59,7 @@ export function TeacherDashboard() {
                 <h2>{cls.subject}</h2><p>{t.grade} {cls.grade} · {t.group} {cls.group_name}</p>
                 <div className={s.cardBottom}>
                   {cls.active_week !== undefined ? <progress max={100} value={percent} aria-label={`${cls.active_week} ${t.active}`} title={`${cls.active_week} ${t.active}`} /> : <span>{t.noActivity}</span>}
-                  <span>{cls.student_count} {t.studentCount}</span><img className={s.cardChevron} src={cardChevron} alt="" />
+                  <span>{cls.student_count} {cls.student_count === 1 ? t.studentCountOne : t.studentCount}</span><img className={s.cardChevron} src={cardChevron} alt="" />
                 </div>
               </Link>;
             })}</div>}
