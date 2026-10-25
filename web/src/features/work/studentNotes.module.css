@@ -10,7 +10,7 @@
 .aiAccent { position: absolute; top: 25px; left: 21px; width: 37px; height: 30px; }
 .aiCopy { min-width: 0; }
 .aiCopy h2 { margin: 0; font-size: 20px; line-height: 1.25; }
-.aiCopy p { margin: 16px 0 0; color: #6b7280; font-size: 14px; line-height: 1.35; }
+.aiCopy p { margin: 16px 0 0; color: var(--color-text-subtle); font-size: 14px; line-height: 1.35; }
 .aiLink { display: grid; place-items: center; min-height: 32px; }
 .aiLink img { width: 9px; height: 16px; }
 .content { composes: container from './studentLayout.module.css'; position: relative; z-index: 1; padding-block: 48px 80px; }
@@ -53,11 +53,11 @@
 .languageIcon { width: 48px; height: 48px; }
 .subjectCopy { min-width: 0; display: grid; justify-items: start; gap: 8px; }
 .subjectCardBody h2 { margin: 0; font-size: 20px; line-height: 1.25; letter-spacing: -.1px; overflow-wrap: anywhere; }
-.subjectChevron { width: 20px; color: #6b7280; }
+.subjectChevron { width: 20px; color: var(--color-text-subtle); }
 .unitTag { display: inline-flex; padding: 4px 12px; border-radius: 999px; background: #b5dccf; color: #15533e; font-size: 12px; line-height: 1.4; white-space: nowrap; }
 .emptyCatalog { grid-column: 1 / -1; width: 100%; padding: 40px; border: 1px dashed #d8d4c2; border-radius: 15px; background: #fff; }
 .emptyCatalog h2 { margin: 0; font-size: 24px; }
-.emptyCatalog p { margin: 8px 0 0; color: #6b7280; }
+.emptyCatalog p { margin: 8px 0 0; color: var(--color-text-subtle); }
 .loadingGrid { composes: container from './studentLayout.module.css'; padding-block: 48px 80px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 38px 35px; }
 .loadingCard { height: 295px; border-radius: 15px; background: #eeeade; animation: pulse 1.3s ease-in-out infinite alternate; }
 @keyframes pulse { to { opacity: .45; } }
@@ -67,18 +67,18 @@
 .legacyPage { min-height: calc(100vh - 91px); box-sizing: border-box; padding: 40px max(24px, calc((100vw - 1286px) / 2)) 80px; background: transparent; color: #151515; }
 .legacyHeader { max-width: 900px; margin-bottom: 28px; }
 .legacyHeader h1 { margin: 0; font-size: 42px; line-height: 1.08; font-weight: 800; }
-.legacyHeader p { margin: 12px 0 0; color: #6b7280; font-size: 16px; line-height: 1.5; }
+.legacyHeader p { margin: 12px 0 0; color: var(--color-text-subtle); font-size: 16px; line-height: 1.5; }
 .legacyError { max-width: 900px; margin: -12px 0 20px; }
 .legacyList { max-width: 900px; display: grid; gap: 16px; }
 .legacyCard { padding: 24px 28px; border: 1px solid #e8e5d3; border-radius: 7px; background: #fff; }
 .legacyNoteHeader { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
 .legacyNoteHeader h2 { margin: 0; font-size: 21px; }
-.legacyNoteHeader p, .legacyNoteHeader time { color: #6b7280; font-size: 13px; }
+.legacyNoteHeader p, .legacyNoteHeader time { color: var(--color-text-subtle); font-size: 13px; }
 .legacyNoteHeader p { margin: 6px 0 0; }
 .legacyNoteHeader time { flex: 0 0 auto; padding-top: 3px; white-space: nowrap; }
 .legacyContent { margin: 20px 0 0; color: #30343b; font-size: 15px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
 .legacyFiles { margin-top: 22px; padding-top: 18px; border-top: 1px solid #eeeade; }
-.legacyFiles h3 { margin: 0 0 10px; color: #6b7280; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+.legacyFiles h3 { margin: 0 0 10px; color: var(--color-text-subtle); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
 .legacyFiles ul { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
 .legacyFiles li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 9px 10px 9px 12px; border: 1px solid #e8e5d3; border-radius: 5px; background: #faf8f3; }
 .legacyFiles li > span { min-width: 0; display: flex; align-items: center; gap: 9px; overflow: hidden; color: #30343b; font-size: 13px; }
@@ -86,7 +86,7 @@
 .legacyFiles li > span { text-overflow: ellipsis; white-space: nowrap; }
 .legacyEmpty { max-width: 900px; padding: 32px 28px; border: 1px dashed #d8d4c2; border-radius: 7px; background: #fff; }
 .legacyEmpty h2 { margin: 0; font-size: 20px; }
-.legacyEmpty p { margin: 8px 0 0; color: #6b7280; font-size: 14px; }
+.legacyEmpty p { margin: 8px 0 0; color: var(--color-text-subtle); font-size: 14px; }
 
 @media (max-width: 1350px) {
   .heroCopy { grid-template-columns: minmax(0, 1fr) 210px 300px; gap: 24px; }

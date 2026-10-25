@@ -11,9 +11,6 @@
    Doubled class to beat studentSubject's `.heroCopy h1` without !important. */
 .bookTitle.bookTitle { width: min(46vw, 631px); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 34px; }
 
-/* The book breadcrumb is long enough to run over the pink hero, where #6b7280 fails contrast. */
-.crumbOnHero { color: #575757; }
-
 .meta { flex: 0 0 auto; color: #575757; font-size: 13px; font-weight: 700; }
 
 /* ── Unit page ─────────────────────────────────────────────────────────── */

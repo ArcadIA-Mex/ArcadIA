@@ -27,6 +27,8 @@
   --color-surface-dark: var(--palette-green-ink);
   --color-text: var(--palette-black);
   --color-text-muted: var(--palette-gray);
+  /* Secondary text on tinted cards. Darkened from #6b7280 so it reaches 4.5:1 on every card tint. */
+  --color-text-subtle: #606773;
   --color-text-inverse: var(--palette-cream);
   --color-border: var(--palette-gray-light);
   --color-border-control: var(--palette-gray);
@@ -158,7 +160,7 @@
   --site-ink: #1d303d;
   --site-muted: #4b5b66;
   --site-green: #1cab7c;
-  --site-green-text: #0a7d55;
+  --site-green-text: #0a7751; /* was #0a7d55, 4.3:1 on the sage overline */
   --site-green-dark: #15533e;
   --site-sage: #e5ede1;
   --site-school-sage: #d6e6d5;

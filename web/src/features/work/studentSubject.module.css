@@ -2,7 +2,7 @@
 .breadcrumbs { position: absolute; z-index: 4; top: 21px; left: max(24px, calc((100vw - 1262px) / 2)); height: 32px; display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 800; }
 .backLink { width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; margin-right: 0; }
 .backLink img { width: 24px; height: 24px; }
-.breadcrumbLink { color: #6b7280; text-decoration: none; }
+.breadcrumbLink { color: var(--color-text-subtle); text-decoration: none; }
 .breadcrumbChevron { width: 24px; height: 24px; }
 .breadcrumbCurrent { max-width: min(360px, 40vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hero { height: 331px; box-sizing: border-box; position: relative; overflow: hidden; background: #fbe3df; border-radius: 7px; padding: 132px max(24px, calc((100vw - 1188px) / 2)) 0; }
@@ -50,7 +50,7 @@
 .indexCard { min-width: 0; min-height: 642px; box-sizing: border-box; margin-top: 20px; padding: 28px 40px 40px; border: 1px solid #e8e5d3; border-radius: 7px; background: #faf8f3; }
 .indexHeader { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
 .indexHeader h2 { margin: 0; font-size: 24px; line-height: 1.25; }
-.indexHeader span { color: #6b7280; font-size: 12px; font-weight: 800; }
+.indexHeader span { color: var(--color-text-subtle); font-size: 12px; font-weight: 800; }
 .rows { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 8px; }
 .tocRow { width: 100%; min-width: 0; max-width: 100%; min-height: 68px; box-sizing: border-box; display: flex; align-items: center; gap: 28px; padding: 12px 14px; border: 1px solid #e8e5d3; border-radius: 8px; color: #151515; text-decoration: none; }
 .tocRow:hover { border-color: #15533e; }
@@ -76,7 +76,7 @@
 .assistantCopy { min-width: 0; display: grid; gap: 5px; flex: 1; }
 .assistantCopy strong, .assistantCopy span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .assistantCopy strong { font-size: 14px; }
-.assistantCopy span { color: #6b7280; font-size: 12px; }
+.assistantCopy span { color: var(--color-text-subtle); font-size: 12px; }
 .assistantChevron { width: 24px; height: 24px; flex: 0 0 auto; }
 .nextCard { height: 263px; padding: 28px 27px 20px 32px; margin-bottom: 28px; }
 .nextHeader { margin-bottom: 28px; }
@@ -86,14 +86,14 @@
 .workCopy { min-width: 0; display: grid; gap: 5px; flex: 1; }
 .workCopy strong, .workCopy span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workCopy strong { font-size: 14px; }
-.workCopy span { color: #6b7280; font-size: 12px; }
-.empty { color: #6b7280; line-height: 1.5; }
+.workCopy span { color: var(--color-text-subtle); font-size: 12px; }
+.empty { color: var(--color-text-subtle); line-height: 1.5; }
 .callout { height: 185px; box-sizing: border-box; position: relative; overflow: hidden; border-radius: 14px; background: #fff2c7; text-align: center; }
 .calloutMask { position: absolute; inset: 0; width: 100%; height: 100%; }
 .calloutDecoration { position: absolute; top: 14px; right: 43px; width: 37px; height: 37px; transform: rotate(-13deg); }
 .calloutContent { position: relative; z-index: 1; display: grid; justify-items: center; align-content: start; padding-top: 35px; }
 .callout h2 { margin: 0; font-size: 24px; line-height: 1.25; }
-.callout p { margin: 6px 0 14px; color: #6b7280; font-size: 14px; }
+.callout p { margin: 6px 0 14px; color: var(--color-text-subtle); font-size: 14px; }
 .callout a { min-width: 165px; box-sizing: border-box; padding: 10px 20px; border-radius: 10px; background: #1cab7c; color: white; font-size: 16px; font-weight: 800; text-decoration: none; }
 @media (max-width: 950px) { .hero { height: 280px; padding-top: 90px; }.heroCopy h1 { font-size: 34px; }.heroPhoto { left: auto; right: 12%; top: 98px; width: 180px; height: 108px; }.layout { margin-top: -40px; }.sidebar { margin-top: 0; }.assistantCard, .nextCard { height: auto; }.callout { height: 185px; }.indexCard { min-width: 0; min-height: 0; } }
 @media (max-width: 600px) { .breadcrumbs { left: 16px; right: 16px; gap: 6px; font-size: 13px; }.breadcrumbCurrent { max-width: 42vw; }.hero { padding-left: 20px; padding-right: 20px; }.heroPhoto { right: -30px; width: 150px; height: 90px; }.heroDecoration { left: 12px; width: 42px; height: 46px; }.tab { padding-inline: 16px; font-size: 14px; }.indexCard { padding: 24px 16px; }.tocRow { gap: 12px; padding: 10px; }.number { width: 36px; height: 36px; flex-basis: 36px; font-size: 17px; }.rowTitle { font-size: 14px; }.heroCopy p { font-size: 17px; } }

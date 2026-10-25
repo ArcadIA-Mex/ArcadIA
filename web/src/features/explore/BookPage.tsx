@@ -38,8 +38,8 @@ export function BookPage() {
     <div className={s.page}>
       <nav className={s.breadcrumbs} aria-label={t('navigation.breadcrumb')}>
         <Link className={s.backLink} to={subject ? subjectPath(subject) : '/estudiante/notas'} aria-label={locale === 'es' ? 'Volver' : 'Back'}><img src={arrowBack} alt="" /></Link>
-        <Link className={`${s.breadcrumbLink} ${r.crumbOnHero}`} to="/estudiante/notas">{t('screens.student.subjects')}</Link>
-        {subject && <><img className={s.breadcrumbChevron} src={subjectChevron} alt="" /><Link className={`${s.breadcrumbLink} ${r.crumbOnHero}`} to={subjectPath(subject)}>{subject}</Link></>}
+        <Link className={s.breadcrumbLink} to="/estudiante/notas">{t('screens.student.subjects')}</Link>
+        {subject && <><img className={s.breadcrumbChevron} src={subjectChevron} alt="" /><Link className={s.breadcrumbLink} to={subjectPath(subject)}>{subject}</Link></>}
         <img className={s.breadcrumbChevron} src={subjectChevron} alt="" />
         <span className={s.breadcrumbCurrent}>{title}</span>
       </nav>

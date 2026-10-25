@@ -41,7 +41,7 @@
 .classCard h2 { font-size: 24px; line-height: 1.25; margin: 0; overflow-wrap: anywhere; }
 .classCard p { color: var(--color-text-muted); font-size: 12px; margin: 12px 0 24px; }
 .cardBottom { display: flex; align-items: center; gap: 10px; margin-top: auto; }
-.cardBottom > span { font-size: 11px; color: #6b7280; }
+.cardBottom > span { font-size: 11px; color: var(--color-text-subtle); }
 .cardBottom progress { appearance: none; border: 0; height: 12px; min-width: 30px; width: 45%; border-radius: 6px; overflow: hidden; background: var(--dashboard-mint); }
 .cardBottom progress::-webkit-progress-bar { background: var(--dashboard-mint); border-radius: 6px; }
 .cardBottom progress::-webkit-progress-value { background: #3ca07a; border-radius: 6px; }
@@ -63,7 +63,7 @@
 .folder { background: #feede9; border-radius: 6px; width: 47px; height: 42px; display: grid; place-items: center; flex-shrink: 0; }
 .activityCopy { display: grid; gap: 5px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .activityCopy strong { font-size: 14px; }
-.activityCopy > span { font-size: 12px; color: #6b7280; }
+.activityCopy > span { font-size: 12px; color: var(--color-text-subtle); }
 .empty, .state { color: var(--color-text-muted); line-height: 1.6; }
 .state { padding: 32px; background: var(--dashboard-bg); border-radius: 7px; }
 .state h2 { color: var(--color-text); font-size: 24px; }

@@ -206,8 +206,8 @@ e2e/, e2e-mvp/  Playwright suites
 ## Conventions
 
 - **Styling:** CSS Modules plus the variables in `src/styles/tokens.css` (Figma color guide
-  313:350, type guide 313:462). Prefer tokens over hard-coded colors; the muted grey `#6b7280`
-  hard-coded in several modules fails contrast on tinted cards and is the remaining a11y issue.
+  313:350, type guide 313:462). Prefer tokens over hard-coded colors. Secondary text on tinted
+  cards uses `--color-text-subtle` (`#606773`), which reaches WCAG AA on every card tint.
 - **Frames:** teacher and admin pages use `TeacherFrame` (hero plus cream card); student pages
   outside the Figma dashboards use `StudentFrame`.
 - **Feedback:** `useToast()` and `useConfirm()`, never `window.alert` or `confirm`.

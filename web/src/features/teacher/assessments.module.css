@@ -6,6 +6,6 @@
 .grid > *:nth-child(4n + 3) { background: #fdf0ed; }
 .grid > *:nth-child(4n + 4) { background: #fcf7ec; }
 .summary { min-height: 220px; box-sizing: border-box; padding: 28px; border: 2px solid #e8e5d3; border-radius: 17px; background: #fff2c7; }
-.summary h2 { margin: 0 0 18px; font-size: 20px; }.summary strong { display: block; font-size: 42px; line-height: 1; }.summary p { margin: 8px 0 24px; color: #6b7280; font-size: 14px; }
+.summary h2 { margin: 0 0 18px; font-size: 20px; }.summary strong { display: block; font-size: 42px; line-height: 1; }.summary p { margin: 8px 0 24px; color: var(--color-text-subtle); font-size: 14px; }
 @media (max-width: 900px) { .layout { grid-template-columns: 1fr; padding: 0; } }
 @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
