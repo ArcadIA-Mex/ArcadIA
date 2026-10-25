@@ -1219,7 +1219,7 @@ teacherRoutes.post('/quizzes/publish', atomicRoute(async (c) => {
     WHERE teacher_id = ? AND grade = ? AND group_name = ? AND subject = ?
   `).get(user.sub, cls.grade, cls.group_name, cls.subject)) as { n: number }
   const quizNumber = (numRow?.n ?? 0) + 1
-  const title = `Quiz ${quizNumber}`
+  const title = `Cuestionario ${quizNumber}`
   const id = newId()
   try {
     await db.run(`

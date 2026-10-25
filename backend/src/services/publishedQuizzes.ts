@@ -19,7 +19,7 @@ export async function renumberPublishedQuizzes(
       const n = index + 1
       await db.run(
         'UPDATE published_quizzes SET quiz_number = ?, title = ? WHERE id = ?',
-        [n, `Quiz ${n}`, q.id],
+        [n, `Cuestionario ${n}`, q.id],
       )
     }
   })
