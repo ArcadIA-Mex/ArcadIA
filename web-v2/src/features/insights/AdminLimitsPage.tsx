@@ -4,7 +4,8 @@ import type { AdminClass, PromptLimit } from '@/api';
 import { admin, messageForError } from '@/api';
 import { gradeKey, useI18n } from '@/i18n';
 import type { Column } from '@/ui';
-import { Button, EmptyState, PageHeader, QueryState, Stack, Switch, Table, TextField, useToast } from '@/ui';
+import { Button, EmptyState, QueryState, Switch, Table, TextField, useToast } from '@/ui';
+import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 import styles from './insights.module.css';
 
 /** Administrative controls for the per-student daily AI quota for each class. */
@@ -14,8 +15,7 @@ export function AdminLimitsPage() {
   const limits = useQuery({ queryKey: ['admin', 'limits'], queryFn: () => admin.limits() });
 
   return (
-    <Stack>
-      <PageHeader title={t('caps.title')} subtitle={t('caps.subtitle')} />
+    <TeacherFrame surface title={t('caps.title')} subtitle={t('caps.subtitle')}>
       <QueryState query={classes}>
         {(rows) => {
           const groups = [...new Map(rows.filter((row) => row.is_active).map((row) => [`${row.grade}-${row.group_name}`, row])).values()];
@@ -37,7 +37,7 @@ export function AdminLimitsPage() {
           );
         }}
       </QueryState>
-    </Stack>
+    </TeacherFrame>
   );
 }
 

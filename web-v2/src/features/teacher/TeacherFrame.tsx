@@ -4,7 +4,7 @@ import styles from './teacherFrame.module.css';
 
 type TeacherFrameProps = {
   title: string;
-  subtitle?: string;
+  subtitle?: ReactNode;
   children: ReactNode;
   className?: string;
   back?: { to: string; label: string; current: string };

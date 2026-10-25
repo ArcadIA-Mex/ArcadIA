@@ -8,7 +8,7 @@ import { StudentSubjectPage } from '@/features/work/StudentSubjectPage';
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Link, Outlet, RouterProvider, createBrowserRouter, useLocation } from 'react-router';
+import { BrowserRouter, Link, Navigate, Outlet, RouterProvider, createBrowserRouter, useLocation } from 'react-router';
 import type { RouteObject } from 'react-router';
 import { AuthProvider, RequireRole, RedirectIfAuthed, useAuth, roleHome } from '@/auth';
 import { ROLES } from '@/global';
@@ -26,7 +26,9 @@ import { TeacherDashboard } from '@/features/teacher/TeacherDashboard';
 import { TeacherWorkspace } from '@/features/teacher/TeacherWorkspace';
 import { teacherRoutes } from './teacherRoutes';
 import { studentRoutes } from './studentRoutes';
-import { AdminLimitsPage } from '@/features/insights/AdminLimitsPage';
+import { adminRoutes } from './adminRoutes';
+import { AdminDashboard } from '@/features/admin/AdminDashboard';
+import { AdminWorkspace } from '@/features/admin/AdminLayout';
 
 export function Providers({children, client}: {children:ReactNode; client:QueryClient}) {
   return <I18nProvider><QueryClientProvider client={client}><AuthProvider><FeedbackProviders>{children}</FeedbackProviders></AuthProvider></QueryClientProvider></I18nProvider>;
@@ -69,7 +71,10 @@ export function buildRoutes(): RouteObject[] {
     {path:'/registro',element:<RedirectIfAuthed><AuthPage register /></RedirectIfAuthed>},
     {path:'/docente',element:<RequireRole role="docente"><TeacherDashboard /></RequireRole>},
     {element:<RequireRole role="docente"><TeacherWorkspace /></RequireRole>, children:teacherRoutes},
-    {path:'/admin/limites', element:<RequireRole role="admin"><AdminLimitsPage /></RequireRole>},
+    // Limits moved from teacher to admin; old teacher links land on the dashboard.
+    {path:'/docente/limites', element:<Navigate to="/docente" replace />},
+    {path:'/admin', element:<RequireRole role="admin"><AdminDashboard /></RequireRole>},
+    {element:<RequireRole role="admin"><AdminWorkspace /></RequireRole>, children:adminRoutes},
     {element:<RequireRole role="estudiante"><StudentWorkspace /></RequireRole>, children:[
       {path:'/estudiante', element:<StudentDashboardPage />},
       {path:'/estudiante/notas', element:<StudentNotesPage />},
