@@ -217,7 +217,7 @@ export const v2Handlers = [
     const number = Math.max(0, ...db.quizzes.filter((q) => q.class_id === cls.id).map((q) => q.quiz_number)) + 1;
     const quiz = {
       id: newId('q'), class_id: cls.id, teacher_id: u.id, teacher_nombre: u.nombre, teacher_apellido: u.apellido,
-      title: `Quiz ${number}`, topic: '', time_limit_minutes: null, quiz_number: number, created_at: nowS(),
+      title: `Cuestionario ${number}`, topic: '', time_limit_minutes: null, quiz_number: number, created_at: nowS(),
       questions: body.questions.map((q) => ({ ...q, type: 'mcq' as const, fuentes: [] })),
     };
     db.quizzes.push(quiz);

@@ -397,7 +397,7 @@ function seed() {
   const quizzes: MockQuiz[] = [
     {
       id: 'q-1', class_id: 'c-1', teacher_id: 'u-doc-1', teacher_nombre: 'Guadalupe', teacher_apellido: 'Hernández Ríos',
-      title: 'Quiz 3', topic: 'Ecuaciones lineales', time_limit_minutes: 15, quiz_number: 3, created_at: now - 2 * day,
+      title: 'Cuestionario 3', topic: 'Ecuaciones lineales', time_limit_minutes: 15, quiz_number: 3, created_at: now - 2 * day,
       questions: [
         { type: 'mcq', pregunta: '¿Cuál es el valor de x en x + 7 = 12?', opciones: ['x = 4', 'x = 5', 'x = 19', 'x = 7'], respuesta: 'x = 5', explicacion: 'Resta 7 en ambos lados.', fuentes: [{ libro, pagina: 80, seccion: 'Despejar una incógnita' }] },
         { type: 'mcq', pregunta: '¿Qué operación deshace una multiplicación?', opciones: ['La suma', 'La resta', 'La división', 'La potencia'], respuesta: 'La división', explicacion: 'Dividir es la operación inversa de multiplicar.', fuentes: [{ libro, pagina: 82, seccion: 'Despejar una incógnita' }] },
@@ -406,7 +406,7 @@ function seed() {
     },
     {
       id: 'q-0', class_id: 'c-1', teacher_id: 'u-doc-1', teacher_nombre: 'Guadalupe', teacher_apellido: 'Hernández Ríos',
-      title: 'Quiz 2', topic: 'Fracciones y decimales', time_limit_minutes: null, quiz_number: 2, created_at: now - 9 * day,
+      title: 'Cuestionario 2', topic: 'Fracciones y decimales', time_limit_minutes: null, quiz_number: 2, created_at: now - 9 * day,
       questions: [
         { type: 'mcq', pregunta: '¿Cuánto es 0.5 como fracción?', opciones: ['1/5', '1/2', '5/1', '2/5'], respuesta: '1/2', explicacion: '0.5 = 5/10 = 1/2.', fuentes: [{ libro, pagina: 62, seccion: 'Fracciones y decimales' }] },
         { type: 'mcq', pregunta: '¿Qué fracción es mayor?', opciones: ['1/3', '1/4', '1/5', '1/6'], respuesta: '1/3', explicacion: 'Con el mismo numerador, gana el denominador menor.', fuentes: [{ libro, pagina: 64, seccion: 'Fracciones y decimales' }] },

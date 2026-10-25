@@ -10,6 +10,7 @@ import flourish from '@/assets/teacher/flourish.svg';
 import s from '@/features/teacher/dashboard.module.css';
 import { AdminLayout } from './AdminLayout';
 import a from './adminHome.module.css';
+import { SetupChecklist } from './SetupChecklist';
 
 const DAYS = 30;
 
@@ -68,6 +69,7 @@ export function AdminDashboard() {
             <Card className={s.state} role="alert"><p>{t('home.loadError')}</p><Button variant="secondary" onClick={() => { void analytics.refetch(); }}>{t('ui.retry')}</Button></Card>
           ) : (
             <>
+              <SetupChecklist activeUsers={analytics.data.totals.active_users} />
               <div className={a.panelGrid}>
                 <Bars
                   id="admin-groups"

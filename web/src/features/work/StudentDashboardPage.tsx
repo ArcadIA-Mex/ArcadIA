@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ArrowRight, ChevronRight } from 'lucide-react';
+import { ArrowRight, BookOpen, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { student } from '@/api';
@@ -15,6 +15,7 @@ import assignmentIcon from '@/assets/figma/student-dashboard/icon-6.svg';
 import { DashboardChatPreview } from '@/ui/DashboardChatPreview';
 import { overallProgress, subjectProgress } from './progress';
 import type { SubjectProgress } from './progress';
+import { lastReadPath, loadLastRead } from '@/features/explore/lastRead';
 import s from './studentDashboard.module.css';
 
 type WorkItem = (StudentWorkAssignment & { kind: 'assignment' }) | (StudentWorkQuiz & { kind: 'quiz' });
@@ -64,6 +65,7 @@ export function StudentDashboardPage() {
     <div className={s.layout}>
       <div className={s.primary}>
         <h2 className={s.srOnly}>{locale === 'es' ? 'Inicio' : 'Home'}</h2>
+        <ContinueCard schoolId={user?.schoolId} userId={user?.id} locale={locale} />
         <DashboardChatPreview />
 
         <section className={s.subjectSection} aria-labelledby="student-subjects">
@@ -140,4 +142,21 @@ function WorkRow({ item, locale }: { item: WorkItem; locale: 'es' | 'en' }) {
   const href = item.kind === 'assignment' ? `/estudiante/trabajo/tarea/${item.id}` : `/estudiante/trabajo/quiz/${item.id}`;
   const date = item.kind === 'assignment' ? item.due_at : null;
   return <li><Link to={href} className={s.workRow}><span className={s.workIcon}><img src={assignmentIcon} alt="" /></span><span className={s.workCopy}><strong>{item.title}</strong><span>{item.subject} · {date ? t('home.student.due', { date: formatDate(date, locale, { day: 'numeric', month: 'short' }) }) : t(`home.student.${item.kind}`)}</span></span><ChevronRight size={19} aria-hidden="true" /></Link></li>;
+}
+
+/** "Continúa donde te quedaste": the last unit and book page the student had open in this browser. */
+function ContinueCard({ schoolId, userId, locale }: { schoolId?: string; userId?: string; locale: 'es' | 'en' }) {
+  const last = useMemo(() => loadLastRead(schoolId, userId), [schoolId, userId]);
+  if (!last) return null;
+  const es = locale === 'es';
+  const where = [last.book, last.page != null ? (es ? `pág. ${last.page}` : `p. ${last.page}`) : null].filter(Boolean).join(' · ');
+  return <section className={s.continueCard} aria-labelledby="continue-reading">
+    <span className={s.continueIcon} aria-hidden="true"><BookOpen size={26} /></span>
+    <div className={s.continueCopy}>
+      <h2 id="continue-reading">{es ? 'Continúa donde te quedaste' : 'Pick up where you left off'}</h2>
+      <strong>{last.unitName}</strong>
+      <span>{where}</span>
+    </div>
+    <Link className={s.continueButton} to={lastReadPath(last)}>{es ? 'Continuar' : 'Continue'} <ArrowRight size={16} aria-hidden="true" /></Link>
+  </section>;
 }

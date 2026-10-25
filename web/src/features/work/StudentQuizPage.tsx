@@ -64,7 +64,7 @@ function QuizForm({ detail }: { detail: StudentQuizDetail }) {
     <Stack gap={5}>
       <Card>
         <Stack gap={2}>
-          <p>{locale === 'es' ? 'Responde todas las preguntas y entrega tu quiz cuando termines.' : 'Answer the questions and submit your quiz when you are finished.'}</p>
+          <p>{locale === 'es' ? 'Responde todas las preguntas y entrega tu cuestionario cuando termines.' : 'Answer the questions and submit your quiz when you are finished.'}</p>
           <Muted>{locale === 'es' ? 'Después de entregarlo no podrás cambiar tus respuestas.' : 'You cannot change your answers after submitting.'}</Muted>
         </Stack>
       </Card>
