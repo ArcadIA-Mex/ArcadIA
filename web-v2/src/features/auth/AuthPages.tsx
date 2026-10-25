@@ -5,6 +5,7 @@ import { ApiError, NetworkError } from '@/api';
 import { useAuth, safeNext, roleHome } from '@/auth';
 import { useI18n } from '@/i18n';
 import { Button, TextField, Logo, FormError } from '@/ui';
+import { DemoAccounts } from './DemoAccounts';
 import { focusFirstInvalid, validateField } from '@/lib/validation';
 import { SiteLayout, siteStyles } from '../site/SiteLayout';
 import { API_URL } from '@/lib/env';
@@ -86,6 +87,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
         {(failure != null || googleFailure) && <FormError>{failureText}</FormError>}
         <Button type="submit" className={siteStyles.pill} block loading={busy} data-testid={register ? undefined : 'login-submit'}>{busy ? t(register ? 'auth.register.submitting' : 'auth.login.submitting') : t(register ? 'auth.register.submit' : 'v2.enter')}</Button>
       </form>
+      {!register && <DemoAccounts onPick={(email, password) => { setForm(prev => ({...prev, email, password})); setFailure(null); }} />}
       <div className={styles.switchGroup}><div className={styles.divider}><span><img src={line} alt="" /></span>{t('auth.login.or')}<span><img src={line} alt="" /></span></div>
         {!register && <button type="button" className={styles.googleButton} onClick={() => void beginGoogleLogin()} disabled={googleBusy} aria-busy={googleBusy}>
           {googleBusy ? t('auth.login.googleLoading') : t('auth.login.google')}

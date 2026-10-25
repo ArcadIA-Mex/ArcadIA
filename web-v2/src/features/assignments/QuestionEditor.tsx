@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ArrowDown, ArrowUp, BookOpen, Trash2 } from 'lucide-react';
 import type { GeneratedQuestion, QuestionType } from '@/api';
 import { useI18n } from '@/i18n';
@@ -20,6 +21,7 @@ export function QuestionEditor({
   onChange,
   onRemove,
   onMove,
+  answerKey,
 }: {
   index: number;
   total: number;
@@ -27,6 +29,8 @@ export function QuestionEditor({
   onChange: (q: GeneratedQuestion) => void;
   onRemove: () => void;
   onMove: (delta: -1 | 1) => void;
+  /** Optional line under the answer controls spelling out the correct answer. */
+  answerKey?: ReactNode;
 }) {
   const { t } = useI18n();
   const n = index + 1;
@@ -110,6 +114,8 @@ export function QuestionEditor({
       {question.type === 'fill_blank' && (
         <TextField label={t('assign.expected')} value={question.answer ?? ''} onChange={(e) => onChange({ ...question, answer: e.target.value })} />
       )}
+
+      {answerKey}
 
       {question.fuentes && question.fuentes.length > 0 && (
         <div className={styles.sources} aria-label={t('assign.sources')}>

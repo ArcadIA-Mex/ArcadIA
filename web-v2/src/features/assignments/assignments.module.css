@@ -273,3 +273,9 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Teacher's own rubric and the AI answer keys, from web/'s task wizard. */
+.rubricSection { display: grid; gap: 12px; padding-top: 20px; border-top: 1px solid #e8e5d3; }
+.rubricHead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.answerKey { color: #15533e; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+.answerKey[data-missing] { color: var(--color-danger); }

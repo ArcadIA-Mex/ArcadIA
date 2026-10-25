@@ -56,6 +56,10 @@ it('rejects student access to teacher workflows without fetching teacher data',a
   await waitFor(()=>expect(routers[0]?.state.location.pathname).toBe('/estudiante'));
   expect(fetchMock.mock.calls.some(([input])=>path(input).includes('/teacher/'))).toBe(false);
 });
+it('shows the later-phase screen for batch grading in live builds',async()=>{
+  show('/docente/tareas/a1/lote');
+  expect(await screen.findByRole('heading',{name:'Available in a later phase'})).toBeInTheDocument();
+});
 it('keeps slides behind its feature flag and never loads the generator',async()=>{
   show('/docente/presentaciones');
   expect(await screen.findByText('Coming soon')).toBeInTheDocument();
@@ -144,6 +148,30 @@ it('sends the selected question types when generating an assignment', async () =
   await waitFor(()=>expect(fetchMock.mock.calls.some(([input,init])=>path(input).endsWith('/teacher/assignments/generate')&&init?.method==='POST')).toBe(true));
   const call=fetchMock.mock.calls.find(([input,init])=>path(input).endsWith('/teacher/assignments/generate')&&init?.method==='POST');
   expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({questionCount:5,questionTypes:['open','short','mcq']});
+});
+it('spells out answer keys and sends the teacher rubric with the assignment', async () => {
+  const base=fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (input,init)=> {
+    const url=path(input);
+    if(url.endsWith('/teacher/assignments/generate')) return json({
+      assignmentType:'qa', title:'Practice', instructions:'Answer these questions.', suggestedMaxScore:20,
+      questions:[{text:'Pick one.', points:10, type:'mcq', options:['A','B','C','D'], answer:'B', fuentes:[]},{text:'Fill it in.', points:10, type:'fill_blank', answer:'', fuentes:[]}],
+      fuentes:[], books:[], unitId:null, unitName:null, discipline:null,
+    });
+    if(url.endsWith('/teacher/assignments') && init?.method==='POST') return json({id:'new-qa'});
+    return base(input,init);
+  });
+  show('/docente/tareas/nueva');
+  await userEvent.type(await screen.findByLabelText('What assignment would you like to create?'), 'Practice the unit');
+  await userEvent.click(screen.getByRole('button',{name:'Generate with AI'}));
+  expect(await screen.findByText('Correct answer: B')).toBeInTheDocument();
+  expect(screen.getByText('Correct answer missing')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button',{name:'Start from the questions'}));
+  expect(screen.getByLabelText('Criteria')).toHaveValue('Question 1: Pick one. (10)\nQuestion 2: Fill it in. (10)');
+  await userEvent.click(screen.getByRole('button',{name:'Publish assignment'}));
+  await waitFor(()=>expect(fetchMock.mock.calls.some(([input,init])=>path(input).endsWith('/teacher/assignments')&&init?.method==='POST')).toBe(true));
+  const call=fetchMock.mock.calls.find(([input,init])=>path(input).endsWith('/teacher/assignments')&&init?.method==='POST');
+  expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({rubric:'Question 1: Pick one. (10)\nQuestion 2: Fill it in. (10)'});
 });
 it('shows shared class notes in the student workspace', async () => {
   const studentUser={...user,role:'estudiante',grade:7,groupName:'A'};

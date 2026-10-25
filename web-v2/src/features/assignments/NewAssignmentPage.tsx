@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Sparkles } from 'lucide-react';
+import { ListChecks, Plus, Sparkles } from 'lucide-react';
 import type { AssignmentType, GeneratedQuestion, GenerateAssignmentData, QuestionSource, QuestionType } from '@/api';
 import { messageForError, teacher } from '@/api';
 import { gradeKey, useI18n } from '@/i18n';
@@ -25,6 +25,8 @@ interface Draft {
   maxScore: string;
   due: string;
   questions: GeneratedQuestion[];
+  /** Teacher's own grading criteria, sent with the assignment; the AI grades submissions against it as a draft. */
+  rubric: string;
 }
 
 export function NewAssignmentPage() {
@@ -52,7 +54,7 @@ export function NewAssignmentPage() {
     if (params.get('type') === 'upload' && activeClassId && !draft) {
       // Opens the upload draft once the teacher's classes load (?type=upload links).
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setDraft({ classId: activeClassId, unitId: null, fuentes: [], type: 'upload', title: '', instructions: '', maxScore: '100', due: '', questions: [] });
+      setDraft({ classId: activeClassId, unitId: null, fuentes: [], type: 'upload', title: '', instructions: '', maxScore: '100', due: '', questions: [], rubric: '' });
     }
   }, [activeClassId, draft, params]);
 
@@ -69,6 +71,7 @@ export function NewAssignmentPage() {
         maxScore: String(r.suggestedMaxScore),
         due: '',
         questions: r.questions,
+        rubric: '',
       });
       toast.success(t('assign.generated'));
     },
@@ -86,6 +89,7 @@ export function NewAssignmentPage() {
         assignmentType: d.type,
         dueAt: d.due ? endOfDaySeconds(d.due) : undefined,
         maxScore: Number(d.maxScore),
+        rubric: d.type === 'upload' ? undefined : d.rubric.trim() || undefined,
         questions:
           d.type === 'qa'
             ? d.questions
@@ -128,6 +132,15 @@ export function NewAssignmentPage() {
     setDraft(null);
     setFormError(null);
     setPromptError(undefined);
+  }
+
+  /** A starting rubric: one criterion per question with its points, for the teacher to edit. */
+  function rubricFromQuestions() {
+    if (!draft) return;
+    const lines = draft.questions
+      .filter((q) => q.text.trim())
+      .map((q, i) => t('screens.wizard.rubricLine', { n: i + 1, text: q.text.trim(), points: q.points }));
+    update({ rubric: lines.join('\n') });
   }
 
   const update = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
@@ -194,7 +207,7 @@ export function NewAssignmentPage() {
                   {!isFileSubmission && (
                     <>
                       <Button variant="secondary" disabled={generate.isPending || publish.isPending} onClick={() => {
-                        if (activeClassId) setDraft({ classId: activeClassId, unitId: null, fuentes: [], type: 'upload', title: '', instructions: '', maxScore: '100', due: '', questions: [] });
+                        if (activeClassId) setDraft({ classId: activeClassId, unitId: null, fuentes: [], type: 'upload', title: '', instructions: '', maxScore: '100', due: '', questions: [], rubric: '' });
                       }}>{locale === 'es' ? 'Crear tarea con entrega de archivo' : 'Create a file submission assignment'}</Button>
                       <Muted>{locale === 'es' ? 'Escribe una descripción sin generar preguntas. Los estudiantes entregarán un archivo.' : 'Write a description without generating questions. Students will submit a file.'}</Muted>
                       <TextArea
@@ -273,6 +286,7 @@ export function NewAssignmentPage() {
                     {draft.type === 'qa' ? (
                       <>
                         <h3 className={styles.stepTitle}>{t('assign.questions')}</h3>
+                        <Muted>{t('screens.wizard.checkKeys')}</Muted>
                         <ol className={styles.questions}>
                           {draft.questions.map((q, i) => (
                             <QuestionEditor
@@ -283,6 +297,14 @@ export function NewAssignmentPage() {
                               onChange={(next) => setQuestion(i, next)}
                               onRemove={() => update({ questions: draft.questions.filter((_, j) => j !== i) })}
                               onMove={(delta) => move(i, delta)}
+                              answerKey={
+                                // AI answer keys can be wrong and they drive auto-grading, so each one is spelled out.
+                                q.type === 'open' || q.type === 'short' ? undefined : (
+                                  <span className={styles.answerKey} data-missing={!q.answer || undefined}>
+                                    {q.answer ? t('screens.wizard.answerKey', { answer: q.answer }) : t('screens.wizard.answerMissing')}
+                                  </span>
+                                )
+                              }
                             />
                           ))}
                         </ol>
@@ -298,6 +320,30 @@ export function NewAssignmentPage() {
                       </>
                     ) : (
                       <Muted>{draft.type === 'upload' ? (locale === 'es' ? 'Entrega de archivo · Revisión manual del docente' : 'File submission · Teacher reviews and grades manually') : t('assign.comprehension')}</Muted>
+                    )}
+
+                    {draft.type !== 'upload' && (
+                      <section className={styles.rubricSection} aria-labelledby="assign-rubric">
+                        <div className={styles.rubricHead}>
+                          <div>
+                            <h3 id="assign-rubric" className={styles.stepTitle}>{t('screens.wizard.rubricTitle')}</h3>
+                            <Muted>{t('screens.wizard.rubricText')}</Muted>
+                          </div>
+                          {draft.type === 'qa' && (
+                            <Button variant="secondary" size="sm" icon={<ListChecks size={16} />} onClick={rubricFromQuestions}>
+                              {t('screens.wizard.rubricFromQuestions')}
+                            </Button>
+                          )}
+                        </div>
+                        <TextArea
+                          label={t('screens.wizard.rubricLabel')}
+                          rows={5}
+                          placeholder={t('screens.wizard.rubricPh')}
+                          hint={t('screens.wizard.rubricHint')}
+                          value={draft.rubric}
+                          onChange={(e) => update({ rubric: e.target.value })}
+                        />
+                      </section>
                     )}
                   </div>
                 </Card>

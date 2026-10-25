@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet } from 'react-router';
 import { useAuth } from '@/auth';
 import { useFeature } from '@/flags';
 import { useI18n } from '@/i18n';
+import { MVP_MODE } from '@/lib/env';
 import { Button, Logo } from '@/ui';
 import bell from '@/assets/teacher/bell.svg';
 import avatar from '@/assets/teacher/avatar.svg';
@@ -32,7 +33,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         <NavLink to="/admin/usuarios">{t('nav.users')}</NavLink>
         <NavLink to="/admin/analitica">{t('nav.analytics')}</NavLink>
         <NavLink to="/admin/limites">{t('nav.caps')}</NavLink>
-        <NavLink to="/admin/libros">{t('nav.books')}</NavLink>
+        {!MVP_MODE && <NavLink to="/admin/libros">{t('nav.books')}</NavLink>}
       </nav>
       <Link to="/admin/analitica" aria-label={t('nav.analytics')} className={s.bell}><img src={bell} alt="" /></Link>
       <details className={s.account}>
@@ -44,7 +45,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         </summary>
         <div className={s.accountMenu}>
           {insights.state !== 'off' && <Link to="/admin/aprendizaje">{t('nav.insights')}</Link>}
-          {staff && <Link to="/admin/libros/revision">{t('nav.bookReview')}</Link>}
+          {staff && !MVP_MODE && <Link to="/admin/libros/revision">{t('nav.bookReview')}</Link>}
           <Link to="/admin/cuenta">{es ? 'Mi cuenta' : 'My account'}</Link>
           <Button variant="ghost" size="sm" onClick={logout}>{es ? 'Cerrar sesión' : 'Sign out'}</Button>
         </div>

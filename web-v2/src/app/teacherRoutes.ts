@@ -3,6 +3,7 @@ import { createElement, lazy } from 'react';
 import type { RouteObject } from 'react-router';
 import type { FeatureKey } from '@/api/proposed';
 import { FeatureGate } from '@/flags';
+import { MVP_MODE } from '@/lib/env';
 
 function page<M>(path: string, load: () => Promise<M>, name: keyof M): RouteObject {
   return { path, lazy: async () => ({ Component: (await load())[name] as ComponentType }) };
@@ -21,7 +22,8 @@ export const teacherRoutes: RouteObject[] = [
   page('/docente/tareas', () => import('@/features/assignments/AssignmentsPage'), 'AssignmentsPage'),
   page('/docente/tareas/nueva', () => import('@/features/assignments/NewAssignmentPage'), 'NewAssignmentPage'),
   page('/docente/tareas/:id', () => import('@/features/mvp/ReviewPage'), 'ReviewPage'),
-  page('/docente/tareas/:id/lote', () => import('@/features/batch/BatchGradingPage'), 'BatchGradingPage'),
+  // The backend's /bulk-grade sessions are a different contract from this screen's proposed /batch-documents.
+  MVP_MODE ? page('/docente/tareas/:id/lote', () => import('@/features/mvp/DeferredPage'), 'DeferredPage') : page('/docente/tareas/:id/lote', () => import('@/features/batch/BatchGradingPage'), 'BatchGradingPage'),
   page('/docente/clases', () => import('@/features/classes/TeacherClassesPage'), 'TeacherClassesPage'),
   page('/docente/clases/:id', () => import('@/features/classes/TeacherClassPage'), 'TeacherClassPage'),
   page('/docente/clases/:id/sesion', () => import('@/features/classes/LiveSessionPage'), 'LiveSessionPage'),
