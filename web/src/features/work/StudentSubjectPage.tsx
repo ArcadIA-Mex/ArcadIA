@@ -53,7 +53,7 @@ export function StudentSubjectPage() {
         <section className={s.indexCard} aria-labelledby="subject-index">
           <div className={s.indexHeader}><h2 id="subject-index">{locale === 'es' ? 'Índice de la unidad' : 'Unit index'}</h2><span>{entries.length} {locale === 'es' ? 'entradas' : 'entries'}</span></div>
           <QueryState query={toc} skeleton={<div className={s.rows}>{Array.from({ length: 6 }, (_, i) => <div className={s.rowSkeleton} key={i} />)}</div>}>
-            {() => entries.length === 0 ? <p className={s.empty}>{locale === 'es' ? 'No hay contenido disponible para esta materia.' : 'No content is available for this subject yet.'}</p> : <div className={s.rows}>{entries.map((item, index) => <TocRow key={`${item.id ?? item.unit_name}-${index}`} item={item} number={index + 1} />)}</div>}
+            {() => entries.length === 0 ? <p className={s.empty}>{locale === 'es' ? 'No hay contenido disponible para esta materia.' : 'No content is available for this subject yet.'}</p> : <div className={s.rows}>{entries.map((item, index) => <TocRow key={`${item.id ?? item.unit_name}-${index}`} item={item} number={index + 1} subject={subject} />)}</div>}
           </QueryState>
         </section>
       </div>
@@ -97,8 +97,9 @@ export function AssistantPanel({ locale, subject }: { locale: 'es' | 'en'; subje
   </section>;
 }
 
-function TocRow({ item, number }: { item: TocItem; number: number }) {
-  const to = item.id ? unitPath(item.book_title, item) : `/estudiante/agentes?subject=${encodeURIComponent(item.subject ?? item.book_title)}&topic=${encodeURIComponent(item.unit_name)}`;
+function TocRow({ item, number, subject }: { item: TocItem; number: number; subject: string }) {
+  // The subject's TOC rows don't carry the subject, so the page passes it on for the reader's breadcrumb and AI context.
+  const to = item.id ? unitPath(item.book_title, { ...item, subject: item.subject || subject }) : `/estudiante/agentes?subject=${encodeURIComponent(item.subject ?? item.book_title)}&topic=${encodeURIComponent(item.unit_name)}`;
   return <Link className={`${s.tocRow} ${number === 1 ? s.firstRow : ''}`} to={to}><span className={s.number}>{number}</span><span className={s.rowTitle}>{item.unit_name}</span><img className={s.tocChevron} src={subjectChevron} alt="" /></Link>;
 }
 
