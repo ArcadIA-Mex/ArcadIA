@@ -149,7 +149,7 @@ test.skipIf(!testUrl)('compatibility schema, atomic migrations, history and Post
     initDB()
     const tables = await client`SELECT tablename FROM pg_tables WHERE schemaname = 'public'
       AND tablename <> 'arcadia_schema_migrations' ORDER BY tablename`
-    expect(tables).toHaveLength(20)
+    expect(tables).toHaveLength(22)
     for (const { tablename } of tables) {
       const sqlite = db.query(`PRAGMA table_info("${tablename}")`).all() as {
         name: string; type: string; notnull: number; pk: number; dflt_value: string | null
