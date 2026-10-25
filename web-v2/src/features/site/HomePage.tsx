@@ -1,10 +1,10 @@
 import { Link } from 'react-router';
 import { useI18n } from '@/i18n';
 import { buttonClass } from '@/ui';
-import hero from '@/assets/site/home/imgRectangle14.png';
-import school from '@/assets/site/home/imgRectangle8.png';
-import teacher from '@/assets/site/home/imgRectangle15.png';
-import student from '@/assets/site/home/imgRectangle16.png';
+import hero from '@/assets/site/home/imgRectangle14.webp';
+import school from '@/assets/site/home/imgRectangle8.webp';
+import teacher from '@/assets/site/home/imgRectangle15.webp';
+import student from '@/assets/site/home/imgRectangle16.webp';
 import circle from '@/assets/site/home/imgEllipse19.svg';
 import circle2 from '@/assets/site/home/imgEllipse20.svg';
 import arrow from '@/assets/site/home/imgArrowRight.svg';

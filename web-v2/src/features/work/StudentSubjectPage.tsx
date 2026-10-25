@@ -14,7 +14,7 @@ import assistantSearch from '@/assets/figma/student-subject/assistant-icon-searc
 import subjectChevron from '@/assets/figma/student-subject/subject-chevron.svg';
 import arrowRight from '@/assets/figma/student-subject/arrow-right.svg';
 import arrowBack from '@/assets/figma/student-subject/arrow-back.svg';
-import heroPhoto from '@/assets/figma/student-subject/hero-photo.png';
+import heroPhoto from '@/assets/figma/student-subject/hero-photo.webp';
 import heroDecoration from '@/assets/figma/student-subject/hero-decoration.svg';
 import calloutDecoration from '@/assets/figma/student-subject/callout-decoration.svg';
 import calloutMask from '@/assets/figma/student-subject/callout-mask.svg';

@@ -10,7 +10,7 @@ import { gradeKey, useI18n } from '@/i18n';
 import { QueryState } from '@/ui';
 import subjectChevron from '@/assets/figma/student-subject/subject-chevron.svg';
 import arrowBack from '@/assets/figma/student-subject/arrow-back.svg';
-import heroPhoto from '@/assets/figma/student-subject/hero-photo.png';
+import heroPhoto from '@/assets/figma/student-subject/hero-photo.webp';
 import heroDecoration from '@/assets/figma/student-subject/hero-decoration.svg';
 import s from '@/features/work/studentSubject.module.css';
 import { numberedToc, subjectPath, unitPath } from './paths';
