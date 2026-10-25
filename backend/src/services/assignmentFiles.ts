@@ -1,3 +1,4 @@
+import { extractTextFromDocument } from './documentParser'
 import type { Context } from 'hono'
 import { db } from '../db/runtime'
 
@@ -26,7 +27,7 @@ export function validateAssignmentFile(value: unknown) {
   return { filename, mime_type, size_bytes: bytes.length, file_data: f.file_data }
 }
 
-export async function downloadAssignmentFile(c: Context<any>, role: 'docente' | 'estudiante') {
+export async function downloadAssignmentFile(c: Context<any>, role: 'docente' | 'estudiante', preview = false) {
   const user = c.get('user')
   const file = await db.query(`
     SELECT f.filename, f.mime_type, f.file_data FROM assignment_files f
@@ -36,5 +37,10 @@ export async function downloadAssignmentFile(c: Context<any>, role: 'docente' | 
   `).get(c.req.param('id'), user.schoolId, user.sub)
   if (!file) return c.json({ error: 'Archivo no encontrado' }, 404)
   c.header('Cache-Control', 'no-store')
+  if (preview && file.mime_type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+    const parsed = await extractTextFromDocument(file.file_data, file.mime_type, file.filename)
+    if (!parsed.success) return c.json({error:'No se pudo obtener la vista previa. Descarga el archivo para revisarlo.'}, 422)
+    return c.json({...file, preview_text:parsed.text})
+  }
   return c.json(file)
 }

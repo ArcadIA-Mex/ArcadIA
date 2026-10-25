@@ -167,3 +167,50 @@ it('keeps double submissions from creating two login requests',async()=>{
   expect(fetchMock).toHaveBeenCalledTimes(1); expect(screen.getByRole('button',{name:'Entrando…'})).toBeDisabled();
   await act(async()=>resolve(response({token:'unit-test-session',user:student})));
 });
+
+it('opens the student chat from home, sends once, and preserves follow-up context', async () => {
+  tokenStore.set('unit-test-session'); localStorage.setItem('arcadia.user.v3',JSON.stringify(student));
+  fetchMock.mockImplementation(async (url) => {
+    const path = String(url);
+    if(path.endsWith('/auth/me')) return response(student);
+    if(path.endsWith('/student/limits')) return response({dailyLimit:30,promptsUsedToday:1,isEnabled:true});
+    if(path.endsWith('/student/agent')) return response({respuesta:'Los triángulos tienen tres lados.',fuentes:[{libro:'Matemáticas',pagina:12,materia:'Matemáticas'}],dailyLimit:30,promptsUsedToday:1});
+    if(path.endsWith('/student/stats')) return response({});
+    if(path.endsWith('/student/work')) return response({assignments:[],quizzes:[]});
+    return response([]);
+  });
+  const router = show('/estudiante');
+  await userEvent.type(await screen.findByRole('textbox',{name:'Tu pregunta'}),'Explícame los triángulos');
+  await userEvent.click(screen.getByRole('button',{name:'Enviar mensaje'}));
+  await screen.findByText('Los triángulos tienen tres lados.');
+  expect(router.state.location.pathname).toBe('/estudiante/agentes');
+  expect(screen.getByText('Fuentes: Matemáticas · p. 12')).toBeInTheDocument();
+  expect(fetchMock.mock.calls.filter(([u])=>String(u).endsWith('/student/agent'))).toHaveLength(1);
+  const input = screen.getByRole('textbox',{name:'Tu pregunta'});
+  await userEvent.type(input,'¿Y sus ángulos?{Enter}');
+  await waitFor(()=>expect(fetchMock.mock.calls.filter(([u])=>String(u).endsWith('/student/agent'))).toHaveLength(2));
+  const calls = fetchMock.mock.calls.filter(([u])=>String(u).endsWith('/student/agent'));
+  expect(JSON.parse(calls[1]![1]!.body as string).prompt).toContain('Los triángulos tienen tres lados.');
+  await waitFor(()=>expect(screen.getByRole('button',{name:'Nueva conversación'})).toBeEnabled());
+  await userEvent.click(screen.getByRole('button',{name:'Nueva conversación'}));
+  expect(screen.getByRole('heading',{name:'¿Qué te gustaría aprender hoy?'})).toBeInTheDocument();
+});
+
+it('keeps a failed student prompt for retry and Shift+Enter does not send', async () => {
+  tokenStore.set('unit-test-session'); localStorage.setItem('arcadia.user.v3',JSON.stringify(student));
+  fetchMock.mockImplementation(async url => {
+    if(String(url).endsWith('/auth/me')) return response(student);
+    if(String(url).endsWith('/student/limits')) return response({dailyLimit:30,promptsUsedToday:0,isEnabled:true});
+    if(String(url).endsWith('/student/agent')) return response({error:'Try again'},503);
+    return response([]);
+  });
+  show('/estudiante/agentes?subject=Math&agent=resumia');
+  const input = await screen.findByRole('textbox',{name:'Tu pregunta'});
+  await userEvent.type(input,'Resumen');
+  await userEvent.keyboard('{Shift>}{Enter}{/Shift}');
+  expect(fetchMock.mock.calls.filter(([u])=>String(u).endsWith('/student/agent'))).toHaveLength(0);
+  await userEvent.click(screen.getByRole('button',{name:'Enviar mensaje'}));
+  await waitFor(()=>expect(input).toHaveValue('Resumen'));
+  const call = fetchMock.mock.calls.find(([u])=>String(u).endsWith('/student/agent'))!;
+  expect(JSON.parse(call[1]!.body as string)).toMatchObject({agent:'resumia',subject:'Math',prompt:'Resumen'});
+});

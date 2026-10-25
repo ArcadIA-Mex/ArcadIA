@@ -17,7 +17,6 @@ import folderYellow from '@/assets/figma/new-activity/folder-yellow.svg';
 import arrowRight from '@/assets/figma/new-activity/arrow-right.svg';
 
 const resourceOptions = [
-  { key: 'quizzes', href: '/docente/quizzes', image: mintCircle, tint: 'mint' },
   { key: 'presentations', href: '/docente/presentaciones', image: lavenderCircle, tint: 'lavender' },
   { key: 'lessons', href: '/docente/lecciones', image: coralCircle, tint: 'coral' },
   { key: 'notes', href: '/docente/notas', image: yellowCircle, tint: 'yellow' },
@@ -28,7 +27,6 @@ const resourceOptions = [
 const labels = {
   es: {
     title: 'Recursos', subtitle: 'Elige el recurso que quieres consultar o preparar.',
-    quizzes: ['Cuestionarios', 'Crea y revisa cuestionarios para tus clases.'],
     presentations: ['Presentaciones', 'Prepara materiales visuales para explicar tus temas.'],
     lessons: ['Planes de lección', 'Organiza el contenido de cada clase.'],
     notes: ['Notas', 'Comparte notas y materiales con tus estudiantes.'],
@@ -37,7 +35,6 @@ const labels = {
   },
   en: {
     title: 'Resources', subtitle: 'Choose a resource to review or prepare.',
-    quizzes: ['Quizzes', 'Create and review quizzes for your classes.'],
     presentations: ['Presentations', 'Prepare visual materials to explain your topics.'],
     lessons: ['Lesson plans', 'Organize the content for each class.'],
     notes: ['Notes', 'Share notes and materials with your students.'],

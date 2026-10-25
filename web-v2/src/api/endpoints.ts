@@ -46,6 +46,8 @@ export const student = {
 
 // Teacher endpoints
 export const teacher = {
+  submissionPreview: (id: string) => get<SubmissionFile & { preview_text?: string }>(`/api/teacher/submissions/${id}/preview`),
+  uploadRubric: (file: { filename: string; file_data: string }) => post<{filename:string; text:string}>('/api/teacher/assignments/rubric', {file}),
   submissionFile: (id: string) => get<SubmissionFile>(`/api/teacher/submissions/${id}/file`),
   classes: () => get<ClassRow[]>('/api/teacher/classes'),
   classById: (id: string) => get<ClassRow>(`/api/teacher/classes/${id}`),
@@ -87,7 +89,7 @@ export const teacher = {
     post<AIGradeAssignmentResult>(`/api/teacher/assignments/${assignmentId}/ai-grade`, { rubric, maxScore }),
   assignmentCsv: (id: string) =>
     get<{ csv: string; filename: string }>(`/api/teacher/assignments/${id}/csv`),
-  confirmSubmission: (id: string, data: { score: number; feedback: string }) =>
+  confirmSubmission: (id: string, data: { score: number; feedback: string; extraCredit?: number }) =>
     post<{ ok: boolean; score: number; released: boolean }>(`/api/teacher/assignments/submissions/${id}/confirm`, data),
   deletePublishedAssignment: (id: string) => del(`/api/teacher/assignments/${id}`),
 
@@ -518,6 +520,7 @@ export interface ClassNote {
 }
 
 export interface CreateAssignmentData {
+  rubric?: string;
   unitId?: string;
   fuentes?: QuestionSource[];
   classId: string;
@@ -585,6 +588,10 @@ export interface AssignmentSubmissionsResponse {
     graded_at: number | null;
     ai_score: number | null;
     ai_feedback: string | null;
+    extra_credit?: number;
+    grading_error?: string | null;
+    grading_attempts?: number;
+    grading_token?: string | null;
     grading_method: 'manual' | 'ai' | null;
     released: number;
     nombre: string;

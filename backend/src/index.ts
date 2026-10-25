@@ -1,3 +1,4 @@
+import { startSubmissionGradingWorker } from './services/submissionGradingQueue'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { secureHeaders } from 'hono/secure-headers'
@@ -171,6 +172,7 @@ export async function bootstrap(): Promise<void> {
 // tests gives you `app` with routes mounted and nothing else.
 if (import.meta.main) {
   await bootstrap()
+  startSubmissionGradingWorker()
   console.log(`🚀 Servidor ArcadIA corriendo en http://localhost:${envNumber('PORT', 3001)}`)
   const aiKey = env('OPENROUTER_API_KEY') ?? env('OPENAI_API_KEY')
   console.log(`🤖 IA: ${aiKey ? '✅ Activa' : '⚠️  Sin API key — configura OPENROUTER_API_KEY en .env'}`)

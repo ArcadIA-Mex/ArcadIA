@@ -1,7 +1,7 @@
 import { Link, NavLink, Outlet } from 'react-router';
 import { useAuth } from '@/auth';
 import { gradeKey, useI18n } from '@/i18n';
-import { Button, Logo } from '@/ui';
+import { Logo } from '@/ui';
 import headerBell from '@/assets/figma/student-subject/header-bell.svg';
 import headerAvatar from '@/assets/figma/student-subject/header-avatar.svg';
 import headerChevron from '@/assets/figma/student-subject/header-chevron.svg';
@@ -31,7 +31,7 @@ export function StudentWorkspace() {
         <button className={s.iconButton} type="button" aria-label={es ? 'Notificaciones' : 'Notifications'}><img src={headerBell} alt="" /></button>
         <details className={s.account}>
           <summary><span className={s.avatar}><img src={headerAvatar} alt="" /><span className={s.avatarInitials}>{initials || 'A'}</span></span><span className={s.identity}><strong>{user?.nombre ?? ''}</strong><small>{grade}</small></span><img className={s.accountChevron} src={headerChevron} alt="" /></summary>
-          <div className={s.accountMenu}><Link to="/estudiante/cuenta">{es ? 'Ajustes' : 'Settings'}</Link><Button variant="ghost" onClick={logout}>{es ? 'Cerrar sesión' : 'Log out'}</Button></div>
+          <div className={s.accountMenu}><Link to="/estudiante/cuenta">{es ? 'Ajustes' : 'Settings'}</Link><button type="button" onClick={logout}>{es ? 'Cerrar sesión' : 'Log out'}</button></div>
         </details>
       </div>
     </header>

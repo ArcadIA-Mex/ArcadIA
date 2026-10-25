@@ -1,3 +1,4 @@
+import { StudentChatPage } from '@/features/chat/StudentChatPage';
 import { StudentWorkspace } from '@/features/work/StudentWorkspace';
 import { StudentWorkPage } from '@/features/work/StudentWorkPage';
 import { StudentAssignmentPage } from '@/features/work/StudentAssignmentPage';
@@ -73,6 +74,8 @@ export function buildRoutes(): RouteObject[] {
     {path:'/admin/limites', element:<RequireRole role="admin"><AdminLimitsPage /></RequireRole>},
     {element:<RequireRole role="estudiante"><StudentWorkspace /></RequireRole>, children:[
       {path:'/estudiante', element:<StudentDashboardPage />},
+      {path:'/estudiante/agentes', element:<StudentChatPage />},
+      {path:'/estudiante/agentes/:agent', element:<StudentChatPage />},
       {path:'/estudiante/notas', element:<StudentNotesPage />},
       {path:'/estudiante/materias/:subject', element:<StudentSubjectPage />},
       {path:'/estudiante/trabajo', element:<StudentWorkPage />},

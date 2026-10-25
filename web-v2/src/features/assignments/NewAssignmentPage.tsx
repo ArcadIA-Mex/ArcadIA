@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Sparkles } from 'lucide-react';
+import { Check, FolderOpen, Pencil, Plus, Sparkles } from 'lucide-react';
 import type { AssignmentType, GeneratedQuestion, GenerateAssignmentData, QuestionSource, QuestionType } from '@/api';
 import { messageForError, teacher } from '@/api';
 import { gradeKey, useI18n } from '@/i18n';
 import { endOfDaySeconds } from '@/lib/time';
-import { Button, Card, Checkbox, EmptyState, FormError, Muted, QueryState, Select, TextArea, TextField, useToast } from '@/ui';
+import { Button, Checkbox, EmptyState, FormError, Muted, QueryState, Select, TextArea, TextField, useToast } from '@/ui';
 import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 import styles from './assignments.module.css';
+import w from './assignmentWizard.module.css';
 import type { SelectedUnit } from './CurriculumPicker';
 import { CurriculumPicker } from './CurriculumPicker';
 import { QuestionEditor } from './QuestionEditor';
@@ -42,41 +43,58 @@ export function NewAssignmentPage() {
   const [promptError, setPromptError] = useState<string>();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [rubric, setRubric] = useState('');
+  const [rubricFilename, setRubricFilename] = useState('');
+  const [step, setStep] = useState(1);
+  const [title, setTitle] = useState('');
+  const [mode, setMode] = useState<'ai' | 'manual' | 'file'>(() => params.get('type') === 'upload' ? 'file' : 'ai');
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus(); }, [step]);
 
   const activeClassId = classes.data?.find(c => c.id === classId)?.id ?? classes.data?.[0]?.id ?? null;
   const from = params.get('from');
   const parentPath = from === 'activity' ? '/docente/actividades/nueva' : from === 'assessments' ? '/docente/calificar' : from === 'class' && activeClassId ? `/docente/clases/${encodeURIComponent(activeClassId)}` : '/docente/tareas';
   const parentLabel = from === 'activity' ? (locale === 'es' ? 'Actividad' : 'Activity') : from === 'assessments' ? (locale === 'es' ? 'Evaluaciones' : 'Assessments') : from === 'class' ? t('tclass.studentBack') : t('assign.title');
 
-  useEffect(() => {
-    if (params.get('type') === 'upload' && activeClassId && !draft) {
-      setDraft({ classId: activeClassId, unitId: null, fuentes: [], type: 'upload', title: '', instructions: '', maxScore: '100', due: '', questions: [] });
-    }
-  }, [activeClassId, draft, params]);
-
   const generate = useMutation({
     mutationFn: (data: GenerateAssignmentData) => teacher.generateAssignment(data),
     onSuccess: (r, data) => {
-      setDraft({
+      setDraft(previous => ({
+        ...previous,
         classId: data.classId!,
         unitId: r.unitId,
         fuentes: r.fuentes,
         type: r.assignmentType,
-        title: r.title,
+        title: title.trim(),
         instructions: r.instructions,
         maxScore: String(r.suggestedMaxScore),
-        due: '',
+        due: previous?.due ?? '',
         questions: r.questions,
-      });
+      }));
       toast.success(t('assign.generated'));
     },
     onError: (err) => toast.error(messageForError(err, t('errors.generic'))),
+  });
+
+  const uploadRubric = useMutation({
+    mutationFn: async (file: File) => {
+      if (!file.size || file.size > 10 * 1024 * 1024) throw new Error(locale === 'es' ? 'El archivo debe tener entre 1 byte y 10 MB.' : 'Choose a non-empty file up to 10 MB.');
+      const fileData = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',')[1]!);
+        reader.onerror = () => reject(new Error('Could not read file'));
+        reader.readAsDataURL(file);
+      });
+      return teacher.uploadRubric({filename:file.name, file_data:fileData});
+    },
+    onSuccess: result => {setRubric(result.text); setRubricFilename(result.filename);},
   });
 
   const publish = useMutation({
     mutationFn: (d: Draft) =>
       teacher.createAssignment({
         classId: d.classId,
+        rubric: rubric.trim() || undefined,
         unitId: d.unitId ?? undefined,
         fuentes: d.fuentes,
         title: d.title.trim() || undefined,
@@ -108,24 +126,39 @@ export function NewAssignmentPage() {
     generate.mutate({ prompt: prompt.trim(), classId: activeClassId!, tocItemId: unit?.tocItemId, questionCount: count, questionTypes });
   }
 
-  function onPublish() {
-    if (!draft) return;
+  function validateContent(includeSettings = false) {
+    if (!draft) return false;
     const valid = draft.questions.filter((q) => q.text.trim());
     const max = Number(draft.maxScore);
     if (!draft.instructions.trim()) return setFormError(t('assign.instructionsRequired'));
-    if (draft.type === 'qa' && valid.length === 0) return setFormError(t('assign.questionsRequired'));
-    if (!Number.isFinite(max) || max < 1 || max > 100) return setFormError(t('assign.scoreInvalid'));
-    if (valid.some((q) => q.type === 'mcq' && (!q.answer || (q.options ?? []).some((o) => !o.trim())))) {
+    if (draft.type === 'qa' && (valid.length === 0 || valid.length !== draft.questions.length)) return setFormError(t('assign.questionsRequired'));
+    if (includeSettings && (!Number.isFinite(max) || max < 1 || max > 100)) return setFormError(t('assign.scoreInvalid'));
+    if (draft.type === 'qa' && valid.some((q) => q.type === 'mcq' && (!q.answer || (q.options ?? []).length < 2 || !(q.options ?? []).includes(q.answer) || (q.options ?? []).some((o) => !o.trim())))) {
       return setFormError(t('assign.optionsInvalid'));
     }
     setFormError(null);
-    publish.mutate(draft);
+    return true;
   }
 
-  function onUseGeneratedQuestions() {
-    setDraft(null);
+  function onPublish() {
+    if (!busy && step === 3 && draft && validateContent(true)) publish.mutate(draft);
+  }
+
+  function continueSetup() {
+    if (!title.trim()) return setFormError(locale === 'es' ? 'Escribe un título para la tarea.' : 'Enter an assignment title.');
+    if (!activeClassId) return;
+    setDraft(previous => previous ? { ...previous, title: title.trim(), classId: activeClassId } : {
+      classId: activeClassId, unitId: null, fuentes: [], type: mode === 'file' ? 'upload' : 'qa',
+      title: title.trim(), instructions: '', maxScore: '100', due: '', questions: [],
+    });
     setFormError(null);
-    setPromptError(undefined);
+    setStep(2);
+  }
+
+  function changeMode(next: 'ai' | 'manual' | 'file') {
+    setMode(next);
+    setDraft(previous => previous ? { ...previous, type: next === 'file' ? 'upload' : 'qa' } : previous);
+    setFormError(null);
   }
 
   const update = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
@@ -140,181 +173,131 @@ export function NewAssignmentPage() {
       return { ...d, questions: qs };
     });
   const pointsTotal = draft?.questions.reduce((s, q) => s + (q.points || 0), 0) ?? 0;
-  const isFileSubmission = draft?.type === 'upload';
 
-  const steps = locale === 'es' ? ['Configuración', 'Contenido', 'Revisar y publicar'] : ['Configuration', 'Content', 'Review & publish'];
-  const activeStep = draft ? 3 : prompt.trim() ? 2 : 1;
+  const es = locale === 'es';
+  const steps = es ? ['Configuración', 'Contenido', 'Revisar y publicar'] : ['Configuration', 'Content', 'Review & publish'];
+  const activeClass = classes.data?.find(item => item.id === activeClassId);
+  const classLabel = activeClass ? t('assign.classOption', { grade: t(gradeKey(activeClass.grade)), group: activeClass.group_name, subject: activeClass.subject }) : '';
+  const busy = generate.isPending || publish.isPending || uploadRubric.isPending;
+  const progress = <nav className={w.progress} aria-label={es ? 'Pasos de la tarea' : 'Assignment steps'}>
+    <ol>{steps.map((label, index) => <li key={label}>
+      <button type="button" disabled={index + 1 > step || busy} aria-current={index + 1 === step ? 'step' : undefined}
+        className={index + 1 <= step ? w.activeStep : ''} onClick={() => { setFormError(null); setStep(index + 1); }}>
+        <span>{index + 1 < step ? <Check size={24} aria-hidden="true" /> : index + 1}</span>{label}
+      </button>
+    </li>)}</ol>
+  </nav>;
 
-  return (
-    <TeacherFrame title={t('assign.newTitle')} subtitle={t('assign.newSubtitle')} surface
-      back={{ to: parentPath, label: parentLabel, current: t('assign.newTitle') }}>
+  return <TeacherFrame title={t('assign.newTitle')} subtitle={t('assign.newSubtitle')} surface heroFooter={progress}
+    back={{ to: parentPath, label: parentLabel, current: t('assign.newTitle') }}>
+    <QueryState query={classes}>{list => !list.length ? <EmptyState title={t('home.teacher.noClasses')} text={t('home.teacher.noClassesText')} /> :
+      <div className={w.wizard}>
+        <header className={w.stepHeader}>
+          <h2 ref={heading} tabIndex={-1}>{step === 1 ? (es ? '1. Configuración básica' : '1. Basic setup') : step === 2 ? (es ? '2. Contenido' : '2. Content') : (es ? 'Vista previa de la tarea' : 'Assignment preview')}</h2>
+          <p>{step === 1 ? (es ? 'Define los detalles de tu tarea.' : 'Define the details of your assignment.') : step === 2 ? (es ? 'Genera preguntas con IA o crea tu propio contenido.' : 'Generate questions with AI or create your own content.') : (es ? 'Revisa el contenido antes de publicar.' : 'Review the content before publishing.')}</p>
+        </header>
 
-      <nav className={styles.progress} aria-label={locale === 'es' ? 'Pasos de la tarea' : 'Assignment steps'}>
-        {steps.map((label, index) => {
-          const step = index + 1;
-          return <div key={label} className={`${styles.progressStep} ${step <= activeStep ? styles.progressStepActive : ''}`}>
-            <span>{step}</span><strong>{label}</strong>
-          </div>;
-        })}
-      </nav>
+        {step === 1 && <div className={styles.step}>
+          <TextField label={t('assign.fieldTitle')} value={title} maxLength={100} required hint={`${title.length}/100`} onChange={event => { setTitle(event.target.value); setFormError(null); }} />
+          <Select label={t('assign.class')} value={activeClassId ?? ''} onChange={event => { setClassId(event.target.value); setUnit(null); setDraft(null); }}
+            options={list.map(c => ({value:c.id, label:t('assign.classOption', {grade:t(gradeKey(c.grade)), group:c.group_name, subject:c.subject})}))} />
+          {activeClassId && <CurriculumPicker key={activeClassId} classId={activeClassId} value={unit} onChange={next => { setUnit(next); if (next?.tocItemId !== unit?.tocItemId) setDraft(null); }} />}
+        </div>}
 
-      <QueryState query={classes}>
-        {(list) =>
-          list.length === 0 ? (
-            <EmptyState title={t('home.teacher.noClasses')} text={t('home.teacher.noClassesText')} />
-          ) : (
-            <div className={styles.assignmentSteps}>
-              <Card>
-                <div className={styles.step}>
-                  <h2 className={styles.stepTitle}>{t('assign.stepSource')}</h2>
-                  <Select
-                    label={t('assign.class')}
-                    disabled={generate.isPending}
-                    value={activeClassId ?? ''}
-                    onChange={(e) => {
-                      setClassId(e.target.value);
-                      setUnit(null);
-                      setDraft(null);
-                    }}
-                    options={list.map((c) => ({
-                      value: c.id,
-                      label: t('assign.classOption', { grade: t(gradeKey(c.grade)), group: c.group_name, subject: c.subject }),
-                    }))}
-                  />
-                  {activeClassId && <CurriculumPicker classId={activeClassId} value={unit} onChange={setUnit} />}
-                </div>
-              </Card>
-
-              <Card>
-                <div className={styles.step}>
-                  <h2 className={styles.stepTitle}>{t('assign.stepGenerate')}</h2>
-                  {!isFileSubmission && (
-                    <>
-                      <Button variant="secondary" disabled={generate.isPending || publish.isPending} onClick={() => {
-                        if (activeClassId) setDraft({ classId: activeClassId, unitId: null, fuentes: [], type: 'upload', title: '', instructions: '', maxScore: '100', due: '', questions: [] });
-                      }}>{locale === 'es' ? 'Crear tarea con entrega de archivo' : 'Create a file submission assignment'}</Button>
-                      <Muted>{locale === 'es' ? 'Escribe una descripción sin generar preguntas. Los estudiantes entregarán un archivo.' : 'Write a description without generating questions. Students will submit a file.'}</Muted>
-                      <TextArea
-                        label={t('assign.prompt')}
-                        placeholder={t('assign.promptPh')}
-                        rows={3}
-                        value={prompt}
-                        error={promptError}
-                        onChange={(e) => setPrompt(e.target.value)}
-                      />
-                      <TextField
-                        label={locale === 'es' ? 'Número de preguntas' : 'Number of questions'}
-                        type="number"
-                        min={1}
-                        max={40}
-                        value={questionCount}
-                        disabled={generate.isPending}
-                        onChange={(e) => setQuestionCount(e.target.value)}
-                      />
-                      <fieldset className={styles.typeOptions}>
-                        <legend>{locale === 'es' ? 'Tipos de pregunta' : 'Question types'}</legend>
-                        <div className={styles.typeOptionsList}>
-                          {GENERATABLE_QUESTION_TYPES.map((type) => {
-                            const selected = questionTypes.includes(type);
-                            return (
-                              <Checkbox
-                                key={type}
-                                label={t(`questionTypes.${type}`)}
-                                checked={selected}
-                                disabled={selected && questionTypes.length === 1}
-                                onChange={() => setQuestionTypes((current) => selected ? current.filter((item) => item !== type) : [...current, type])}
-                              />
-                            );
-                          })}
-                        </div>
-                        <Muted>{locale === 'es' ? 'Si eliges varios tipos, la IA los repartirá de forma equilibrada.' : 'When you choose multiple types, AI distributes them as evenly as possible.'}</Muted>
-                      </fieldset>
-                      <div>
-                        <Button icon={<Sparkles size={16} />} loading={generate.isPending} onClick={onGenerate}>
-                          {generate.isPending ? t('assign.generating') : t('assign.generate')}
-                        </Button>
-                      </div>
-                    </>
-                  )}
-                  {isFileSubmission && (
-                    <>
-                      <Muted>{locale === 'es' ? 'Entrega de archivo seleccionada. Configura las instrucciones y publica la tarea.' : 'File submission selected. Configure the instructions and publish the assignment.'}</Muted>
-                      <div>
-                        <Button variant="secondary" disabled={publish.isPending} onClick={onUseGeneratedQuestions}>
-                          {locale === 'es' ? 'Usar preguntas generadas' : 'Use generated questions instead'}
-                        </Button>
-                      </div>
-                    </>
-                  )}
-                </div>
-              </Card>
-
-              {draft && (
-                <Card>
-                  <div className={styles.step}>
-                    <h2 className={styles.stepTitle}>{t('assign.stepEdit')}</h2>
-                    <div className={styles.fields}>
-                      <TextField label={t('assign.fieldTitle')} value={draft.title} onChange={(e) => update({ title: e.target.value })} />
-                      <TextField
-                        label={t('assign.maxScore')}
-                        type="number"
-                        min={1}
-                        max={100}
-                        value={draft.maxScore}
-                        onChange={(e) => update({ maxScore: e.target.value })}
-                      />
-                      <TextField label={t('assign.dueDate')} type="date" value={draft.due} onChange={(e) => update({ due: e.target.value })} />
-                    </div>
-                    <TextArea label={t('assign.instructions')} rows={3} value={draft.instructions} onChange={(e) => update({ instructions: e.target.value })} />
-
-                    {draft.type === 'qa' ? (
-                      <>
-                        <h3 className={styles.stepTitle}>{t('assign.questions')}</h3>
-                        <ol className={styles.questions}>
-                          {draft.questions.map((q, i) => (
-                            <QuestionEditor
-                              key={i}
-                              index={i}
-                              total={draft.questions.length}
-                              question={q}
-                              onChange={(next) => setQuestion(i, next)}
-                              onRemove={() => update({ questions: draft.questions.filter((_, j) => j !== i) })}
-                              onMove={(delta) => move(i, delta)}
-                            />
-                          ))}
-                        </ol>
-                        <div>
-                          <Button
-                            variant="secondary"
-                            icon={<Plus size={16} />}
-                            onClick={() => update({ questions: [...draft.questions, { text: '', points: 10, type: 'open' }] })}
-                          >
-                            {t('assign.addQuestion')}
-                          </Button>
-                        </div>
-                      </>
-                    ) : (
-                      <Muted>{draft.type === 'upload' ? (locale === 'es' ? 'Entrega de archivo · Revisión manual del docente' : 'File submission · Teacher reviews and grades manually') : t('assign.comprehension')}</Muted>
-                    )}
-                  </div>
-                </Card>
-              )}
-
-              {draft && (
-                <div className={styles.footer}>
-                  <Muted className="tabular">
-                    {draft.type === 'qa' ? t('assign.pointsTotal', { total: pointsTotal, max: draft.maxScore || '—' }) : null}
-                  </Muted>
-                  <FormError>{formError}</FormError>
-                  <Button onClick={onPublish} loading={publish.isPending}>
-                    {publish.isPending ? t('assign.publishing') : t('assign.publish')}
-                  </Button>
-                </div>
-              )}
+        {step === 2 && draft && <div className={styles.step}>
+          <div className={w.modes} role="group" aria-label={es ? 'Crear contenido' : 'Create content'}>
+            <button type="button" aria-pressed={mode === 'ai'} disabled={busy} onClick={() => changeMode('ai')}>{es ? 'Generar con IA' : 'Generate with AI'}</button>
+            <button type="button" aria-pressed={mode === 'manual'} disabled={busy} onClick={() => changeMode('manual')}>{es ? 'Crear manualmente' : 'Create manually'}</button>
+            <button type="button" aria-pressed={mode === 'file'} disabled={busy} onClick={() => changeMode('file')}>{es ? 'Entrega de archivo' : 'File submission'}</button>
+          </div>
+          {mode === 'ai' && <fieldset className={w.generator} disabled={busy}>
+            <TextArea label={t('assign.prompt')} placeholder={t('assign.promptPh')} rows={3} value={prompt} error={promptError} onChange={event => setPrompt(event.target.value)} />
+            <div className={w.generationOptions}>
+              <TextField label={es ? 'Número de preguntas' : 'Number of questions'} type="number" min={1} max={40} value={questionCount} onChange={event => setQuestionCount(event.target.value)} />
+              <fieldset className={styles.typeOptions}>
+                <legend>{es ? 'Tipos de pregunta' : 'Question types'}</legend>
+                <div className={styles.typeOptionsList}>{GENERATABLE_QUESTION_TYPES.map(type => {
+                  const selected = questionTypes.includes(type);
+                  return <Checkbox key={type} label={t(`questionTypes.${type}`)} checked={selected} disabled={selected && questionTypes.length === 1}
+                    onChange={() => setQuestionTypes(current => selected ? current.filter(item => item !== type) : [...current, type])} />;
+                })}</div>
+              </fieldset>
             </div>
-          )
-        }
-      </QueryState>
-    </TeacherFrame>
-  );
+            <div className={w.generateAction}><Button icon={<Sparkles size={16} />} loading={generate.isPending} onClick={onGenerate}>{generate.isPending ? t('assign.generating') : (es ? 'Generar preguntas' : 'Generate questions')}</Button></div>
+          </fieldset>}
+          {mode === 'file' && <Muted>{es ? 'Los estudiantes entregarán un archivo. Tú revisarás y calificarás el trabajo.' : 'Students will submit a file for you to review and grade.'}</Muted>}
+          <fieldset className={w.editor} disabled={busy}>
+            <TextArea label={t('assign.instructions')} rows={3} value={draft.instructions} onChange={event => update({instructions:event.target.value})} />
+            {draft.type === 'qa' && <>
+              <h3>{es ? 'Vista previa de preguntas' : 'Question preview'} ({draft.questions.length})</h3>
+              <ol className={w.previewList}>{draft.questions.map((question, i) => <li key={i}>
+                <QuestionPreview question={question} index={i}>
+                  <ol className={styles.questions}><QuestionEditor index={i} total={draft.questions.length} question={question} onChange={next => setQuestion(i, next)}
+                    onRemove={() => update({questions:draft.questions.filter((_, j) => j !== i)})} onMove={delta => move(i, delta)} /></ol>
+                </QuestionPreview>
+              </li>)}</ol>
+              <div><Button variant="secondary" icon={<Plus size={16} />} onClick={() => update({questions:[...draft.questions, {text:'', points:10, type:'open'}]})}>{t('assign.addQuestion')}</Button></div>
+            </>}
+          </fieldset>
+        </div>}
+
+        {step === 3 && draft && <div className={styles.step}>
+          <section className={w.overview}>
+            <span className={w.folder}><FolderOpen size={36} aria-hidden="true" /></span>
+            <div><h3>{draft.title}</h3><p>{classLabel}</p>{unit && <p>{t('assign.unit')}: {unit.title}</p>}</div>
+            <Button variant="secondary" icon={<Pencil size={16} />} disabled={busy} onClick={() => setStep(1)}>{es ? 'Editar' : 'Edit'}</Button>
+          </section>
+          <fieldset className={w.editor} disabled={busy}>
+            <TextArea label={t('assign.instructions')} rows={3} value={draft.instructions} onChange={event => update({instructions:event.target.value})} />
+            {draft.type === 'qa' && <section className={w.reviewQuestions}>
+              <h3>{t('assign.questions')}</h3>
+              <ol>{draft.questions.map((question, i) => <li key={i}><p>{question.text}</p>{question.options && <ul>{question.options.map((option, j) => <li key={j}>{option}</li>)}</ul>}<Muted>{t(`questionTypes.${question.type}`)} · {question.points} pts</Muted></li>)}</ol>
+              <Button variant="secondary" onClick={() => setStep(2)}>{es ? 'Editar preguntas' : 'Edit questions'}</Button>
+            </section>}
+            <section className={w.rubric}>
+              <h3>{es ? 'Rúbrica de evaluación' : 'Grading rubric'}</h3>
+              <Muted>{es ? 'Sube una rúbrica o escribe los criterios. La IA preparará una calificación al recibir la entrega; tú la revisarás antes de publicarla.' : 'Upload a rubric or enter your criteria. AI will draft a grade when students submit; you review it before publishing.'}</Muted>
+              <label className={w.rubricUpload}>{es ? 'Subir rúbrica' : 'Upload rubric'}<input type="file" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg" disabled={busy} onChange={event => {const file = event.target.files?.[0]; if (file) uploadRubric.mutate(file); event.target.value = '';}} /></label>
+              {uploadRubric.isPending && <p role="status">{es ? 'Leyendo rúbrica…' : 'Reading rubric…'}</p>}
+              {uploadRubric.error && <FormError>{messageForError(uploadRubric.error, t('errors.generic'))}</FormError>}
+              {rubricFilename && <Muted>{rubricFilename}</Muted>}
+              <TextArea label={es ? 'Criterios de evaluación' : 'Grading criteria'} rows={6} maxLength={30000} value={rubric} onChange={event => setRubric(event.target.value)} />
+            </section>
+            <div className={w.delivery}>
+              <h3>{es ? 'Configuración de la entrega' : 'Submission settings'}</h3>
+              <div className={styles.fields}>
+                <TextField label={t('assign.dueDate')} type="date" value={draft.due} onChange={event => update({due:event.target.value})} />
+                <TextField label={t('assign.maxScore')} type="number" min={1} max={100} value={draft.maxScore} onChange={event => update({maxScore:event.target.value})} />
+              </div>
+              {draft.type === 'qa' && <Muted>{t('assign.pointsTotal', {total:pointsTotal, max:draft.maxScore || '—'})}</Muted>}
+            </div>
+          </fieldset>
+        </div>}
+        <FormError>{formError}</FormError>
+        <footer className={w.navigation}>
+          {step > 1 && <Button variant="secondary" disabled={busy} onClick={() => {setFormError(null); setStep(step - 1);}}>{es ? 'Atrás' : 'Back'}</Button>}
+          <Button className={w.next} disabled={generate.isPending || uploadRubric.isPending} loading={publish.isPending} onClick={() => {
+            if (step === 1) continueSetup();
+            else if (step === 2) { if (validateContent()) setStep(3); }
+            else onPublish();
+          }}>{step === 3 ? (publish.isPending ? t('assign.publishing') : t('assign.publish')) : (es ? 'Continuar' : 'Continue')}</Button>
+        </footer>
+      </div>
+    }</QueryState>
+  </TeacherFrame>;
+}
+
+function QuestionPreview({ question, index, children }: { question: GeneratedQuestion; index: number; children: ReactNode }) {
+  const { t, locale } = useI18n();
+  const [expanded, setExpanded] = useState(!question.text.trim());
+  return <details className={w.questionPreview} open={expanded} onToggle={event => setExpanded(event.currentTarget.open)}>
+    <summary>
+      <strong>{t('assign.questionN', {n:index + 1})}</strong>
+      <span>{question.text || (locale === 'es' ? 'Escribe tu pregunta' : 'Write your question')}</span>
+      <span className={w.typeBadge}>{t(`questionTypes.${question.type}`)}</span>
+      <span className={w.points}>{question.points} pts</span>
+      <Pencil size={18} aria-label={locale === 'es' ? 'Editar' : 'Edit'} />
+    </summary>
+    {children}
+  </details>;
 }

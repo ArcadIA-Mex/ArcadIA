@@ -21,9 +21,10 @@
 .identity { display: grid; gap: 2px; min-width: 108px; }
 .identity strong { font-size: 13px; }
 .identity small { color: #6b7280; font-size: 11px; }
-.accountMenu { position: absolute; right: 0; top: 52px; z-index: 20; min-width: 170px; display: grid; gap: 10px; padding: 14px; background: #fff; border: 1px solid var(--dashboard-border); border-radius: 8px; box-shadow: 0 8px 20px #15533e20; }
-.accountMenu a { color: #15533e; font-size: 13px; text-decoration: none; }
-.accountMenu button { justify-content: flex-start; padding: 0; color: #6b7280; font-size: 13px; }
+.accountMenu { position: absolute; right: 0; top: calc(100% + 10px); z-index: 20; min-width: 180px; display: grid; gap: 4px; padding: 8px; background: #faf8f3; border: 1px solid var(--dashboard-border); border-radius: 8px; box-shadow: 0 8px 20px #15533e20; }
+.accountMenu a, .accountMenu button { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 40px; padding: 10px 12px; border: 0; border-radius: 6px; background: transparent; color: #15533e; font: 500 13px/1.4 var(--font-body); text-align: center; text-decoration: none; cursor: pointer; }
+.accountMenu a:hover, .accountMenu button:hover { background: #e4f2eb; }
+.accountMenu a:focus-visible, .accountMenu button:focus-visible { outline: 2px solid #15533e; outline-offset: -2px; }
 .skip { position: absolute; top: -80px; z-index: 30; padding: 12px; background: #fff; }
 .skip:focus { top: 0; }
 .workspace { position: relative; z-index: 1; min-width: 0; }
