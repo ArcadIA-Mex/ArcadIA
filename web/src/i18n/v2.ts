@@ -26,7 +26,7 @@ export const esV2 = {
   sessionError: 'No pudimos verificar tu sesión. Revisa tu conexión e inténtalo de nuevo.',
   legalData: '¿Qué datos usamos?', legalAccount: 'Datos de la cuenta: nombre, correo, escuela, grado y grupo. Las cuentas las crea la escuela.',
   legalQuestions: 'Preguntas a los agentes: lo que cada estudiante pregunta y lo que el agente responde. Sus docentes pueden ver esas preguntas, por ejemplo en el Monitor y en la Sesión en vivo de su clase.',
-  legalWork: 'Trabajo escolar: las tareas, quizzes y archivos que se entregan, y sus calificaciones.',
+  legalWork: 'Trabajo escolar: las tareas, cuestionarios y archivos que se entregan, y sus calificaciones.',
   legalProcessor: '¿Quién procesa los datos?', legalProcessorBody: 'ArcadIA presta el servicio a la escuela con proveedores de infraestructura (servidores y almacenamiento). Un proveedor externo de inteligencia artificial procesa el texto de las preguntas y de los trabajos entregados para responder y para proponer calificaciones. Hoy lo hacemos a través de OpenRouter; los proveedores se nombrarán en la versión final de este aviso.',
   legalRetention: '¿Cuánto tiempo los guardamos?', legalRetentionBody: 'El plazo de conservación se definirá en el aviso de privacidad final.',
   legalMinors: 'Menores de edad', legalMinorsBody: 'La escuela es responsable de recabar el consentimiento de madres, padres o personas tutoras de estudiantes menores de edad.',

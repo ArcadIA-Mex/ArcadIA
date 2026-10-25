@@ -16,7 +16,7 @@ export const screensEs = {
       exploreText: 'Explica, practica, resume y más',
       exploreCta: 'Abrir asistente',
       due: 'Entrega {date}',
-      quiz: 'Quiz',
+      quiz: 'Cuestionario',
     },
     subjects: {
       subtitle: 'Elige una materia para ver sus libros y unidades.',
