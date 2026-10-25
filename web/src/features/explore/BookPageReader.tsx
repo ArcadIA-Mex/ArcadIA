@@ -11,9 +11,10 @@ import styles from './reader.module.css';
  * page-tagged text chunks, not the PDF, so this is text rather than the scanned page.
  * Renders nothing for books that have no page text.
  */
-export function BookPageReader({ book, startPage }: { book: string; startPage: number | null }) {
+export function BookPageReader({ book, startPage, onPageChange }: { book: string; startPage: number | null; onPageChange?: (page: number) => void }) {
   const { t, locale } = useI18n();
-  const [page, setPage] = useState<number>(startPage ?? 0);
+  const [page, setPageState] = useState<number>(startPage ?? 0);
+  const setPage = (next: number) => { setPageState(next); onPageChange?.(next); };
   const query = useQuery({
     queryKey: ['student', 'book-page', book, page],
     queryFn: () => student.bookPage(book, page),
