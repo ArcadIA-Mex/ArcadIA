@@ -201,6 +201,29 @@ it('says 1 student on a single-student class card', async () => {
   show('/docente/clases');
   expect(await screen.findByText('1 student')).toBeInTheDocument();
 });
+it('remembers the last unit a student opened and offers it on the dashboard', async () => {
+  const studentUser={...user,role:'estudiante',grade:7,groupName:'A'};
+  localStorage.setItem('arcadia.user.v3',JSON.stringify(studentUser));
+  sessionStorage.setItem(`arcadia.privacy-summary.${studentUser.id}.${PRIVACY_NOTICE_VERSION}`,'1');
+  fetchMock.mockImplementation(async (input)=> {
+    const url=path(input);
+    if(url.endsWith('/auth/me')) return json(studentUser);
+    if(url.includes('/student/toc-book/')) return json([{id:'u1',unit_name:'Fracciones',page_number:47,book_title:'Mate 2',subject:'Matemáticas',item_order:1,depth:1}]);
+    if(url.includes('/student/book-page')) return json({book:'Mate 2',page:47,firstPage:1,lastPage:200,text:'Una fracción es una parte de un entero.'});
+    if(url.endsWith('/student/stats')) return json({streak:0});
+    if(url.endsWith('/student/work')) return json({assignments:[],quizzes:[]});
+    if(url.endsWith('/student/schedule')) return json([]);
+    return json({},404);
+  });
+  show('/estudiante/explorar/libro/Mate%202/unidad/u1?nombre=Fracciones&materia=Matem%C3%A1ticas');
+  expect(await screen.findByText('Una fracción es una parte de un entero.')).toBeInTheDocument();
+  cleanup(); localStorage.setItem('arcadia.lang','en');
+  show('/estudiante');
+  const card = await screen.findByRole('region', { name: 'Pick up where you left off' });
+  expect(within(card).getByText('Fracciones')).toBeInTheDocument();
+  expect(within(card).getByText('Mate 2 · p. 47')).toBeInTheDocument();
+  expect(within(card).getByRole('link', { name: /Continue/ })).toHaveAttribute('href', '/estudiante/explorar/libro/Mate%202/unidad/u1?nombre=Fracciones&materia=Matem%C3%A1ticas&pagina=47');
+});
 it('shows shared class notes in the student workspace', async () => {
   const studentUser={...user,role:'estudiante',grade:7,groupName:'A'};
   localStorage.setItem('arcadia.user.v3',JSON.stringify(studentUser));
@@ -236,4 +259,23 @@ it('submits a student file only after confirmation and renders the saved submiss
   expect(await screen.findByRole('button',{name:'Download work.txt'})).toBeInTheDocument();
   const call=fetchMock.mock.calls.find(([input])=>path(input).endsWith('/submit-file'));
   expect(JSON.parse(String(call?.[1]?.body)).file).toEqual({filename:'work.txt',file_data:btoa('My work')});
+});
+it('shows submissions to review and inactive students on the dashboard', async () => {
+  const base=fetchMock.getMockImplementation()!;
+  const now=Math.floor(Date.now()/1000);
+  fetchMock.mockImplementation(async (input,init)=> {
+    const url=path(input);
+    if (url.endsWith('/teacher/assignments')) return json([{id:'a1',title:'Project',subject:'Science',group_name:'A',due_at:null,pending_count:2},{id:'a2',title:'Done',subject:'Science',due_at:null,pending_count:0}]);
+    if (url.endsWith('/teacher/students/7/A')) return json([
+      {id:'s1',nombre:'Luis',apellido:'Paz',prompts_today:0,last_activity:null},
+      {id:'s2',nombre:'Eva',apellido:'Sol',prompts_today:3,last_activity:now-60},
+    ]);
+    return base(input,init);
+  });
+  show('/docente');
+  const panel=await screen.findByRole('region',{name:'Needs your attention'});
+  expect(await within(panel).findByRole('link',{name:/Project.*2 to review/})).toHaveAttribute('href','/docente/tareas/a1');
+  expect(within(panel).queryByText('Done')).not.toBeInTheDocument();
+  expect(await within(panel).findByRole('link',{name:/Luis Paz.*Never used ArcadIA/})).toHaveAttribute('href','/docente/alumnos/s1');
+  expect(within(panel).queryByText(/Eva Sol/)).not.toBeInTheDocument();
 });

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useAuth } from '@/auth';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { AgentName } from '@/api';
@@ -15,6 +16,7 @@ import subjectChevron from '@/assets/figma/student-subject/subject-chevron.svg';
 import arrowBack from '@/assets/figma/student-subject/arrow-back.svg';
 import s from '@/features/work/studentSubject.module.css';
 import { BookPageReader } from './BookPageReader';
+import { saveLastRead } from './lastRead';
 import { bookPath, numberedToc, subjectPath, unitPath } from './paths';
 import r from './reader.module.css';
 
@@ -33,10 +35,22 @@ export function UnitPage() {
   const bookTitle = decodeURIComponent(book);
   const unitName = params.get('nombre') ?? decodeURIComponent(unitId);
   const subject = params.get('materia') || undefined;
+  // A "continue reading" link reopens the page the student was on.
+  const resumePage = Number(params.get('pagina')) || null;
+  const { user } = useAuth();
   const [agent, setAgent] = useState<AgentName>('explica');
   const toc = useQuery({ queryKey: ['student', 'toc-book', bookTitle], queryFn: () => student.tocByBook(bookTitle) });
   const rows = toc.data ? numberedToc(toc.data).filter((row) => row.n !== null) : [];
   const current = rows.find(({ item }) => (item.id ?? item.unit_name) === decodeURIComponent(unitId) || item.unit_name === unitName);
+
+  const startPage = resumePage ?? current?.item.page_number ?? null;
+  const remember = (page: number | null) =>
+    saveLastRead(user?.schoolId, user?.id, { book: bookTitle, unitId: decodeURIComponent(unitId), unitName, subject, page });
+  useEffect(() => {
+    if (!toc.isPending) remember(startPage);
+    // Saved once per unit when its index is in; page turns are saved by the reader.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toc.isPending, unitId]);
 
   return (
     <div className={cx(s.page, r.unitPage)}>
@@ -76,7 +90,7 @@ export function UnitPage() {
             {current?.item.page_number != null && <p className={r.meta}>{t('screens.subjects.page', { n: current.item.page_number })}</p>}
           </header>
           {/* Wait for the index so the reader opens on this unit's first page. */}
-          {!toc.isPending && <BookPageReader key={`${unitId}:${current?.item.page_number ?? ''}`} book={bookTitle} startPage={current?.item.page_number ?? null} />}
+          {!toc.isPending && <BookPageReader key={`${unitId}:${startPage ?? ''}`} book={bookTitle} startPage={startPage} onPageChange={remember} />}
         </div>
 
         <section className={cx(s.assistantCard, r.assistant)} aria-labelledby="unit-assistant">

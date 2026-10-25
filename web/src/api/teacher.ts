@@ -13,6 +13,9 @@ export interface TeacherAssignment {
   title: string;
   subject: string;
   due_at: number | null;
+  group_name?: string;
+  /** Submissions waiting for the teacher to review or release. */
+  pending_count?: number;
 }
 export const teacher = {
   classes: () => get<TeacherClass[]>('/api/teacher/classes'),

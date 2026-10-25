@@ -11,6 +11,7 @@ import { buttonClass, Card, CardHeader, Grid, Meter, Muted, QueryState, Row, Sta
 import homeStyles from '../home/Home.module.css';
 import styles from './classes.module.css';
 import { PromptFeed } from './PromptFeed';
+import { ClassSpotlight } from './ClassSpotlight';
 
 export function TeacherClassPage() {
   const { id = '' } = useParams();
@@ -70,6 +71,7 @@ function ClassBody({ grade, group, locale }: { grade: number; group: string; loc
           </StatGrid>
         )}
       </QueryState>
+      <ClassSpotlight grade={grade} group={group} locale={locale} />
       <Grid min={360}>
         <Stack gap={3}>
           <h2>{t('tclass.studentsTitle')}</h2>
