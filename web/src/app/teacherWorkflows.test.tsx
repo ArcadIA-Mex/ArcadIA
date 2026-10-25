@@ -237,3 +237,22 @@ it('submits a student file only after confirmation and renders the saved submiss
   const call=fetchMock.mock.calls.find(([input])=>path(input).endsWith('/submit-file'));
   expect(JSON.parse(String(call?.[1]?.body)).file).toEqual({filename:'work.txt',file_data:btoa('My work')});
 });
+it('shows submissions to review and inactive students on the dashboard', async () => {
+  const base=fetchMock.getMockImplementation()!;
+  const now=Math.floor(Date.now()/1000);
+  fetchMock.mockImplementation(async (input,init)=> {
+    const url=path(input);
+    if (url.endsWith('/teacher/assignments')) return json([{id:'a1',title:'Project',subject:'Science',group_name:'A',due_at:null,pending_count:2},{id:'a2',title:'Done',subject:'Science',due_at:null,pending_count:0}]);
+    if (url.endsWith('/teacher/students/7/A')) return json([
+      {id:'s1',nombre:'Luis',apellido:'Paz',prompts_today:0,last_activity:null},
+      {id:'s2',nombre:'Eva',apellido:'Sol',prompts_today:3,last_activity:now-60},
+    ]);
+    return base(input,init);
+  });
+  show('/docente');
+  const panel=await screen.findByRole('region',{name:'Needs your attention'});
+  expect(await within(panel).findByRole('link',{name:/Project.*2 to review/})).toHaveAttribute('href','/docente/tareas/a1');
+  expect(within(panel).queryByText('Done')).not.toBeInTheDocument();
+  expect(await within(panel).findByRole('link',{name:/Luis Paz.*Never used ArcadIA/})).toHaveAttribute('href','/docente/alumnos/s1');
+  expect(within(panel).queryByText(/Eva Sol/)).not.toBeInTheDocument();
+});
