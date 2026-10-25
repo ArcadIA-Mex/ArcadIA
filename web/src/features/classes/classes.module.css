@@ -111,3 +111,13 @@
   color: var(--color-primary-strong);
   text-decoration: underline;
 }
+
+/* Student spotlight on the class page */
+.spotGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5, 20px); }
+.spotHeading { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 15px; }
+.spotList { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.spotList li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.spotLow, .spotHigh { padding: 1px 8px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+.spotLow { background: #fbe9e5; color: #a3341f; }
+.spotHigh { background: #e5f1ec; color: #15533e; }
+@media (max-width: 640px) { .spotGrid { grid-template-columns: minmax(0, 1fr); } }
