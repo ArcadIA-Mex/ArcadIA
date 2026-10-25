@@ -201,6 +201,29 @@ it('says 1 student on a single-student class card', async () => {
   show('/docente/clases');
   expect(await screen.findByText('1 student')).toBeInTheDocument();
 });
+it('remembers the last unit a student opened and offers it on the dashboard', async () => {
+  const studentUser={...user,role:'estudiante',grade:7,groupName:'A'};
+  localStorage.setItem('arcadia.user.v3',JSON.stringify(studentUser));
+  sessionStorage.setItem(`arcadia.privacy-summary.${studentUser.id}.${PRIVACY_NOTICE_VERSION}`,'1');
+  fetchMock.mockImplementation(async (input)=> {
+    const url=path(input);
+    if(url.endsWith('/auth/me')) return json(studentUser);
+    if(url.includes('/student/toc-book/')) return json([{id:'u1',unit_name:'Fracciones',page_number:47,book_title:'Mate 2',subject:'Matemáticas',item_order:1,depth:1}]);
+    if(url.includes('/student/book-page')) return json({book:'Mate 2',page:47,firstPage:1,lastPage:200,text:'Una fracción es una parte de un entero.'});
+    if(url.endsWith('/student/stats')) return json({streak:0});
+    if(url.endsWith('/student/work')) return json({assignments:[],quizzes:[]});
+    if(url.endsWith('/student/schedule')) return json([]);
+    return json({},404);
+  });
+  show('/estudiante/explorar/libro/Mate%202/unidad/u1?nombre=Fracciones&materia=Matem%C3%A1ticas');
+  expect(await screen.findByText('Una fracción es una parte de un entero.')).toBeInTheDocument();
+  cleanup(); localStorage.setItem('arcadia.lang','en');
+  show('/estudiante');
+  const card = await screen.findByRole('region', { name: 'Pick up where you left off' });
+  expect(within(card).getByText('Fracciones')).toBeInTheDocument();
+  expect(within(card).getByText('Mate 2 · p. 47')).toBeInTheDocument();
+  expect(within(card).getByRole('link', { name: /Continue/ })).toHaveAttribute('href', '/estudiante/explorar/libro/Mate%202/unidad/u1?nombre=Fracciones&materia=Matem%C3%A1ticas&pagina=47');
+});
 it('shows shared class notes in the student workspace', async () => {
   const studentUser={...user,role:'estudiante',grade:7,groupName:'A'};
   localStorage.setItem('arcadia.user.v3',JSON.stringify(studentUser));
