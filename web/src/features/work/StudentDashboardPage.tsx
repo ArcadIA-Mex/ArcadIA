@@ -14,6 +14,7 @@ import flame from '@/assets/figma/student-dashboard/icon-8.svg';
 import assignmentIcon from '@/assets/figma/student-dashboard/icon-6.svg';
 import { DashboardChatPreview } from '@/ui/DashboardChatPreview';
 import s from './studentDashboard.module.css';
+import { TodayCard } from './TodayCard';
 
 type WorkItem = (StudentWorkAssignment & { kind: 'assignment' }) | (StudentWorkQuiz & { kind: 'quiz' });
 
@@ -65,6 +66,7 @@ export function StudentDashboardPage() {
     <div className={s.layout}>
       <div className={s.primary}>
         <h2 className={s.srOnly}>{locale === 'es' ? 'Inicio' : 'Home'}</h2>
+        <TodayCard />
         <DashboardChatPreview />
 
         <section className={s.subjectSection} aria-labelledby="student-subjects">
