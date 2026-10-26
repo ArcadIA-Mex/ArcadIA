@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { student } from '@/api';
@@ -40,7 +40,6 @@ export function StudentSubjectPage() {
     const start = Math.max(1, Math.min(currentPage - 2, pageCount - 4));
     return Array.from({ length: Math.min(5, pageCount) }, (_, index) => start + index);
   }, [currentPage, pageCount]);
-  useEffect(() => { if (page !== currentPage) { setPage(currentPage); setPageDraft(String(currentPage)); } }, [currentPage, page]);
   const subtitle = user?.grade ? t(gradeKey(user.grade)) : (locale === 'es' ? 'Tu curso' : 'Your course');
   return <div className={s.page}>
     <nav className={s.breadcrumbs} aria-label={locale === 'es' ? 'Ruta de navegación' : 'Breadcrumb'}>
@@ -129,7 +128,7 @@ export function AssistantPanel({ locale, subject }: { locale: 'es' | 'en'; subje
 
 function TocRow({ item, number, subject }: { item: TocItem; number: number; subject: string }) {
   // The subject's TOC rows don't carry the subject, so the page passes it on for the reader's breadcrumb and AI context.
-  const to = item.id ? unitPath(item.book_title, { ...item, subject: item.subject || subject }) : `/estudiante/agentes?subject=${encodeURIComponent(item.subject ?? item.book_title)}&topic=${encodeURIComponent(item.unit_name)}`;
+  const to = item.id ? unitPath(item.book_title, { ...item, subject }) : `/estudiante/agentes?subject=${encodeURIComponent(subject)}&topic=${encodeURIComponent(item.unit_name)}`;
   return <Link className={`${s.tocRow} ${number === 1 ? s.firstRow : ''}`} to={to}><span className={s.number}>{number}</span><span className={s.rowTitle}>{item.unit_name}</span><img className={s.tocChevron} src={subjectChevron} alt="" /></Link>;
 }
 

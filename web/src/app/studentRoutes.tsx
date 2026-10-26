@@ -27,8 +27,6 @@ export const studentRoutes: RouteObject[] = [
   { path: '/estudiante/explorar/materia/:subject', element: <SubjectRedirect /> },
   page('/estudiante/explorar/libro/:book', () => import('@/features/explore/BookPage'), 'BookPage'),
   page('/estudiante/explorar/libro/:book/unidad/:unitId', () => import('@/features/explore/UnitPage'), 'UnitPage'),
-  page('/estudiante/agentes', () => import('@/features/agents/AgentsPage'), 'AgentsPage'),
   gatedPage('agent_evalua', '/estudiante/agentes/evalua', () => import('@/features/agents/EvaluaPlaceholder'), 'EvaluaPlaceholder'),
-  page('/estudiante/agentes/:agent', () => import('@/features/agents/AgentPage'), 'AgentPage'),
   page('/estudiante/perfil', () => import('@/features/profile/StudentProfilePage'), 'StudentProfilePage'),
 ];

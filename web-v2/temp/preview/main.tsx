@@ -1,0 +1,11 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { App, PreviewProviders } from '@/app/App';
+import { Foundations } from './Foundations';
+import '@fontsource-variable/sora';
+import '@fontsource-variable/geist';
+import '@/styles/global.css';
+const root = document.getElementById('root');
+if (!root) throw new Error('Missing application root.');
+const preview = ['/dev/ui','/dev/tokens'].includes(window.location.pathname);
+createRoot(root).render(<StrictMode>{preview ? <PreviewProviders><Foundations /></PreviewProviders> : <App />}</StrictMode>);

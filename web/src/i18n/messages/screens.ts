@@ -40,6 +40,7 @@ export const screensEs = {
       prevPage: 'Página anterior',
       nextPage: 'Página siguiente',
       pageEmpty: 'Esta página no tiene texto. Prueba la siguiente.',
+      pageUnavailable: 'El texto de este libro aún no está disponible.',
       pageNote: 'Texto extraído del libro; puede tener detalles de formato.',
     },
     agentHints: {
@@ -173,6 +174,7 @@ export const screensEn = {
       prevPage: 'Previous page',
       nextPage: 'Next page',
       pageEmpty: 'This page has no text. Try the next one.',
+      pageUnavailable: 'Text for this textbook is not available yet.',
       pageNote: 'Text extracted from the book; formatting may be off.',
     },
     agentHints: {

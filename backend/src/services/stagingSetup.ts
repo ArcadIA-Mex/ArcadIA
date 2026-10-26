@@ -50,6 +50,30 @@ export async function setupStaging(password: string) {
       await db.run(`INSERT INTO classes (id, teacher_id, school_id, grade, group_name, subject)
         VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`, [id, teacher, SCHOOL, grade, 'A', subject])
     }
+    // Stable review-workflow specimen used by /docente/tareas/demo-seed-a-poligonos?from=assessments.
+    // It is a real upload assignment with a rubric and one pending student file, so the normal
+    // grading worker can prepare an AI draft after staging setup completes.
+    const sampleAssignmentId = 'demo-seed-a-poligonos'
+    const sampleSubmissionId = 'demo-seed-submission-a-poligonos'
+    const sampleTeacherId = `${SCHOOL}-docente7`
+    const sampleStudentId = `${SCHOOL}-estudiante7`
+    const sampleRubric = 'Precisión matemática (40 puntos): identifica correctamente polígonos regulares e irregulares.\nJustificación (30 puntos): explica lados y ángulos con claridad.\nRepresentación (20 puntos): incluye ejemplos o diagramas legibles.\nComunicación (10 puntos): organiza las ideas y usa vocabulario matemático.'
+    const sampleContent = 'Construí dos polígonos. El primero es un hexágono regular: sus seis lados y sus seis ángulos interiores son iguales. El segundo es un pentágono irregular porque sus lados tienen distintas longitudes y sus ángulos no son todos iguales. En ambos dibujos marqué los vértices y comparé las medidas.'
+    const sampleFile = Buffer.from(sampleContent, 'utf8').toString('base64')
+    await db.run(`INSERT INTO published_assignments
+      (id, teacher_id, school_id, class_id, grade, group_name, subject, title, instructions, due_at,
+       assignment_type, questions, max_score, rubric, assignment_number, auto_release, sources, unit_id)
+      VALUES (?, ?, ?, ?, 7, 'A', 'Saberes y Pensamiento Científico', ?, ?, NULL,
+       'upload', '[]', 100, ?, 1, 0, '[]', NULL) ON CONFLICT(id) DO NOTHING`,
+      [sampleAssignmentId, sampleTeacherId, SCHOOL, `${SCHOOL}-class-7`, 'Construcción de polígonos regulares e irregulares',
+        'Construye un polígono regular y uno irregular. Explica cómo comparaste sus lados y ángulos, e incluye tus dibujos en un archivo.', sampleRubric])
+    await db.run(`INSERT INTO assignment_submissions
+      (id, assignment_id, student_id, content, status, released)
+      VALUES (?, ?, ?, ?, 'pending', 0) ON CONFLICT(id) DO NOTHING`,
+      [sampleSubmissionId, sampleAssignmentId, sampleStudentId, sampleContent])
+    await db.run(`INSERT INTO assignment_files (submission_id, filename, mime_type, size_bytes, file_data)
+      VALUES (?, 'poligonos-demo.txt', 'text/plain', ?, ?) ON CONFLICT(submission_id) DO NOTHING`,
+      [sampleSubmissionId, Buffer.byteLength(sampleContent), sampleFile])
     // Reimport only grades with no index rows: never replace a populated curriculum.
     const missing: number[] = []
     for (const grade of GRADES) {
@@ -66,6 +90,6 @@ export async function setupStaging(password: string) {
     // Bind only newly imported chunks; retain existing curated bindings.
     await bindChunksToUnits({ onlyUnbound: true })
   })
-  return { schoolId: SCHOOL, accounts: [demoEmail('admin'), ...GRADES.flatMap(g => [demoEmail('docente', g), demoEmail('estudiante', g)])],
+  return { schoolId: SCHOOL, sampleAssignmentId: 'demo-seed-a-poligonos', accounts: [demoEmail('admin'), ...GRADES.flatMap(g => [demoEmail('docente', g), demoEmail('estudiante', g)])],
     content: await db.query('SELECT grade, COUNT(*) AS count FROM pdf_chunks GROUP BY grade ORDER BY grade').all() }
 }

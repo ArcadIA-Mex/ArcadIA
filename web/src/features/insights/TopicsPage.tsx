@@ -27,7 +27,7 @@ export function TopicsPage() {
               <ClassFilter classes={list} value={activeId} onChange={setClassId} label={t('topics.class')} />
               <Tabs label={t('topics.period')} value={days} onChange={setDays} tabs={[{ value: '7', label: t('topics.last7') }, { value: '30', label: t('topics.last30') }]} />
             </div>
-            <QueryState optionalService query={data}>
+            <QueryState query={data}>
               {(d) =>
                 d.units.length === 0 ? (
                   <EmptyState title={t('topics.empty')} />

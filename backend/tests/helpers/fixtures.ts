@@ -203,6 +203,7 @@ export function insertTocItem(opts: {
   parentId?: string | null
   isExactScience?: boolean
   bookTitle?: string
+  fileName?: string
   id?: string
 }): string {
   const id = opts.id ?? `toc-${Math.random().toString(36).slice(2, 10)}`
@@ -216,7 +217,7 @@ export function insertTocItem(opts: {
       id,
       opts.grade,
       opts.bookTitle ?? `Libro de ${opts.subject}`,
-      'test.json',
+      opts.fileName ?? 'test.json',
       opts.subject,
       opts.unitName,
       opts.page ?? 10,
