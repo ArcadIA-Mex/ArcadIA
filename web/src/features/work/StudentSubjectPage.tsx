@@ -129,7 +129,7 @@ export function AssistantPanel({ locale, subject }: { locale: 'es' | 'en'; subje
 
 function TocRow({ item, number, subject }: { item: TocItem; number: number; subject: string }) {
   // The subject's TOC rows don't carry the subject, so the page passes it on for the reader's breadcrumb and AI context.
-  const to = item.id ? unitPath(item.book_title, { ...item, subject: item.subject || subject }) : `/estudiante/agentes?subject=${encodeURIComponent(item.subject ?? item.book_title)}&topic=${encodeURIComponent(item.unit_name)}`;
+  const to = item.id ? unitPath(item.book_title, { ...item, subject }) : `/estudiante/agentes?subject=${encodeURIComponent(subject)}&topic=${encodeURIComponent(item.unit_name)}`;
   return <Link className={`${s.tocRow} ${number === 1 ? s.firstRow : ''}`} to={to}><span className={s.number}>{number}</span><span className={s.rowTitle}>{item.unit_name}</span><img className={s.tocChevron} src={subjectChevron} alt="" /></Link>;
 }
 

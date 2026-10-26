@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/auth';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -39,8 +39,18 @@ export function UnitPage() {
   const resumePage = Number(params.get('pagina')) || null;
   const { user } = useAuth();
   const [agent, setAgent] = useState<AgentName>('explica');
+  const [unitPage, setUnitPage] = useState(1);
+  const [unitPageDraft, setUnitPageDraft] = useState('1');
   const toc = useQuery({ queryKey: ['student', 'toc-book', bookTitle], queryFn: () => student.tocByBook(bookTitle) });
   const rows = toc.data ? numberedToc(toc.data).filter((row) => row.n !== null) : [];
+  const unitsPerPage = 8;
+  const unitPageCount = Math.max(1, Math.ceil(rows.length / unitsPerPage));
+  const currentUnitPage = Math.min(unitPage, unitPageCount);
+  const visibleUnits = rows.slice((currentUnitPage - 1) * unitsPerPage, currentUnitPage * unitsPerPage);
+  const unitPageNumbers = useMemo(() => {
+    const start = Math.max(1, Math.min(currentUnitPage - 2, unitPageCount - 4));
+    return Array.from({ length: Math.min(5, unitPageCount) }, (_, index) => start + index);
+  }, [currentUnitPage, unitPageCount]);
   const current = rows.find(({ item }) => (item.id ?? item.unit_name) === decodeURIComponent(unitId) || item.unit_name === unitName);
 
   const startPage = resumePage ?? current?.item.page_number ?? null;
@@ -55,25 +65,25 @@ export function UnitPage() {
   return (
     <div className={cx(s.page, r.unitPage)}>
       <nav className={r.crumbs} aria-label={t('navigation.breadcrumb')}>
-        <Link className={s.backLink} to={bookPath(bookTitle)} aria-label={locale === 'es' ? 'Volver al libro' : 'Back to the book'}><img src={arrowBack} alt="" /></Link>
+        <Link className={s.backLink} to={bookPath(bookTitle, subject)} aria-label={locale === 'es' ? 'Volver al libro' : 'Back to the book'}><img src={arrowBack} alt="" /></Link>
         <Link className={s.breadcrumbLink} to="/estudiante/notas">{t('screens.student.subjects')}</Link>
         {subject && <><img className={s.breadcrumbChevron} src={subjectChevron} alt="" /><Link className={s.breadcrumbLink} to={subjectPath(subject)}>{subject}</Link></>}
         <img className={s.breadcrumbChevron} src={subjectChevron} alt="" />
-        <Link className={s.breadcrumbLink} to={bookPath(bookTitle)}>{bookTitle}</Link>
+        <Link className={s.breadcrumbLink} to={bookPath(bookTitle, subject)}>{bookTitle}</Link>
         <img className={s.breadcrumbChevron} src={subjectChevron} alt="" />
         <span className={s.breadcrumbCurrent}>{unitName}</span>
       </nav>
 
       <div className={r.reader}>
         <nav className={r.unitNav} aria-label={t('screens.subjects.units')}>
-          <Link to={bookPath(bookTitle)} className={r.unitNavHead}>{bookTitle}</Link>
+          <Link to={bookPath(bookTitle, subject)} className={r.unitNavHead}>{bookTitle}</Link>
           {toc.isPending ? (
             <Skeleton height={240} />
           ) : (
             <ol className={r.unitList}>
-              {rows.map(({ item, n }) => (
+              {visibleUnits.map(({ item, n }) => (
                 <li key={item.id ?? item.unit_name}>
-                  <Link to={unitPath(bookTitle, item)} className={cx(r.unitLink, current?.item === item && r.unitLinkActive)} aria-current={current?.item === item ? 'page' : undefined}>
+                  <Link to={unitPath(bookTitle, { ...item, subject })} className={cx(r.unitLink, current?.item === item && r.unitLinkActive)} aria-current={current?.item === item ? 'page' : undefined}>
                     <span className={r.unitNum}>{n}</span>
                     <span>{item.unit_name}</span>
                   </Link>
@@ -81,6 +91,15 @@ export function UnitPage() {
               ))}
             </ol>
           )}
+          {!toc.isPending && rows.length > unitsPerPage && <nav className={r.unitPagination} aria-label={locale === 'es' ? 'Paginación de unidades' : 'Unit pagination'}>
+            <div className={r.unitPageNumbers}>{unitPageNumbers.map(number => <button key={number} type="button" aria-current={number === currentUnitPage ? 'page' : undefined} onClick={() => { setUnitPage(number); setUnitPageDraft(String(number)); }}>{number}</button>)}</div>
+            <form className={r.unitGoToPage} onSubmit={event => { event.preventDefault(); const target = Number(unitPageDraft); if (Number.isInteger(target)) { const bounded = Math.min(unitPageCount, Math.max(1, target)); setUnitPage(bounded); setUnitPageDraft(String(bounded)); } }}>
+              <label htmlFor="reader-unit-page">{locale === 'es' ? 'Ir a' : 'Go to'}</label>
+              <input id="reader-unit-page" type="number" min="1" max={unitPageCount} value={unitPageDraft} onChange={event => setUnitPageDraft(event.target.value)} />
+              <span>{locale === 'es' ? `de ${unitPageCount}` : `of ${unitPageCount}`}</span>
+              <button type="submit">{locale === 'es' ? 'Ir' : 'Go'}</button>
+            </form>
+          </nav>}
         </nav>
 
         <div className={r.readerMain}>
@@ -101,7 +120,7 @@ export function UnitPage() {
           <div className={r.tiles} role="group" aria-label={t('explore.agent')}>
             {TILES.map(({ agent: a, icon }) => (
               <button key={a} type="button" className={r.tile} aria-pressed={agent === a} onClick={() => setAgent(a)}>
-                <span className={s.assistantIcon}><img src={icon} alt="" /></span>
+                <span className={cx(s.assistantIcon, r.tileIcon)}><img src={icon} alt="" /></span>
                 {t(`agents.${a}`)}
               </button>
             ))}

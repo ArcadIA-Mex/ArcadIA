@@ -1,0 +1,238 @@
+[
+  {
+    "path": "/",
+    "area": "public"
+  },
+  {
+    "path": "/secundaria",
+    "area": "public"
+  },
+  {
+    "path": "/preparatoria",
+    "area": "public"
+  },
+  {
+    "path": "/precios",
+    "area": "public"
+  },
+  {
+    "path": "/contacto",
+    "area": "public"
+  },
+  {
+    "path": "/privacidad",
+    "area": "public"
+  },
+  {
+    "path": "/terminos",
+    "area": "public"
+  },
+  {
+    "path": "/ingresar",
+    "area": "public"
+  },
+  {
+    "path": "/registro",
+    "area": "public"
+  },
+  {
+    "path": "/estudiante",
+    "area": "estudiante"
+  },
+  {
+    "path": "/estudiante/agentes",
+    "area": "estudiante"
+  },
+  {
+    "path": "/estudiante/agentes/evalua",
+    "area": "estudiante"
+  },
+  {
+    "path": "/estudiante/agentes/:agent",
+    "area": "estudiante"
+  },
+  {
+    "path": "/estudiante/explorar",
+    "area": "estudiante"
+  },
+  {
+    "path": "/estudiante/explorar/libro/:book",
+    "area": "estudiante"
+  },
+  {
+    "path": "/estudiante/explorar/libro/:book/unidad/:unitId",
+    "area": "estudiante"
+  },
+  {
+    "path": "/estudiante/trabajo",
+    "area": "estudiante"
+  },
+  {
+    "path": "/estudiante/trabajo/tarea/:id",
+    "area": "estudiante"
+  },
+  {
+    "path": "/estudiante/trabajo/quiz/:id",
+    "area": "estudiante"
+  },
+  {
+    "path": "/estudiante/perfil",
+    "area": "estudiante"
+  },
+  {
+    "path": "/estudiante/cuenta",
+    "area": "estudiante"
+  },
+  {
+    "path": "/docente",
+    "area": "docente"
+  },
+  {
+    "path": "/docente/tareas",
+    "area": "docente"
+  },
+  {
+    "path": "/docente/tareas/nueva",
+    "area": "docente"
+  },
+  {
+    "path": "/docente/tareas/:id",
+    "area": "docente"
+  },
+  {
+    "path": "/docente/tareas/:id/lote",
+    "area": "docente"
+  },
+  {
+    "path": "/docente/clases",
+    "area": "docente"
+  },
+  {
+    "path": "/docente/clases/:id",
+    "area": "docente"
+  },
+  {
+    "path": "/docente/clases/:id/sesion",
+    "area": "docente"
+  },
+  {
+    "path": "/docente/alumnos/:id",
+    "area": "docente"
+  },
+  {
+    "path": "/docente/quizzes",
+    "area": "docente"
+  },
+  {
+    "path": "/docente/quizzes/nuevo",
+    "area": "docente"
+  },
+  {
+    "path": "/docente/quizzes/:id",
+    "area": "docente"
+  },
+  {
+    "path": "/docente/conceptos",
+    "area": "docente"
+  },
+  {
+    "path": "/docente/materiales",
+    "area": "docente"
+  },
+  {
+    "path": "/docente/presentaciones",
+    "area": "docente"
+  },
+  {
+    "path": "/docente/presentaciones/:id",
+    "area": "docente"
+  },
+  {
+    "path": "/docente/notas",
+    "area": "docente"
+  },
+  {
+    "path": "/docente/monitor",
+    "area": "docente"
+  },
+  {
+    "path": "/docente/tendencias",
+    "area": "docente"
+  },
+  {
+    "path": "/docente/preguntas",
+    "area": "docente"
+  },
+  {
+    "path": "/docente/limites",
+    "area": "docente"
+  },
+  {
+    "path": "/docente/lecciones",
+    "area": "docente"
+  },
+  {
+    "path": "/docente/lecciones/:id",
+    "area": "docente"
+  },
+  {
+    "path": "/docente/exportar",
+    "area": "docente"
+  },
+  {
+    "path": "/docente/cuenta",
+    "area": "docente"
+  },
+  {
+    "path": "/admin",
+    "area": "admin"
+  },
+  {
+    "path": "/admin/usuarios",
+    "area": "admin"
+  },
+  {
+    "path": "/admin/consentimiento",
+    "area": "admin"
+  },
+  {
+    "path": "/admin/clases",
+    "area": "admin"
+  },
+  {
+    "path": "/admin/clases/:id",
+    "area": "admin"
+  },
+  {
+    "path": "/admin/limites",
+    "area": "admin"
+  },
+  {
+    "path": "/admin/analitica",
+    "area": "admin"
+  },
+  {
+    "path": "/admin/aprendizaje",
+    "area": "admin"
+  },
+  {
+    "path": "/admin/libros",
+    "area": "admin"
+  },
+  {
+    "path": "/admin/libros/revision",
+    "area": "admin"
+  },
+  {
+    "path": "/admin/cuenta",
+    "area": "admin"
+  },
+  {
+    "path": "/dev/tokens",
+    "area": "development"
+  },
+  {
+    "path": "/dev/ui",
+    "area": "development"
+  }
+]

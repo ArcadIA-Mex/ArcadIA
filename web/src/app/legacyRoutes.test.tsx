@@ -3,6 +3,7 @@ import type { RouteObject } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { buildRoutes } from './App';
 import { pendingRoutes } from './pendingRoutes';
+import { studentRoutes } from './studentRoutes';
 
 /**
  * Every URL the old web/ app served on staging (Oct 2026), with params filled in. Links and
@@ -41,5 +42,13 @@ describe('URLs from web/', () => {
   it('still shows the 404 page for unknown URLs', () => {
     expect(leaf('/no-existe')?.path).toBe('*');
     expect(leaf('/docente/no-existe')?.path).toBe('/docente/*');
+  });
+
+  it('keeps the student AI URLs on the shared chat route without duplicate picker routes', () => {
+    const paths = studentRoutes.map(route => route.path);
+    expect(paths).not.toContain('/estudiante/agentes');
+    expect(paths).not.toContain('/estudiante/agentes/:agent');
+    expect(leaf('/estudiante/agentes')?.path).toBe('/estudiante/agentes');
+    expect(leaf('/estudiante/agentes/explica')?.path).toBe('/estudiante/agentes/:agent');
   });
 });

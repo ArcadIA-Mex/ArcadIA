@@ -50,9 +50,17 @@
 .overline { margin: 0 0 6px; color: #15533e; font-size: 13px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
 
 .assistant { height: auto; display: grid; gap: 16px; min-width: 0; }
-.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.tile { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 10px; border: 2px solid #e8e5d3; border-radius: 7px; background: #fff; color: #151515; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; text-align: left; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: 88px; padding: 8px 4px; border: 1px solid #e8e5d3; border-radius: 7px; background: #fff; color: #151515; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; text-align: center; }
 .tile[aria-pressed='true'] { border-color: #15533e; background: #e5ede1; }
+.tileIcon { width: 42px; height: 42px; flex: 0 0 42px; border-radius: 50%; }
+.unitPagination { display: grid; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #e8e5d3; color: #596774; font-size: 12px; }
+.unitPageNumbers, .unitGoToPage { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 5px; }
+.unitGoToPage { margin: 0; gap: 5px; }
+.unitGoToPage input { width: 42px; min-height: 30px; box-sizing: border-box; border: 1px solid #e8e5d3; border-radius: 6px; background: #fffdfa; padding: 4px; font: inherit; }
+.unitGoToPage button, .unitPageNumbers button { min-width: 28px; height: 28px; padding: 0 6px; border: 1px solid #e8e5d3; border-radius: 6px; background: #fffdfa; color: #15533e; font: inherit; font-weight: 700; cursor: pointer; }
+.unitGoToPage button:hover, .unitPageNumbers button:hover { border-color: #15533e; }
+.unitPageNumbers button[aria-current='page'] { border-color: #15533e; background: #15533e; color: #fff; }
 
 /* ── Book page reader ──────────────────────────────────────────────────── */
 .pageReader { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid #e8e5d3; border-radius: 7px; background: #fff; }
@@ -60,6 +68,13 @@
 .panelTitle { margin: 0; font-size: 20px; font-weight: 800; }
 .pager { display: inline-flex; align-items: center; gap: 8px; }
 .pagerLabel { min-width: 96px; text-align: center; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.readerPagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-top: 12px; border-top: 1px solid #e8e5d3; color: #596774; font-size: 13px; }
+.readerPageNumbers, .readerGoToPage { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.readerGoToPage { margin: 0; }
+.readerGoToPage input { width: 64px; min-height: 34px; box-sizing: border-box; border: 1px solid #e8e5d3; border-radius: 7px; background: #fffdfa; padding: 5px 8px; font: inherit; }
+.readerGoToPage button, .readerPageNumbers button { min-width: 34px; height: 34px; padding: 0 8px; border: 1px solid #e8e5d3; border-radius: 7px; background: #fffdfa; color: #15533e; font: inherit; font-weight: 700; cursor: pointer; }
+.readerGoToPage button:hover, .readerPageNumbers button:hover { border-color: #15533e; }
+.readerPageNumbers button[aria-current='page'] { border-color: #15533e; background: #15533e; color: #fff; }
 .pageText { display: flex; flex-direction: column; gap: 12px; max-height: 560px; overflow-y: auto; padding-right: 8px; line-height: 1.6; }
 .pageText p { margin: 0; }
 .pageNote { margin: 0; color: #575757; font-size: 12px; }
@@ -79,4 +94,11 @@
   .readerMain { padding: 20px 16px; }
   .unitHead h1 { font-size: 26px; }
   .crumbs { gap: 6px; font-size: 13px; }
+  .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .readerPagination { justify-content: center; }
+}
+
+@media (max-width: 420px) {
+  .tile { font-size: 11px; }
+  .readerPageNumbers { justify-content: center; }
 }

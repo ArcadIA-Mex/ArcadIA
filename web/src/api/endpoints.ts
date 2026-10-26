@@ -54,6 +54,8 @@ export const student = {
 export const teacher = {
   agent: (agent: AgentName, prompt: string, opts?: AgentOptions & { classId?: string }) =>
     post<AgentResponse>('/api/teacher/agent', { agent, prompt, ...opts }),
+  uploadRubric: (file: { filename: string; file_data: string }) =>
+    post<{ filename: string; text: string }>('/api/teacher/assignments/rubric', { file }),
   submissionPreview: (id: string) =>
     get<SubmissionFile & { preview_text?: string }>(`/api/teacher/submissions/${encodeURIComponent(id)}/preview`),
   submissionFile: (id: string) => get<SubmissionFile>(`/api/teacher/submissions/${id}/file`),
@@ -97,7 +99,7 @@ export const teacher = {
     post<AIGradeAssignmentResult>(`/api/teacher/assignments/${assignmentId}/ai-grade`, { rubric, maxScore }),
   assignmentCsv: (id: string) =>
     get<{ csv: string; filename: string }>(`/api/teacher/assignments/${id}/csv`),
-  confirmSubmission: (id: string, data: { score: number; feedback: string }) =>
+  confirmSubmission: (id: string, data: { score: number; feedback: string; extraCredit?: number }) =>
     post<{ ok: boolean; score: number; released: boolean }>(`/api/teacher/assignments/submissions/${id}/confirm`, data),
   deletePublishedAssignment: (id: string) => del(`/api/teacher/assignments/${id}`),
 
@@ -603,6 +605,9 @@ export interface AssignmentSubmissionsResponse {
     ai_score: number | null;
     ai_feedback: string | null;
     grading_method: 'manual' | 'ai' | null;
+    grading_error?: string | null;
+    grading_attempts?: number;
+    extra_credit?: number;
     released: number;
     nombre: string;
     apellido: string;

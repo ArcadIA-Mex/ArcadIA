@@ -15,6 +15,11 @@ const agents: {id:AgentName; en:string; es:string}[] = [
   {id:'explica',en:'Explain',es:'Explica'}, {id:'resumia',en:'Summarize',es:'Resume'},
   {id:'destaca',en:'Key ideas',es:'Ideas clave'}, {id:'planifica',en:'Study plan',es:'Plan de estudio'}, {id:'busca',en:'Search',es:'Busca'},
 ];
+const agentAliases: Record<string, AgentName> = { explain:'explica', summarize:'resumia', highlight:'destaca', plan:'planifica', search:'busca' };
+function resolveAgent(value: string | null | undefined): AgentName {
+  if (!value) return 'explica';
+  return agentAliases[value] ?? (agents.some(agent => agent.id === value) ? value as AgentName : 'explica');
+}
 export function StudentChatPage() {
   const {user} = useAuth();
   return <ChatWorkspace key={user?.id} />;
@@ -28,7 +33,7 @@ function ChatWorkspace() {
   const [chats,setChats] = useState<Chat[]>(() => qc.getQueryData<Chat[]>(cacheKey) ?? []);
   const [active,setActive] = useState<string | null>(null);
   const [draft,setDraft] = useState('');
-  const [agent,setAgent] = useState<AgentName>(() => agents.find(a => a.id === (route.agent ?? params.get('agent')))?.id ?? 'explica');
+  const [agent,setAgent] = useState<AgentName>(() => resolveAgent(route.agent ?? params.get('agent')));
   const [subject,setSubject] = useState(params.get('subject') ?? '');
   const [book,setBook] = useState('');
   const [sectionId,setSectionId] = useState('');

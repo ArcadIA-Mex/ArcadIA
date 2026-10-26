@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { student } from '@/api';
 import { useAuth } from '@/auth';
@@ -21,12 +21,13 @@ type Tab = 'content' | 'summary' | 'practice';
 /** A book's unit index, with summary and practice tabs, in the student subject layout. */
 export function BookPage() {
   const { book = '' } = useParams();
+  const [params] = useSearchParams();
   const title = decodeURIComponent(book);
   const { t, locale } = useI18n();
   const { user } = useAuth();
   const [tab, setTab] = useState<Tab>('content');
   const toc = useQuery({ queryKey: ['student', 'toc-book', title], queryFn: () => student.tocByBook(title) });
-  const subject = toc.data?.find((i) => i.subject)?.subject ?? '';
+  const subject = params.get('materia') || toc.data?.find((i) => i.subject)?.subject || '';
   const practice = t('screens.subjects.practicePresets', { topic: title }).split('|');
   const tabs: Array<{ value: Tab; label: string }> = [
     { value: 'content', label: t('screens.subjects.tabContent') },
@@ -83,8 +84,8 @@ export function BookPage() {
                           n === null ? (
                             <li key={item.id ?? item.unit_name} className={r.group}>{item.unit_name}</li>
                           ) : (
-                            <li key={item.id ?? item.unit_name}>
-                              <Link to={unitPath(title, item)} className={`${s.tocRow} ${n === 1 ? s.firstRow : ''}`} data-depth={item.depth ?? 1}>
+                          <li key={item.id ?? item.unit_name}>
+                            <Link to={unitPath(title, { ...item, subject })} className={`${s.tocRow} ${n === 1 ? s.firstRow : ''}`} data-depth={item.depth ?? 1}>
                                 <span className={s.number}>{n}</span>
                                 <span className={s.rowTitle}>{item.unit_name}</span>
                                 {item.page_number !== null && <span className={r.meta}>{t('explore.page', { n: item.page_number })}</span>}
