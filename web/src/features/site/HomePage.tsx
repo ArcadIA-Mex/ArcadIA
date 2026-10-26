@@ -20,11 +20,11 @@ export function HomePage() {
   <section className={s.roles} aria-labelledby="roles-title">
     <div className={s.sectionHeading}><p className={s.overline}>{t('v2.start')}</p><h2 id="roles-title">{t('v2.continue')}</h2><p>{t('v2.chooseRole')}</p></div>
     <div className={s.roleCards}><img className={s.rolesCircle} src={circle} alt="" /><div className={s.rolesGreen} />{([{role:'docente', image:teacher, title:'teacher', cta:'teacherCta', alt:'teacherAlt'}, {role:'estudiante', image:student, title:'student', cta:'studentCta', alt:'studentAlt'}] as const).map(card => <article className={s.roleCard} key={card.role}>
-      <img className={s.rolePhoto} src={card.image} alt={t(`v2.${card.alt}`)} /><h3>{t(`v2.${card.title}`)}</h3><Link className={`${buttonClass()} ${s.pill}`} to={`/ingresar?next=%2F${card.role}`}>{t(`v2.${card.cta}`)}<img src={arrow} alt="" /></Link>
+      <img className={s.rolePhoto} src={card.image} loading="lazy" alt={t(`v2.${card.alt}`)} /><h3>{t(`v2.${card.title}`)}</h3><Link className={`${buttonClass()} ${s.pill}`} to={`/ingresar?next=%2F${card.role}`}>{t(`v2.${card.cta}`)}<img src={arrow} alt="" /></Link>
     </article>)}</div>
   </section>
   <section className={s.schoolPromo} id="escuelas"><img className={s.promoCircle1} src={circle2} alt="" /><img className={s.promoCircle2} src={circle2} alt="" />
     <div className={s.promoCopy}><h2>{t('v2.schoolTitle')}<br />{t('v2.schoolIn')} <span>ArcadIA</span></h2><p>{t('v2.schoolBody')}</p><Link to="/contacto?tipo=escuela" className={`${buttonClass()} ${s.compact}`}>{t('v2.join')}</Link></div>
-    <img className={s.schoolPhoto} src={school} alt={t('v2.classroomAlt')} />
+    <img className={s.schoolPhoto} src={school} loading="lazy" alt={t('v2.classroomAlt')} />
   </section></SiteLayout>;
 }

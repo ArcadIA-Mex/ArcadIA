@@ -49,7 +49,8 @@ for (const [area, paths] of Object.entries(PAGES) as [keyof typeof PAGES, string
 
 test('a Próximamente page passes axe', async ({ page }) => {
   await login(page, 'docente');
-  await check(page, '/docente/tendencias');
+  // Tendencias is a working screen now, so check one that is still behind its feature flag.
+  await check(page, '/docente/presentaciones');
   await expect(page.getByRole('button', { name: 'Me interesa' })).toBeVisible();
 });
 
