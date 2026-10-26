@@ -7,3 +7,5 @@ data/
 books/
 docs/*
 !docs/POSTGRES_SCHEMA.md
+
+!docs/CHAT_HISTORY.md

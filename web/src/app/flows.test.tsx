@@ -238,3 +238,67 @@ it('sends the selected textbook section as a reference and displays a no-charge 
   expect(JSON.parse(call[1]!.body as string)).toMatchObject({sectionId:'section-1',subject:'Math',language:'es'});
   expect(screen.getByText('0 / 30 consultas hoy')).toBeInTheDocument();
 });
+
+it('restores complete account chats after a fresh app load and continues the same conversation',async()=>{
+  tokenStore.set('unit-test-session');localStorage.setItem('arcadia.user.v3',JSON.stringify(student));
+  const chat={id:'account-chat',title:'Polígonos',agent:'explica',subject:'',messages:[{role:'user',text:'¿Qué es un polígono regular?'},{role:'assistant',text:'Todos sus lados y ángulos interiores son iguales.',sources:[{libro:'Geometría',pagina:22,materia:'Matemáticas'}]}]};
+  fetchMock.mockImplementation(async(url,init)=>{
+    const path=String(url);
+    if(path.endsWith('/auth/me')) return response(student);
+    if(path.includes('/chats?offset=')) return response({items:[{id:chat.id,title:chat.title,agent:chat.agent,subject:chat.subject}],nextOffset:null});
+    if(path.endsWith('/chats/account-chat')) return response(chat);
+    if(path.endsWith('/student/limits')) return response({dailyLimit:30,promptsUsedToday:1,isEnabled:true});
+    if(path.endsWith('/student/agent')) {
+      const body=JSON.parse(init!.body as string);
+      chat.messages.push({role:'user',text:body.prompt},{role:'assistant',text:'Un cuadrado es regular.'});
+      return response({respuesta:'Un cuadrado es regular.',chat});
+    }
+    return response([]);
+  });
+  show('/estudiante/agentes');
+  await screen.findByText('Todos sus lados y ángulos interiores son iguales.');
+  expect(screen.getByText('Fuentes: Geometría · p. 22')).toBeInTheDocument();
+  await userEvent.type(screen.getByRole('textbox',{name:'Tu pregunta'}),'Dame un ejemplo{Enter}');
+  await screen.findByText('Un cuadrado es regular.');
+  const call=fetchMock.mock.calls.find(([url])=>String(url).endsWith('/student/agent'))!;
+  expect(JSON.parse(call[1]!.body as string).chatId).toBe('account-chat');
+  cleanup();
+  show('/estudiante/agentes');
+  await screen.findByText('Un cuadrado es regular.');
+  expect(screen.getByText('Todos sus lados y ángulos interiores son iguales.')).toBeInTheDocument();
+});
+
+it('shows a retry when account history fails instead of silently starting over',async()=>{
+ tokenStore.set('unit-test-session');localStorage.setItem('arcadia.user.v3',JSON.stringify(student));
+ fetchMock.mockImplementation(async url=>{
+   if(String(url).endsWith('/auth/me')) return response(student);
+   if(String(url).includes('/chats?offset=')) return response({error:'unavailable'},503);
+   return response([]);
+ });
+ show('/estudiante/agentes');
+ await screen.findByText('No se pudieron cargar tus conversaciones.');
+ await userEvent.type(screen.getByRole('textbox',{name:'Tu pregunta'}),'Mi pregunta');
+ expect(screen.getByRole('button',{name:'Enviar mensaje'})).toBeDisabled();
+ expect(screen.getByRole('button',{name:'Reintentar'})).toBeInTheDocument();
+});
+
+it('loads a textbook conversation from the account and uses its ID for the next question',async()=>{
+ tokenStore.set('unit-test-session');localStorage.setItem('arcadia.user.v3',JSON.stringify(student));
+ const chat={id:'textbook-chat',title:'Fracciones',agent:'explica',subject:'Math',sectionId:'section-1',book:'Math book',messages:[{role:'user',text:'Explica fracciones'},{role:'assistant',text:'Una fracción representa parte de un entero.'}]};
+ fetchMock.mockImplementation(async url=>{
+  const path=String(url);
+  if(path.endsWith('/auth/me')) return response(student);
+  if(path.includes('/chats/context?')) return response({id:chat.id,title:chat.title,agent:chat.agent,contextKey:`textbook:section-1`,subject:chat.subject,sectionId:chat.sectionId,book:chat.book});
+  if(path.endsWith('/chats/textbook-chat')) return response(chat);
+  if(path.endsWith('/student/limits')) return response({dailyLimit:30,promptsUsedToday:1,isEnabled:true});
+  if(path.endsWith('/student/agent')) return response({respuesta:'Por ejemplo, un medio.'});
+  if(path.includes('textbook-section')) return response({section:{id:'section-1',unit_name:'Fracciones',book_title:'Math book'},pages:[]});
+  return response([]);
+ });
+ show('/estudiante/materias/Math/seccion/section-1');
+ await screen.findByText('Una fracción representa parte de un entero.');
+ await userEvent.type(screen.getByRole('textbox',{name:'Pregunta sobre esta sección'}),'Dame un ejemplo{Enter}');
+ await screen.findByText('Por ejemplo, un medio.');
+ const call=fetchMock.mock.calls.find(([url])=>String(url).endsWith('/student/agent'))!;
+ expect(JSON.parse(call[1]!.body as string).chatId).toBe('textbook-chat');
+});

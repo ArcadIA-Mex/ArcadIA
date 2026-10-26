@@ -1,4 +1,5 @@
-import { checkStudentChatScope, answerTextbookSection } from '../services/studentChatScope'
+import { restoreChat, saveChat, ChatRequestError } from '../services/chatHistory'
+import { checkStudentChatScope, answerTextbookSection, answerGeneralEducation } from '../services/studentChatScope'
 import { bodyLimit } from 'hono/body-limit'
 import { atomicRoute } from '../db/atomicRoute'
 import { validateAssignmentFile, downloadAssignmentFile } from '../services/assignmentFiles'
@@ -91,7 +92,12 @@ studentRoutes.post('/agent', async (c) => {
   if (!prompt) return c.json({ error: 'El prompt no puede estar vacío' }, 400)
   if (prompt.length > 6000 || (body.conversation !== undefined && (!Array.isArray(body.conversation) || body.conversation.length > 6 || body.conversation.some((m:any) => !['user','assistant'].includes(m?.role) || typeof m?.text !== 'string' || m.text.length > 6000)))) return c.json({error:'Contexto inválido'},400)
   body.prompt = prompt
+  body.agent = agent
 
+  try { await restoreChat(body,user) } catch (error) {
+    if (error instanceof ChatRequestError) return c.json({error:error.message},error.status)
+    throw error
+  }
   const limits = (await getPromptLimits(user.schoolId, user.grade ?? 7, user.groupName ?? null, user.sub))
 
   if (!limits.isEnabled) {
@@ -129,14 +135,21 @@ studentRoutes.post('/agent', async (c) => {
     const scope = await checkStudentChatScope(body,user)
     if (!scope.allowed) {
       await db.run('DELETE FROM prompt_logs WHERE id = ?', [reservationId])
-      return c.json({respuesta:body.language === 'en' ? 'I can’t answer this question within your class materials. Please ask about your class or choose a textbook section. No question was used.' : 'No puedo responder esta pregunta con los materiales de tu clase. Pregunta sobre tu clase o elige una sección del libro. No se utilizó ninguna consulta.',outOfScope:true,questionUsed:false,promptsUsedToday:await countTodayPrompts(user.sub),dailyLimit:limits.dailyLimit})
+      const refusal = {respuesta:body.language === 'en' ? 'I can help with educational questions and studying. Please ask a learning question or choose a textbook section. No question was used.' : 'Puedo ayudarte con preguntas educativas y a estudiar. Haz una pregunta de aprendizaje o elige una sección del libro. No se utilizó ninguna consulta.',outOfScope:true,questionUsed:false,promptsUsedToday:await countTodayPrompts(user.sub),dailyLimit:limits.dailyLimit}
+      const chat = await saveChat(body,user,refusal)
+      return c.json({...refusal,chat})
     }
+    const chatBody = {...body}
     body.subject = scope.subject
     const contextualBody = { ...body, prompt: withConversationContext(prompt, body.conversation ?? []) }
-    const result = scope.section ? await answerTextbookSection(scope,contextualBody) : await dispatchAgent(agent,contextualBody,user)
-    await db.run('UPDATE prompt_logs SET subject = ?, response_preview = ?, tokens_used = ? WHERE id = ?',
+    const result = ('generalEducation' in scope && scope.generalEducation) ? await answerGeneralEducation(body,user.grade ?? 7) : scope.section ? await answerTextbookSection(scope,contextualBody) : await dispatchAgent(agent,contextualBody,user)
+    const chat = await withTransaction(async () => {
+      const saved = await saveChat(chatBody,user,result)
+      await db.run('UPDATE prompt_logs SET subject = ?, response_preview = ?, tokens_used = ? WHERE id = ?',
       [scope.subject, String((result as any).respuesta ?? '').slice(0, 300), (result as any).tokensUsed ?? 0, reservationId])
-    return c.json({ ...result, promptsUsedToday: await countTodayPrompts(user.sub), dailyLimit: limits.dailyLimit })
+      return saved
+    })
+    return c.json({ ...result, chat, promptsUsedToday: await countTodayPrompts(user.sub), dailyLimit: limits.dailyLimit })
   } catch (err) {
     await db.run('DELETE FROM prompt_logs WHERE id = ?', [reservationId])
     // Log with enough context to diagnose. This was previously swallowed

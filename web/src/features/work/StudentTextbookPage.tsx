@@ -2,7 +2,8 @@ import { useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, ArrowUp, BookOpen, Copy, Sparkles } from 'lucide-react';
-import { messageForError, student, type AgentName, type AgentResponse } from '@/api';
+import { chats as chatsApi, messageForError, student, type AgentName, type AgentResponse } from '@/api';
+import { useAuth } from '@/auth';
 import { useI18n } from '@/i18n';
 import { FormError, Muted, QueryState, RichText } from '@/ui';
 import { useComposerKeyboard } from '@/features/chat/useComposerKeyboard';
@@ -16,18 +17,27 @@ const agentModes: Array<{id:AgentName;es:string;en:string}> = [
 ];
 
 export function StudentTextbookPage() {
+  const {user}=useAuth();
   const {subject:rawSubject='',sectionId=''} = useParams();
   const subject = decodeURIComponent(rawSubject);
-  return <TextbookReader key={sectionId} subject={subject} sectionId={sectionId}/>;
+  return <TextbookReader key={`${user?.id}:${sectionId}`} subject={subject} sectionId={sectionId}/>;
 }
 
 function TextbookReader({subject,sectionId}:{subject:string;sectionId:string}) {
   const {locale}=useI18n(); const es=locale==='es';
   const qc=useQueryClient();
+  const {user}=useAuth();
+  const contextKey=`textbook:${sectionId}`;
+  const cacheKey=['account-chat-context',user?.id,contextKey];
+  const savedSummary=useQuery({queryKey:cacheKey,queryFn:()=>chatsApi.byContext(contextKey),refetchOnWindowFocus:false,staleTime:10_000});
+  const savedChat=savedSummary.data;
+  const threadQuery=useQuery({queryKey:['account-chat',user?.id,savedChat?.id],queryFn:()=>chatsApi.get(savedChat!.id),enabled:!!savedChat?.id,refetchOnWindowFocus:false,staleTime:10_000});
+  const newChatId=useRef(crypto.randomUUID());
   const [activePage,setActivePage]=useState(0);
   const [mode,setMode]=useState<AgentName>('explica');
   const [draft,setDraft]=useState('');
-  const [messages,setMessages]=useState<ChatMessage[]>([]);
+  const [localMessages,setMessages]=useState<ChatMessage[] | null>(null);
+  const messages=localMessages ?? threadQuery.data?.messages ?? [];
   const [error,setError]=useState<string|null>(null);
   const input=useRef<HTMLTextAreaElement>(null);
   const pending=useRef(false);
@@ -39,18 +49,23 @@ function TextbookReader({subject,sectionId}:{subject:string;sectionId:string}) {
   const entries=useMemo(()=>[...(toc.data??[])].sort((a,b)=>a.item_order-b.item_order),[toc.data]);
   const selectedIndex=entries.findIndex(item=>item.id===sectionId);
   const ask=useMutation({
-    mutationFn:(prompt:string)=>student.agent(mode,prompt,{subject,sectionId,topic:selected?.unit_name,language:locale,conversation:messages.slice(-6).map(m=>({role:m.role,text:m.text}))}),
+    mutationFn:(prompt:string)=>student.agent(mode,prompt,{chatId:savedChat?.id ?? newChatId.current,contextKey,book:selected?.book_title,subject,sectionId,topic:selected?.unit_name,language:locale,conversation:messages.slice(-6).map(m=>({role:m.role,text:m.text}))}),
     onSuccess:(response)=>{
-      setMessages(all=>[...all,{role:'assistant',text:response.respuesta,sources:response.fuentes??(response.fuente?[response.fuente]:[])}]);
+      if(response.chat) {
+        setMessages(response.chat.messages);
+        qc.setQueryData(cacheKey,{id:response.chat.id,title:response.chat.title,agent:response.chat.agent,contextKey:response.chat.contextKey,subject:response.chat.subject,sectionId:response.chat.sectionId,book:response.chat.book,updatedAt:response.chat.updatedAt});
+        qc.setQueryData(['account-chat',user?.id,response.chat.id],response.chat);
+        void qc.invalidateQueries({queryKey:['account-chats',user?.id]});
+      } else setMessages(all=>[...(all ?? messages),{role:'assistant',text:response.respuesta,sources:response.fuentes??(response.fuente?[response.fuente]:[])}]);
       if(response.outOfScope){setError(es?'Esta pregunta no se puede responder con los materiales de la clase. No se utilizó ninguna consulta.':'This question cannot be answered within the class materials. No question was used.');}
       else setError(null);
       void qc.invalidateQueries({queryKey:['student','limits']});
       setDraft('');
     },
-    onError:(e,prompt)=>{setError(messageForError(e,es?'No se pudo enviar la pregunta.':'Could not send the question.'));setDraft(prompt);},
+    onError:(e,prompt)=>{setMessages(all=>(all ?? messages).slice(0,-1));setError(messageForError(e,es?'No se pudo enviar la pregunta.':'Could not send the question.'));setDraft(prompt);},
     onSettled:()=>{pending.current=false;input.current?.focus();}
   });
-  function submit(text=draft){const prompt=text.trim();if(!prompt||pending.current||limits.data?.isEnabled===false)return;pending.current=true;setError(null);setMessages(all=>[...all,{role:'user',text:prompt}]);setDraft('');ask.mutate(prompt);}
+  function submit(text=draft){const prompt=text.trim();if(!prompt||pending.current||savedSummary.isPending||savedSummary.isError||!!savedChat&&(threadQuery.isPending||threadQuery.isError)||limits.data?.isEnabled===false)return;pending.current=true;setError(null);setMessages(all=>[...(all ?? messages),{role:'user',text:prompt}]);setDraft('');ask.mutate(prompt);}
   const keyboard=useComposerKeyboard(()=>submit(),ask.isPending||limits.data?.isEnabled===false);
   const goPage=(delta:number)=>setActivePage(index=>Math.max(0,Math.min((content.data?.pages.length??1)-1,index+delta)));
   const previous=selectedIndex>0?entries[selectedIndex-1]:null;
@@ -92,12 +107,14 @@ function TextbookReader({subject,sectionId}:{subject:string;sectionId:string}) {
         <header><h2>{es?'Asistente IA':'AI assistant'}</h2><span>{es?'Esta sección':'This section'}</span></header>
         <div className={styles.modeList}>{agentModes.map(item=><button key={item.id} aria-pressed={mode===item.id} onClick={()=>setMode(item.id)}>{item.id==='explica'?<Sparkles size={19}/>:<span className={styles.modeMark}>{item.en[0]}</span>}<strong>{es?item.es:item.en}</strong></button>)}</div>
         {!messages.length&&<div className={styles.prompts}>{(es?['Explícame esta sección paso a paso','Resume las ideas principales','Hazme una pregunta de práctica']:['Explain this section step by step','Summarize the key ideas','Give me a practice question']).map(text=><button key={text} onClick={()=>submit(text)}><Sparkles size={15}/>{text}</button>)}</div>}
+        {(savedSummary.isPending||!!savedChat&&threadQuery.isPending) && <p role="status">{es?'Cargando conversación…':'Loading conversation…'}</p>}
+        {(savedSummary.isError||threadQuery.isError) && <div role="alert">{es?'No se pudo cargar la conversación.':'Could not load the conversation.'}<button onClick={()=>void (threadQuery.isError?threadQuery.refetch():savedSummary.refetch())}>{es?'Reintentar':'Retry'}</button></div>}
         <div className={styles.conversation} role="log" aria-label={es?'Conversación':'Conversation'}>
           {messages.map((message,index)=><article key={index} className={message.role==='user'?styles.userBubble:styles.answerBubble}><strong>{message.role==='user'?(es?'Tú':'You'):'ArcadIA'}</strong><RichText text={message.text}/>{message.sources?.length?<small>{message.sources.map(source=>`${source.libro}${source.pagina? ` · p. ${source.pagina}`:''}`).join(' · ')}</small>:null}{message.role==='assistant'&&<button className={styles.copy} onClick={()=>void navigator.clipboard?.writeText(message.text)} aria-label={es?'Copiar respuesta':'Copy response'}><Copy size={16}/></button>}</article>)}
           <Muted>{limits.data&&`${limits.data.promptsUsedToday} / ${limits.data.dailyLimit} ${es?'consultas hoy':'questions today'}`}</Muted>
           <div/>
         </div>
-        <div className={styles.composerArea}><FormError>{error}</FormError><form className={styles.composer} onSubmit={event=>{event.preventDefault();submit();}}><textarea ref={input} value={draft} onChange={event=>setDraft(event.target.value)} {...keyboard} rows={2} maxLength={6000} placeholder={es?'Pregunta sobre esta sección…':'Ask about this section…'} aria-label={es?'Pregunta sobre esta sección':'Ask about this section'} disabled={ask.isPending||limits.data?.isEnabled===false}/><button type="submit" aria-label={es?'Enviar pregunta':'Send question'} disabled={!draft.trim()||ask.isPending||limits.data?.isEnabled===false}><ArrowUp size={20}/></button></form></div>
+        <div className={styles.composerArea}><FormError>{error}</FormError><form className={styles.composer} onSubmit={event=>{event.preventDefault();submit();}}><textarea ref={input} value={draft} onChange={event=>setDraft(event.target.value)} {...keyboard} rows={2} maxLength={6000} placeholder={es?'Pregunta sobre esta sección…':'Ask about this section…'} aria-label={es?'Pregunta sobre esta sección':'Ask about this section'} disabled={ask.isPending||limits.data?.isEnabled===false}/><button type="submit" aria-label={es?'Enviar pregunta':'Send question'} disabled={!draft.trim()||ask.isPending||(savedSummary.isPending||!!savedChat&&threadQuery.isPending)||(savedSummary.isError||threadQuery.isError)||limits.data?.isEnabled===false}><ArrowUp size={20}/></button></form></div>
       </aside>
     </div>
   </div>;

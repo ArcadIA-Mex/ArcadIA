@@ -1,3 +1,4 @@
+import { chatRoutes } from './routes/chats'
 import { startSubmissionGradingWorker } from './services/submissionGradingQueue'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
@@ -84,6 +85,7 @@ app.route('/api/auth', authRoutes)
 app.route('/api/admin', adminRoutes)
 app.route('/api/teacher', teacherRoutes)
 app.route('/api/student', studentRoutes)
+app.route('/api/chats', chatRoutes)
 
 app.notFound((c) => c.json({ error: 'Ruta no encontrada' }, 404))
 app.onError((err, c) => {
