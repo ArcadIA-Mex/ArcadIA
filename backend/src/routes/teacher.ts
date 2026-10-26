@@ -1,9 +1,16 @@
-import { downloadAssignmentFile } from '../services/assignmentFiles'
+import { runExplica } from '../services/agents/explica'
+import { runResumia } from '../services/agents/resumia'
+import { runDestaca } from '../services/agents/destaca'
+import { runPlanifica } from '../services/agents/planifica'
+import { runBusca } from '../services/agents/busca'
+import { bodyLimit } from 'hono/body-limit'
+import { downloadAssignmentFile, validateAssignmentFile } from '../services/assignmentFiles'
 import { atomicRoute } from '../db/atomicRoute'
 import { Hono } from 'hono'
 import { db, lockPublication } from '../db/runtime'
 import { authMiddleware, requireRole, type AppEnv } from '../middleware/auth'
 import { newId } from '../utils/id'
+import { withConversationContext } from '../utils/conversation'
 import { mexicoDayStart } from '../utils/calendar'
 import { callAI } from '../services/openai'
 import { normalizeText } from '../services/queryExpander'
@@ -79,6 +86,41 @@ export function __resetDraftStemCache(): void {
   draftStemCache.clear()
 }
 
+
+// Teacher learning assistant: reuse the student agent services without student scope checks or student quotas.
+teacherRoutes.post('/agent', async (c) => {
+  const user = c.get('user')
+  const body = await c.req.json().catch(() => null)
+  const prompt = typeof body?.prompt === 'string' ? body.prompt.trim() : ''
+  const conversation = body?.conversation ?? []
+  if (!prompt || prompt.length > 6000 || !Array.isArray(conversation) || conversation.length > 6 || conversation.some((m:any)=>!['user','assistant'].includes(m?.role) || typeof m?.text !== 'string' || m.text.length > 6000) || !['explica','resumia','destaca','planifica','busca'].includes(body?.agent)) return c.json({error:'Solicitud inválida'},400)
+  if (!body.classId || typeof body.classId !== 'string') return c.json({error:'Selecciona una clase'},400)
+  let subject: string | undefined
+  let grade = Number(user.grade) || 7
+  let groupName = user.groupName ?? undefined
+  if (body.classId) {
+    const cls = await db.query('SELECT id,subject,grade,group_name FROM classes WHERE id = ? AND teacher_id = ? AND school_id = ? AND is_active = 1').get(body.classId,user.sub,user.schoolId)
+    if (!cls) return c.json({error:'Clase no encontrada'},404)
+    subject = cls.subject; grade = cls.grade; groupName = cls.group_name
+  }
+  try {
+    const contextualPrompt = withConversationContext(prompt, conversation)
+    const options = {prompt:contextualPrompt,grade,subject,topic:typeof body.topic === 'string' ? body.topic.slice(0,300) : undefined}
+    let result: any
+    switch(body.agent) {
+      case 'explica': result = await runExplica(options); break
+      case 'resumia': result = await runResumia(options); break
+      case 'destaca': result = await runDestaca({...options,subject:subject ?? '',studentId:user.sub,schoolId:user.schoolId,groupName}); break
+      case 'planifica': result = await runPlanifica(options); break
+      case 'busca': result = await runBusca(options); break
+    }
+    return c.json({...result,promptsUsedToday:0,dailyLimit:0})
+  } catch (error) {
+    console.error(`[teacher/agent] agent=${body.agent} user=${user.sub}:`,error)
+    return c.json({error:'No se pudo procesar la solicitud. Intenta de nuevo.'},500)
+  }
+})
+
 // Classes
 teacherRoutes.get('/classes', async (c) => {
   const user = c.get('user')
@@ -135,10 +177,21 @@ teacherRoutes.post('/classes', requireRole('admin'), async (c) => {
 // Monitor — live feed of student prompts (restricted to teacher's assigned classes + subjects)
 teacherRoutes.get('/monitor', async (c) => {
   const user = c.get('user')
-  const grade = c.req.query('grade')
-  const group = c.req.query('group')
+  const classId = c.req.query('classId')
+  let grade = c.req.query('grade')
+  let group = c.req.query('group')
   const agent = c.req.query('agent')
   const limit = Math.min(Number(c.req.query('limit') ?? 50), 100)
+
+  let selectedClass: any = null
+  if (classId) {
+    selectedClass = await db.query(`SELECT grade, group_name, subject FROM classes
+      WHERE id = ? AND teacher_id = ? AND school_id = ? AND is_active = 1`)
+      .get(classId, user.sub, user.schoolId) as any
+    if (!selectedClass) return c.json({ error: 'Clase no encontrada' }, 404)
+    grade = String(selectedClass.grade)
+    group = selectedClass.group_name
+  }
 
   // Build per-class subject map for post-filtering
   const teacherClasses = (await db.query(
@@ -149,6 +202,9 @@ teacherRoutes.get('/monitor', async (c) => {
     const key = `${cls.grade}-${cls.group_name}`
     if (!classSubjectMap.has(key)) classSubjectMap.set(key, [])
     classSubjectMap.get(key)!.push(cls.subject as string)
+  }
+  if (selectedClass) {
+    classSubjectMap.set(`${selectedClass.grade}-${selectedClass.group_name}`, [selectedClass.subject])
   }
 
   let query = `
@@ -180,6 +236,64 @@ teacherRoutes.get('/monitor', async (c) => {
   }).slice(0, limit)
 
   return c.json(filtered)
+})
+
+// Aggregated question wording for the teacher's own class. This backs the
+// teacher's "What my students ask" view without exposing student identities.
+teacherRoutes.get('/topics', async (c) => {
+  const user = c.get('user')
+  const classId = c.req.query('classId')
+  const daysParam = Number(c.req.query('days') ?? 7)
+  const days = daysParam === 30 ? 30 : 7
+  if (!classId || classId.length > 200) return c.json({ error: 'Selecciona una clase' }, 400)
+  const cls = await db.query(`SELECT id, grade, group_name, subject FROM classes
+    WHERE id = ? AND teacher_id = ? AND school_id = ? AND is_active = 1`)
+    .get(classId, user.sub, user.schoolId) as any
+  if (!cls) return c.json({ error: 'Clase no encontrada' }, 404)
+  const since = Math.floor(Date.now() / 1000) - days * 86400
+  const rawPrompts = await db.query(`
+    SELECT p.prompt, p.subject
+    FROM prompt_logs p JOIN users u ON u.id = p.user_id
+    WHERE p.school_id = ? AND u.school_id = ? AND u.role = 'estudiante' AND u.is_active = 1
+      AND u.grade = ? AND u.group_name = ? AND p.created_at >= ? AND p.subject IS NOT NULL
+    ORDER BY p.created_at DESC LIMIT 1000
+  `).all(user.schoolId, user.schoolId, cls.grade, cls.group_name, since) as any[]
+  const prompts = rawPrompts.filter(p => normalizeSubject(p.subject, [cls.subject]) !== null)
+  const unitRows = await db.query(`
+    SELECT id, unit_name, book_title FROM toc_items
+    WHERE grade = ? AND depth > 0 AND (subject = ? OR book_title = ? OR book_title LIKE ?)
+    ORDER BY item_order
+  `).all(cls.grade, cls.subject, cls.subject, `${cls.subject}%`) as any[]
+  const units = new Map<string, { unit_id: string; unit_name: string; prompt_count: number; topics: Map<string, { label: string; count: number; examples: string[] }> }>()
+  const generalId = '__general__'
+  const getUnit = (id: string, name: string) => {
+    let unit = units.get(id)
+    if (!unit) { unit = { unit_id: id, unit_name: name, prompt_count: 0, topics: new Map() }; units.set(id, unit) }
+    return unit
+  }
+  const stopWords = new Set(['para','como','sobre','desde','cuando','donde','porque','cual','cuáles','que','una','uno','este','esta','esto','their','what','when','where','which','about','explain','help'])
+  const unitTerms = unitRows.map(u => ({
+    id: String(u.id), name: String(u.unit_name),
+    terms: String(u.unit_name).toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter((w:string) => w.length > 3 && !stopWords.has(w)),
+  })).filter(u => u.terms.length)
+  for (const row of prompts) {
+    const text = String(row.prompt ?? '').trim()
+    if (!text) continue
+    const normalized = text.toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim()
+    const words = new Set(normalized.split(' ').filter(Boolean))
+    const matched = unitTerms.map(u => ({ ...u, score: u.terms.filter(term => words.has(term)).length }))
+      .filter(u => u.score > 0).sort((a, b) => b.score - a.score)[0]
+    const unit = matched ? getUnit(matched.id, matched.name) : getUnit(generalId, 'Otros temas')
+    unit.prompt_count++
+    const topic = unit.topics.get(normalized)
+    if (topic) topic.count++
+    else unit.topics.set(normalized, { label: text.slice(0, 100), count: 1, examples: [text.slice(0, 240)] })
+  }
+  const result = [...units.values()].map(unit => ({
+    unit_id: unit.unit_id, unit_name: unit.unit_name, prompt_count: unit.prompt_count,
+    topics: [...unit.topics.values()].sort((a, b) => b.count - a.count).slice(0, 5),
+  })).sort((a, b) => b.prompt_count - a.prompt_count)
+  return c.json({ refreshed_at: Math.floor(Date.now() / 1000), units: result })
 })
 
 // Trends — keyword extraction and usage analytics
@@ -1338,6 +1452,17 @@ teacherRoutes.delete('/quiz-attempts/:id', async (c) => {
  * has nothing for the requested unit we fail with an explicit error instead of
  * falling back to the model's own knowledge — that fallback IS the bug.
  */
+// Parse a teacher-owned rubric into editable text before assignment creation.
+teacherRoutes.post('/assignments/rubric', bodyLimit({ maxSize: 15 * 1024 * 1024 }), async c => {
+  const body = await c.req.json().catch(() => null)
+  const file = validateAssignmentFile(body?.file)
+  if (!file) return c.json({ error: 'Archivo de rúbrica inválido (máximo 10 MB).' }, 400)
+  const parsed = await extractTextFromDocument(file.file_data, file.mime_type, file.filename)
+  if (!parsed.success || !parsed.text.trim()) return c.json({ error: 'No se pudo leer la rúbrica. Usa un documento con texto legible.' }, 422)
+  if (parsed.text.length > 30000) return c.json({ error: 'La rúbrica es demasiado larga (máximo 30000 caracteres).' }, 400)
+  return c.json({ filename: file.filename, text: parsed.text })
+})
+
 teacherRoutes.post('/assignments/generate', async (c) => {
   const user = c.get('user')
   const body = await c.req.json().catch(() => null)
@@ -1737,6 +1862,7 @@ teacherRoutes.post('/assignments', atomicRoute(async (c) => {
   // Persisted at creation so auto-grading on submit can honour it. Previously
   // it could only be set later, via the ai-grade endpoint.
   const rubric = body?.rubric ? String(body.rubric).trim() : null
+  if (rubric && rubric.length > 30000) return c.json({ error: 'La rúbrica es demasiado larga' }, 400)
   const autoRelease = 0
   const sourcesJson = Array.isArray(body?.fuentes) && body.fuentes.length > 0
     ? JSON.stringify(body.fuentes)
@@ -1808,6 +1934,8 @@ teacherRoutes.get('/assignments', async (c) => {
   return c.json(rows)
 })
 
+teacherRoutes.get('/submissions/:id/preview', c => downloadAssignmentFile(c, 'docente', true))
+
 teacherRoutes.get('/assignments/:id/submissions', async (c) => {
   const user = c.get('user')
   const assignmentId = c.req.param('id')
@@ -1820,7 +1948,7 @@ teacherRoutes.get('/assignments/:id/submissions', async (c) => {
 
   const submissions = (await db.query(`
     SELECT s.id, s.content, s.score, s.feedback, s.status, s.submitted_at, s.graded_at,
-           s.ai_score, s.ai_feedback, s.grading_method, s.released,
+           s.ai_score, s.ai_feedback, s.grading_method, s.released, s.extra_credit, s.grading_error, s.grading_attempts, s.grading_token,
            u.nombre, u.apellido, u.id as student_id, f.filename, f.mime_type, f.size_bytes
     FROM assignment_submissions s
     LEFT JOIN assignment_files f ON f.submission_id = s.id
@@ -1843,19 +1971,25 @@ teacherRoutes.post('/assignments/:id/ai-grade', async (c) => {
   const user = c.get('user')
   const assignmentId = c.req.param('id')
   const body = await c.req.json().catch(() => null)
-  const rubric = body?.rubric ? String(body.rubric).trim() : ''
-  if (!rubric) return c.json({ error: 'La rúbrica es requerida para calificar con IA' }, 400)
 
   const assignment = (await db.query(`
-    SELECT id, title, subject, instructions, assignment_type, questions, max_score
+    SELECT id, title, subject, instructions, assignment_type, questions, max_score, rubric
     FROM published_assignments WHERE id = ? AND teacher_id = ?
   `).get(assignmentId, user.sub)) as any
   if (!assignment) return c.json({ error: 'Tarea no encontrada' }, 404)
 
-  if (assignment.assignment_type === 'upload') return c.json({ error: 'Las entregas de archivos requieren revisión manual' }, 400)
 
-  const maxScore = Math.min(100, Math.max(1, Number(body.maxScore) || assignment.max_score || 100))
+  const rubric = assignment.rubric?.trim()
+  if (!rubric) return c.json({ error: 'Agrega una rúbrica al crear la tarea para calificar con IA.' }, 400)
+  const maxScore = assignment.max_score || 100
   await db.run('UPDATE published_assignments SET rubric = ?, max_score = ? WHERE id = ?', [rubric, maxScore, assignmentId])
+  if (assignment.assignment_type === 'upload') {
+    await db.run(`UPDATE assignment_submissions SET status = 'pending', grading_attempts = 0,
+      grading_error = NULL, grading_started_at = NULL, grading_token = NULL
+      WHERE assignment_id = ? AND released = 0`, [assignmentId])
+    return c.json({ graded: 0, queued: true, results: [] })
+  }
+
 
   const questions = parseQuestions(assignment.questions)
   // Anything the teacher has not yet released is fair game: never-graded rows
@@ -1916,7 +2050,7 @@ teacherRoutes.post('/assignments/submissions/:id/confirm', async (c) => {
   const body = await c.req.json().catch(() => null)
 
   const sub = (await db.query(`
-    SELECT s.id, s.ai_score, s.ai_feedback, s.score, pa.max_score, pa.teacher_id
+    SELECT s.id, s.ai_score, s.ai_feedback, s.score, s.extra_credit, pa.max_score, pa.teacher_id
     FROM assignment_submissions s
     JOIN published_assignments pa ON pa.id = s.assignment_id
     WHERE s.id = ? AND pa.teacher_id = ?
@@ -1924,19 +2058,21 @@ teacherRoutes.post('/assignments/submissions/:id/confirm', async (c) => {
   if (!sub) return c.json({ error: 'Entrega no encontrada' }, 404)
 
   const maxScore = sub.max_score ?? 100
-  let score = body?.score !== undefined ? Number(body.score) : (sub.ai_score ?? sub.score)
+  const extraCredit = body?.extraCredit === undefined ? (sub.extra_credit ?? 0) : body.extraCredit
+  if (typeof extraCredit !== 'number' || !Number.isFinite(extraCredit) || extraCredit < 0 || extraCredit > 100) return c.json({ error: 'Crédito extra inválido (0-100)' }, 400)
+  let score = body?.score !== undefined ? body.score : (sub.score !== null ? sub.score - (sub.extra_credit ?? 0) : sub.ai_score)
   let feedback = body?.feedback !== undefined ? String(body.feedback) : (sub.ai_feedback ?? null)
-  if (Number.isNaN(score) || score < 0 || score > maxScore) {
+  if (typeof score !== 'number' || !Number.isFinite(score) || score < 0 || score > maxScore) {
     return c.json({ error: `Calificación inválida (0-${maxScore})` }, 400)
   }
-  score = Math.round(score)
+  score = Math.round((score + extraCredit) * 100) / 100
   feedback = feedback ? String(feedback).trim() : null
 
   await db.run(`
     UPDATE assignment_submissions
-    SET score = ?, feedback = ?, status = 'graded', graded_at = ${db.now}, released = 1
+    SET score = ?, extra_credit = ?, feedback = ?, status = 'graded', graded_at = ${db.now}, released = 1, grading_token = NULL
     WHERE id = ?
-  `, [score, feedback, submissionId])
+  `, [score, extraCredit, feedback, submissionId])
   return c.json({ ok: true, score, feedback, released: true })
 })
 
@@ -1957,7 +2093,7 @@ teacherRoutes.patch('/assignments/submissions/:id', async (c) => {
 
   const maxScore = row.max_score ?? 100
   const score = Math.round(Number(body.score))
-  if (Number.isNaN(score) || score < 0 || score > maxScore) {
+  if (typeof score !== 'number' || !Number.isFinite(score) || score < 0 || score > maxScore) {
     return c.json({ error: `Calificación inválida (0-${maxScore})` }, 400)
   }
 
@@ -1965,7 +2101,7 @@ teacherRoutes.patch('/assignments/submissions/:id', async (c) => {
   await db.run(`
     UPDATE assignment_submissions
     SET score = ?, feedback = ?, status = 'graded', graded_at = ${db.now},
-        grading_method = 'manual', released = ?, ai_score = NULL, ai_feedback = NULL
+        grading_method = 'manual', released = ?, ai_score = NULL, ai_feedback = NULL, extra_credit = 0, grading_token = NULL
     WHERE id = ?
   `, [score, body.feedback ? String(body.feedback) : null, release ? 1 : 0, submissionId])
   return c.json({ ok: true, released: release })
@@ -1986,22 +2122,25 @@ teacherRoutes.post('/assignments/:id/publish-all', async (c) => {
   const overrides: Record<string, { score?: number; feedback?: string }> = body?.overrides ?? {}
 
   const candidates = (await db.query(`
-    SELECT id, ai_score, ai_feedback, score, feedback
+    SELECT id, ai_score, ai_feedback, score, feedback, extra_credit
     FROM assignment_submissions
-    WHERE assignment_id = ? AND (ai_score IS NOT NULL OR (status = 'graded' AND released = 0))
+    WHERE assignment_id = ? AND released = 0
+      AND (ai_score IS NOT NULL OR (status = 'graded' AND score IS NOT NULL))
   `).all(assignmentId)) as any[]
 
   let published = 0
   for (const sub of candidates) {
     const ov = overrides[sub.id]
-    const rawScore = ov?.score !== undefined ? Number(ov.score) : (sub.ai_score ?? sub.score)
+    const rawScore = ov?.score !== undefined
+      ? Number(ov.score)
+      : (sub.ai_score ?? sub.score) + (sub.extra_credit ?? 0)
     const score = Math.round(Number(rawScore))
     if (Number.isNaN(score) || score < 0 || score > maxScore) continue
     const feedback = ov?.feedback ?? sub.ai_feedback ?? sub.feedback ?? null
     await db.run(`
       UPDATE assignment_submissions
       SET score = ?, feedback = ?, status = 'graded', graded_at = ${db.now}, released = 1, grading_method = 'ai'
-      WHERE id = ?
+      WHERE id = ? AND released = 0
     `, [score, feedback, sub.id])
     published++
   }

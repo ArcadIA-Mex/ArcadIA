@@ -16,13 +16,17 @@ export const auth = {
 
 // Student endpoints
 export const student = {
-  agent: (agent: AgentName, prompt: string, opts?: AgentOptions) =>
+  agent: (agent: AgentName, prompt: string, opts?: AgentOptions & { sectionId?: string }) =>
     post<AgentResponse>('/api/student/agent', { agent, prompt, ...opts }),
   limits: () => get<LimitsResponse>('/api/student/limits'),
   stats: () => get<StudentStats>('/api/student/stats'),
   history: () => get<PromptLog[]>('/api/student/history'),
   toc: (subject: string) =>
     get<TocItem[]>(`/api/student/toc/${encodeURIComponent(subject)}`),
+  tocByClass: (subject: string) =>
+    get<TocItem[]>(`/api/student/toc-class/${encodeURIComponent(subject)}`),
+  textbookSection: (id: string) =>
+    get<TextbookSection>(`/api/student/textbook-sections/${encodeURIComponent(id)}`),
   books: () => get<BookInfo[]>('/api/student/books'),
   tocByBook: (bookTitle: string) =>
     get<TocItem[]>(`/api/student/toc-book/${encodeURIComponent(bookTitle)}`),
@@ -48,6 +52,10 @@ export const student = {
 
 // Teacher endpoints
 export const teacher = {
+  agent: (agent: AgentName, prompt: string, opts?: AgentOptions & { classId?: string }) =>
+    post<AgentResponse>('/api/teacher/agent', { agent, prompt, ...opts }),
+  submissionPreview: (id: string) =>
+    get<SubmissionFile & { preview_text?: string }>(`/api/teacher/submissions/${encodeURIComponent(id)}/preview`),
   submissionFile: (id: string) => get<SubmissionFile>(`/api/teacher/submissions/${id}/file`),
   classes: () => get<ClassRow[]>('/api/teacher/classes'),
   classById: (id: string) => get<ClassRow>(`/api/teacher/classes/${id}`),
@@ -179,6 +187,9 @@ export interface AgentOptions {
   topic?: string;
   tipo?: string;
   sesiones?: number;
+  sectionId?: string;
+  language?: 'en' | 'es';
+  conversation?: Array<{ role: 'user' | 'assistant'; text: string }>;
 }
 
 export interface AgentResponse {
@@ -189,6 +200,7 @@ export interface AgentResponse {
   promptsUsedToday: number;
   dailyLimit: number;
   tokensUsed?: number;
+  outOfScope?: boolean;
 }
 
 export interface LimitsResponse {
@@ -223,6 +235,7 @@ export interface ClassRow {
 }
 
 export interface MonitorParams {
+  classId?: string;
   grade?: number;
   group?: string;
   agent?: string;
@@ -889,4 +902,18 @@ export interface BookPage {
   firstPage: number;
   lastPage: number;
   text: string;
+}
+
+export interface TextbookSection {
+  section: {
+    id: string;
+    unit_name: string;
+    subject: string;
+    book_title: string;
+    file_name: string;
+    page_number: number;
+    page_end: number;
+  };
+  totalPages: number;
+  pages: Array<{ page: number; content: string }>;
 }

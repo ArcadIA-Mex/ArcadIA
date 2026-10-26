@@ -53,3 +53,34 @@ test('invalid uploads leave no submission and text cannot bypass the required fi
   expect(db.query('SELECT * FROM assignment_submissions WHERE assignment_id = ?').get(id)).toBeNull()
   expect(validateAssignmentFile({ ...file, file_data: Buffer.alloc(MAX_ASSIGNMENT_FILE_BYTES + 1, 65).toString('base64') })).toBeNull()
 })
+
+test('saved rubric produces a private draft and extra credit is added once', async () => {
+  const { processPendingFileGrades } = await import('../../src/services/submissionGradingQueue')
+  const { installRecordingAI } = await import('../helpers/ai')
+  const t = await asTeacher1(), student = await asStudent1()
+  const uploaded = await app.request('/api/teacher/assignments/rubric',authed(t,{method:'POST',body:{file:{filename:'rubric.txt',file_data:Buffer.from('Reward clear reasoning.').toString('base64')}}}))
+  expect(uploaded.status).toBe(200)
+  const rubric = (await uploaded.json() as any).text
+  const id = await publish()
+  db.query('UPDATE published_assignments SET rubric = ? WHERE id = ?').run(rubric,id)
+  const submitted = await app.request(`/api/student/assignments/${id}/submit-file`,authed(student,{method:'POST',body:{file}}))
+  const sub = (await submitted.json() as any).id
+  expect((await app.request(`/api/teacher/submissions/${sub}/preview`,authed(t))).status).toBe(200)
+  expect((await app.request(`/api/teacher/submissions/${sub}/preview`,authed(await asTeacher2()))).status).toBe(404)
+  const calls = installRecordingAI(JSON.stringify({score:95,feedback:'Clear reasoning.'}))
+  await processPendingFileGrades()
+  expect(calls.length).toBe(1)
+  expect(JSON.stringify(calls)).toContain(rubric)
+  const draft = db.query('SELECT * FROM assignment_submissions WHERE id = ?').get(sub) as any
+  expect(draft.ai_score).toBe(95)
+  expect(draft.ai_feedback).toBe('Clear reasoning.')
+  expect(draft.released).toBe(0)
+  const confirm = (body:any) => app.request(`/api/teacher/assignments/submissions/${sub}/confirm`,authed(t,{method:'POST',body}))
+  expect((await confirm({score:95,extraCredit:-1})).status).toBe(400)
+  expect((await confirm({score:95,extraCredit:10,feedback:'Reviewed.'})).status).toBe(200)
+  expect((await confirm({feedback:'Reviewed again.'})).status).toBe(200)
+  const result = await (await app.request(`/api/student/assignments/${id}`,authed(student))).json() as any
+  expect(result.score).toBe(105)
+  await processPendingFileGrades()
+  expect(calls.length).toBe(1)
+})

@@ -1,9 +1,15 @@
-import { useId } from 'react';
+import { useNavigate } from 'react-router';
+import { useComposerKeyboard } from '@/features/chat/useComposerKeyboard';
+import { useId, useState } from 'react';
 import { ArrowUp, Sparkles } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import styles from './DashboardChatPreview.module.css';
 
 export function DashboardChatPreview({ audience = 'student' }: { audience?: 'student' | 'teacher' }) {
+  const navigate = useNavigate();
+  const [prompt, setPrompt] = useState('');
+  function send() { if (audience === 'student' && prompt.trim()) navigate('/estudiante/agentes', {state:{prompt:prompt.trim()}}); }
+  const keyboard = useComposerKeyboard(send, audience === 'teacher');
   const titleId = useId();
   const noteId = useId();
   const { locale } = useI18n();
@@ -19,19 +25,20 @@ export function DashboardChatPreview({ audience = 'student' }: { audience?: 'stu
     <section className={styles.panel} aria-labelledby={titleId}>
       <div className={styles.header}>
         <span className={styles.identity}><span className={styles.icon}><Sparkles size={20} aria-hidden="true" /></span>ArcadIA</span>
-        <span className={styles.preview}>{es ? 'Vista previa' : 'Chat preview'}</span>
+        <span className={styles.preview}>{isTeacher ? (es ? 'Vista previa' : 'Chat preview') : (es ? 'Asistente de aprendizaje' : 'Learning assistant')}</span>
       </div>
       <h2 id={titleId}>{title}</h2>
       <div className={styles.composer}>
         <textarea
+          value={prompt} onChange={e=>setPrompt(e.target.value)} {...keyboard} maxLength={6000}
           aria-label={es ? 'Tu pregunta' : 'Your question'}
           aria-describedby={noteId}
           placeholder={placeholder}
           rows={2}
         />
         <div className={styles.composerFooter}>
-          <p id={noteId}>{es ? 'Próximamente podrás conversar con tu asistente.' : isTeacher ? 'Chat with your teaching assistant is coming soon.' : 'Chat with your learning assistant is coming soon.'}</p>
-          <button type="button" disabled aria-label={es ? 'Enviar mensaje (próximamente)' : 'Send message (coming soon)'}><ArrowUp size={20} aria-hidden="true" /></button>
+          <p id={noteId}>{isTeacher ? (es ? 'Próximamente podrás conversar con tu asistente.' : 'Chat with your teaching assistant is coming soon.') : (es ? 'Envía tu pregunta para abrir el asistente.' : 'Send your question to open the assistant.')}</p>
+          <button type="button" disabled={isTeacher || !prompt.trim()} onClick={send} aria-label={!isTeacher ? (es ? 'Enviar mensaje' : 'Send message') : es ? 'Enviar mensaje (próximamente)' : 'Send message (coming soon)'}><ArrowUp size={20} aria-hidden="true" /></button>
         </div>
       </div>
     </section>

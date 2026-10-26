@@ -219,7 +219,7 @@ export async function gradeSubmissionWithAI(opts: {
   subject: string
   studentName: string
 }): Promise<AIGradeResult> {
-  if (opts.assignmentType === 'upload') throw new Error('File submissions require manual review')
+  if (opts.assignmentType === 'upload' && !opts.rubric.trim()) throw new Error('File submissions require a teacher rubric')
   const submission = parseSubmissionContent(opts.submissionContent, opts.assignmentType)
   const isQA = opts.assignmentType === 'qa' && opts.questions.length > 0
 

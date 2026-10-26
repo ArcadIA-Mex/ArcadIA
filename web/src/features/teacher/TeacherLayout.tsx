@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router';
 import { useAuth } from '@/auth';
 import { useI18n } from '@/i18n';
-import { Button, Logo } from '@/ui';
+import { Logo } from '@/ui';
 import bell from '@/assets/teacher/bell.svg';
 import avatar from '@/assets/teacher/avatar.svg';
 import chevron from '@/assets/teacher/chevron.svg';
@@ -38,7 +38,7 @@ export function TeacherLayout({ children }: { children: ReactNode }) {
           <span className={s.identity}><strong>{user?.nombre}</strong><small>{t.teacher}</small></span>
           <img src={chevron} alt="" />
         </summary>
-        <div className={s.accountMenu}><Link to="/docente/cuenta">{t.settings}</Link><Button variant="ghost" size="sm" onClick={logout}>{t.logout}</Button></div>
+        <div className={s.accountMenu}><Link to="/docente/cuenta">{t.settings}</Link><button type="button" onClick={logout}>{t.logout}</button></div>
       </details>
     </header>
     <main id="main-content" tabIndex={-1}>{children}</main>

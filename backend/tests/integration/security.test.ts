@@ -49,7 +49,7 @@ test('ordinary traffic does not spend login attempts', async () => {
 })
 test('quota reservations prevent concurrent overspend and failures refund reservations', async () => {
   db.run('INSERT INTO prompt_limits (id, school_id, student_id, daily_limit, busca_daily_limit) VALUES (?, ?, ?, 1, 1)', ['cap', SCHOOL_ID, IDS.student1])
-  setAIHandler(async () => { await new Promise(resolve => setTimeout(resolve, 20)); return { text: 'Explicación', tokensUsed: 1, fromCache: false } })
+  setAIHandler(async opts => { await new Promise(resolve => setTimeout(resolve, 20)); return { text: opts.systemPrompt.includes('curriculum scope classifier') ? JSON.stringify({allowed:true,subject:SUBJECT_1}) : 'Explicación', tokensUsed: 1, fromCache: false } })
   const token = await asStudent1()
   const call = () => app.request('/api/student/agent', authed(token, { method: 'POST', body: { agent: 'explica', prompt: 'Ecuaciones' } }))
   expect((await Promise.all([call(), call()])).map(r => r.status).sort()).toEqual([200, 429])

@@ -420,6 +420,9 @@ export function initDB() {
     // instead of persisted, so neither the teacher's review UI nor the CSV
     // export could ever show it.
     `ALTER TABLE assignment_submissions ADD COLUMN question_breakdown TEXT`,
+    `ALTER TABLE assignment_submissions ADD COLUMN extra_credit REAL NOT NULL DEFAULT 0 CHECK (extra_credit >= 0 AND extra_credit <= 100)`,
+    `ALTER TABLE assignment_submissions ADD COLUMN grading_started_at INTEGER`,
+    `ALTER TABLE assignment_submissions ADD COLUMN grading_token TEXT`,
     `ALTER TABLE users ADD COLUMN google_subject TEXT`,
   ]) { try { db.run(col) } catch {} }
 

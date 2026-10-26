@@ -1,3 +1,4 @@
+import { StudentChatPage } from '@/features/chat/StudentChatPage';
 import { StudentWorkspace } from '@/features/work/StudentWorkspace';
 import { StudentWorkPage } from '@/features/work/StudentWorkPage';
 import { StudentAssignmentPage } from '@/features/work/StudentAssignmentPage';
@@ -5,6 +6,7 @@ import { StudentQuizPage } from '@/features/work/StudentQuizPage';
 import { StudentDashboardPage } from '@/features/work/StudentDashboardPage';
 import { StudentNotesPage } from '@/features/work/StudentNotesPage';
 import { StudentSubjectPage } from '@/features/work/StudentSubjectPage';
+import { StudentTextbookPage } from '@/features/work/StudentTextbookPage';
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -77,8 +79,11 @@ export function buildRoutes(): RouteObject[] {
     {element:<RequireRole role="admin"><AdminWorkspace /></RequireRole>, children:adminRoutes},
     {element:<RequireRole role="estudiante"><StudentWorkspace /></RequireRole>, children:[
       {path:'/estudiante', element:<StudentDashboardPage />},
+      {path:'/estudiante/agentes', element:<StudentChatPage />},
+      {path:'/estudiante/agentes/:agent', element:<StudentChatPage />},
       {path:'/estudiante/notas', element:<StudentNotesPage />},
       {path:'/estudiante/materias/:subject', element:<StudentSubjectPage />},
+      {path:'/estudiante/materias/:subject/seccion/:sectionId', element:<StudentTextbookPage />},
       {path:'/estudiante/trabajo', element:<StudentWorkPage />},
       {path:'/estudiante/trabajo/tarea/:id', element:<StudentAssignmentPage />},
       {path:'/estudiante/trabajo/quiz/:id', element:<StudentQuizPage />},

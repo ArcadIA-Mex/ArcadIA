@@ -19,11 +19,11 @@ Retrieved 2026-10-17 from **Arcadia design systems** (`313:2`). Files are exact 
 
 | Local asset | Frame / layer | Runtime placement |
 |---|---|---|
-| `site/home/imgRectangle14.webp` | `356:456` / `356:486` | Homepage hero; 750.593×534.118 image slot on desktop |
+| `site/home/imgRectangle14.jpg` and `site/home/imgRectangle14.webp` | `356:456` / `356:486` | Homepage hero; optimized web formats; 750.593×534.118 image slot on desktop |
 | `site/home/imgRectangle13.svg` | `474:248` | Hero mask, 836×454 at 34.492px/40.059px within image slot |
-| `site/home/imgRectangle15.webp` | `356:504` | Teacher card, 508×226 |
-| `site/home/imgRectangle16.webp` | `356:512` | Student card, 508×226 |
-| `site/home/imgRectangle8.webp` | `356:489`, identical to `370:1142` | School promo and intake hero, 606×342 |
+| `site/home/imgRectangle15.jpg` and `site/home/imgRectangle15.webp` | `356:504` | Teacher card, optimized web formats; 508×226 |
+| `site/home/imgRectangle16.jpg` and `site/home/imgRectangle16.webp` | `356:512` | Student card, optimized web formats; 508×226 |
+| `site/home/imgRectangle8.jpg` and `site/home/imgRectangle8.webp` | `356:489`, identical to `370:1142` | School promo and intake hero, optimized web formats; 606×342 |
 | `site/home/imgEllipse19.svg`, `imgEllipse20.svg` | `356:485`, `357:738`, `356:487–488` | Native 207px decorative circles |
 | `site/home/imgIcon.svg` | `356:722` | Native 16px loose hero arrow, at the source layer position |
 | `site/home/imgArrowRight.svg` | `356:509`, `356:517` | Native 14px role-card arrows |

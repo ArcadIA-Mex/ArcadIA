@@ -23,7 +23,10 @@ async function main() {
   const schoolName = process.env.SCHOOL_NAME || 'Mi Escuela Secundaria'
   const schoolCode = process.env.SCHOOL_CODE || 'ESCUELA001'
   const adminEmail = process.env.ADMIN_EMAIL || 'admin@escuela.edu.mx'
-  const adminPassword = process.env.ADMIN_PASSWORD || 'ArcadIA2024!'
+  const adminPassword = process.env.ADMIN_PASSWORD
+  if (!adminPassword || adminPassword.length < 12) {
+    throw new Error('Set ADMIN_PASSWORD to a unique password of at least 12 characters before running seed.')
+  }
   const adminNombre = process.env.ADMIN_NOMBRE || 'Administrador'
   const adminApellido = process.env.ADMIN_APELLIDO || 'Principal'
 
@@ -43,9 +46,7 @@ async function main() {
   console.log('')
   console.log('👤 Cuenta de administrador:')
   console.log(`   Email:      ${adminEmail}`)
-  console.log(`   Contraseña: ${adminPassword}`)
-  console.log('')
-  console.log('⚠️  IMPORTANTE: Cambia la contraseña del admin inmediatamente después de entrar.')
+  console.log('   Password:   set from ADMIN_PASSWORD (not displayed)')
   console.log('')
   console.log('Próximos pasos:')
   console.log('  1. Inicia el servidor: bun run dev')

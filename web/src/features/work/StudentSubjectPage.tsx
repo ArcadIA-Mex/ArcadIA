@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { student } from '@/api';
@@ -27,9 +27,20 @@ export function StudentSubjectPage() {
   const { subject: encodedSubject } = useParams();
   const { user } = useAuth();
   const { locale, t } = useI18n();
+  const [pageSize, setPageSize] = useState(10);
+  const [page, setPage] = useState(1);
+  const [pageDraft, setPageDraft] = useState('1');
   const subject = decodeURIComponent(encodedSubject ?? '');
-  const toc = useQuery({ queryKey: ['student', 'toc', subject], queryFn: () => student.toc(subject), enabled: Boolean(subject) });
+  const toc = useQuery({ queryKey: ['student', 'toc-class', subject], queryFn: () => student.tocByClass(subject), enabled: Boolean(subject) });
   const entries = useMemo(() => (toc.data ?? []).slice().sort((a, b) => a.item_order - b.item_order), [toc.data]);
+  const pageCount = Math.max(1, Math.ceil(entries.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const visibleEntries = entries.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const pageNumbers = useMemo(() => {
+    const start = Math.max(1, Math.min(currentPage - 2, pageCount - 4));
+    return Array.from({ length: Math.min(5, pageCount) }, (_, index) => start + index);
+  }, [currentPage, pageCount]);
+  useEffect(() => { if (page !== currentPage) { setPage(currentPage); setPageDraft(String(currentPage)); } }, [currentPage, page]);
   const subtitle = user?.grade ? t(gradeKey(user.grade)) : (locale === 'es' ? 'Tu curso' : 'Your course');
   return <div className={s.page}>
     <nav className={s.breadcrumbs} aria-label={locale === 'es' ? 'Ruta de navegación' : 'Breadcrumb'}>
@@ -53,7 +64,26 @@ export function StudentSubjectPage() {
         <section className={s.indexCard} aria-labelledby="subject-index">
           <div className={s.indexHeader}><h2 id="subject-index">{locale === 'es' ? 'Índice de la unidad' : 'Unit index'}</h2><span>{entries.length} {locale === 'es' ? 'entradas' : 'entries'}</span></div>
           <QueryState query={toc} skeleton={<div className={s.rows}>{Array.from({ length: 6 }, (_, i) => <div className={s.rowSkeleton} key={i} />)}</div>}>
-            {() => entries.length === 0 ? <p className={s.empty}>{locale === 'es' ? 'No hay contenido disponible para esta materia.' : 'No content is available for this subject yet.'}</p> : <div className={s.rows}>{entries.map((item, index) => <TocRow key={`${item.id ?? item.unit_name}-${index}`} item={item} number={index + 1} subject={subject} />)}</div>}
+            {() => entries.length === 0 ? <p className={s.empty}>{locale === 'es' ? 'No hay contenido disponible para esta materia.' : 'No content is available for this subject yet.'}</p> : <>
+              <div className={s.rows}>{visibleEntries.map((item, index) => <TocRow key={`${item.id ?? item.unit_name}-${index}`} item={item} number={(currentPage - 1) * pageSize + index + 1} subject={subject} />)}</div>
+              <nav className={s.pagination} aria-label={locale === 'es' ? 'Paginación del índice' : 'Unit index pagination'}>
+                <label className={s.pageSize}>{locale === 'es' ? 'Mostrar' : 'Show'}
+                  <select value={pageSize} onChange={event => { const size = Number(event.target.value); setPageSize(size); setPage(1); setPageDraft('1'); }} aria-label={locale === 'es' ? 'Entradas por página' : 'Entries per page'}>
+                    {[10, 20, 50, 100].map(size => <option key={size} value={size}>{size}</option>)}
+                  </select>
+                  {locale === 'es' ? 'por página' : 'per page'}
+                </label>
+                <div className={s.pageNumbers}>
+                  {pageNumbers.map(number=><button type="button" key={number} aria-current={number===currentPage?'page':undefined} onClick={()=>{setPage(number);setPageDraft(String(number));}}>{number}</button>)}
+                </div>
+                <form className={s.goToPage} onSubmit={event=>{event.preventDefault();const target=Number(pageDraft);if(Number.isInteger(target)) {const bounded=Math.min(pageCount,Math.max(1,target));setPage(bounded);setPageDraft(String(bounded));}}}>
+                  <label htmlFor="unit-index-page">{locale === 'es' ? 'Ir a' : 'Go to'}</label>
+                  <input id="unit-index-page" type="number" min="1" max={pageCount} value={pageDraft} onChange={event=>setPageDraft(event.target.value)} aria-label={locale === 'es' ? 'Número de página' : 'Page number'} />
+                  <span>{locale === 'es' ? `de ${pageCount}` : `of ${pageCount}`}</span>
+                  <button type="submit">{locale === 'es' ? 'Ir' : 'Go'}</button>
+                </form>
+              </nav>
+            </>}
           </QueryState>
         </section>
       </div>

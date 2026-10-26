@@ -54,11 +54,19 @@
 .rows { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 8px; }
 .tocRow { width: 100%; min-width: 0; max-width: 100%; min-height: 68px; box-sizing: border-box; display: flex; align-items: center; gap: 28px; padding: 12px 14px; border: 1px solid #e8e5d3; border-radius: 8px; color: #151515; text-decoration: none; }
 .tocRow:hover { border-color: #15533e; }
-.firstRow { background: #b5dccf; border-color: #15533e; }
 .number { width: 43px; height: 43px; box-sizing: border-box; display: grid; place-items: center; flex: 0 0 43px; border: 1px solid #15533e; border-radius: 8px; font-size: 20px; font-weight: 800; }
 .rowTitle { min-width: 0; flex: 1; overflow-wrap: anywhere; font-size: 16px; line-height: 1.25; }
 .tocChevron { width: 24px; height: 24px; flex: 0 0 auto; }
 .rowSkeleton { height: 68px; border-radius: 8px; background: #eeeade; animation: pulse 1.3s ease-in-out infinite alternate; }
+.pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; padding-top: 16px; border-top: 1px solid #e8e5d3; color: #596774; font-size: 13px; }
+.pageSize, .goToPage { display: flex; align-items: center; gap: 7px; }
+.pageSize select, .goToPage input { min-height: 34px; box-sizing: border-box; border: 1px solid #e8e5d3; border-radius: 7px; background: #fffdfa; color: #17221f; padding: 5px 8px; font: inherit; }
+.goToPage { margin: 0; }
+.goToPage input { width: 58px; }
+.goToPage button, .pageNumbers button { min-width: 34px; height: 34px; padding: 0 8px; border: 1px solid #e8e5d3; border-radius: 7px; background: #fffdfa; color: #15533e; font: inherit; font-weight: 700; cursor: pointer; }
+.goToPage button:hover, .pageNumbers button:hover { border-color: #15533e; }
+.pageNumbers { display: flex; flex-wrap: wrap; gap: 5px; }
+.pageNumbers button[aria-current=page] { border-color: #15533e; background: #15533e; color: #fff; }
 @keyframes pulse { to { opacity: .45; } }
 .sidebar { display: grid; align-content: start; gap: 0; margin-top: -191px; padding-top: 0; }
 .assistantCard, .nextCard { box-sizing: border-box; border: 2px solid #e8e5d3; border-radius: 7px; background: #faf8f3; }

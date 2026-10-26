@@ -10,10 +10,11 @@ type TeacherFrameProps = {
   back?: { to: string; label: string; current: string };
   surface?: boolean;
   actions?: ReactNode;
+  heroFooter?: ReactNode;
 };
 
 /** Shared full-width frame used by the primary teacher destinations. */
-export function TeacherFrame({ title, subtitle, children, className = '', back, surface = false, actions }: TeacherFrameProps) {
+export function TeacherFrame({ title, subtitle, children, className = '', back, surface = false, actions, heroFooter }: TeacherFrameProps) {
   return (
     <div className={`${styles.page} ${className}`}>
       <section className={styles.hero}>
@@ -21,6 +22,7 @@ export function TeacherFrame({ title, subtitle, children, className = '', back, 
           {back && <div className={styles.breadcrumb}><BackLink to={back.to} current={back.current}>{back.label}</BackLink></div>}
           <h1>{title}</h1>
           {subtitle && <p>{subtitle}</p>}
+          {heroFooter}
         </div>
         <span className={styles.heroShape} aria-hidden="true" />
       </section>

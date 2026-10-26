@@ -17,6 +17,7 @@ function gatedPage<M>(feature: FeatureKey, path: string, load: () => Promise<M>,
 
 export const teacherRoutes: RouteObject[] = [
   page('/docente/recursos', () => import('@/features/teacher/ResourcesPage'), 'ResourcesPage'),
+  page('/docente/ia', () => import('@/features/chat/StudentChatPage'), 'StudentChatPage'),
   page('/docente/actividades/nueva', () => import('@/features/teacher/NewActivityPage'), 'NewActivityPage'),
   page('/docente/calificar', () => import('@/features/teacher/AssessmentsPage'), 'AssessmentsPage'),
   page('/docente/tareas', () => import('@/features/assignments/AssignmentsPage'), 'AssignmentsPage'),

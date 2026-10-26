@@ -40,8 +40,8 @@ afterEach(()=>{cleanup();routers.splice(0).forEach(r=>r.dispose());clients.splic
 
 it('maps every former teacher placeholder to a screen',()=>{
   expect(pendingRoutes.docente).toEqual([]);
-  expect(teacherRoutes).toHaveLength(25);
-  expect(new Set(teacherRoutes.map(r=>r.path)).size).toBe(25);
+  expect(teacherRoutes).toHaveLength(26);
+  expect(new Set(teacherRoutes.map(r=>r.path)).size).toBe(26);
 });
 it('loads teacher classes and preserves class detail URLs',async()=>{
   show('/docente/clases');
@@ -117,17 +117,58 @@ it('keeps assessments in the teacher workspace and opens assignment review', asy
   await userEvent.click(back);
   expect(await screen.findByRole('heading',{name:'Assessments'})).toBeInTheDocument();
 });
+it('filters assessments by subject, grade, and group and updates the review summary', async () => {
+  const base = fetchMock.getMockImplementation()!;
+  const otherGrade = {...cls, id: 'class-2', grade: 8};
+  const otherSubject = {...cls, id: 'class-3', subject: 'Science'};
+  const otherGroup = {...cls, id: 'class-4', group_name: 'B'};
+  const emptyClass = {...cls, id: 'class-5', subject: 'Art'};
+  fetchMock.mockImplementation(async (input, init) => {
+    if (path(input).endsWith('/teacher/classes')) return json([cls, {...cls, id:'extra-timetable-row'}, otherGrade, otherSubject, otherGroup, emptyClass]);
+    if (path(input).endsWith('/teacher/assignments')) return json([
+      {...cls, id:'a1', title:'Reading project', pending_count:2},
+      {...cls, id:'a2', title:'Essay', pending_count:1},
+      {...otherGrade, id:'a3', title:'Older grade project', pending_count:4},
+      {...otherSubject, id:'a4', title:'Science project', pending_count:5},
+      {...otherGroup, id:'a5', title:'Group B project', pending_count:6},
+    ]);
+    return base(input, init);
+  });
+  show('/docente/calificar');
+  const filter = await screen.findByRole('combobox', {name:'Class'});
+  expect(within(filter).getAllByRole('option')).toHaveLength(6);
+  const summary = screen.getByRole('complementary', {name:'Review summary'});
+  expect(within(summary).getByText('18')).toBeInTheDocument();
+  await userEvent.selectOptions(filter, screen.getByRole('option', {name:'Lenguajes · Grade 7 · Group A'}));
+  expect(screen.getByRole('heading', {name:'Reading project'})).toBeInTheDocument();
+  expect(screen.getByRole('heading', {name:'Essay'})).toBeInTheDocument();
+  expect(screen.queryByRole('heading', {name:'Older grade project'})).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', {name:'Science project'})).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', {name:'Group B project'})).not.toBeInTheDocument();
+  expect(within(summary).getByText('3')).toBeInTheDocument();
+  await userEvent.selectOptions(filter, screen.getByRole('option', {name:'Art · Grade 7 · Group A'}));
+  expect(screen.getByText('No assignments for this class yet')).toBeInTheDocument();
+  expect(within(summary).getByText('0')).toBeInTheDocument();
+  expect(screen.queryByRole('link', {name:'Review assignment'})).not.toBeInTheDocument();
+  await userEvent.selectOptions(filter, '');
+  expect(screen.getAllByRole('link', {name:'Review assignment'})).toHaveLength(5);
+  expect(within(summary).getByText('18')).toBeInTheDocument();
+});
+
 it('publishes a description-only file assignment without generating questions', async () => {
   const base=fetchMock.getMockImplementation()!;
   fetchMock.mockImplementation(async (input,init)=> path(input).endsWith('/teacher/assignments') && init?.method==='POST' ? json({id:'new-file'}) : base(input,init));
   show('/docente/tareas/nueva');
-  await userEvent.click(await screen.findByRole('button',{name:'Create a file submission assignment'}));
+  await userEvent.type(await screen.findByLabelText('Title'), 'File project');
+  await userEvent.click(screen.getByRole('button',{name:'Continue'}));
+  await userEvent.click(screen.getByRole('button',{name:'File submission'}));
   expect(screen.queryByLabelText('Number of questions')).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button',{name:'Use generated questions instead'}));
+  await userEvent.click(screen.getByRole('button',{name:'Generate with AI'}));
   expect(screen.getByLabelText('Number of questions')).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button',{name:'Create a file submission assignment'}));
-  const textareas=screen.getAllByRole('textbox').filter(el=>el.tagName==='TEXTAREA');
-  await userEvent.type(textareas[textareas.length-1]!, 'Submit your project as a document.');
+  await userEvent.click(screen.getByRole('button',{name:'File submission'}));
+  await userEvent.type(screen.getByLabelText('Instructions for students'), 'Submit your project as a document.');
+  expect(screen.queryByRole('button',{name:/^Publish/})).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button',{name:'Continue'}));
   await userEvent.click(screen.getByRole('button',{name:/^Publish/}));
   await waitFor(()=>expect(routers[0]?.state.location.pathname).toBe('/docente/tareas/new-file'));
   const call=fetchMock.mock.calls.find(([input,init])=>path(input).endsWith('/teacher/assignments')&&init?.method==='POST');
@@ -141,14 +182,49 @@ it('sends the selected question types when generating an assignment', async () =
     questions:[{text:'Explain the idea.', points:10, type:'open', fuentes:[]}], fuentes:[], books:[], unitId:null, unitName:null, discipline:null,
   }) : base(input,init));
   show('/docente/tareas/nueva');
-  await userEvent.type(await screen.findByLabelText('What assignment would you like to create?'), 'Practice the unit');
+  await userEvent.type(await screen.findByLabelText('Title'), 'Practice the unit');
+  await userEvent.click(screen.getByRole('button',{name:'Continue'}));
+  await userEvent.type(screen.getByLabelText('What assignment would you like to create?'), 'Practice the unit');
   await userEvent.click(screen.getByLabelText('Short response'));
   await userEvent.click(screen.getByLabelText('Multiple choice'));
-  await userEvent.click(screen.getByRole('button',{name:'Generate with AI'}));
+  await userEvent.click(screen.getByRole('button',{name:'Generate questions'}));
   await waitFor(()=>expect(fetchMock.mock.calls.some(([input,init])=>path(input).endsWith('/teacher/assignments/generate')&&init?.method==='POST')).toBe(true));
   const call=fetchMock.mock.calls.find(([input,init])=>path(input).endsWith('/teacher/assignments/generate')&&init?.method==='POST');
   expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({questionCount:5,questionTypes:['open','short','mcq']});
 });
+it('keeps manual assignment edits across steps and only publishes after review', async () => {
+  const base = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (input, init) => path(input).endsWith('/teacher/assignments') && init?.method === 'POST' ? json({id:'manual-work'}) : base(input, init));
+  show('/docente/tareas/nueva?from=assessments');
+  await screen.findByLabelText('Title');
+  await userEvent.click(screen.getByRole('button', {name:'Continue'}));
+  expect(screen.getByText('Enter an assignment title.')).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText('Title'), 'My manual assignment');
+  await userEvent.click(screen.getByRole('button', {name:'Continue'}));
+  expect(screen.queryByLabelText('Title')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', {name:'Create manually'}));
+  await userEvent.click(screen.getByRole('button', {name:'Continue'}));
+  expect(screen.getByText('Instructions cannot be empty.')).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText('Instructions for students'), 'Explain your reasoning.');
+  await userEvent.click(screen.getByRole('button', {name:'Add question'}));
+  await userEvent.type(screen.getByLabelText('Question text'), 'What is a polygon?');
+  await userEvent.click(screen.getByRole('button', {name:'Continue'}));
+  expect(screen.getByRole('heading', {name:'Assignment preview'})).toBeInTheDocument();
+  expect(screen.getByText('What is a polygon?')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', {name:'Edit'}));
+  expect(screen.getByLabelText('Title')).toHaveValue('My manual assignment');
+  await userEvent.click(screen.getByRole('button', {name:'Continue'}));
+  expect(screen.getByLabelText('Instructions for students')).toHaveValue('Explain your reasoning.');
+  await userEvent.click(screen.getByRole('button', {name:'Continue'}));
+  expect(fetchMock.mock.calls.some(([input, init]) => path(input).endsWith('/teacher/assignments') && init?.method === 'POST')).toBe(false);
+  await userEvent.click(screen.getByRole('button', {name:/^Publish/}));
+  await waitFor(() => expect(routers[0]?.state.location.pathname).toBe('/docente/tareas/manual-work'));
+  expect(routers[0]?.state.location.search).toBe('?from=assessments');
+  const call = fetchMock.mock.calls.find(([input, init]) => path(input).endsWith('/teacher/assignments') && init?.method === 'POST');
+  expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({title:'My manual assignment', classId:cls.id, assignmentType:'qa', questions:[{text:'What is a polygon?', type:'open', points:10}]});
+  expect(fetchMock.mock.calls.some(([input]) => path(input).endsWith('/assignments/generate'))).toBe(false);
+});
+
 it('spells out answer keys and sends the teacher rubric with the assignment', async () => {
   const base=fetchMock.getMockImplementation()!;
   fetchMock.mockImplementation(async (input,init)=> {
