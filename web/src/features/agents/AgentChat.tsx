@@ -7,7 +7,7 @@ import { ApiError, isRetryable, messageForError, student, chats as chatsApi } fr
 import type { AgentResponseExtras } from '@/api/proposed';
 import { useAuth } from '@/auth';
 import { useI18n } from '@/i18n';
-import { Button, Muted, Row, RichText, Spinner, TextArea } from '@/ui';
+import { AssistantIdentity, Button, Muted, Row, RichText, Spinner, TextArea } from '@/ui';
 import { cx } from '@/ui/cx';
 import styles from './agents.module.css';
 
@@ -181,6 +181,7 @@ function AnswerView({ answer }: { answer: Answer }) {
   const sources = answer.fuentes_detalle ?? (answer.fuentes ?? (answer.fuente ? [answer.fuente] : [])).map((f) => ({ ...f, seccion: null })) ?? [];
   return (
     <>
+      <AssistantIdentity />
       {answer.modo === 'pista' && (
         <p className={cx(styles.notice, styles.hint)}>
           <Lightbulb size={16} aria-hidden /> {t('chat.hint')}

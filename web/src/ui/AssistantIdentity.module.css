@@ -1,0 +1,17 @@
+.identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #175844;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.identity img {
+  display: block;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  object-fit: contain;
+}

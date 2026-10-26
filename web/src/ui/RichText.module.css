@@ -20,6 +20,25 @@
   padding-left: var(--space-6);
 }
 
+.code {
+  max-width: 100%;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  background: var(--color-sand);
+  color: var(--color-text);
+  font: 0.9em/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre;
+}
+
+.inlineCode {
+  padding: 0.05em 0.25em;
+  border-radius: var(--radius-sm);
+  background: var(--color-sand);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
 .formula {
   overflow-x: auto;
   padding: var(--space-3) var(--space-4);

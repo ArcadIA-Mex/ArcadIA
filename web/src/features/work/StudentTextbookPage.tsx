@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, ArrowUp, BookOpen, Copy, Sparkles } from 'lucide
 import { chats as chatsApi, messageForError, student, type AgentName, type AgentResponse } from '@/api';
 import { useAuth } from '@/auth';
 import { useI18n } from '@/i18n';
-import { FormError, Muted, QueryState, RichText } from '@/ui';
+import { AssistantIdentity, FormError, Muted, QueryState, RichText } from '@/ui';
 import { useComposerKeyboard } from '@/features/chat/useComposerKeyboard';
 import subjectChevron from '@/assets/figma/student-subject/subject-chevron.svg';
 import styles from './studentTextbook.module.css';
@@ -110,7 +110,7 @@ function TextbookReader({subject,sectionId}:{subject:string;sectionId:string}) {
         {(savedSummary.isPending||!!savedChat&&threadQuery.isPending) && <p role="status">{es?'Cargando conversación…':'Loading conversation…'}</p>}
         {(savedSummary.isError||threadQuery.isError) && <div role="alert">{es?'No se pudo cargar la conversación.':'Could not load the conversation.'}<button onClick={()=>void (threadQuery.isError?threadQuery.refetch():savedSummary.refetch())}>{es?'Reintentar':'Retry'}</button></div>}
         <div className={styles.conversation} role="log" aria-label={es?'Conversación':'Conversation'}>
-          {messages.map((message,index)=><article key={index} className={message.role==='user'?styles.userBubble:styles.answerBubble}><strong>{message.role==='user'?(es?'Tú':'You'):'ArcadIA'}</strong><RichText text={message.text}/>{message.sources?.length?<small>{message.sources.map(source=>`${source.libro}${source.pagina? ` · p. ${source.pagina}`:''}`).join(' · ')}</small>:null}{message.role==='assistant'&&<button className={styles.copy} onClick={()=>void navigator.clipboard?.writeText(message.text)} aria-label={es?'Copiar respuesta':'Copy response'}><Copy size={16}/></button>}</article>)}
+          {messages.map((message,index)=><article key={index} className={message.role==='user'?styles.userBubble:styles.answerBubble}>{message.role==='user'?<strong>{es?'Tú':'You'}</strong>:<div className={styles.answerIdentity}><AssistantIdentity/></div>}<RichText text={message.text}/>{message.sources?.length?<small>{message.sources.map(source=>`${source.libro}${source.pagina? ` · p. ${source.pagina}`:''}`).join(' · ')}</small>:null}{message.role==='assistant'&&<button className={styles.copy} onClick={()=>void navigator.clipboard?.writeText(message.text)} aria-label={es?'Copiar respuesta':'Copy response'}><Copy size={16}/></button>}</article>)}
           <Muted>{limits.data&&`${limits.data.promptsUsedToday} / ${limits.data.dailyLimit} ${es?'consultas hoy':'questions today'}`}</Muted>
           <div/>
         </div>

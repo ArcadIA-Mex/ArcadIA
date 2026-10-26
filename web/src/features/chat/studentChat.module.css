@@ -11,7 +11,7 @@
 .chatLink:hover, .chatLink[aria-current] { background: #d9ebe3; }
 .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .toolbar { display: flex; align-items: center; justify-content: space-between; padding: 20px 28px; gap: 16px; border-bottom: 1px solid #e8e5d3; }
-.toolbar strong { display: flex; align-items: center; gap: 9px; color: #175844; }
+.toolbarIdentity { display: flex; align-items: center; }
 .toolbar label { display: flex; align-items: center; gap: 10px; font-size: 13px; }
 .toolbar select { background: #faf8f3; border: 1px solid #d8ded4; border-radius: 9px; padding: 8px; color: #175844; max-width: 160px; }
 .messages { flex: 1; overflow-y: auto; min-height: 0; padding: 28px clamp(20px,4vw,60px); }
@@ -24,7 +24,8 @@
 .userMessage, .answer { margin: 0 auto 24px; max-width: 760px; overflow-wrap: anywhere; line-height: 1.65; }
 .userMessage { background: #e3f0e9; border-radius: 16px; padding: 16px 20px; margin-left: 12%; }
 .answer { padding: 8px 0; }
-.answer > strong, .userMessage > strong { font-size: 13px; color: #175844; }
+.answerIdentity { margin-bottom: 8px; }
+.userMessage > strong { font-size: 13px; color: #175844; }
 .answer small { display: block; color: #536373; }
 .composerArea { padding: 12px clamp(20px,4vw,60px) 18px; }
 .composer { background: #fff; border: 1px solid #dce1d6; border-radius: 20px; padding: 16px 18px 12px; box-shadow: 0 4px 16px #174c3b08; }

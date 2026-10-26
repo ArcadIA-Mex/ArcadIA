@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router';
 import { useComposerKeyboard } from '@/features/chat/useComposerKeyboard';
 import { useId, useState } from 'react';
-import { ArrowUp, Sparkles } from 'lucide-react';
+import { ArrowUp } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import styles from './DashboardChatPreview.module.css';
 
@@ -24,7 +24,7 @@ export function DashboardChatPreview({ audience = 'student' }: { audience?: 'stu
   return (
     <section className={styles.panel} aria-labelledby={titleId}>
       <div className={styles.header}>
-        <span className={styles.identity}><span className={styles.icon}><Sparkles size={20} aria-hidden="true" /></span>ArcadIA</span>
+        <span className={styles.identity}><AssistantIdentity /></span>
         <span className={styles.preview}>{isTeacher ? (es ? 'Vista previa' : 'Chat preview') : (es ? 'Asistente de aprendizaje' : 'Learning assistant')}</span>
       </div>
       <h2 id={titleId}>{title}</h2>

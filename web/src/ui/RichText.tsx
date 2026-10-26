@@ -47,6 +47,7 @@ function renderMarkdown(chunk: string, nextKey: () => number): ReactNode[] {
   const out: ReactNode[] = [];
   let list: { ordered: boolean; items: string[] } | null = null;
   let para: string[] = [];
+  let code: { marker: string; lines: string[] } | null = null;
 
   const flushPara = () => {
     if (para.length) out.push(<p key={`p${nextKey()}`}>{inline(para.join(' '))}</p>);
@@ -61,6 +62,29 @@ function renderMarkdown(chunk: string, nextKey: () => number): ReactNode[] {
 
   for (const raw of lines) {
     const line = raw.trim();
+    const fence = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(raw);
+    if (code) {
+      if (fence && !fence[2]!.trim() && fence[1]![0] === code.marker[0] && fence[1]!.length >= code.marker.length) {
+        out.push(<pre key={`c${nextKey()}`} className={styles.code}><code>{code.lines.join('\n')}</code></pre>);
+        code = null;
+      } else {
+        code.lines.push(raw);
+      }
+      continue;
+    }
+    if (fence) {
+      flushPara();
+      flushList();
+      // Be forgiving of model output that puts a short example on the opening
+      // fence line, even though CommonMark expects code on the next line.
+      const sameLine = fence[2]?.trim();
+      if (sameLine?.endsWith(fence[1]!)) {
+        out.push(<pre key={`c${nextKey()}`} className={styles.code}><code>{sameLine.slice(0, -fence[1]!.length).trim()}</code></pre>);
+      } else {
+        code = { marker: fence[1]!, lines: [] };
+      }
+      continue;
+    }
     if (!line) {
       flushPara();
       flushList();
@@ -84,12 +108,27 @@ function renderMarkdown(chunk: string, nextKey: () => number): ReactNode[] {
       para.push(line);
     }
   }
+  if (code) out.push(<pre key={`c${nextKey()}`} className={styles.code}><code>{code.lines.join('\n')}</code></pre>);
   flushPara();
   flushList();
   return out;
 }
 
 function inline(text: string): ReactNode {
+  const codeParts = text.split(/(`+)([\s\S]*?)\1/g);
+  if (codeParts.length > 1) {
+    const out: ReactNode[] = [];
+    for (let i = 0; i < codeParts.length; ) {
+      if (i % 3 === 0) out.push(<Fragment key={i}>{inlineFormatted(codeParts[i] ?? '')}</Fragment>);
+      else if (i % 3 === 2) out.push(<code key={i} className={styles.inlineCode}>{codeParts[i]}</code>);
+      i++;
+    }
+    return out;
+  }
+  return inlineFormatted(text);
+}
+
+function inlineFormatted(text: string): ReactNode {
   const parts: ReactNode[] = [];
   let last = 0;
   let i = 0;
