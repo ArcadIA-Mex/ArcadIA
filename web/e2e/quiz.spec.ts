@@ -3,9 +3,8 @@ import { login, navTo } from './support';
 
 test('teacher generates and publishes a quiz', async ({ page }) => {
   await login(page, 'docente');
-  await navTo(page, 'Recursos');
-  await page.getByRole('link', { name: /^Cuestionarios/ }).click();
-  await page.getByRole('link', { name: 'Nuevo cuestionario' }).click();
+  await navTo(page, 'Actividad');
+  await page.getByRole('link', { name: /^Cuestionario/ }).click();
   await page.getByLabel('Tema').fill('Ecuaciones lineales');
   await page.getByRole('button', { name: 'Generar cuestionario' }).click();
   await expect(page.getByLabel('Pregunta 1', { exact: true })).not.toHaveValue('');

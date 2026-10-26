@@ -13,10 +13,16 @@ test('assignment: publish, submit, review the AI draft, release, student sees th
     await login(page, 'docente');
     await navTo(page, 'Actividad');
     await page.getByRole('link', { name: /^Tarea/ }).click();
+    // Step 1: title, class and unit.
+    await page.getByLabel('Título').fill('Despejar x: práctica guiada');
     await page.getByRole('button', { name: /^Despejar una incógnita/ }).click();
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    // Step 2: generate the questions with AI.
     await page.getByLabel('¿Qué tarea quieres crear?').fill('Practicar cómo despejar x');
-    await page.getByRole('button', { name: 'Generar con IA' }).click();
+    await page.getByRole('button', { name: 'Generar preguntas' }).click();
     await expect(page.getByText('Revisa la respuesta correcta de cada pregunta', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    // Step 3: review and publish.
     await page.getByRole('button', { name: 'Publicar tarea' }).click();
     const heading = page.getByRole('heading', { level: 1, name: /práctica guiada$/ });
     await expect(heading).toBeVisible();
