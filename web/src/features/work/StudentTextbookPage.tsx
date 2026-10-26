@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, ArrowUp, BookOpen, Copy, Sparkles } from 'lucide-react';
@@ -38,7 +38,6 @@ function TextbookReader({subject,sectionId}:{subject:string;sectionId:string}) {
   const page=content.data?.pages[activePage];
   const entries=useMemo(()=>[...(toc.data??[])].sort((a,b)=>a.item_order-b.item_order),[toc.data]);
   const selectedIndex=entries.findIndex(item=>item.id===sectionId);
-  useEffect(()=>{setActivePage(0);},[sectionId]);
   const ask=useMutation({
     mutationFn:(prompt:string)=>student.agent(mode,prompt,{subject,sectionId,topic:selected?.unit_name,language:locale,conversation:messages.slice(-6).map(m=>({role:m.role,text:m.text}))}),
     onSuccess:(response)=>{

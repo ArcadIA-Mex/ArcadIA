@@ -20,7 +20,7 @@ test('invalid section or another class cannot expand the scope',async()=>{
  expect(calls.length).toBe(0);expect(used()).toBe(0)
 })
 test('selected textbook section reaches the answer and retains citation',async()=>{
- const sectionId=insertTocItem({grade:7,subject:SUBJECT_1,unitName:'Fractions',page:40,depth:1,bookTitle:'Math book'})
+ const sectionId=insertTocItem({grade:7,subject:SUBJECT_1,unitName:'Fractions',page:40,depth:1,bookTitle:'Math book',fileName:'test.pdf'})
  insertChunk({grade:7,subject:SUBJECT_1,bookTitle:'Math book',page:40,content:'A fraction represents part of a whole. UNIQUE_SECTION.'})
  const calls=installSequencedAI([JSON.stringify({allowed:true,subject:SUBJECT_1}),'A fraction represents part of a whole.'])
  const r=await ask({prompt:'Explain this section',sectionId});expect(r.status).toBe(200)

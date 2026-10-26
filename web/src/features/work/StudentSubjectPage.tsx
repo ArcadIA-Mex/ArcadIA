@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { student } from '@/api';
@@ -40,7 +40,6 @@ export function StudentSubjectPage() {
     const start = Math.max(1, Math.min(currentPage - 2, pageCount - 4));
     return Array.from({ length: Math.min(5, pageCount) }, (_, index) => start + index);
   }, [currentPage, pageCount]);
-  useEffect(() => { if (page !== currentPage) { setPage(currentPage); setPageDraft(String(currentPage)); } }, [currentPage, page]);
   const subtitle = user?.grade ? t(gradeKey(user.grade)) : (locale === 'es' ? 'Tu curso' : 'Your course');
   return <div className={s.page}>
     <nav className={s.breadcrumbs} aria-label={locale === 'es' ? 'Ruta de navegación' : 'Breadcrumb'}>

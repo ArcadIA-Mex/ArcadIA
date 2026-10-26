@@ -51,4 +51,10 @@ describe('URLs from web/', () => {
     expect(leaf('/estudiante/agentes')?.path).toBe('/estudiante/agentes');
     expect(leaf('/estudiante/agentes/explica')?.path).toBe('/estudiante/agentes/:agent');
   });
+
+  it.each(['/docente/tendencias', '/docente/preguntas'])('%s stays connected to its functional screen', (url) => {
+    const route = leaf(url);
+    expect(route?.lazy, `${url} should lazy-load its page`).toBeTypeOf('function');
+    expect(route?.element, `${url} should not be blocked by a feature gate`).toBeUndefined();
+  });
 });
