@@ -208,24 +208,30 @@ test.skipIf(!testUrl)('compatibility schema, atomic migrations, history and Post
     const checks = await client`SELECT t.relname AS table_name, pg_get_constraintdef(c.oid) AS definition
       FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid JOIN pg_namespace n ON n.oid = t.relnamespace
       WHERE n.nspname = 'public' AND c.contype = 'c'`
-    expect(checks).toHaveLength(6)
+    expect(checks).toHaveLength(7)
     const checkCases: Record<string, { column: string; values: (string | number | null)[] }[]> = {
       users: [{ column: 'role', values: ['estudiante', 'docente', 'admin', 'invalid', null] },
         { column: 'grade', values: [6, 7, 8, 10, 11, 12, 9, 0, null] }],
       prompt_logs: [{ column: 'agent', values: ['explica', 'resumia', 'destaca', 'planifica', 'busca', 'invalid', null] }],
-      assignment_submissions: [{ column: 'status', values: ['pending', 'graded', 'invalid', null] }],
+      assignment_submissions: [
+        { column: 'status', values: ['pending', 'graded', 'invalid', null] },
+        { column: 'extra_credit', values: [0, 12.5, 100, -0.1, 100.1, null] },
+      ],
       bulk_grading_sessions: [{ column: 'status', values: ['pending', 'processing', 'completed', 'error', 'invalid', null] }],
       bulk_grading_documents: [{ column: 'status', values: ['pending', 'grading', 'graded', 'error', 'invalid', null] }],
     }
     for (const [table, cases] of Object.entries(checkCases)) {
       const source = (db.query('SELECT sql FROM sqlite_schema WHERE name = ?').get(table) as { sql: string }).sql
       for (const { column, values } of cases) {
-        const sourceExpression = source.match(new RegExp(`CHECK\\((${column} IN \\([^)]*\\)(?: OR ${column} IS NULL)?)\\)`, 'i'))![1]
+        const sourceExpression = column === 'extra_credit'
+          ? source.match(/CHECK\s*\((extra_credit >= 0 AND extra_credit <= 100)\)/i)![1]
+          : source.match(new RegExp(`CHECK\\((${column} IN \\([^)]*\\)(?: OR ${column} IS NULL)?)\\)`, 'i'))![1]
         const definition = checks.find((row: any) => row.table_name === table && row.definition.includes(column))!.definition
         const expression = definition.replace(/^CHECK /, '')
         for (const value of values) {
           const sourceResult = (db.query(`SELECT ${sourceExpression} AS result FROM (SELECT ? AS ${column})`).get(value) as any).result
-          const [target] = await client.unsafe(`SELECT ${expression} AS result FROM (SELECT $1::${column === 'grade' ? 'bigint' : 'text'} AS ${column}) AS candidate`, [value])
+          const type = column === 'grade' ? 'bigint' : column === 'extra_credit' ? 'double precision' : 'text'
+          const [target] = await client.unsafe(`SELECT ${expression} AS result FROM (SELECT $1::${type} AS ${column}) AS candidate`, [value])
           expect(target.result).toBe(sourceResult === null ? null : Boolean(sourceResult))
         }
       }
