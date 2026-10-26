@@ -6,7 +6,6 @@
   "name": "arcadia-demo",
   "main": "dist/worker/index.js",
   "compatibility_date": "2026-09-01",
-  "previews": {},
   "assets": {
     "directory": "dist/client",
     "binding": "ASSETS",

@@ -1,5 +1,5 @@
-// Endpoint wrappers and response types, ported from expo/lib/api.ts.
-// Keep shapes in sync with the backend; record changes in docs/MIGRATION_CONTRACT.md §7.
+// Endpoint wrappers and response types for the backend API (first ported from the Expo app on main).
+// Keep shapes in sync with the route handlers in backend/src/routes.
 import { del, get, patch, post, put } from './client';
 
 // Auth endpoints

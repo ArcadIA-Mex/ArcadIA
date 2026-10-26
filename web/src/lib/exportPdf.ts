@@ -3,7 +3,7 @@
  * Generates a print-ready HTML exam/task document and opens it in a new
  * browser window so the teacher can print or "Save as PDF".
  *
- * Ported from expo/lib/exportPdf.ts. The caller shows feedback for the
+ * Ported from the Expo app's PDF export (on main). The caller shows feedback for the
  * returned status (the Expo version used Alert.alert, which fails on web).
  */
 

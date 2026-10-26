@@ -1,11 +1,45 @@
-node_modules
-.env
-.expo
-.DS_Store
-data/
-.idea
-books/
-docs/*
-!docs/POSTGRES_SCHEMA.md
+# Dependencies
+node_modules/
 
-!docs/CHAT_HISTORY.md
+# Build output and caches
+dist/
+build/
+out/
+coverage/
+.cache/
+.eslintcache
+*.tsbuildinfo
+.wrangler/
+
+# Test output
+test-results/
+test-results-mvp/
+playwright-report/
+blob-report/
+
+# Environment files (examples stay tracked)
+.env
+.env.*
+!.env.example
+
+# Local databases
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+
+# Logs
+*.log
+logs/
+
+# Editors and OS files
+.idea/
+.vscode/
+.DS_Store
+
+# Local textbook sources and data. The bundled high-school chunks are loaded at runtime.
+books/
+data/
+!backend/data/
+backend/data/*
+!backend/data/hs_chunks.json.gz

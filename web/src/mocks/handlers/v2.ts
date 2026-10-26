@@ -5,7 +5,7 @@ import { db } from '../db';
 import { api, badRequest, forbidden, isResponse, latency, newId, notFound, nowS, requireRole } from './util';
 
 /**
- * Endpoints Sean's web-v2 screens added that the original web/ mocks never needed:
+ * Endpoints the redesigned screens added that the original mocks never needed:
  * student notes, description-only file assignments, the live quiz flow, the admin
  * class list and limits, logout, and the Google sign-in start (unavailable in mocks).
  */
