@@ -3,6 +3,7 @@ import { useComposerKeyboard } from '@/features/chat/useComposerKeyboard';
 import { useId, useState } from 'react';
 import { ArrowUp } from 'lucide-react';
 import { useI18n } from '@/i18n';
+import { AssistantIdentity } from './AssistantIdentity';
 import styles from './DashboardChatPreview.module.css';
 
 export function DashboardChatPreview({ audience = 'student' }: { audience?: 'student' | 'teacher' }) {
