@@ -21,5 +21,6 @@ it('tracks each step and counts what is left', () => {
   expect(Object.fromEntries(steps.map((s) => [s.key, s.done]))).toEqual({ teachers: true, classes: true, schedules: false, students: true, limits: true, usage: true });
   expect(steps[0]!.es.detail).toBe('1 docente activo');
   expect(steps[2]!.es.detail).toBe('1 clase sin horario');
+  expect(steps[2]!.to).toBe('/admin/clases/c2');
   expect(steps[3]!.es.detail).toBe('1 estudiante inscrito · 1 código disponible');
 });
