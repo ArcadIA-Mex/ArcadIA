@@ -3,11 +3,13 @@ import { login, navTo } from './support';
 
 /** Pilot v1: feature flags, roster import, admin password reset, privacy notice. */
 
-test('a Próximamente nav item opens the Próximamente page and records interest', async ({ page }) => {
+test('a Próximamente resource opens the Próximamente page and records interest', async ({ page }) => {
   await login(page, 'docente');
-  await navTo(page, 'Tendencias Próximamente');
-  await expect(page).toHaveURL(/\/docente\/tendencias$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Tendencias' })).toBeVisible();
+  await navTo(page, 'Recursos');
+  await page.getByRole('link', { name: /^Presentaciones/ }).click();
+  await expect(page).toHaveURL(/\/docente\/presentaciones$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Presentaciones' })).toBeVisible();
+  await expect(page.getByText('Próximamente', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Me interesa' }).click();
   await expect(page.getByText('Gracias, te avisaremos cuando esté lista.')).toBeVisible();
 });
@@ -55,6 +57,6 @@ test('a new student sees the privacy notice once', async ({ page }) => {
   await expect(notice.getByRole('link', { name: 'Lee el aviso de privacidad completo' })).toHaveAttribute('href', '/privacidad');
   await notice.getByRole('button', { name: 'Entendido' }).click();
   await expect(notice).toBeHidden();
-  await navTo(page, 'Mi trabajo');
+  await navTo(page, 'Trabajo');
   await expect(page.getByRole('dialog', { name: 'Antes de empezar' })).toBeHidden();
 });

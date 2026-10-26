@@ -10,7 +10,8 @@ import { consent } from '@/api/proposed';
 import { formatDate, gradeKey, useI18n } from '@/i18n';
 import type { Column } from '@/ui';
 import type { Tone } from '@/ui';
-import { Badge, Button, buttonClass, Muted, PageHeader, QueryState, Row, Stack, Table, Tabs, TextField, useConfirm, useToast } from '@/ui';
+import { Badge, Button, buttonClass, Muted, QueryState, Row, Stack, Table, Tabs, TextField, useConfirm, useToast } from '@/ui';
+import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 import styles from './admin.module.css';
 import { GenerateCodesDialog, InviteCodes } from './InviteCodes';
 import { RosterImportDialog } from './RosterImportDialog';
@@ -30,27 +31,29 @@ export function UsersPage() {
   const [importing, setImporting] = useState(false);
 
   return (
-    <Stack>
-      <PageHeader
-        title={t('users.title')}
-        subtitle={t('users.subtitle')}
-        actions={
-          tab === 'codes' ? (
-            <Button icon={<KeyRound size={16} />} onClick={() => setGenerating(true)}>
-              {t('invites.generate')}
-            </Button>
-          ) : (
-            <Row gap={3}>
-              {!MVP_MODE && <Button variant="secondary" icon={<Upload size={16} />} onClick={() => setImporting(true)}>
+    <TeacherFrame
+      surface
+      title={t('users.title')}
+      subtitle={t('users.subtitle')}
+      actions={
+        tab === 'codes' ? (
+          <Button icon={<KeyRound size={16} />} onClick={() => setGenerating(true)}>
+            {t('invites.generate')}
+          </Button>
+        ) : (
+          <Row gap={3}>
+            {!MVP_MODE && (
+              <Button variant="secondary" icon={<Upload size={16} />} onClick={() => setImporting(true)}>
                 {t('roster.open')}
-              </Button>}
-              <Button icon={<Plus size={16} />} onClick={() => setCreating(true)}>
-                {t('users.create')}
               </Button>
-            </Row>
-          )
-        }
-      />
+            )}
+            <Button icon={<Plus size={16} />} onClick={() => setCreating(true)}>
+              {t('users.create')}
+            </Button>
+          </Row>
+        )
+      }
+    >
       <Tabs
         label={t('users.title')}
         value={tab}
@@ -61,7 +64,7 @@ export function UsersPage() {
       {creating && <CreateUserDialog defaultRole={tab === 'estudiante' ? 'estudiante' : 'docente'} onClose={() => setCreating(false)} />}
       {generating && <GenerateCodesDialog onClose={() => setGenerating(false)} />}
       {importing && <RosterImportDialog onClose={() => setImporting(false)} />}
-    </Stack>
+    </TeacherFrame>
   );
 }
 
@@ -163,7 +166,8 @@ function UserList({ role }: { role: 'docente' | 'estudiante' }) {
             <Button variant="ghost" size="sm" onClick={() => setResetting(u)} aria-label={t('resetPassword.actionFor', { name })}>
               {t('resetPassword.action')}
             </Button>
-            {!MVP_MODE && role === 'estudiante' &&
+            {!MVP_MODE &&
+              role === 'estudiante' &&
               (u.consent_status === 'granted' ? (
                 <Button variant="ghost" size="sm" onClick={() => onRevoke(u)} aria-label={t('consent.revokeFor', { name })}>
                   {t('consent.revoke')}

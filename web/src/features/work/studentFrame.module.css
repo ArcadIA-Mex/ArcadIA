@@ -1,0 +1,42 @@
+/* Generic student page frame, built from the shared workspace hero (see teacherFrame.module.css). */
+.page { min-width: 0; min-height: calc(100vh - 91px); color: #151515; }
+
+.hero { composes: hero from '../../ui/WorkspaceHero.module.css'; min-height: 290px; }
+
+.heroCopy { composes: heroCopy from '../../ui/WorkspaceHero.module.css'; }
+
+.heroShape { composes: heroShape from '../../ui/WorkspaceHero.module.css'; }
+
+.breadcrumb { position: absolute; top: 24px; left: 48px; right: 48px; }
+.breadcrumb a { max-width: 100%; margin: 0; color: #15533e; font-size: 14px; }
+.breadcrumb svg { flex-shrink: 0; }
+.breadcrumb span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.content { composes: container from './studentLayout.module.css'; position: relative; z-index: 2; margin-top: -101px; padding-bottom: 80px; }
+
+.surface {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+  padding: 28px 36px 36px;
+  border: 1px solid #e8e5d3;
+  border-radius: 16px;
+  background: rgb(250 248 243 / 94%);
+  box-shadow: 0 10px 30px rgb(21 83 62 / 7%);
+}
+
+.surface > * { min-width: 0; }
+
+@media (max-width: 1250px) {
+  .breadcrumb { left: 32px; right: 32px; }
+}
+
+@media (max-width: 900px) {
+  .breadcrumb { top: 20px; left: 24px; right: 24px; }
+  .content { margin-top: -40px; }
+  .surface { padding: 24px 20px 28px; }
+}
+
+@media (max-width: 600px) {
+  .surface { padding: 20px 16px 24px; }
+}

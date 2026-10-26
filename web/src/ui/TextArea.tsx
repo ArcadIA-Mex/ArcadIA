@@ -11,7 +11,7 @@ export interface TextAreaProps extends TextareaHTMLAttributes<HTMLTextAreaElemen
 }
 
 export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function TextArea(
-  { label, hideLabel, hint, error, id, className, rows = 4, ...rest },
+  { label, hideLabel, hint, error, id, className, rows = 4, 'aria-describedby': externalDescription, 'aria-invalid': externalInvalid, ...rest },
   ref,
 ) {
   const autoId = useId();
@@ -26,8 +26,8 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function 
         id={areaId}
         rows={rows}
         className={styles.textarea}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${areaId}-error` : hint ? `${areaId}-hint` : undefined}
+        aria-invalid={error ? true : externalInvalid}
+        aria-describedby={[externalDescription, error ? `${areaId}-error` : hint ? `${areaId}-hint` : undefined].filter(Boolean).join(' ') || undefined}
         {...rest}
       />
       {error ? (

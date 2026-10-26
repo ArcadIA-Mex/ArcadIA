@@ -1,4 +1,7 @@
 import { renderToString } from 'react-dom/server';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { StaticRouter } from 'react-router';
+import { AuthProvider } from '@/auth';
 import { HomePage } from '@/features/site/HomePage';
 import { I18nProvider, translate } from '@/i18n';
 
@@ -15,7 +18,7 @@ function escapeAttr(s: string) {
 /** SEO tags for the public homepage (#37). */
 function headTags(origin: string) {
   const title = 'ArcadIA · Más simple para enseñar. Más claro para aprender.';
-  const description = translate('es', 'site.hero.body');
+  const description = translate('es', 'v2.heroBody');
   const image = `${origin}/og.jpg`;
   return [
     `<meta property="og:type" content="website">`,
@@ -43,9 +46,17 @@ export default {
     const shell = await env.ASSETS.fetch(new Request(new URL('/index.html', url), request));
     if (!shell.ok) return shell;
     const template = await shell.text();
+    // The homepage links into the app and reads the session for the logo link, so it
+    // renders inside a router and a signed-out auth context. No queries run on the server.
     const markup = renderToString(
       <I18nProvider locale="es">
-        <HomePage />
+        <QueryClientProvider client={new QueryClient()}>
+          <AuthProvider>
+            <StaticRouter location="/">
+              <HomePage />
+            </StaticRouter>
+          </AuthProvider>
+        </QueryClientProvider>
       </I18nProvider>,
     );
     const html = template

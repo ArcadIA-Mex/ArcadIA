@@ -5,6 +5,17 @@
   gap: var(--space-4);
 }
 
+.monitorPage > div { display: grid; gap: 24px; }
+.monitorLinks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 17px; padding: 0; }
+.monitorLink { min-height: 126px; display: flex; align-items: center; gap: 18px; position: relative; padding: 24px 48px 24px 24px; border: 1px solid #e8e5d3; border-radius: 17px; color: inherit; text-decoration: none; background: #f4f0fd; transition: transform .15s, box-shadow .15s; }
+.monitorLink:nth-child(2) { background: #eff6f2; }
+.monitorLink:hover { box-shadow: 0 8px 18px #15533e1e; transform: translateY(-2px); }
+.monitorIcon { width: 64px; height: 64px; display: grid; place-items: center; flex: 0 0 64px; border-radius: 50%; background: rgb(255 255 255 / 62%); color: #15533e; }
+.monitorLink > span:nth-child(2) { min-width: 0; display: grid; gap: 8px; }
+.monitorLink strong { font-size: 22px; line-height: 1.2; }
+.monitorLink small { color: #4b5b66; line-height: 1.3; }
+.monitorLink > svg:last-child { position: absolute; right: 18px; color: #151515; }
+
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -121,6 +132,7 @@
 }
 
 @media (max-width: 599px) {
+  .monitorLinks { grid-template-columns: 1fr; padding: 0; }
   .topicHead {
     grid-template-columns: 1fr auto;
   }

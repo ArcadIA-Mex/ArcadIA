@@ -9,5 +9,6 @@ import { pilotHandlers } from './pilot';
 import { quizHandlers } from './quizzes';
 import { studentHandlers } from './student';
 import { teacherHandlers } from './teacher';
+import { v2Handlers } from './v2';
 
-export const handlers = [...pilotHandlers, ...authHandlers, ...learningHandlers, ...studentHandlers, ...quizHandlers, ...teacherHandlers, ...adminHandlers, ...contentHandlers, ...deckHandlers, ...insightHandlers, ...fileHandlers];
+export const handlers = [...v2Handlers, ...pilotHandlers, ...authHandlers, ...learningHandlers, ...studentHandlers, ...quizHandlers, ...teacherHandlers, ...adminHandlers, ...contentHandlers, ...deckHandlers, ...insightHandlers, ...fileHandlers];

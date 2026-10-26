@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { login } from './support';
+import { login, seriousViolations } from './support';
 
 /**
  * #42: automated WCAG 2.1 AA checks (axe) and a no-horizontal-scroll check on the main
@@ -12,14 +12,14 @@ import { login } from './support';
  */
 const PAGES: Record<'public' | 'estudiante' | 'docente' | 'admin', string[]> = {
   public: ['/', '/secundaria', '/precios', '/contacto', '/privacidad', '/ingresar', '/registro'],
-  estudiante: ['/estudiante', '/estudiante/agentes', '/estudiante/agentes/explica', '/estudiante/explorar', '/estudiante/trabajo', '/estudiante/trabajo/tarea/a-1', '/estudiante/perfil'],
+  estudiante: ['/estudiante', '/estudiante/agentes', '/estudiante/agentes/explica', '/estudiante/explorar', '/estudiante/materias/Saberes%20y%20pensamiento%20cient%C3%ADfico', '/estudiante/explorar/libro/Saberes%20y%20pensamiento%20cient%C3%ADfico.%20Segundo%20grado', '/estudiante/explorar/libro/Saberes%20y%20pensamiento%20cient%C3%ADfico.%20Segundo%20grado/unidad/c-1-u1?nombre=Ecuaciones%20lineales&materia=Saberes%20y%20pensamiento%20cient%C3%ADfico', '/estudiante/trabajo', '/estudiante/trabajo/tarea/a-1', '/estudiante/perfil'],
   docente: ['/docente', '/docente/tareas', '/docente/tareas/nueva', '/docente/tareas/a-1', '/docente/quizzes/nuevo', '/docente/clases', '/docente/tendencias', '/docente/cuenta'],
   admin: ['/admin', '/admin/usuarios', '/admin/clases', '/admin/limites', '/admin/analitica', '/admin/libros', '/admin/consentimiento'],
 };
 
 async function audit(page: Page, label: string) {
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-  const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  const serious = seriousViolations(results.violations);
   const report = serious
     .map((v) => `${v.id} (${v.impact}): ${v.help}\n${v.nodes.slice(0, 4).map((n) => `  ${n.target.join(' ')} ${n.any[0]?.message ?? ''}`).join('\n')}`)
     .join('\n');

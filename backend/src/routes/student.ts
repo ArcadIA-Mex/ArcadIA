@@ -14,6 +14,7 @@ import { runDestaca } from '../services/agents/destaca'
 import { runPlanifica } from '../services/agents/planifica'
 import { runBusca } from '../services/agents/busca'
 import { gradeSubmissionWithAI } from '../services/assignmentGrading'
+import { getBookPage } from '../services/bookPages'
 
 export const studentRoutes = new Hono<AppEnv>()
 studentRoutes.use('*', authMiddleware)
@@ -202,6 +203,19 @@ studentRoutes.get('/toc-book/:bookTitle', async (c) => {
     ORDER BY item_order ASC
   `).all(grade,bookTitle,user.schoolId,user.groupName)) as any[]
   return c.json(items)
+})
+
+// One page of a textbook as extracted text, for the unit page's reader. Scoped to the
+// student's grade like the index routes above.
+studentRoutes.get('/book-page', async (c) => {
+  const user = c.get('user')
+  const grade = user.grade ?? 7
+  const book = c.req.query('book')?.trim()
+  const page = Number(c.req.query('page') ?? '')
+  if (!book) return c.json({ error: 'Falta el libro' }, 400)
+  const result = await getBookPage(grade, book, Number.isFinite(page) ? page : 0)
+  if (!result) return c.json({ error: 'Este libro no tiene páginas disponibles' }, 404)
+  return c.json(result)
 })
 
 studentRoutes.get('/toc/:subject', async (c) => {

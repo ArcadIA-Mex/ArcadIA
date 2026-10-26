@@ -1,9 +1,0 @@
-node_modules/
-dist/
-coverage/
-.env
-.env.*
-*.local
-
-# Local planning, prototypes and reference assets; not part of the final app.
-/temp/

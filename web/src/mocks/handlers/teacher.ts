@@ -110,10 +110,11 @@ export const teacherHandlers = [
     if (isResponse(u)) return u;
     const cls = teacherClasses(u.id).find((c) => String(c.grade) === params.grade && c.group_name === params.group);
     const activity: Record<string, [number, number | null]> = {
-      'u-stu-1': [12, now - 600], 's-2': [7, now - 3600], 's-3': [0, now - 3 * 86400], 's-4': [0, null], 's-5': [5, now - 7200], 's-6': [2, now - 86400],
+      'u-stu-1': [12, now - 600], 's-2': [7, now - 3600], 's-3': [0, now - 9 * 86400], 's-4': [0, null], 's-5': [5, now - 7200], 's-6': [2, now - 86400],
     };
     const rows: StudentStat[] = (cls?.student_ids ?? []).map((id) => ({
-      id, ...studentName(id), prompts_today: activity[id]?.[0] ?? 0, last_activity: activity[id]?.[1] ?? null,
+      id, ...studentName(id), prompts_today: activity[id]?.[0] ?? 0,
+      last_activity: (activity[id]?.[1] ?? 0) >= now - 86400 ? activity[id]![1] : null, last_seen: activity[id]?.[1] ?? null,
     }));
     return HttpResponse.json(rows);
   }),
@@ -229,7 +230,8 @@ export const teacherHandlers = [
       id: newId('a'), class_id: cls.id, teacher_id: u.id, teacher_nombre: u.nombre, teacher_apellido: u.apellido,
       title: body.title?.trim() || `Tarea ${number}`, instructions: body.instructions, assignment_type: body.assignmentType ?? 'qa',
       questions: body.questions ?? [], max_score: body.maxScore ?? 100, due_at: body.dueAt ?? null, created_at: nowS(),
-      assignment_number: number, rubric: null,
+      assignment_number: number,
+      rubric: body.rubric?.trim() ? { id: newId('r'), criteria: parseCriteria(body.rubric), source_filename: null } : null,
     };
     db.assignments.push(a);
     return HttpResponse.json({ id: a.id, grade: cls.grade, group_name: cls.group_name, subject: cls.subject, assignment_number: number });
@@ -400,15 +402,7 @@ export const teacherHandlers = [
     const body = (await request.json()) as { text?: string; fileId?: string };
     let criteria: RubricCriterion[];
     if (body.text) {
-      // One criterion per line: "Nombre (puntos)" or "Nombre - puntos".
-      criteria = body.text
-        .split('\n')
-        .map((l) => l.trim())
-        .filter(Boolean)
-        .map((line, i) => {
-          const m = /^(.*?)[\s:–-]*\(?(\d+)\s*(?:pts?|puntos)?\)?$/i.exec(line);
-          return { id: newId('k'), name: (m?.[1] ?? line).trim() || `Criterio ${i + 1}`, max_points: m ? Number(m[2]) : 10 };
-        });
+      criteria = parseCriteria(body.text);
     } else {
       criteria = [
         { id: newId('k'), name: 'Comprensión del tema', description: 'Demuestra que entiende los conceptos.', max_points: 40 },
@@ -444,3 +438,15 @@ export const teacherHandlers = [
     return HttpResponse.json({ ok: true });
   }),
 ];
+
+/** One criterion per line: "Nombre (puntos)" or "Nombre - puntos". */
+function parseCriteria(text: string): RubricCriterion[] {
+  return text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((line, i) => {
+      const m = /^(.*?)[\s:–-]*\(?(\d+)\s*(?:pts?|puntos)?\)?$/i.exec(line);
+      return { id: newId('k'), name: (m?.[1] ?? line).trim() || `Criterio ${i + 1}`, max_points: m ? Number(m[2]) : 10 };
+    });
+}

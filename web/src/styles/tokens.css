@@ -1,0 +1,173 @@
+/* ArcadIA v2 foundations: Figma Color Guide 313:350 and Type Guide 313:462.
+ * Palette/type values come from those guides. Semantic aliases are initial
+ * implementation choices; selected screen variants may refine them.
+ * Imported once via global.css. Fonts use installed/system fallbacks.
+ */
+:root {
+  --palette-coral: #ee6548;
+  --palette-yellow: #fac32a;
+  --palette-green: #1cab7c;
+  --palette-green-dark: #11441f;
+  --palette-green-ink: #15533e;
+  --palette-black: #151515;
+  --palette-gray: #575757;
+  --palette-gray-light: #eeeeee;
+  --palette-white: #ffffff;
+  --palette-cream: #fdf7e1;
+  --palette-purple: #8b73b4;
+  /* Actual swatch fills differ from the cream/purple labels in the guide. */
+  --palette-beige: #f7e7b0;
+  --palette-lavender: #aca2d0;
+  --palette-success: #1e7a45;
+  --palette-error: #c62828;
+
+  --color-background: var(--palette-cream);
+  --color-surface: var(--palette-white);
+  --color-surface-muted: var(--palette-gray-light);
+  --color-surface-dark: var(--palette-green-ink);
+  --color-text: var(--palette-black);
+  --color-text-muted: var(--palette-gray);
+  /* Secondary text on tinted cards. Darkened from #6b7280 so it reaches 4.5:1 on every card tint. */
+  --color-text-subtle: #606773;
+  --color-text-inverse: var(--palette-cream);
+  --color-border: var(--palette-gray-light);
+  --color-border-control: var(--palette-gray);
+  --color-brand: var(--palette-green);
+  --color-link: var(--palette-green-ink);
+  --color-primary: var(--palette-green-ink);
+  --color-primary-hover: var(--palette-green-dark);
+  --color-on-primary: var(--palette-white);
+  --color-secondary: var(--palette-cream);
+  --color-on-secondary: var(--palette-green-ink);
+  --color-disabled: var(--palette-gray-light);
+  --color-on-disabled: var(--palette-gray);
+  --color-success: var(--palette-success);
+  --color-danger: var(--palette-error);
+  --color-focus: var(--palette-green-ink);
+  --color-select-background: var(--palette-mint);
+
+  /* Use installed fonts, falling back to the OS. Font files are not bundled.
+   * SF Pro Display/Rounded are the specimen families; guide labels say
+   * "SF Display Pro". Some annotation styles still use Inter.
+   */
+  --font-body: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-heading: var(--font-body);
+  --font-button: 'SF Pro Rounded', ui-rounded, var(--font-body);
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  /* Guide desktop sizes, in rem at the browser's default 16px root size. */
+  --text-h1: 3.5rem;
+  --text-h2: 2.75rem;
+  --text-h3: 2.25rem;
+  --text-h4: 1.75rem;
+  --text-h5: 1.375rem;
+  --text-h6: 1.125rem;
+  --text-lead: 1.25rem;
+  --text-body: 1rem;
+  --text-small: 0.875rem;
+  --text-caption: 0.75rem;
+  --text-overline: 0.75rem;
+  /* Uses the rounded button specimen/label (20px), not the Inter sample (16px). */
+  --text-button: 1.25rem;
+
+  /* Guide mobile mode, kept explicit until responsive layouts are selected. */
+  --text-h1-mobile: 2.5rem;
+  --text-h2-mobile: 2rem;
+  --text-h3-mobile: 1.75rem;
+  --text-h4-mobile: 1.5rem;
+  --text-h5-mobile: 1.25rem;
+  --text-h6-mobile: 1.0625rem;
+  --text-lead-mobile: 1.125rem;
+
+  --line-height-h1: 1.1;
+  --line-height-h2: 1.15;
+  --line-height-h3: 1.2;
+  --line-height-h4: 1.25;
+  --line-height-h5: 1.3;
+  --line-height-h6: 1.35;
+  --line-height-body: 1.5;
+  --line-height-caption: 1.4;
+  --tracking-h1: -0.02em;
+  --tracking-h2: -0.015em;
+  --tracking-h3: -0.01em;
+  --tracking-h4: -0.005em;
+  --tracking-caption: 0.005em;
+  --tracking-overline: 0.08em;
+
+  /* Initial 4px spacing scale retained from web; not a finalized Figma scale. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-20: 5rem;
+
+  /* 12/16px guide cards and 20px button specimen; pill is a utility. */
+  --radius-sm: 0.75rem;
+  --radius-md: 1rem;
+  --radius-lg: 1.25rem;
+  --radius-pill: 999px;
+  --border-width: 1px;
+  /* Implementation defaults for visible keyboard focus. */
+  --focus-outline: 2px solid var(--color-focus);
+  --focus-offset: 3px;
+
+  /* Component board 313:808. Explicit roles avoid its conflicting radius names. */
+  --palette-mint: #b5dccf;
+  --palette-gray-disabled: #d9d9d9;
+  --radius-input: 0.5rem;
+  --radius-button: 0.625rem;
+  --radius-card: 1rem;
+  --shadow-sm: 0 4px 16px rgb(20 20 20 / 8%);
+  --text-button-compact: 1rem;
+  --line-height-button: 1.29;
+  --control-height: 3rem;
+  --control-height-sm: 2.398rem;
+  --icon-button-size: 2.75rem;
+  --color-tag: var(--palette-mint);
+  --color-on-tag: var(--palette-green-ink);
+
+  /* Semantic support for reused web primitives. Status tints are adaptations. */
+  --color-cream: var(--palette-cream);
+  --color-sand: var(--palette-gray-light);
+  --color-primary-strong: var(--palette-green-ink);
+  --color-primary-tint: var(--palette-mint);
+  --color-tint-sage: var(--palette-mint);
+  --color-tint-lavender: var(--palette-lavender);
+  --color-tint-coral: color-mix(in srgb, var(--palette-coral) 20%, white);
+  --color-tint-yellow: var(--palette-beige);
+  --color-tint-mint: var(--palette-mint);
+  --color-danger-tint: color-mix(in srgb, var(--color-danger) 8%, white);
+  --color-warning: var(--palette-black);
+  --color-warning-tint: var(--palette-beige);
+  --text-label: var(--text-caption);
+  --duration-fast: 120ms;
+}
+
+/* Public/auth frames on Arcadia design systems: 356:456, 357:1026,
+   357:1070 and 370:1075. Scoped aliases keep the component guide intact. */
+:root {
+  --site-paper: #faf8f3;
+  --site-paper-light: #fffef9;
+  --site-ink: #1d303d;
+  --site-muted: #4b5b66;
+  --site-green: #1cab7c;
+  --site-green-text: #0a7751; /* was #0a7d55, 4.3:1 on the sage overline */
+  --site-green-dark: #15533e;
+  --site-sage: #e5ede1;
+  --site-school-sage: #d6e6d5;
+  --site-border: #e8e5d3;
+  --site-footer-muted: #9ca3af;
+  --site-help: #f9f5f0;
+  --site-font: 'Geist Variable', 'SF Pro Display', sans-serif;
+  --site-heading: 'ALT Riviera', 'Sora Variable', sans-serif;
+  --site-label: 'Sora Variable', sans-serif;
+}

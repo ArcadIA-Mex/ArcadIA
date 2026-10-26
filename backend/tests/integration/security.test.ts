@@ -157,3 +157,13 @@ test('subject aliases count in trends and pedagogy without admitting other class
   expect(refresh.status).toBe(200)
   expect((await refresh.json() as any).prompt_count).toBe(2)
 })
+test('class roster reports last use beyond the last day', async () => {
+  db.run('INSERT INTO prompt_logs (id, user_id, school_id, grade, group_name, agent, subject, prompt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', ['seen-old', IDS.student2, SCHOOL_ID, 7, 'A', 'explica', SUBJECT_1, 'Ecuaciones'])
+  db.run("UPDATE prompt_logs SET created_at = unixepoch() - 10 * 86400 WHERE id = 'seen-old'")
+  const token = await asTeacher1()
+  const rows = await (await app.request('/api/teacher/students/7/A', authed(token))).json() as any[]
+  const row = rows.find((r) => r.id === IDS.student2)
+  expect(row.last_activity).toBeNull()
+  expect(row.last_seen).toBeLessThan(Date.now() / 1000 - 9 * 86400)
+  expect(rows.find((r) => r.id === IDS.student1).last_seen).toBeNull()
+})

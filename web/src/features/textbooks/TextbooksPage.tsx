@@ -10,7 +10,8 @@ import { JobStatus } from '@/features/files/JobStatus';
 import { uploadFile } from '@/features/files/useUpload';
 import { formatDate, gradeKey, useI18n } from '@/i18n';
 import type { Tone } from '@/ui';
-import { Badge, Button, Card, CardHeader, Dialog, EmptyState, FormError, Muted, PageHeader, QueryState, Select, Stack, TextField, useToast } from '@/ui';
+import { Badge, Button, Card, CardHeader, Dialog, EmptyState, FormError, Muted, QueryState, Select, Stack, TextField, useToast } from '@/ui';
+import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 import adminStyles from '../admin/admin.module.css';
 
 export const REQUEST_TONE: Record<TextbookRequestStatus, Tone> = {
@@ -29,16 +30,16 @@ export function TextbooksPage() {
   const requests = useQuery({ queryKey: ['admin', 'textbook-requests'], queryFn: () => textbooks.requests() });
 
   return (
-    <Stack>
-      <PageHeader
-        title={t('books.title')}
-        subtitle={t('books.subtitle')}
-        actions={
-          <Button icon={<BookPlus size={16} />} onClick={() => setOpen(true)}>
-            {t('books.request')}
-          </Button>
-        }
-      />
+    <TeacherFrame
+      surface
+      title={t('books.title')}
+      subtitle={t('books.subtitle')}
+      actions={
+        <Button icon={<BookPlus size={16} />} onClick={() => setOpen(true)}>
+          {t('books.request')}
+        </Button>
+      }
+    >
       <QueryState query={requests}>
         {(rows) =>
           rows.length === 0 ? (
@@ -55,7 +56,7 @@ export function TextbooksPage() {
       <Muted>{t('books.licenseNote')}</Muted>
       <Muted>{t('books.readyNote')}</Muted>
       {open && <RequestDialog onClose={() => setOpen(false)} />}
-    </Stack>
+    </TeacherFrame>
   );
 }
 
@@ -74,9 +75,7 @@ export function RequestCard({ r, onChange, actions }: { r: TextbookRequest; onCh
         }
       />
       <Stack gap={2}>
-        <Muted>
-          {[r.edition, r.isbn && `ISBN ${r.isbn}`, r.grade && t(gradeKey(r.grade)), r.subject].filter(Boolean).join(' · ')}
-        </Muted>
+        <Muted>{[r.edition, r.isbn && `ISBN ${r.isbn}`, r.grade && t(gradeKey(r.grade)), r.subject].filter(Boolean).join(' · ')}</Muted>
         <Muted>
           {t('books.requestedBy', { school: r.school_name, name: r.requested_by_name })} · {formatDate(r.updated_at, locale)}
         </Muted>
@@ -157,7 +156,12 @@ function RequestDialog({ onClose }: { onClose: () => void }) {
         <TextField className={adminStyles.full} label={t('books.bookTitle')} value={form.title} onChange={set('title')} />
         <TextField label={t('books.edition')} value={form.edition} onChange={set('edition')} />
         <TextField label={t('books.isbn')} value={form.isbn} onChange={set('isbn')} inputMode="numeric" />
-        <Select label={t('books.grade')} value={form.grade} onChange={set('grade')} options={[{ value: '', label: t('books.anyGrade') }, ...GRADES.map((g) => ({ value: String(g), label: t(gradeKey(g)) }))]} />
+        <Select
+          label={t('books.grade')}
+          value={form.grade}
+          onChange={set('grade')}
+          options={[{ value: '', label: t('books.anyGrade') }, ...GRADES.map((g) => ({ value: String(g), label: t(gradeKey(g)) }))]}
+        />
         <TextField label={t('books.subject')} value={form.subject} onChange={set('subject')} />
         <div className={adminStyles.full}>
           <FileDrop

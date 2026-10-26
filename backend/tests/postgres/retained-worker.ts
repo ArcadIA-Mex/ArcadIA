@@ -52,9 +52,9 @@ try {
         const me = await request(user, '/api/auth/me')
         assert.equal(me.id, user.id)
         const paths = user.role === 'admin'
-          ? ['users', 'invite-codes', 'analytics', 'teacher-stats', 'classes', 'rag-status']
+          ? ['users', 'invite-codes', 'analytics', 'teacher-stats', 'classes', 'rag-status', 'limits']
           : user.role === 'docente'
-            ? ['classes', 'monitor', 'trends', 'limits', 'concepts', 'quizzes', 'quiz-history', 'assignments', 'dashboard', 'bulk-grade/sessions']
+            ? ['classes', 'monitor', 'trends', 'concepts', 'quizzes', 'quiz-history', 'assignments', 'dashboard', 'bulk-grade/sessions']
             : ['limits', 'books', 'history', 'stats', 'schedule', 'work', 'quiz-history']
         const prefix = user.role === 'docente' ? 'teacher' : user.role === 'estudiante' ? 'student' : 'admin'
         for (const path of paths) await request(user, `/api/${prefix}/${path}`)

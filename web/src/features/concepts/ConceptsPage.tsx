@@ -5,7 +5,8 @@ import { Plus, X } from 'lucide-react';
 import type { ClassRow, KeyConcept } from '@/api';
 import { messageForError, teacher } from '@/api';
 import { gradeKey, useI18n } from '@/i18n';
-import { Button, Card, EmptyState, Muted, PageHeader, QueryState, Select, Stack, TextField, useToast } from '@/ui';
+import { Button, Card, EmptyState, Muted, QueryState, Select, Stack, TextField, useToast } from '@/ui';
+import { ResourceFrame } from '@/features/teacher/ResourceFrame';
 import styles from '../explore/explore.module.css';
 
 const MAX = 20;
@@ -17,8 +18,7 @@ export function ConceptsPage() {
   const [classId, setClassId] = useState<string | null>(null);
 
   return (
-    <Stack>
-      <PageHeader title={t('concepts.title')} subtitle={t('concepts.subtitle')} />
+    <ResourceFrame title={t('concepts.title')} subtitle={t('concepts.subtitle')} current={t('concepts.title')}>
       <QueryState query={classes}>
         {(list) => {
           if (list.length === 0) return <EmptyState title={t('home.teacher.noClasses')} />;
@@ -41,7 +41,7 @@ export function ConceptsPage() {
           );
         }}
       </QueryState>
-    </Stack>
+    </ResourceFrame>
   );
 }
 

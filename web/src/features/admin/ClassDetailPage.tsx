@@ -7,7 +7,25 @@ import type { EnrolledStudent, ManagedClass } from '@/api/proposed';
 import { classesAdmin } from '@/api/proposed';
 import { gradeKey, useI18n } from '@/i18n';
 import type { Column } from '@/ui';
-import { BackLink, Badge, Button, Card, CardHeader, FormError, Grid, Muted, PageHeader, QueryState, Row, Select, Stack, Table, TextField, useConfirm, useToast } from '@/ui';
+import {
+
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  FormError,
+  Grid,
+  Muted,
+  QueryState,
+  Row,
+  Select,
+  Stack,
+  Table,
+  TextField,
+  useConfirm,
+  useToast,
+} from '@/ui';
+import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 import styles from './admin.module.css';
 import type { ClassFormValue } from './ClassForm';
 import { ClassForm, toClassInput } from './ClassForm';
@@ -19,8 +37,7 @@ export function ClassDetailPage() {
   const classes = useQuery({ queryKey: ['admin', 'classes'], queryFn: () => classesAdmin.list() });
 
   return (
-    <Stack>
-      <BackLink to="/admin/clases">{t('classesAdmin.back')}</BackLink>
+    <>
       <QueryState query={classes}>
         {(all) => {
           const c = all.find((x) => x.id === id);
@@ -28,7 +45,7 @@ export function ClassDetailPage() {
           return <ClassDetail key={c.id} cls={c} />;
         }}
       </QueryState>
-    </Stack>
+    </>
   );
 }
 
@@ -90,16 +107,17 @@ function ClassDetail({ cls }: { cls: ManagedClass }) {
   }
 
   return (
-    <>
-      <PageHeader
-        title={name}
-        subtitle={cls.is_active ? undefined : <Badge>{t('classesAdmin.archived')}</Badge>}
-        actions={
-          <Button variant="danger" icon={<Trash2 size={16} />} onClick={onDelete} loading={remove.isPending}>
-            {t('classesAdmin.delete')}
-          </Button>
-        }
-      />
+    <TeacherFrame
+      surface
+      back={{ to: '/admin/clases', label: t('classesAdmin.back'), current: name }}
+      title={name}
+      subtitle={cls.is_active ? undefined : <Badge>{t('classesAdmin.archived')}</Badge>}
+      actions={
+        <Button variant="danger" icon={<Trash2 size={16} />} onClick={onDelete} loading={remove.isPending}>
+          {t('classesAdmin.delete')}
+        </Button>
+      }
+    >
       <Grid min={340}>
         <Card>
           <CardHeader title={t('classesAdmin.details')} />
@@ -130,7 +148,12 @@ function ClassDetail({ cls }: { cls: ManagedClass }) {
                 onChange={(e) => setSchedule((s) => ({ ...s, day: e.target.value }))}
                 options={DAYS.map((d) => ({ value: String(d), label: t(`days.${d}` as 'days.1') }))}
               />
-              <TextField label={t('classesAdmin.start')} type="time" value={schedule.start} onChange={(e) => setSchedule((s) => ({ ...s, start: e.target.value }))} />
+              <TextField
+                label={t('classesAdmin.start')}
+                type="time"
+                value={schedule.start}
+                onChange={(e) => setSchedule((s) => ({ ...s, start: e.target.value }))}
+              />
               <TextField label={t('classesAdmin.end')} type="time" value={schedule.end} onChange={(e) => setSchedule((s) => ({ ...s, end: e.target.value }))} />
             </div>
             <Row gap={2}>
@@ -148,7 +171,7 @@ function ClassDetail({ cls }: { cls: ManagedClass }) {
       </Grid>
       <Students cls={cls} />
       <Muted>{t('classesAdmin.changesNote')}</Muted>
-    </>
+    </TeacherFrame>
   );
 }
 
@@ -159,7 +182,11 @@ function Students({ cls }: { cls: ManagedClass }) {
   const confirm = useConfirm();
   const [q, setQ] = useState('');
   const students = useQuery({ queryKey: ['admin', 'class-students', cls.id], queryFn: () => classesAdmin.students(cls.id) });
-  const search = useQuery({ queryKey: ['admin', 'student-search', q.trim()], queryFn: () => classesAdmin.searchStudents(q.trim()), enabled: q.trim().length >= 2 });
+  const search = useQuery({
+    queryKey: ['admin', 'student-search', q.trim()],
+    queryFn: () => classesAdmin.searchStudents(q.trim()),
+    enabled: q.trim().length >= 2,
+  });
 
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['admin', 'class-students', cls.id] });
@@ -222,13 +249,21 @@ function Students({ cls }: { cls: ManagedClass }) {
       <Stack gap={3}>
         <h2>{t('classesAdmin.studentsTitle', { n: students.data?.length ?? cls.student_count })}</h2>
         <QueryState query={students}>
-          {(rows) => <Table caption={t('classesAdmin.studentsCaption')} columns={columns} rows={rows} rowKey={(s) => s.id} emptyText={t('classesAdmin.noStudents')} />}
+          {(rows) => (
+            <Table caption={t('classesAdmin.studentsCaption')} columns={columns} rows={rows} rowKey={(s) => s.id} emptyText={t('classesAdmin.noStudents')} />
+          )}
         </QueryState>
       </Stack>
       <Card>
         <CardHeader title={t('classesAdmin.addStudents')} />
         <Stack gap={3}>
-          <TextField label={t('classesAdmin.searchStudents')} hint={t('classesAdmin.searchHint')} type="search" value={q} onChange={(e) => setQ(e.target.value)} />
+          <TextField
+            label={t('classesAdmin.searchStudents')}
+            hint={t('classesAdmin.searchHint')}
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
           {search.data && (
             <ul className={styles.results} aria-label={t('classesAdmin.addStudents')}>
               {search.data.map((s) => (
@@ -242,7 +277,13 @@ function Students({ cls }: { cls: ManagedClass }) {
                   {enrolledIds.has(s.id) ? (
                     <Badge tone="success">{t('classesAdmin.enrolled')}</Badge>
                   ) : (
-                    <Button size="sm" variant="secondary" icon={<UserPlus size={14} />} onClick={() => enroll.mutate(s.id)} aria-label={`${t('classesAdmin.add')} ${s.nombre} ${s.apellido}`}>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      icon={<UserPlus size={14} />}
+                      onClick={() => enroll.mutate(s.id)}
+                      aria-label={`${t('classesAdmin.add')} ${s.nombre} ${s.apellido}`}
+                    >
                       {t('classesAdmin.add')}
                     </Button>
                   )}

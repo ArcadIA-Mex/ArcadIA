@@ -37,8 +37,11 @@ function writeCachedUser(u: User | null) {
 interface AuthValue {
   user: User | null;
   isLoading: boolean;
+  error: boolean;
+  retry: () => void;
   login: (email: string, password: string) => Promise<User>;
   register: (data: RegisterData) => Promise<User>;
+  completeSession: (token: string) => Promise<User>;
   logout: () => void;
 }
 
@@ -75,6 +78,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         try {
           return await refresh;
         } catch (err) {
+          // The client may already have cleared this session through its 401 handler.
+          if (!tokenStore.get()) return null;
           if (tokenStore.get() === sessionToken && err instanceof ApiError && (err.status === 401 || err.status === 403 || err.status === 404)) {
             tokenStore.clear();
             return null;
@@ -142,6 +147,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
   });
 
+  const completeSession = useCallback(async (token: string) => {
+    tokenStore.set(token);
+    const u = fromApiUser(await authApi.me());
+    setUser(u);
+    return u;
+  }, [setUser]);
+
   // Error reports carry the role (never the name or email).
   const role = userQuery.data?.role ?? null;
   useEffect(() => setMonitoringRole(role), [role]);
@@ -153,11 +165,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       user: userQuery.data ?? null,
       isLoading: userQuery.isPending,
+      error: userQuery.isError,
+      retry: () => { void userQuery.refetch(); },
       login: (email, password) => loginAsync({ email, password }),
       register: (data) => registerAsync(data),
+      completeSession,
       logout,
     }),
-    [userQuery.data, userQuery.isPending, loginAsync, registerAsync, logout],
+    [userQuery.data, userQuery.isPending, userQuery.isError, userQuery.refetch, loginAsync, registerAsync, completeSession, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

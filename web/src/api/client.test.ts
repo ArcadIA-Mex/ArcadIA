@@ -8,7 +8,11 @@ import { tokenStore } from './tokenStore';
 const url = (p: string) => `${API_URL}${p}`;
 
 describe('api client', () => {
+  // The other suites stub fetch per test, so MSW only runs for this file.
+  beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+  afterAll(() => server.close());
   afterEach(() => {
+    server.resetHandlers();
     setUnauthorizedHandler(null);
     tokenStore.clear();
   });

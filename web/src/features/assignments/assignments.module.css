@@ -1,3 +1,61 @@
+.progress {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(20px, 7vw, 90px);
+  overflow-x: auto;
+  padding: 0 0 24px;
+  border-bottom: 1px solid #e8e5d3;
+}
+
+.progressStep {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-text-subtle);
+  font-size: 14px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.progressStep:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 20px);
+  width: clamp(20px, 5vw, 70px);
+  height: 1px;
+  background: #d8d4c2;
+}
+
+.progressStep > span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #d8d4c2;
+  border-radius: 50%;
+  background: #faf8f3;
+  font-weight: 800;
+}
+
+.progressStepActive { color: #15533e; }
+.progressStepActive > span { border-color: #15533e; background: #b5dccf; }
+
+.assignmentSteps {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+
+.assignmentSteps > section {
+  box-shadow: none;
+  border-color: #e8e5d3;
+}
+
 .titleCell {
   display: flex;
   flex-direction: column;
@@ -184,10 +242,30 @@
   gap: var(--space-5);
 }
 
-@media (max-width: 1023px) {
-  .footer {
-    bottom: 64px;
-  }
+.typeOptions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.typeOptions legend {
+  padding: 0;
+  font-size: var(--text-h6);
+  font-weight: var(--font-weight-medium);
+}
+
+.typeOptionsList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+@media (max-width: 700px) {
+  .progress { justify-content: flex-start; gap: 32px; }
+  .progressStep:not(:last-child)::after { width: 16px; left: calc(100% + 8px); }
 }
 
 @media (max-width: 599px) {
@@ -195,3 +273,9 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Teacher's own rubric and the AI answer keys, from web/'s task wizard. */
+.rubricSection { display: grid; gap: 12px; padding-top: 20px; border-top: 1px solid #e8e5d3; }
+.rubricHead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.answerKey { color: #15533e; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+.answerKey[data-missing] { color: var(--color-danger); }

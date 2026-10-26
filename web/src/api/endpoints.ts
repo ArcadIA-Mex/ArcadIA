@@ -16,32 +16,47 @@ export const auth = {
 
 // Student endpoints
 export const student = {
-  agent: (agent: AgentName, prompt: string, opts?: AgentOptions) =>
+  agent: (agent: AgentName, prompt: string, opts?: AgentOptions & { sectionId?: string }) =>
     post<AgentResponse>('/api/student/agent', { agent, prompt, ...opts }),
   limits: () => get<LimitsResponse>('/api/student/limits'),
   stats: () => get<StudentStats>('/api/student/stats'),
   history: () => get<PromptLog[]>('/api/student/history'),
   toc: (subject: string) =>
     get<TocItem[]>(`/api/student/toc/${encodeURIComponent(subject)}`),
+  tocByClass: (subject: string) =>
+    get<TocItem[]>(`/api/student/toc-class/${encodeURIComponent(subject)}`),
+  textbookSection: (id: string) =>
+    get<TextbookSection>(`/api/student/textbook-sections/${encodeURIComponent(id)}`),
   books: () => get<BookInfo[]>('/api/student/books'),
   tocByBook: (bookTitle: string) =>
     get<TocItem[]>(`/api/student/toc-book/${encodeURIComponent(bookTitle)}`),
+  bookPage: (bookTitle: string, page: number) =>
+    get<BookPage>(`/api/student/book-page?book=${encodeURIComponent(bookTitle)}&page=${page}`),
   work: () => get<StudentWork>('/api/student/work'),
   quizHistory: (subject?: string) =>
     get<StudentQuizHistoryItem[]>(
       `/api/student/quiz-history${subject ? `?subject=${encodeURIComponent(subject)}` : ''}`,
     ),
   schedule: () => get<ScheduleClassRow[]>('/api/student/schedule'),
+  classNotes: (date?: string) => get<ClassNote[]>(`/api/student/class-notes${date ? `?date=${encodeURIComponent(date)}` : ''}`),
+  classNoteFile: (fileId: string) => get<{ filename: string; mime_type: string | null; file_data: string }>(`/api/student/class-note-files/${encodeURIComponent(fileId)}`),
   quiz: (id: string) => get<StudentQuizDetail>(`/api/student/quizzes/${id}`),
   submitQuiz: (id: string, answers: string[]) =>
     post<QuizSubmitResult>(`/api/student/quizzes/${id}/submit`, { answers }),
   assignment: (id: string) => get<StudentAssignmentDetail>(`/api/student/assignments/${id}`),
+  submitFile: (id: string, file: { filename: string; file_data: string }, content: string) => post(`/api/student/assignments/${id}/submit-file`, { file, content }),
+  submissionFile: (id: string) => get<SubmissionFile>(`/api/student/submissions/${id}/file`),
   submitAssignment: (id: string, data: { content?: string; answers?: string[] }) =>
     post<AssignmentSubmitResult>(`/api/student/assignments/${id}/submit`, data),
 };
 
 // Teacher endpoints
 export const teacher = {
+  agent: (agent: AgentName, prompt: string, opts?: AgentOptions & { classId?: string }) =>
+    post<AgentResponse>('/api/teacher/agent', { agent, prompt, ...opts }),
+  submissionPreview: (id: string) =>
+    get<SubmissionFile & { preview_text?: string }>(`/api/teacher/submissions/${encodeURIComponent(id)}/preview`),
+  submissionFile: (id: string) => get<SubmissionFile>(`/api/teacher/submissions/${id}/file`),
   classes: () => get<ClassRow[]>('/api/teacher/classes'),
   classById: (id: string) => get<ClassRow>(`/api/teacher/classes/${id}`),
   monitor: (params?: MonitorParams) =>
@@ -52,9 +67,6 @@ export const teacher = {
     get<StudentDetailResponse>(`/api/teacher/student/${studentId}`),
   trends: (params?: { grade?: number; group?: string; days?: number; from?: number; to?: number }) =>
     get<TrendsData>(`/api/teacher/trends${toQuery(params)}`),
-  limits: (params?: { grade?: number; group?: string }) =>
-    get<PromptLimit[]>(`/api/teacher/limits${toQuery(params)}`),
-  setLimits: (data: SetLimitsData) => put('/api/teacher/limits', data),
   concepts: () => get<KeyConcept[]>('/api/teacher/concepts'),
   setConcepts: (data: SetConceptsData) => put('/api/teacher/concepts', data),
   curriculum: (classId: string) =>
@@ -69,6 +81,8 @@ export const teacher = {
     post<QuizResponse>('/api/teacher/quiz', { topic, grade, subject, questions, language }),
   quizHistory: (params?: TeacherQuizHistoryParams) =>
     get<TeacherQuizHistoryResponse>(`/api/teacher/quiz-history${toQuery(params as Record<string, unknown>)}`),
+  publishQuiz: (classId: string, questions: QuizQuestion[]) =>
+    post<{ id: string; title: string }>('/api/teacher/quizzes/publish', { classId, questions }),
   deletePublishedQuiz: (id: string) => del(`/api/teacher/quizzes/${id}`),
   /** Deletes a student's attempt so they can take the quiz again. */
   deleteQuizAttempt: (id: string) => del(`/api/teacher/quiz-attempts/${id}`),
@@ -94,6 +108,10 @@ export const teacher = {
     put<{ id: string; updated: boolean }>(`/api/teacher/class-notes/${classId}`, { note_date: noteDate, content }),
   deleteClassFile: (fileId: string) =>
     del(`/api/teacher/class-note-files/${fileId}`),
+  attachClassFile: (classId: string, data: { note_date: string; filename: string; mime_type: string; file_data: string }) =>
+    post(`/api/teacher/class-notes/${encodeURIComponent(classId)}/files`, data),
+  classFile: (fileId: string) =>
+    get<{ filename: string; mime_type: string | null; file_data: string }>(`/api/teacher/class-note-files/${encodeURIComponent(fileId)}`),
   students: (grade: number, group: string) =>
     get<StudentStat[]>(`/api/teacher/students/${grade}/${group}`),
   classStats: (grade: number, group: string) =>
@@ -127,6 +145,9 @@ export const admin = {
     post<{ id: string }>('/api/admin/classes', data),
   setClassSchedule: (id: string, data: { day_of_week: number | null; start_time: string | null; end_time: string | null }) =>
     patch<{ ok: boolean }>(`/api/admin/classes/${id}/schedule`, data),
+  limits: (params?: { grade?: number; group?: string }) =>
+    get<PromptLimit[]>(`/api/admin/limits${toQuery(params)}`),
+  setLimits: (data: SetLimitsData) => put('/api/admin/limits', data),
 };
 
 function toQuery(params?: Record<string, unknown>): string {
@@ -166,6 +187,9 @@ export interface AgentOptions {
   topic?: string;
   tipo?: string;
   sesiones?: number;
+  sectionId?: string;
+  language?: 'en' | 'es';
+  conversation?: Array<{ role: 'user' | 'assistant'; text: string }>;
 }
 
 export interface AgentResponse {
@@ -176,6 +200,7 @@ export interface AgentResponse {
   promptsUsedToday: number;
   dailyLimit: number;
   tokensUsed?: number;
+  outOfScope?: boolean;
 }
 
 export interface LimitsResponse {
@@ -210,6 +235,7 @@ export interface ClassRow {
 }
 
 export interface MonitorParams {
+  classId?: string;
   grade?: number;
   group?: string;
   agent?: string;
@@ -410,17 +436,17 @@ export interface StudentQuizHistoryItem {
   teacher_apellido: string;
 }
 
-export type AssignmentType = 'comprehension' | 'qa';
+export type AssignmentType = 'comprehension' | 'qa' | 'upload';
 
 /**
  * How a question is answered and graded.
- * - open / fill_blank: free text, graded by AI against the rubric.
+ * - open / short / fill_blank: free text, graded by AI against the rubric.
  * - mcq: 4 options, exactly one correct.
  * - true_false: 2 options ("Verdadero"/"Falso").
  * mcq/true_false are graded by exact match, not by AI — see the backend's
  * `gradeSubmissionWithAI` split.
  */
-export type QuestionType = 'open' | 'mcq' | 'true_false' | 'fill_blank';
+export type QuestionType = 'open' | 'short' | 'mcq' | 'true_false' | 'fill_blank';
 
 /** Where a generated item came from, resolved from the chunk row server-side. */
 export interface QuestionSource {
@@ -455,6 +481,10 @@ export interface GenerateAssignmentData {
   tocItemId?: string;
   subject?: string;
   grade?: number;
+  /** Explicit question count requested by the teacher. */
+  questionCount?: number;
+  /** Question formats to distribute across the generated questions. */
+  questionTypes?: QuestionType[];
 }
 
 export interface GeneratedQuestion {
@@ -492,6 +522,9 @@ export interface ClassNoteFile {
 export interface ClassNote {
   id: string;
   class_id: string;
+  subject?: string;
+  teacher_nombre?: string;
+  teacher_apellido?: string;
   note_date: string;
   content: string;
   files: ClassNoteFile[];
@@ -509,6 +542,8 @@ export interface CreateAssignmentData {
   assignmentType?: AssignmentType;
   questions?: AssignmentQuestion[];
   maxScore?: number;
+  /** Teacher's own grading criteria. Submissions are AI-graded against it as a draft. */
+  rubric?: string;
 }
 
 export interface PublishedAssignmentMeta {
@@ -555,6 +590,9 @@ export interface AssignmentSubmissionsResponse {
     rubric: string | null;
   };
   submissions: Array<{
+    filename?: string | null;
+    mime_type?: string | null;
+    size_bytes?: number | null;
     id: string;
     content: string;
     score: number | null;
@@ -652,7 +690,9 @@ export interface AssignmentSubmitResult {
   grade_pending: boolean;
 }
 
+export interface SubmissionFile { filename: string; mime_type: string; file_data: string }
 export interface StudentAssignmentDetail {
+  file?: { filename: string; mime_type: string; size_bytes: number } | null;
   id: string;
   title: string;
   subject: string;
@@ -679,7 +719,10 @@ export interface StudentStat {
   nombre: string;
   apellido: string;
   prompts_today: number;
+  /** Latest prompt in the last 24 hours. */
   last_activity: number | null;
+  /** Latest prompt ever; older backends don't send it. */
+  last_seen?: number | null;
 }
 
 export interface AdminUser {
@@ -853,3 +896,24 @@ export interface AdminClass {
 
 // ── Bulk grading types ────────────────────────────────────────────────────────
 
+export interface BookPage {
+  book: string;
+  page: number;
+  firstPage: number;
+  lastPage: number;
+  text: string;
+}
+
+export interface TextbookSection {
+  section: {
+    id: string;
+    unit_name: string;
+    subject: string;
+    book_title: string;
+    file_name: string;
+    page_number: number;
+    page_end: number;
+  };
+  totalPages: number;
+  pages: Array<{ page: number; content: string }>;
+}

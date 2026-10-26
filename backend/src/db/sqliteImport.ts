@@ -6,10 +6,10 @@ import { loadMigrations, migrationStatus } from './migrations'
 
 // Dependency order; these are existing application tables, not search internals.
 export const importTables = [
-  'schools', 'users', 'invite_codes', 'sessions', 'pdf_chunks', 'prompt_logs',
+  'schools', 'users', 'invite_codes', 'sessions', 'google_oauth_transactions', 'pdf_chunks', 'prompt_logs',
   'prompt_limits', 'key_concepts', 'classes', 'class_notes', 'class_note_files',
   'toc_items', 'pedagogy_cache', 'published_quizzes', 'quiz_attempts',
-  'published_assignments', 'assignment_submissions', 'bulk_grading_sessions',
+  'published_assignments', 'assignment_submissions', 'assignment_files', 'bulk_grading_sessions',
   'bulk_grading_documents', 'schema_meta',
 ] as const
 
