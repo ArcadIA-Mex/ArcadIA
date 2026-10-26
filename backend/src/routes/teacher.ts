@@ -1,3 +1,4 @@
+import { restoreChat, saveChat, ChatRequestError } from '../services/chatHistory'
 import { runExplica } from '../services/agents/explica'
 import { runResumia } from '../services/agents/resumia'
 import { runDestaca } from '../services/agents/destaca'
@@ -94,6 +95,10 @@ teacherRoutes.post('/agent', async (c) => {
   const prompt = typeof body?.prompt === 'string' ? body.prompt.trim() : ''
   const conversation = body?.conversation ?? []
   if (!prompt || prompt.length > 6000 || !Array.isArray(conversation) || conversation.length > 6 || conversation.some((m:any)=>!['user','assistant'].includes(m?.role) || typeof m?.text !== 'string' || m.text.length > 6000) || !['explica','resumia','destaca','planifica','busca'].includes(body?.agent)) return c.json({error:'Solicitud inválida'},400)
+  try { await restoreChat(body,user) } catch (error) {
+    if (error instanceof ChatRequestError) return c.json({error:error.message},error.status)
+    throw error
+  }
   if (!body.classId || typeof body.classId !== 'string') return c.json({error:'Selecciona una clase'},400)
   let subject: string | undefined
   let grade = Number(user.grade) || 7
@@ -104,7 +109,7 @@ teacherRoutes.post('/agent', async (c) => {
     subject = cls.subject; grade = cls.grade; groupName = cls.group_name
   }
   try {
-    const contextualPrompt = withConversationContext(prompt, conversation)
+    const contextualPrompt = withConversationContext(prompt, body.conversation ?? [])
     const options = {prompt:contextualPrompt,grade,subject,topic:typeof body.topic === 'string' ? body.topic.slice(0,300) : undefined}
     let result: any
     switch(body.agent) {
@@ -114,7 +119,8 @@ teacherRoutes.post('/agent', async (c) => {
       case 'planifica': result = await runPlanifica(options); break
       case 'busca': result = await runBusca(options); break
     }
-    return c.json({...result,promptsUsedToday:0,dailyLimit:0})
+    const chat = await saveChat({...body,prompt,subject},user,result)
+    return c.json({...result,chat,promptsUsedToday:0,dailyLimit:0})
   } catch (error) {
     console.error(`[teacher/agent] agent=${body.agent} user=${user.sub}:`,error)
     return c.json({error:'No se pudo procesar la solicitud. Intenta de nuevo.'},500)

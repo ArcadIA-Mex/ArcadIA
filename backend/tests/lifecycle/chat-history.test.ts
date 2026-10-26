@@ -1,0 +1,79 @@
+import { beforeEach, expect, test } from 'bun:test'
+import { app } from '../../src/index'
+import { db } from '../../src/db/client'
+import { resetAll, IDS, SUBJECT_1, insertTocItem, insertChunk } from '../helpers/fixtures'
+import { asStudent1, asStudent2, asTeacher1, authed } from '../helpers/auth'
+import { installSequencedAI, installRecordingAI, installFailingAI } from '../helpers/ai'
+
+beforeEach(()=>resetAll())
+async function ask(token:string,extra:any={},role='student') {
+ return app.request(`/api/${role}/agent`,authed(token,{method:'POST',body:{agent:'explica',prompt:'¿Qué es un polígono regular?',language:'es',chatId:'saved-chat',...extra}}))
+}
+async function history(token:string) {return (await app.request('/api/chats',authed(token))).json() as Promise<any[]>}
+const approved=JSON.stringify({allowed:true,subject:SUBJECT_1,generalEducation:true})
+
+test('full answers and sources survive a new account session and follow-ups restore saved context',async()=>{
+ const sectionId=insertTocItem({grade:7,subject:SUBJECT_1,unitName:'Fractions',page:40,depth:1,bookTitle:'Math book',fileName:'test.pdf'})
+ insertChunk({grade:7,subject:SUBJECT_1,bookTitle:'Math book',page:40,content:'A fraction represents part of a whole.'})
+ const answer='A complete explanation. '.repeat(40)
+ installSequencedAI([JSON.stringify({allowed:true,subject:SUBJECT_1}),answer])
+ const first=await ask(await asStudent1(),{sectionId,prompt:'Explain this section'})
+ expect(first.status).toBe(200)
+ expect((await first.json() as any).chat.messages[1].text).toBe(answer)
+ const chats=await history(await asStudent1())
+ expect(chats).toHaveLength(1)
+ expect(chats[0].sectionId).toBe(sectionId)
+ expect(chats[0].messages[1]).toMatchObject({text:answer,sources:[{libro:'Math book',materia:SUBJECT_1,pagina:40}]})
+ const calls=installSequencedAI([approved,'Another explanation'])
+ expect((await ask(await asStudent1(),{prompt:'Give me an example',conversation:[]})).status).toBe(200)
+ expect(JSON.parse(calls[0].userMessage).history[1].text).toBe(answer)
+ expect((await history(await asStudent1()))[0].messages).toHaveLength(4)
+})
+
+test('other accounts cannot list or append to a conversation',async()=>{
+ installSequencedAI([approved,'Answer'])
+ await ask(await asStudent1())
+ expect(await history(await asStudent2())).toEqual([])
+ const calls=installRecordingAI('must not be called')
+ expect((await ask(await asStudent2())).status).toBe(404)
+ expect(calls).toHaveLength(0)
+ expect((await history(await asStudent1()))[0].messages).toHaveLength(2)
+})
+
+test('teacher chats are saved to the teacher account',async()=>{
+ installRecordingAI('Teacher answer')
+ const token=await asTeacher1()
+ const result=await ask(token,{classId:IDS.class1},'teacher')
+ expect(result.status).toBe(200)
+ expect((await history(token))[0]).toMatchObject({classId:IDS.class1,messages:[{role:'user'},{role:'assistant',text:'Teacher answer'}]})
+ expect(await history(await asStudent1())).toEqual([])
+})
+
+test('refusals are saved without consuming quota; failed generation creates no exchange',async()=>{
+ installRecordingAI(JSON.stringify({allowed:false,subject:null,generalEducation:false}))
+ const token=await asStudent1()
+ expect((await ask(token)).status).toBe(200)
+ expect((await history(token))[0].messages).toHaveLength(2)
+ expect((db.query('SELECT COUNT(*) AS n FROM prompt_logs').get() as any).n).toBe(0)
+ installFailingAI()
+ expect((await ask(token,{chatId:'failed-chat'})).status).toBe(500)
+ expect(await history(token)).toHaveLength(1)
+})
+
+test('history requires authentication and invalid chat IDs fail before generation',async()=>{
+ expect((await app.request('/api/chats')).status).toBe(401)
+ const calls=installRecordingAI('unused')
+ expect((await ask(await asStudent1(),{chatId:{id:'bad'}})).status).toBe(400)
+ expect(calls).toHaveLength(0)
+})
+
+test('concurrent completed replies append without replacing earlier exchanges',async()=>{
+ const {saveChat}=await import('../../src/services/chatHistory')
+ const {SCHOOL_ID}=await import('../helpers/fixtures')
+ const owner={sub:IDS.student1,schoolId:SCHOOL_ID} as any
+ await Promise.all(['first','second'].map(prompt=>saveChat({chatId:'parallel-chat',agent:'explica',prompt,contextKey:'book-practice'},owner,{respuesta:`Answer ${prompt}`,fuentes:[]})))
+ const chats=await history(await asStudent1())
+ expect(chats).toHaveLength(1)
+ expect(chats[0].contextKey).toBe('book-practice')
+ expect(chats[0].messages.map((m:any)=>m.text)).toEqual(['first','Answer first','second','Answer second'])
+})

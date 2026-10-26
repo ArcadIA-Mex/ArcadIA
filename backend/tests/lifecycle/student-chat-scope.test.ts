@@ -30,3 +30,46 @@ test('selected textbook section reaches the answer and retains citation',async()
 test('unavailable guard refunds reservation and fails closed',async()=>{
  installFailingAI();expect((await ask()).status).toBe(500);expect(used()).toBe(0)
 })
+
+test('regular polygon question is answered without textbook coverage and uses one question',async()=>{
+ db.run('DELETE FROM pdf_chunks')
+ const answer='Un polígono regular tiene todos sus lados y todos sus ángulos interiores iguales. Un cuadrado es un ejemplo.'
+ const calls=installSequencedAI([JSON.stringify({allowed:true,subject:SUBJECT_1,generalEducation:true}),answer])
+ const r=await ask({prompt:'¿Qué es un polígono regular?',language:'es'})
+ expect(r.status).toBe(200)
+ expect(await r.json()).toMatchObject({respuesta:answer,fuentes:[],promptsUsedToday:1})
+ expect(calls).toHaveLength(2)
+ expect(calls[0].systemPrompt).toContain('Textbook coverage is NOT a condition for approval')
+ expect(calls[1].systemPrompt).toContain('using established general knowledge')
+ expect(calls[1].systemPrompt).toContain('do not invent book titles')
+ expect(used()).toBe(1)
+})
+
+test('polygon question can change subject despite a language section and prior conversation',async()=>{
+ db.run("UPDATE classes SET subject = 'Lenguajes' WHERE subject = ?",[SUBJECT_1])
+ const sectionId=insertTocItem({grade:7,subject:'Lenguajes',unitName:'Diversidad lingüística',page:22,depth:1})
+ const calls=installSequencedAI([JSON.stringify({allowed:true,subject:null,generalEducation:true}),'Un polígono regular tiene lados y ángulos interiores iguales.'])
+ const r=await ask({prompt:'¿Qué es un polígono regular?',language:'es',sectionId,subject:'Lenguajes',conversation:[{role:'user',text:'Explica la diversidad lingüística'}]})
+ expect(r.status).toBe(200)
+ expect(await r.json()).toMatchObject({fuentes:[],promptsUsedToday:1})
+ expect(calls).toHaveLength(2)
+ expect(JSON.parse(calls[1].userMessage).question).toBe('¿Qué es un polígono regular?')
+ expect((db.query('SELECT subject FROM prompt_logs').get() as any).subject).toBeNull()
+})
+
+test('general educational approval cannot override a rejected question',async()=>{
+ const calls=installRecordingAI(JSON.stringify({allowed:false,subject:null,generalEducation:true}))
+ expect(await (await ask()).json()).toMatchObject({outOfScope:true,questionUsed:false})
+ expect(calls).toHaveLength(1);expect(used()).toBe(0)
+})
+
+test('failed general educational answer refunds quota',async()=>{
+ const {setAIHandler}=await import('../../src/services/openai')
+ let calls=0
+ setAIHandler(async()=>{
+   if(calls++===0) return {text:JSON.stringify({allowed:true,subject:SUBJECT_1,generalEducation:true}),tokensUsed:1,fromCache:false}
+   throw new Error('answer unavailable')
+ })
+ expect((await ask({prompt:'¿Qué es un polígono regular?'})).status).toBe(500)
+ expect(used()).toBe(0)
+})

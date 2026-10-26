@@ -1,10 +1,10 @@
 import { http, HttpResponse } from 'msw';
-import type { AgentName, BookInfo, BookPage, CurriculumNode, ScheduleClassRow, StudentQuizDetail, TocItem } from '@/api';
+import type { SavedChat, AgentName, BookInfo, BookPage, CurriculumNode, ScheduleClassRow, StudentQuizDetail, TocItem } from '@/api';
 import type { AgentResponseExtras, OpenAnswerGrade, QuizAttemptSession, StudentQuizExtras } from '@/api/proposed';
 import type { MockQuizQuestion } from '../db';
 import { db } from '../db';
 import { mockPrompts } from '../prompts';
-import { api, badRequest, isResponse, latency, newId, notFound, nowS, requireRole } from './util';
+import { api, badRequest, isResponse, latency, newId, notFound, nowS, requireRole, userFromRequest, unauthorized } from './util';
 
 const LIBRO = 'Saberes y pensamiento científico. Segundo grado';
 const GRACE_SECONDS = 30;
@@ -38,7 +38,12 @@ function answerFor(agent: AgentName, _prompt: string, extra: { tipo?: string; se
   }
 }
 
+const demoChats = new Map<string,SavedChat[]>();
 export const learningHandlers = [
+  http.get(api('/chats'), ({request})=>{
+    const user=userFromRequest(request);
+    return user ? HttpResponse.json(demoChats.get(user.id) ?? []) : unauthorized();
+  }),
   http.get(api('/student/limits'), ({ request }) => {
     const u = requireRole(request, 'estudiante');
     if (isResponse(u)) return u;
@@ -56,7 +61,7 @@ export const learningHandlers = [
     const u = requireRole(request, 'estudiante');
     if (isResponse(u)) return u;
     await latency(900);
-    const body = (await request.json()) as { agent: AgentName; prompt: string; subject?: string; topic?: string; tipo?: string; sesiones?: number };
+    const body = (await request.json()) as { chatId?: string; book?: string; sectionId?: string; agent: AgentName; prompt: string; subject?: string; topic?: string; tipo?: string; sesiones?: number };
     if (!body.prompt?.trim()) return badRequest('Escribe tu pregunta');
     const cap = capFor(u.id);
     const key = body.agent === 'busca' ? `${u.id}:busca` : u.id;
@@ -83,7 +88,15 @@ export const learningHandlers = [
       respuesta = answerFor(body.agent, body.prompt, body);
       extras = { modo: 'respuesta', fuentes_detalle: body.agent === 'busca' ? fuentes.slice(0, 1) : fuentes };
     }
+    let chat: SavedChat | undefined;
+    if (body.chatId) {
+      const all=demoChats.get(u.id) ?? [];
+      chat=all.find(c=>c.id===body.chatId) ?? {id:body.chatId,title:body.prompt.slice(0,70),agent:body.agent,subject:body.subject ?? '',book:body.book,sectionId:body.sectionId,messages:[]};
+      chat.messages.push({role:'user',text:body.prompt},{role:'assistant',text:respuesta,sources:extras.fuentes_detalle ?? []});
+      demoChats.set(u.id,[chat,...all.filter(c=>c.id!==chat!.id)]);
+    }
     return HttpResponse.json({
+      chat,
       respuesta,
       fuentes: (extras.fuentes_detalle ?? []).map(({ libro, materia, pagina }) => ({ libro, materia, pagina })),
       fuente: extras.fuentes_detalle?.[0] ?? null,

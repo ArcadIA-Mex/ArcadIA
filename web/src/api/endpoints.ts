@@ -185,6 +185,9 @@ export interface RegisterData {
 }
 
 export interface AgentOptions {
+  chatId?: string;
+  contextKey?: string;
+  book?: string;
   subject?: string;
   topic?: string;
   tipo?: string;
@@ -194,7 +197,17 @@ export interface AgentOptions {
   conversation?: Array<{ role: 'user' | 'assistant'; text: string }>;
 }
 
+export interface SavedChat {
+  id: string; title: string; subject: string; sectionId?: string; book?: string; classId?: string; topic?: string;
+  agent: AgentName;
+  contextKey?: string;
+  messages: Array<{role:'user'|'assistant';text:string;sources?:AgentResponse['fuentes']}>;
+  updatedAt?: number;
+}
+export const chats = { list: () => get<SavedChat[]>('/api/chats') };
+
 export interface AgentResponse {
+  chat?: SavedChat;
   respuesta: string;
   fuentes?: Array<{ libro: string; materia: string; pagina: number | null }>;
   fuente?: { libro: string; materia: string; pagina: number | null } | null;

@@ -176,6 +176,16 @@ export function initDB() {
     last_login INTEGER
   )`)
 
+  db.run(`CREATE TABLE IF NOT EXISTS chat_conversations (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+    metadata_json TEXT NOT NULL,
+    messages_json TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`)
+  db.run('CREATE INDEX IF NOT EXISTS chat_conversations_owner ON chat_conversations(user_id,school_id,updated_at)')
+
   db.run(`CREATE TABLE IF NOT EXISTS invite_codes (
     code TEXT PRIMARY KEY,
     role TEXT NOT NULL,
