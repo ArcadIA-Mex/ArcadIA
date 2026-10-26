@@ -38,13 +38,14 @@ function AccountAgentChat({
   const { t } = useI18n();
   const qc = useQueryClient();
   const {user}=useAuth();
-  const cacheKey=['account-chats',user?.id];
-  const history=useQuery({queryKey:cacheKey,queryFn:chatsApi.list,refetchOnWindowFocus:false});
-  const saved=history.data?.find(chat=>chat.contextKey===storageKey);
+  const cacheKey=['account-chat-context',user?.id,storageKey];
+  const history=useQuery({queryKey:cacheKey,queryFn:()=>chatsApi.byContext(storageKey),refetchOnWindowFocus:false,staleTime:10_000});
+  const saved=history.data;
+  const threadQuery=useQuery({queryKey:['account-chat',user?.id,saved?.id],queryFn:()=>chatsApi.get(saved!.id),enabled:!!saved?.id,refetchOnWindowFocus:false,staleTime:10_000});
   const [fresh,setFresh]=useState(false);
   const chatId=useRef(crypto.randomUUID());
   const [localMessages,setMessages]=useState<Message[] | null>(null);
-  const messages:Message[]=localMessages ?? (fresh ? [] : saved?.messages.map((m,id)=>m.role==='user' ? {id,role:'user',text:m.text} : {id,role:'assistant',answer:{respuesta:m.text,fuentes:m.sources,promptsUsedToday:0,dailyLimit:0}}) ?? []);
+  const messages:Message[]=localMessages ?? (fresh ? [] : threadQuery.data?.messages.map((m,id)=>m.role==='user' ? {id,role:'user',text:m.text} : {id,role:'assistant',answer:{respuesta:m.text,fuentes:m.sources,promptsUsedToday:0,dailyLimit:0}}) ?? []);
   const [input, setInput] = useState('');
   const limits = useQuery({ queryKey: ['student', 'limits'], queryFn: () => student.limits() });
 
@@ -52,7 +53,11 @@ function AccountAgentChat({
     mutationFn: (prompt: string) => student.agent(agent, prompt, {...options,chatId:(!fresh && saved?.id) || chatId.current,contextKey:storageKey}) as Promise<Answer>,
     onSuccess: (answer) => {
       setMessages((m) => [...(m ?? messages), { id: Date.now(), role: 'assistant', answer }]);
-      if(answer.chat) qc.setQueryData<NonNullable<typeof history.data>>(cacheKey,all=>[answer.chat!,...(all ?? []).filter(chat=>chat.id!==answer.chat!.id)]);
+      if(answer.chat) {
+        qc.setQueryData(cacheKey,{id:answer.chat.id,title:answer.chat.title,agent:answer.chat.agent,contextKey:answer.chat.contextKey,subject:answer.chat.subject,sectionId:answer.chat.sectionId,book:answer.chat.book,updatedAt:answer.chat.updatedAt});
+        qc.setQueryData(['account-chat',user?.id,answer.chat.id],answer.chat);
+        void qc.invalidateQueries({queryKey:['account-chats',user?.id]});
+      }
       void qc.invalidateQueries({ queryKey: ['student', 'limits'] });
     },
     onError: (err, prompt) => {
@@ -71,7 +76,7 @@ function AccountAgentChat({
 
   function send(text: string) {
     const prompt = text.trim();
-    if (!prompt || ask.isPending || atLimit || history.isPending || history.isError) return;
+    if (!prompt || ask.isPending || atLimit || history.isPending || history.isError || !!saved && (threadQuery.isPending||threadQuery.isError)) return;
     setMessages((m) => [...(m ?? messages), { id: Date.now(), role: 'user', text: prompt }]);
     setInput('');
     ask.mutate(prompt);
@@ -88,6 +93,8 @@ function AccountAgentChat({
     <div className={styles.chat}>
       {history.isPending && <Spinner label={t('chat.sending')}/>}
       {history.isError && <p role="alert">{t('errors.generic')} <Button onClick={()=>void history.refetch()}>{t('chat.retry')}</Button></p>}
+      {!!saved && threadQuery.isPending && <Spinner label={t('chat.sending')}/>}
+      {!!saved && threadQuery.isError && <p role="alert">{t('errors.generic')} <Button onClick={()=>void threadQuery.refetch()}>{t('chat.retry')}</Button></p>}
       {messages.length === 0 ? (
         <Muted>{t('chat.empty', { agent: t(`agents.${agent}`) })}</Muted>
       ) : (
@@ -126,7 +133,7 @@ function AccountAgentChat({
         {messages.length === 0 && presets.length > 0 && (
           <div className={styles.presets} aria-label={t('chat.suggestions')}>
             {presets.map((p) => (
-              <button key={p} type="button" className={styles.preset} onClick={() => send(p)} disabled={atLimit}>
+              <button key={p} type="button" className={styles.preset} onClick={() => send(p)} disabled={atLimit || history.isPending || history.isError || !!saved && (threadQuery.isPending||threadQuery.isError)}>
                 {p}
               </button>
             ))}
@@ -146,7 +153,7 @@ function AccountAgentChat({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={onKeyDown}
-            disabled={atLimit}
+            disabled={atLimit || history.isPending || history.isError || !!saved && (threadQuery.isPending||threadQuery.isError)}
           />
           <Button icon={<Send size={16} />} onClick={() => send(input)} loading={ask.isPending} disabled={!input.trim() || atLimit || history.isPending || history.isError}>
             {t('chat.send')}

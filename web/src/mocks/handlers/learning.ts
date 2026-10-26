@@ -40,9 +40,29 @@ function answerFor(agent: AgentName, _prompt: string, extra: { tipo?: string; se
 
 const demoChats = new Map<string,SavedChat[]>();
 export const learningHandlers = [
+  http.get(api('/chats/context'), ({request})=>{
+    const user=userFromRequest(request);
+    if (!user) return unauthorized();
+    const key=new URL(request.url).searchParams.get('key');
+    const chat=(demoChats.get(user.id) ?? []).find(item=>item.contextKey===key);
+    if(!chat)return HttpResponse.json(null);
+    const {messages:_,...metadata}=chat;
+    return HttpResponse.json(metadata);
+  }),
   http.get(api('/chats'), ({request})=>{
     const user=userFromRequest(request);
-    return user ? HttpResponse.json(demoChats.get(user.id) ?? []) : unauthorized();
+    if (!user) return unauthorized();
+    const all=demoChats.get(user.id) ?? [];
+    const offset=Number(new URL(request.url).searchParams.get('offset') ?? '0');
+    if (!Number.isSafeInteger(offset) || offset<0) return badRequest('Offset inválido');
+    const items=all.slice(offset,offset+25).map(({messages:_,...metadata})=>metadata);
+    return HttpResponse.json({items,nextOffset:offset+25<all.length?offset+25:null});
+  }),
+  http.get(api('/chats/:id'), ({request,params})=>{
+    const user=userFromRequest(request);
+    if (!user) return unauthorized();
+    const chat=(demoChats.get(user.id) ?? []).find(item=>item.id===params.id);
+    return chat ? HttpResponse.json(chat) : notFound();
   }),
   http.get(api('/student/limits'), ({ request }) => {
     const u = requireRole(request, 'estudiante');
@@ -61,7 +81,7 @@ export const learningHandlers = [
     const u = requireRole(request, 'estudiante');
     if (isResponse(u)) return u;
     await latency(900);
-    const body = (await request.json()) as { chatId?: string; book?: string; sectionId?: string; agent: AgentName; prompt: string; subject?: string; topic?: string; tipo?: string; sesiones?: number };
+    const body = (await request.json()) as { chatId?: string; contextKey?: string; book?: string; sectionId?: string; agent: AgentName; prompt: string; subject?: string; topic?: string; tipo?: string; sesiones?: number };
     if (!body.prompt?.trim()) return badRequest('Escribe tu pregunta');
     const cap = capFor(u.id);
     const key = body.agent === 'busca' ? `${u.id}:busca` : u.id;
@@ -91,8 +111,9 @@ export const learningHandlers = [
     let chat: SavedChat | undefined;
     if (body.chatId) {
       const all=demoChats.get(u.id) ?? [];
-      chat=all.find(c=>c.id===body.chatId) ?? {id:body.chatId,title:body.prompt.slice(0,70),agent:body.agent,subject:body.subject ?? '',book:body.book,sectionId:body.sectionId,messages:[]};
+      chat=all.find(c=>c.id===body.chatId) ?? {id:body.chatId,title:body.prompt.slice(0,70),agent:body.agent,contextKey:body.contextKey,subject:body.subject ?? '',book:body.book,sectionId:body.sectionId,messages:[]};
       chat.messages.push({role:'user',text:body.prompt},{role:'assistant',text:respuesta,sources:extras.fuentes_detalle ?? []});
+      if(chat.messages.length>100) chat.messages=chat.messages.slice(-100);
       demoChats.set(u.id,[chat,...all.filter(c=>c.id!==chat!.id)]);
     }
     return HttpResponse.json({

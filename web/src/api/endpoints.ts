@@ -197,14 +197,23 @@ export interface AgentOptions {
   conversation?: Array<{ role: 'user' | 'assistant'; text: string }>;
 }
 
-export interface SavedChat {
+export type SavedChat = ChatSummary & {messages:Array<{role:'user'|'assistant';text:string;sources?:AgentResponse['fuentes']}>};
+export interface ChatSummary {
   id: string; title: string; subject: string; sectionId?: string; book?: string; classId?: string; topic?: string;
-  agent: AgentName;
-  contextKey?: string;
-  messages: Array<{role:'user'|'assistant';text:string;sources?:AgentResponse['fuentes']}>;
-  updatedAt?: number;
+  agent: AgentName; contextKey?: string; updatedAt?: number;
 }
-export const chats = { list: () => get<SavedChat[]>('/api/chats') };
+export interface ChatPage {items:ChatSummary[];nextOffset:number|null}
+export const chats = {
+  list: async (offset=0):Promise<ChatPage> => {
+    const result=await get<ChatPage|SavedChat[]>(`/api/chats?offset=${offset}`);
+    return Array.isArray(result)?{items:result.map(({messages:_,...metadata})=>metadata),nextOffset:null}:result;
+  },
+  get: (id:string) => get<SavedChat>(`/api/chats/${encodeURIComponent(id)}`),
+  byContext: async (key:string):Promise<ChatSummary|null> => {
+    const result=await get<ChatSummary|null|[]>(`/api/chats/context?key=${encodeURIComponent(key)}`);
+    return Array.isArray(result)?null:result;
+  },
+};
 
 export interface AgentResponse {
   chat?: SavedChat;

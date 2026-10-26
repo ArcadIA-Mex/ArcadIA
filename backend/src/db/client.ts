@@ -182,9 +182,14 @@ export function initDB() {
     school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
     metadata_json TEXT NOT NULL,
     messages_json TEXT NOT NULL,
-    updated_at INTEGER NOT NULL
+    updated_at INTEGER NOT NULL,
+    context_key TEXT
   )`)
+  const chatColumns=db.query('PRAGMA table_info(chat_conversations)').all() as {name:string}[]
+  if(!chatColumns.some(column=>column.name==='context_key')) db.run('ALTER TABLE chat_conversations ADD COLUMN context_key TEXT')
+  db.run("UPDATE chat_conversations SET context_key = json_extract(metadata_json, '$.contextKey') WHERE context_key IS NULL AND json_valid(metadata_json)")
   db.run('CREATE INDEX IF NOT EXISTS chat_conversations_owner ON chat_conversations(user_id,school_id,updated_at)')
+  db.run('CREATE INDEX IF NOT EXISTS chat_conversations_context ON chat_conversations(user_id,school_id,context_key,updated_at)')
 
   db.run(`CREATE TABLE IF NOT EXISTS invite_codes (
     code TEXT PRIMARY KEY,

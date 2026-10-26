@@ -245,7 +245,8 @@ it('restores complete account chats after a fresh app load and continues the sam
   fetchMock.mockImplementation(async(url,init)=>{
     const path=String(url);
     if(path.endsWith('/auth/me')) return response(student);
-    if(path.endsWith('/chats')) return response([chat]);
+    if(path.includes('/chats?offset=')) return response({items:[{id:chat.id,title:chat.title,agent:chat.agent,subject:chat.subject}],nextOffset:null});
+    if(path.endsWith('/chats/account-chat')) return response(chat);
     if(path.endsWith('/student/limits')) return response({dailyLimit:30,promptsUsedToday:1,isEnabled:true});
     if(path.endsWith('/student/agent')) {
       const body=JSON.parse(init!.body as string);
@@ -271,7 +272,7 @@ it('shows a retry when account history fails instead of silently starting over',
  tokenStore.set('unit-test-session');localStorage.setItem('arcadia.user.v3',JSON.stringify(student));
  fetchMock.mockImplementation(async url=>{
    if(String(url).endsWith('/auth/me')) return response(student);
-   if(String(url).endsWith('/chats')) return response({error:'unavailable'},503);
+   if(String(url).includes('/chats?offset=')) return response({error:'unavailable'},503);
    return response([]);
  });
  show('/estudiante/agentes');
@@ -287,7 +288,8 @@ it('loads a textbook conversation from the account and uses its ID for the next 
  fetchMock.mockImplementation(async url=>{
   const path=String(url);
   if(path.endsWith('/auth/me')) return response(student);
-  if(path.endsWith('/chats')) return response([chat]);
+  if(path.includes('/chats/context?')) return response({id:chat.id,title:chat.title,agent:chat.agent,contextKey:`textbook:section-1`,subject:chat.subject,sectionId:chat.sectionId,book:chat.book});
+  if(path.endsWith('/chats/textbook-chat')) return response(chat);
   if(path.endsWith('/student/limits')) return response({dailyLimit:30,promptsUsedToday:1,isEnabled:true});
   if(path.endsWith('/student/agent')) return response({respuesta:'Por ejemplo, un medio.'});
   if(path.includes('textbook-section')) return response({section:{id:'section-1',unit_name:'Fracciones',book_title:'Math book'},pages:[]});

@@ -28,7 +28,7 @@ Reject unrelated entertainment, non-educational personal requests, and requests 
   if (typeof decision.allowed !== 'boolean') throw new Error('Invalid scope decision')
   if (decision.generalEducation !== undefined && typeof decision.generalEducation !== 'boolean') throw new Error('Invalid education decision')
   if (!decision.allowed) return {allowed:false as const}
-  if (decision.generalEducation === true) {
+  if ('generalEducation' in decision && decision.generalEducation === true) {
     if (decision.subject !== null && !subjects.includes(decision.subject)) throw new Error('Invalid educational subject')
     return {allowed:true as const, generalEducation:true as const, subject:decision.subject as string | null, section:null, context:''}
   }

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams, useParams } from 'react-router';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowUp, MessageSquare, Plus, Sparkles } from 'lucide-react';
-import { student, teacher, chats as chatsApi, messageForError, type AgentName, type SavedChat } from '@/api';
+import { student, teacher, chats as chatsApi, messageForError, type AgentName, type SavedChat, type ChatSummary, type ChatPage } from '@/api';
 import { useAuth } from '@/auth';
 import { useI18n } from '@/i18n';
 import { FormError, RichText } from '@/ui';
@@ -10,6 +10,7 @@ import { useComposerKeyboard } from './useComposerKeyboard';
 import s from './studentChat.module.css';
 
 type Chat = SavedChat;
+type ChatListItem = ChatSummary & {persisted?:boolean};
 const EMPTY_CHATS: Chat[] = [];
 const agents: {id:AgentName; en:string; es:string}[] = [
   {id:'explica',en:'Explain',es:'Explica'}, {id:'resumia',en:'Summarize',es:'Resume'},
@@ -30,9 +31,13 @@ function ChatWorkspace() {
   const [params] = useSearchParams(); const route = useParams();
   const location = useLocation(); const navigate = useNavigate(); const qc = useQueryClient();
   const cacheKey = useMemo(()=>['account-chats',user?.id],[user?.id]);
-  const savedChats = useQuery({queryKey:cacheKey,queryFn:chatsApi.list,refetchOnWindowFocus:false});
-  const chats = savedChats.data ?? EMPTY_CHATS;
-  const setChats = useCallback((update:(all:Chat[])=>Chat[]) => qc.setQueryData<Chat[]>(cacheKey,all=>update(all ?? [])),[qc,cacheKey]);
+  const savedChats = useInfiniteQuery({queryKey:cacheKey,initialPageParam:0,queryFn:({pageParam})=>chatsApi.list(pageParam),getNextPageParam:page=>page.nextOffset ?? undefined,refetchOnWindowFocus:false,staleTime:10_000});
+  const chats:ChatListItem[] = savedChats.data?.pages.flatMap(page=>page.items) ?? EMPTY_CHATS;
+  const setChats = useCallback((update:(all:ChatListItem[])=>ChatListItem[]) => qc.setQueryData<{pages:ChatPage[];pageParams:number[]}>(cacheKey,data=>{
+    if(!data)return data;
+    const all=update(data.pages.flatMap(page=>page.items));
+    return {...data,pages:data.pages.map((page,index)=>({...page,items:all.slice(index*25,(index+1)*25)}))};
+  }),[qc,cacheKey]);
   const [active,setActive] = useState<string | null | undefined>(()=>route.agent || params.size || (location.state as {prompt?:string} | null)?.prompt ? null : undefined);
   const [draft,setDraft] = useState('');
   const [agent,setAgent] = useState<AgentName>(() => resolveAgent(route.agent ?? params.get('agent')));
@@ -43,7 +48,9 @@ function ChatWorkspace() {
   const classes = useQuery({queryKey:['teacher','classes'],queryFn:teacher.classes,enabled:isTeacher});
   const books = useQuery({queryKey:['student','books'],queryFn:student.books,enabled:!isTeacher});
   const sections = useQuery({queryKey:['student','book-sections',book],queryFn:()=>student.tocByBook(book),enabled:!!book});
-  const chat = active === undefined ? chats[0] : chats.find(c => c.id === active);
+  const chatSummary = active === undefined ? chats[0] : chats.find(c => c.id === active);
+  const threadQuery=useQuery({queryKey:['account-chat',user?.id,chatSummary?.id],queryFn:()=>chatsApi.get(chatSummary!.id),enabled:!!chatSummary?.id&&chatSummary.persisted!==false,refetchOnWindowFocus:false,staleTime:10_000});
+  const chat = chatSummary ? (threadQuery.data?.id===chatSummary.id ? threadQuery.data : {...chatSummary,messages:[]}) : undefined;
   const currentAgent = chat?.agent ?? agent;
   const currentSubject = chat?.subject ?? subject;
   const currentBook = chat?.book ?? book;
@@ -65,36 +72,41 @@ function ChatWorkspace() {
     }
     return [...groups.values()].sort((a,b)=>b.count-a.count).slice(0,3);
   },[monitoring.data]);
-  const unavailable = savedChats.isPending || savedChats.isError || (!isTeacher && limits.data?.isEnabled === false);
+  const unavailable = savedChats.isPending || savedChats.isError || !!chatSummary && chatSummary.persisted!==false && (threadQuery.isPending || threadQuery.isError) || (!isTeacher && limits.data?.isEnabled === false);
   const send = useMutation({
     mutationFn: ({prompt,thread}:{prompt:string;thread:Chat}) => {
-      const options = {chatId:thread.id,book:thread.book,subject:thread.subject || undefined,sectionId:thread.sectionId || undefined,language:locale,conversation:thread.messages.slice(-6).map(m=>({role:m.role,text:m.text.slice(0,6000)})),topic:thread.topic || undefined,classId:thread.classId || undefined};
+      const options = {chatId:thread.id,contextKey:thread.contextKey,book:thread.book,subject:thread.subject || undefined,sectionId:thread.sectionId || undefined,language:locale,conversation:thread.messages.slice(-6).map(m=>({role:m.role,text:m.text.slice(0,6000)})),topic:thread.topic || undefined,classId:thread.classId || undefined};
       return isTeacher ? teacher.agent(thread.agent,prompt,options) : student.agent(thread.agent,prompt,options);
     },
-    onSuccess: async (response,{thread}) => {
+    onSuccess: async (response,{prompt,thread}) => {
+      const saved=response.chat ?? {...thread,messages:[...thread.messages,{role:'user' as const,text:prompt},{role:'assistant' as const,text:response.respuesta,sources:response.fuentes ?? (response.fuente ? [response.fuente] : [])}]};
+      await qc.cancelQueries({queryKey:['account-chat',user?.id,thread.id]});
+      qc.setQueryData(['account-chat',user?.id,thread.id],saved);
       await qc.cancelQueries({queryKey:cacheKey});
-      setChats(all => [response.chat ?? {...(all.find(c=>c.id===thread.id) ?? thread),messages:[...(all.find(c=>c.id===thread.id)?.messages ?? thread.messages),{role:'assistant' as const,text:response.respuesta,sources:response.fuentes ?? (response.fuente ? [response.fuente] : [])}]},...all.filter(c=>c.id!==thread.id)]);
+      const summary:ChatListItem={...saved,persisted:true};
+      setChats(all => [summary,...all.filter(c=>c.id!==thread.id)]);
       void qc.invalidateQueries({queryKey:['student','limits']}); void qc.invalidateQueries({queryKey:['student','history']});
     },
     onError: (_error,{prompt,thread}) => {
-      setChats(all => all.map(c => c.id === thread.id ? {...c,messages:c.messages.slice(0,-1)} : c)); setDraft(prompt);
+      if(!thread.messages.length) setChats(all=>all.filter(c=>c.id!==thread.id)); setDraft(prompt);
     },
     onSettled: () => { sending.current = false; input.current?.focus(); },
   });
-  const mutateChat = send.mutate;
-  const submit = useCallback((value = draft) => {
+  function submit(value = draft) {
     const prompt = value.trim();
     if (!prompt || sending.current || unavailable || (isTeacher && !currentClassId)) return;
     sending.current = true;
     const thread = chat ?? {id:crypto.randomUUID(),title:prompt.slice(0,70),agent:currentAgent,subject:currentSubject,sectionId:currentSectionId,book:currentBook,classId:currentClassId,topic:params.get('topic') || undefined,messages:[]};
-    setChats(all => chat ? all.map(c => c.id === thread.id ? {...c,messages:[...c.messages,{role:'user' as const,text:prompt}]} : c) : [{...thread,messages:[{role:'user' as const,text:prompt}]},...all]);
-    setActive(thread.id); setDraft(''); mutateChat({prompt,thread});
-  },[draft,unavailable,isTeacher,currentClassId,chat,currentAgent,currentSubject,currentSectionId,currentBook,params,setChats,mutateChat]);
+    if(!chatSummary) setChats(all=>[{...thread,persisted:false},...all]);
+    setActive(thread.id); setDraft(''); send.mutate({prompt,thread});
+  }
   const keyboard = useComposerKeyboard(() => submit(), send.isPending || unavailable);
   useEffect(() => {
     const prompt = (location.state as {prompt?:string} | null)?.prompt;
     if (prompt && !handedOff.current && !unavailable) { handedOff.current = true; navigate(location.pathname + location.search,{replace:true,state:null}); submit(prompt); }
-  },[location.state,location.pathname,location.search,navigate,unavailable,submit]);
+  // This handoff runs once for a navigation prompt; handedOff prevents repeat submits.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[location.state,unavailable]);
   useEffect(() => { bottom.current?.scrollIntoView?.({block:'nearest'}); },[chats,send.isPending]);
   function newChat() { setActive(null);setDraft('');send.reset();input.current?.focus(); }
   return <div className={s.page}><div className={s.shell}>
@@ -102,9 +114,11 @@ function ChatWorkspace() {
       <button className={s.newChat} onClick={newChat} disabled={send.isPending}><Plus size={18}/>{es ? 'Nueva conversación' : 'New chat'}</button>
       {savedChats.isPending && <p role="status">{es?'Cargando conversaciones…':'Loading chats…'}</p>}
       {savedChats.isError && <div role="alert"><p>{es?'No se pudieron cargar tus conversaciones.':'Could not load your chats.'}</p><button onClick={()=>void savedChats.refetch()}>{es?'Reintentar':'Retry'}</button></div>}
+      {!!chatSummary && threadQuery.isError && <div role="alert"><p>{es?'No se pudo cargar la conversación.':'Could not load the conversation.'}</p><button onClick={()=>void threadQuery.refetch()}>{es?'Reintentar':'Retry'}</button></div>}
       <h2>{es ? 'Conversaciones' : 'Chats'}</h2>
       {!chats.length && <p>{es ? 'Tus conversaciones se guardan en tu cuenta.' : 'Your chats are saved to your account.'}</p>}
       {chats.map(c => <button className={s.chatLink} aria-current={chat?.id === c.id ? 'true' : undefined} key={c.id} disabled={send.isPending} onClick={() => {setActive(c.id);setAgent(c.agent);setSubject(c.subject);setBook(c.book ?? '');setSectionId(c.sectionId ?? '');setClassId(c.classId ?? '');setDraft('');send.reset();}}><MessageSquare size={16}/><span>{c.title}</span></button>)}
+      {savedChats.hasNextPage && <button disabled={savedChats.isFetchingNextPage} onClick={()=>void savedChats.fetchNextPage()}>{savedChats.isFetchingNextPage?(es?'Cargando…':'Loading…'):(es?'Ver conversaciones anteriores':'Load older chats')}</button>}
       {!!history.data?.length && <><h2>{es ? 'Consultas recientes' : 'Recent questions'}</h2>{history.data.slice(0,6).map(h => <button key={h.id} className={s.chatLink} disabled={send.isPending} onClick={() => {newChat();setDraft(h.prompt);setSubject(h.subject ?? '');setAgent(agents.find(a=>a.id===h.agent)?.id ?? 'explica');}}><MessageSquare size={16}/><span>{h.prompt}</span></button>)}</>}
     </aside>
     <section className={s.main} aria-label={es ? (isTeacher?'Asistente docente':'Asistente de aprendizaje') : (isTeacher?'Teacher assistant':'Learning assistant')}>
@@ -123,6 +137,7 @@ function ChatWorkspace() {
         </div>}
       </details>}
       <div className={s.messages}>
+        {chatSummary && threadQuery.isPending && <p role="status">{es?'Cargando conversación…':'Loading conversation…'}</p>}
         {!chat?.messages.length ? <div className={s.welcome}><span className={s.mark}><Sparkles size={38}/></span><h1>{isTeacher ? (es?'¿Qué te gustaría preparar hoy?':'What would you like to work on today?') : (es ? '¿Qué te gustaría aprender hoy?' : 'What would you like to learn about today?')}</h1><p>{subject || (es ? 'Explora, pregunta y aprende a tu ritmo.' : 'Explore, ask questions, and learn at your own pace.')}</p><div className={s.suggestions}>{(es?['Explícame un tema paso a paso','Ayúdame a repasar','Prepara un plan de estudio']:['Explain a topic step by step','Help me revise','Create a study plan']).map(text=><button key={text} onClick={()=>{setDraft(text);input.current?.focus();}}>{text}</button>)}</div></div> : <div role="log" aria-label={es ? 'Mensajes' : 'Messages'}>{chat.messages.map((m,i)=><article key={i} className={m.role === 'user' ? s.userMessage : s.answer}><strong>{m.role === 'user' ? (es?'Tú':'You') : 'ArcadIA'}</strong><RichText text={m.text}/>{!!m.sources?.length && <small>{es?'Fuentes':'Sources'}: {m.sources.map(f=>`${f.libro}${f.pagina ? ` · p. ${f.pagina}` : ''}`).join('; ')}</small>}</article>)}</div>}
         {send.isPending && <p role="status">{es ? 'ArcadIA está pensando…' : 'ArcadIA is thinking…'}</p>}<div ref={bottom}/>
       </div>
