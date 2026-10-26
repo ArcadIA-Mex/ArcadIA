@@ -24,7 +24,8 @@ export function setupSteps({ users, classes, codes, limits, activeUsers }: Setup
   const teachers = active.filter((u) => u.role === 'docente').length;
   const students = active.filter((u) => u.role === 'estudiante').length;
   const live = classes.filter((c) => c.is_active);
-  const unscheduled = live.filter((c) => c.day_of_week == null || !c.start_time).length;
+  const missingTime = live.filter((c) => c.day_of_week == null || !c.start_time);
+  const unscheduled = missingTime.length;
   const openCodes = codes.filter((c) => !c.used_by && c.expires_at > now).length;
   const customLimits = limits.filter((l) => l.is_enabled).length;
   return [
@@ -34,7 +35,8 @@ export function setupSteps({ users, classes, codes, limits, activeUsers }: Setup
     { key: 'classes', done: live.length > 0, to: '/admin/clases',
       es: { title: 'Asigna clases a cada docente', detail: live.length ? plural(live.length, 'clase asignada', 'clases asignadas') : 'Elige grado, grupo y materia para cada docente.' },
       en: { title: 'Assign classes to each teacher', detail: live.length ? plural(live.length, 'class assigned', 'classes assigned') : 'Pick a grade, group and subject for each teacher.' } },
-    { key: 'schedules', done: live.length > 0 && unscheduled === 0, to: '/admin/clases',
+    // Times are set on each class's page, so go straight to the first class still missing one.
+    { key: 'schedules', done: live.length > 0 && unscheduled === 0, to: missingTime[0] ? `/admin/clases/${encodeURIComponent(missingTime[0].id)}` : '/admin/clases',
       es: { title: 'Define los horarios', detail: live.length === 0 ? 'Primero asigna clases.' : unscheduled ? plural(unscheduled, 'clase sin horario', 'clases sin horario') : 'Todas las clases tienen horario.' },
       en: { title: 'Set class times', detail: live.length === 0 ? 'Assign classes first.' : unscheduled ? plural(unscheduled, 'class without a time', 'classes without a time') : 'Every class has a time.' } },
     { key: 'students', done: students > 0, to: '/admin/usuarios',

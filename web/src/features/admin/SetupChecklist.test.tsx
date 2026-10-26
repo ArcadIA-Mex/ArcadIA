@@ -20,7 +20,7 @@ it('shows progress and sends the admin to the next unfinished step', async () =>
   const card = await screen.findByRole('region', { name: 'Configura tu escuela' });
   expect(within(card).getByText('2 de 6 pasos listos')).toBeInTheDocument();
   expect(within(card).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2');
-  expect(within(card).getByRole('link', { name: /Siguiente paso/ })).toHaveAttribute('href', '/admin/clases');
-  expect(within(card).getByRole('link', { name: /Define los horarios.*1 clase sin horario.*Pendiente/ })).toHaveAttribute('href', '/admin/clases');
+  expect(within(card).getByRole('link', { name: /Siguiente paso/ })).toHaveAttribute('href', '/admin/clases/c1');
+  expect(within(card).getByRole('link', { name: /Define los horarios.*1 clase sin horario.*Pendiente/ })).toHaveAttribute('href', '/admin/clases/c1');
   expect(within(card).getByRole('link', { name: /Invita a tus estudiantes.*Genera códigos/ })).toHaveAttribute('href', '/admin/usuarios');
 });
