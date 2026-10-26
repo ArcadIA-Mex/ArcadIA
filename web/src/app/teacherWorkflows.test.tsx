@@ -238,10 +238,15 @@ it('spells out answer keys and sends the teacher rubric with the assignment', as
     return base(input,init);
   });
   show('/docente/tareas/nueva');
+  await userEvent.type(await screen.findByLabelText('Title'), 'Practice the unit');
+  await userEvent.click(screen.getByRole('button',{name:'Continue'}));
   await userEvent.type(await screen.findByLabelText('What assignment would you like to create?'), 'Practice the unit');
-  await userEvent.click(screen.getByRole('button',{name:'Generate with AI'}));
+  await userEvent.click(screen.getByRole('button',{name:'Generate questions'}));
+  await userEvent.click((await screen.findAllByText('Pick one.'))[0]!);
+  await userEvent.click(screen.getAllByText('Fill it in.')[0]!);
   expect(await screen.findByText('Correct answer: B')).toBeInTheDocument();
   expect(screen.getByText('Correct answer missing')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button',{name:'Continue'}));
   await userEvent.click(screen.getByRole('button',{name:'Start from the questions'}));
   expect(screen.getByLabelText('Criteria')).toHaveValue('Question 1: Pick one. (10)\nQuestion 2: Fill it in. (10)');
   await userEvent.click(screen.getByRole('button',{name:'Publish assignment'}));

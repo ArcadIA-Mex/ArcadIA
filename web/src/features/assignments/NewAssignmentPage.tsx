@@ -230,10 +230,12 @@ export function NewAssignmentPage() {
             <TextArea label={t('assign.instructions')} rows={3} value={draft.instructions} onChange={event => update({instructions:event.target.value})} />
             {draft.type === 'qa' && <>
               <h3>{es ? 'Vista previa de preguntas' : 'Question preview'} ({draft.questions.length})</h3>
+              <Muted>{t('screens.wizard.checkKeys')}</Muted>
               <ol className={w.previewList}>{draft.questions.map((question, i) => <li key={i}>
                 <QuestionPreview question={question} index={i}>
                   <ol className={styles.questions}><QuestionEditor index={i} total={draft.questions.length} question={question} onChange={next => setQuestion(i, next)}
-                    onRemove={() => update({questions:draft.questions.filter((_, j) => j !== i)})} onMove={delta => move(i, delta)} /></ol>
+                    onRemove={() => update({questions:draft.questions.filter((_, j) => j !== i)})} onMove={delta => move(i, delta)}
+                    answerKey={['mcq','true_false','fill_blank'].includes(question.type) ? <p className={styles.answerKey} data-missing={!question.answer?.trim() || undefined}>{question.answer?.trim() ? t('screens.wizard.answerKey', {answer:question.answer}) : t('screens.wizard.answerMissing')}</p> : undefined} /></ol>
                 </QuestionPreview>
               </li>)}</ol>
               <div><Button variant="secondary" icon={<Plus size={16} />} onClick={() => update({questions:[...draft.questions, {text:'', points:10, type:'open'}]})}>{t('assign.addQuestion')}</Button></div>
@@ -255,13 +257,14 @@ export function NewAssignmentPage() {
               <Button variant="secondary" onClick={() => setStep(2)}>{es ? 'Editar preguntas' : 'Edit questions'}</Button>
             </section>}
             <section className={w.rubric}>
-              <h3>{es ? 'Rúbrica de evaluación' : 'Grading rubric'}</h3>
-              <Muted>{es ? 'Sube una rúbrica o escribe los criterios. La IA preparará una calificación al recibir la entrega; tú la revisarás antes de publicarla.' : 'Upload a rubric or enter your criteria. AI will draft a grade when students submit; you review it before publishing.'}</Muted>
+              <h3>{t('screens.wizard.rubricTitle')}</h3>
+              <Muted>{t('screens.wizard.rubricText')}</Muted>
               <label className={w.rubricUpload}>{es ? 'Subir rúbrica' : 'Upload rubric'}<input type="file" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg" disabled={busy} onChange={event => {const file = event.target.files?.[0]; if (file) uploadRubric.mutate(file); event.target.value = '';}} /></label>
               {uploadRubric.isPending && <p role="status">{es ? 'Leyendo rúbrica…' : 'Reading rubric…'}</p>}
               {uploadRubric.error && <FormError>{messageForError(uploadRubric.error, t('errors.generic'))}</FormError>}
               {rubricFilename && <Muted>{rubricFilename}</Muted>}
-              <TextArea label={es ? 'Criterios de evaluación' : 'Grading criteria'} rows={6} maxLength={30000} value={rubric} onChange={event => setRubric(event.target.value)} />
+              {draft.type === 'qa' && <Button variant="secondary" disabled={busy || draft.questions.length === 0} onClick={() => setRubric(draft.questions.map((question, index) => t('screens.wizard.rubricLine', {n:index + 1, text:question.text, points:question.points})).join('\n'))}>{t('screens.wizard.rubricFromQuestions')}</Button>}
+              <TextArea label={t('screens.wizard.rubricLabel')} rows={6} maxLength={30000} value={rubric} onChange={event => setRubric(event.target.value)} />
             </section>
             <div className={w.delivery}>
               <h3>{es ? 'Configuración de la entrega' : 'Submission settings'}</h3>
