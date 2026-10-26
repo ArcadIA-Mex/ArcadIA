@@ -17,6 +17,7 @@ import folderYellow from '@/assets/figma/new-activity/folder-yellow.svg';
 import arrowRight from '@/assets/figma/new-activity/arrow-right.svg';
 
 const resourceOptions = [
+  { key: 'assistant', href: '/docente/ia', image: mintCircle, tint: 'mint' },
   { key: 'presentations', href: '/docente/presentaciones', image: lavenderCircle, tint: 'lavender' },
   { key: 'lessons', href: '/docente/lecciones', image: coralCircle, tint: 'coral' },
   { key: 'notes', href: '/docente/notas', image: yellowCircle, tint: 'yellow' },
@@ -27,6 +28,7 @@ const resourceOptions = [
 const labels = {
   es: {
     title: 'Recursos', subtitle: 'Elige el recurso que quieres consultar o preparar.',
+    assistant: ['Asistente IA', 'Explora temas, prepara materiales y organiza tus clases con IA.'],
     presentations: ['Presentaciones', 'Prepara materiales visuales para explicar tus temas.'],
     lessons: ['Planes de lección', 'Organiza el contenido de cada clase.'],
     notes: ['Notas', 'Comparte notas y materiales con tus estudiantes.'],
@@ -35,6 +37,7 @@ const labels = {
   },
   en: {
     title: 'Resources', subtitle: 'Choose a resource to review or prepare.',
+    assistant: ['AI assistant', 'Explore topics, prepare materials, and plan your classes with AI.'],
     presentations: ['Presentations', 'Prepare visual materials to explain your topics.'],
     lessons: ['Lesson plans', 'Organize the content for each class.'],
     notes: ['Notes', 'Share notes and materials with your students.'],

@@ -39,8 +39,8 @@ afterEach(()=>{cleanup();routers.splice(0).forEach(r=>r.dispose());clients.splic
 
 it('maps every former teacher placeholder to a screen',()=>{
   expect(pendingRoutes.docente).toEqual([]);
-  expect(teacherRoutes).toHaveLength(25);
-  expect(new Set(teacherRoutes.map(r=>r.path)).size).toBe(25);
+  expect(teacherRoutes).toHaveLength(26);
+  expect(new Set(teacherRoutes.map(r=>r.path)).size).toBe(26);
 });
 it('loads teacher classes and preserves class detail URLs',async()=>{
   show('/docente/clases');

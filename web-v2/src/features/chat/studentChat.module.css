@@ -38,3 +38,22 @@
 .footer a { color: inherit; }
 @media(max-width: 850px) { .page { padding: 20px; } .shell { grid-template-columns: 185px minmax(0,1fr); } .sidebar { padding: 16px 10px; } .toolbar { padding: 16px; } }
 @media(max-width: 600px) { .page { padding: 12px; } .shell { display: flex; flex-direction: column; height: auto; min-height: calc(100dvh - 150px); } .sidebar { max-height: 170px; border-right: 0; border-bottom: 1px solid #e8e5d3; } .sidebar h2, .sidebar p { display: none; } .chatLink { display: inline-flex; width: auto; max-width: 180px; margin: 8px 0 0; } .main { min-height: 580px; } .messages { max-height: 55dvh; } .toolbar label { font-size: 0; } .toolbar select { font-size: 14px; } .welcome { margin-top: 8px; } }
+.reference { display:flex; flex-wrap:wrap; gap:12px; padding:12px 28px; border-bottom:1px solid #e8e5d3; }
+.reference label { display:grid; gap:6px; flex:1 1 220px; min-width:0; font-size:12px; color:#536373; }
+.reference select { width:100%; padding:10px; border:1px solid #d8ded4; border-radius:9px; background:#faf8f3; color:#175844; text-overflow:ellipsis; }
+.reference small { width:100%; color:#536373; }
+.monitoring { flex:none; margin:0 24px 8px; border:1px solid #e8e5d3; border-radius:10px; background:#fffdfa; color:#26343a; }
+.monitoring summary { display:flex; align-items:center; gap:10px; padding:11px 14px; color:#15533e; font-size:13px; font-weight:700; cursor:pointer; list-style:none; }
+.monitoring summary::-webkit-details-marker { display:none; }
+.monitoring summary:after { content:'⌄'; margin-left:auto; color:#65737d; font-size:18px; }
+.monitoring[open] summary { border-bottom:1px solid #eeeade; }
+.monitoring summary span { display:grid; place-items:center; min-width:22px; height:22px; padding:0 5px; border-radius:999px; background:#e8f4ee; color:#15533e; font-size:11px; }
+.monitoring>p { margin:12px 14px; color:#697583; font-size:12px; }
+.monitoringGrid { display:grid; grid-template-columns:1fr 1fr; gap:16px; padding:12px 14px 14px; }
+.monitoringGrid section { min-width:0; }
+.monitoringGrid h2 { margin:0 0 8px; color:#63717e; font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
+.monitoringGrid ol,.monitoringGrid ul { display:grid; gap:7px; padding:0; margin:0; list-style:none; }
+.monitoringGrid li { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; color:#26343a; font-size:12px; line-height:1.35; }
+.monitoringGrid li strong { flex:none; color:#23795d; font-size:11px; }
+.monitoringGrid li small { flex:none; color:#788491; font-size:10px; }
+@media(max-width:700px){.monitoring{margin:0 12px 8px}.monitoringGrid{grid-template-columns:1fr}}

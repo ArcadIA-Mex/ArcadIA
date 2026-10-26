@@ -190,7 +190,7 @@ it('opens the student chat from home, sends once, and preserves follow-up contex
   await userEvent.type(input,'¿Y sus ángulos?{Enter}');
   await waitFor(()=>expect(fetchMock.mock.calls.filter(([u])=>String(u).endsWith('/student/agent'))).toHaveLength(2));
   const calls = fetchMock.mock.calls.filter(([u])=>String(u).endsWith('/student/agent'));
-  expect(JSON.parse(calls[1]![1]!.body as string).prompt).toContain('Los triángulos tienen tres lados.');
+  expect(JSON.parse(calls[1]![1]!.body as string).conversation).toEqual(expect.arrayContaining([expect.objectContaining({role:'assistant',text:'Los triángulos tienen tres lados.'})]));
   await waitFor(()=>expect(screen.getByRole('button',{name:'Nueva conversación'})).toBeEnabled());
   await userEvent.click(screen.getByRole('button',{name:'Nueva conversación'}));
   expect(screen.getByRole('heading',{name:'¿Qué te gustaría aprender hoy?'})).toBeInTheDocument();
@@ -213,4 +213,28 @@ it('keeps a failed student prompt for retry and Shift+Enter does not send', asyn
   await waitFor(()=>expect(input).toHaveValue('Resumen'));
   const call = fetchMock.mock.calls.find(([u])=>String(u).endsWith('/student/agent'))!;
   expect(JSON.parse(call[1]!.body as string)).toMatchObject({agent:'resumia',subject:'Math',prompt:'Resumen'});
+});
+
+it('sends the selected textbook section as a reference and displays a no-charge refusal', async () => {
+  tokenStore.set('unit-test-session'); localStorage.setItem('arcadia.user.v3',JSON.stringify(student));
+  fetchMock.mockImplementation(async url => {
+    const path=String(url);
+    if(path.endsWith('/auth/me')) return response(student);
+    if(path.endsWith('/student/limits')) return response({dailyLimit:30,promptsUsedToday:0,isEnabled:true});
+    if(path.endsWith('/student/books')) return response([{book_title:'Matemáticas',file_name:'math.pdf',subject:'Math',unit_count:1}]);
+    if(path.includes('/student/toc-book/')) return response([{id:'section-1',unit_name:'Fracciones',page_number:40,book_title:'Matemáticas'}]);
+    if(path.endsWith('/student/agent')) return response({respuesta:'No se utilizó ninguna consulta.',questionUsed:false,outOfScope:true,promptsUsedToday:0,dailyLimit:30});
+    return response([]);
+  });
+  show('/estudiante/agentes');
+  await screen.findByRole('option',{name:'Matemáticas'});
+  await userEvent.selectOptions(screen.getByRole('combobox',{name:'Libro de texto'}),'Matemáticas');
+  await screen.findByRole('option',{name:'Fracciones · p. 40'});
+  await userEvent.selectOptions(screen.getByRole('combobox',{name:'Sección del libro'}),'section-1');
+  await userEvent.type(screen.getByRole('textbox',{name:'Tu pregunta'}),'Pregunta ajena a la clase');
+  await userEvent.click(screen.getByRole('button',{name:'Enviar mensaje'}));
+  await screen.findByText('No se utilizó ninguna consulta.');
+  const call=fetchMock.mock.calls.find(([u])=>String(u).endsWith('/student/agent'))!;
+  expect(JSON.parse(call[1]!.body as string)).toMatchObject({sectionId:'section-1',subject:'Math',language:'es'});
+  expect(screen.getByText('0 / 30 consultas hoy')).toBeInTheDocument();
 });

@@ -58,6 +58,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [qc],
   );
 
+  const clearPrivateQueries = useCallback(() => {
+    void qc.cancelQueries({ predicate: (q) => q.queryKey[0] !== USER_QUERY[0] });
+    qc.removeQueries({ predicate: (q) => q.queryKey[0] !== USER_QUERY[0] });
+  }, [qc]);
+
   const userQuery = useQuery({
     queryKey: USER_QUERY,
     queryFn: async (): Promise<User | null> => {
@@ -108,16 +113,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (MVP_MODE && tokenStore.get()) void authApi.logout().catch(() => undefined);
     tokenStore.clear();
     setUser(null);
-    qc.removeQueries({ predicate: (q) => q.queryKey[0] !== USER_QUERY[0] });
-  }, [qc, setUser]);
+    clearPrivateQueries();
+  }, [clearPrivateQueries, setUser]);
 
   // Any 401 on an authenticated request, or a logout in another tab, ends the session here.
   useEffect(() => {
     setUnauthorizedHandler(logout);
     const unsubscribe = tokenStore.subscribe((token, fromOtherTab) => {
-      if (!token) setUser(null);
-      else if (fromOtherTab) {
-        qc.removeQueries({ predicate: (q) => q.queryKey[0] !== USER_QUERY[0] });
+      if (!token || fromOtherTab) {
+        clearPrivateQueries();
+        setUser(null);
+      }
+      if (token && fromOtherTab) {
         void qc.invalidateQueries({ queryKey: USER_QUERY });
       }
     });
@@ -125,11 +132,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUnauthorizedHandler(null);
       unsubscribe();
     };
-  }, [logout, qc, setUser]);
+  }, [clearPrivateQueries, logout, qc, setUser]);
 
   const loginMutation = useMutation({
     mutationFn: async ({ email, password }: { email: string; password: string }) => {
       const res = await authApi.login(email.trim(), password);
+      clearPrivateQueries();
       tokenStore.set(res.token);
       const u = fromApiUser(res.user);
       setUser(u);
@@ -140,6 +148,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const registerMutation = useMutation({
     mutationFn: async (data: RegisterData) => {
       const res = await authApi.register({ ...data, email: data.email.trim(), code: data.code.trim() });
+      clearPrivateQueries();
       tokenStore.set(res.token);
       const u = fromApiUser(res.user);
       setUser(u);

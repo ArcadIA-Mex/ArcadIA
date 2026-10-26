@@ -23,6 +23,9 @@ export const student = {
   history: () => get<PromptLog[]>('/api/student/history'),
   toc: (subject: string) =>
     get<TocItem[]>(`/api/student/toc/${encodeURIComponent(subject)}`),
+  tocByClass: (subject: string) =>
+    get<TocItem[]>(`/api/student/toc-class/${encodeURIComponent(subject)}`),
+  textbookSection: (id:string) => get<TextbookSection>(`/api/student/textbook-sections/${encodeURIComponent(id)}`),
   books: () => get<BookInfo[]>('/api/student/books'),
   tocByBook: (bookTitle: string) =>
     get<TocItem[]>(`/api/student/toc-book/${encodeURIComponent(bookTitle)}`),
@@ -46,6 +49,7 @@ export const student = {
 
 // Teacher endpoints
 export const teacher = {
+  agent: (agent: AgentName, prompt: string, opts?: AgentOptions & {classId?:string}) => post<AgentResponse>('/api/teacher/agent',{agent,prompt,...opts}),
   submissionPreview: (id: string) => get<SubmissionFile & { preview_text?: string }>(`/api/teacher/submissions/${id}/preview`),
   uploadRubric: (file: { filename: string; file_data: string }) => post<{filename:string; text:string}>('/api/teacher/assignments/rubric', {file}),
   submissionFile: (id: string) => get<SubmissionFile>(`/api/teacher/submissions/${id}/file`),
@@ -175,6 +179,9 @@ export interface RegisterData {
 }
 
 export interface AgentOptions {
+  sectionId?: string;
+  language?: 'en' | 'es';
+  conversation?: Array<{role: 'user' | 'assistant'; text:string}>;
   subject?: string;
   topic?: string;
   tipo?: string;
@@ -189,6 +196,7 @@ export interface AgentResponse {
   promptsUsedToday: number;
   dailyLimit: number;
   tokensUsed?: number;
+  outOfScope?: boolean;
 }
 
 export interface LimitsResponse {
@@ -223,6 +231,7 @@ export interface ClassRow {
 }
 
 export interface MonitorParams {
+  classId?: string;
   grade?: number;
   group?: string;
   agent?: string;
@@ -787,6 +796,12 @@ export interface TocItem {
   /** Academic discipline within the campo formativo (e.g. Matemáticas). */
   discipline?: string | null;
   parent_id?: string | null;
+}
+
+export interface TextbookSection {
+  section: {id:string;unit_name:string;subject:string;book_title:string;file_name:string;page_number:number|null;page_end:number|null};
+  totalPages:number|null;
+  pages:Array<{page:number;content:string}>;
 }
 
 export interface BookInfo {

@@ -125,6 +125,7 @@ export const GRADING_JSON = JSON.stringify({
 export function installDefaultAI(): void {
   setAIHandler(async (opts: AICallOptions) => {
     const p = opts.systemPrompt
+    if (p.includes('curriculum scope classifier')) return ok(JSON.stringify({allowed: !opts.userMessage.includes('blockchain'),subject:'Saberes y Pensamiento Científico'}))
     if (p.includes('tareas ancladas') || p.includes('structured school assignments')) return ok(ASSIGNMENT_JSON)
     if (p.includes('rúbrica') || p.includes('califica')) return ok(GRADING_JSON)
     if (p.includes('generador de exámenes') || p.includes('multiple-choice quizzes')) {

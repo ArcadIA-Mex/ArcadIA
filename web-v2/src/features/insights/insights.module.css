@@ -5,6 +5,15 @@
   gap: var(--space-4);
 }
 
+.trendsPage { min-width: 0; }
+.trendsPage > div { min-width: 0; }
+.trendBars { min-width: 0; }
+.trendBars .barRow { grid-template-columns: minmax(0, 1fr) minmax(64px, 1.4fr) auto; gap: var(--space-3); min-width: 0; }
+.trendBars .barRow > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.clusterLayout { min-width: 0; overflow-wrap: anywhere; }
+.dlLayout { grid-template-columns: minmax(88px, auto) minmax(0, 1fr); }
+.dlLayout dd { min-width: 0; overflow-wrap: anywhere; }
+
 .monitorPage > div { display: grid; gap: 24px; }
 .monitorLinks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 17px; padding: 0; }
 .monitorLink { min-height: 126px; display: flex; align-items: center; gap: 18px; position: relative; padding: 24px 48px 24px 24px; border: 1px solid #e8e5d3; border-radius: 17px; color: inherit; text-decoration: none; background: #f4f0fd; transition: transform .15s, box-shadow .15s; }

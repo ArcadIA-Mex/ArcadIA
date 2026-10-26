@@ -42,7 +42,7 @@ export async function runExplica(params: {
     : ''
 
   const topicAnchor = params.topic
-    ? `\nTEMA ACTUAL DE LA PÁGINA: "${params.topic}". El estudiante está viendo esta página específica — toda respuesta, incluidos los ejemplos que generes, debe tratar sobre este tema, no sobre el tema en su sentido más literal o genérico posible. Ejemplo: si el estudiante pide "dame unas sumas para practicar" en la página de "Notación científica", NO generes una suma aritmética genérica (7+8) — genera un ejercicio de sumas que involucre notación científica, que es lo que la petición realmente necesita en este contexto. Si la petición del estudiante parece no tener relación alguna con "${params.topic}", responde igual usando el tema de la página como referencia en lugar de rechazar la petición.`
+    ? `\nTEMA ACTUAL DE LA PÁGINA: "${params.topic}". El estudiante está viendo esta página específica — toda respuesta, incluidos los ejemplos que generes, debe tratar sobre este tema, no sobre el tema en su sentido más literal o genérico posible. Ejemplo: si el estudiante pide "dame unas sumas para practicar" en la página de "Notación científica", NO generes una suma aritmética genérica (7+8) — genera un ejercicio de sumas que involucre notación científica, que es lo que la petición realmente necesita en este contexto. No cambies una pregunta ajena a la clase por una pregunta distinta; respeta el alcance de la clase.`
     : ''
 
   const systemPrompt = `Eres Explica, un asistente educativo de ArcadIA para alumnos de ${gradeLabel} en México.

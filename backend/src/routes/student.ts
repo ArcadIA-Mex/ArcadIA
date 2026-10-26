@@ -1,3 +1,4 @@
+import { checkStudentChatScope, answerTextbookSection } from '../services/studentChatScope'
 import { bodyLimit } from 'hono/body-limit'
 import { atomicRoute } from '../db/atomicRoute'
 import { validateAssignmentFile, downloadAssignmentFile } from '../services/assignmentFiles'
@@ -6,6 +7,7 @@ import { db, isPostgres, withTransaction } from '../db/runtime'
 import { mexicoDayStart } from '../utils/calendar'
 import { authMiddleware, requireRole, type AppEnv } from '../middleware/auth'
 import { newId } from '../utils/id'
+import { withConversationContext } from '../utils/conversation'
 import { runExplica } from '../services/agents/explica'
 import { runResumia } from '../services/agents/resumia'
 import { runDestaca } from '../services/agents/destaca'
@@ -86,6 +88,8 @@ studentRoutes.post('/agent', async (c) => {
 
   const prompt = String(body.prompt).trim()
   if (!prompt) return c.json({ error: 'El prompt no puede estar vacío' }, 400)
+  if (prompt.length > 6000 || (body.conversation !== undefined && (!Array.isArray(body.conversation) || body.conversation.length > 6 || body.conversation.some((m:any) => !['user','assistant'].includes(m?.role) || typeof m?.text !== 'string' || m.text.length > 6000)))) return c.json({error:'Contexto inválido'},400)
+  body.prompt = prompt
 
   const limits = (await getPromptLimits(user.schoolId, user.grade ?? 7, user.groupName ?? null, user.sub))
 
@@ -121,9 +125,16 @@ studentRoutes.post('/agent', async (c) => {
   if (rejected) return rejected
 
   try {
-    const result = await (await dispatchAgent(agent, body, user))
-    await db.run('UPDATE prompt_logs SET response_preview = ?, tokens_used = ? WHERE id = ?',
-      [String((result as any).respuesta ?? '').slice(0, 300), (result as any).tokensUsed ?? 0, reservationId])
+    const scope = await checkStudentChatScope(body,user)
+    if (!scope.allowed) {
+      await db.run('DELETE FROM prompt_logs WHERE id = ?', [reservationId])
+      return c.json({respuesta:body.language === 'en' ? 'I can’t answer this question within your class materials. Please ask about your class or choose a textbook section. No question was used.' : 'No puedo responder esta pregunta con los materiales de tu clase. Pregunta sobre tu clase o elige una sección del libro. No se utilizó ninguna consulta.',outOfScope:true,questionUsed:false,promptsUsedToday:await countTodayPrompts(user.sub),dailyLimit:limits.dailyLimit})
+    }
+    body.subject = scope.subject
+    const contextualBody = { ...body, prompt: withConversationContext(prompt, body.conversation ?? []) }
+    const result = scope.section ? await answerTextbookSection(scope,contextualBody) : await dispatchAgent(agent,contextualBody,user)
+    await db.run('UPDATE prompt_logs SET subject = ?, response_preview = ?, tokens_used = ? WHERE id = ?',
+      [scope.subject, String((result as any).respuesta ?? '').slice(0, 300), (result as any).tokensUsed ?? 0, reservationId])
     return c.json({ ...result, promptsUsedToday: await countTodayPrompts(user.sub), dailyLimit: limits.dailyLimit })
   } catch (err) {
     await db.run('DELETE FROM prompt_logs WHERE id = ?', [reservationId])
@@ -163,11 +174,14 @@ studentRoutes.get('/books', async (c) => {
     SELECT book_title, file_name, MIN(subject) AS subject,
            COUNT(*) as unit_count,
            MAX(page_number) as max_page
-    FROM toc_items
-    WHERE grade = ?
+    FROM toc_items t
+    WHERE t.grade = ? AND EXISTS (
+      SELECT 1 FROM classes c WHERE c.school_id = ? AND c.grade = t.grade
+        AND c.group_name = ? AND c.subject = t.subject AND c.is_active = 1
+    )
     GROUP BY file_name, book_title
     ORDER BY subject, book_title
-  `).all(grade)) as any[]
+  `).all(grade,user.schoolId,user.groupName)) as any[]
   return c.json(books)
 })
 
@@ -180,10 +194,13 @@ studentRoutes.get('/toc-book/:bookTitle', async (c) => {
   const bookTitle = decodeURIComponent(c.req.param('bookTitle'))
   const items = (await db.query(`
     SELECT id, unit_name, page_number, book_title, subject, item_order, depth, discipline, parent_id
-    FROM toc_items
-    WHERE grade = ? AND book_title = ? AND depth > 0
+    FROM toc_items t
+    WHERE grade = ? AND book_title = ? AND depth > 0 AND EXISTS (
+      SELECT 1 FROM classes c WHERE c.school_id = ? AND c.grade = t.grade
+        AND c.group_name = ? AND c.subject = t.subject AND c.is_active = 1
+    )
     ORDER BY item_order ASC
-  `).all(grade, bookTitle)) as any[]
+  `).all(grade,bookTitle,user.schoolId,user.groupName)) as any[]
   return c.json(items)
 })
 
@@ -193,11 +210,62 @@ studentRoutes.get('/toc/:subject', async (c) => {
   const subject = decodeURIComponent(c.req.param('subject'))
   const items = (await db.query(`
     SELECT id, unit_name, page_number, book_title, item_order, depth, discipline, parent_id
-    FROM toc_items
-    WHERE grade = ? AND subject = ? AND depth > 0
+    FROM toc_items t
+    WHERE grade = ? AND subject = ? AND depth > 0 AND EXISTS (
+      SELECT 1 FROM classes c WHERE c.school_id = ? AND c.grade = t.grade
+        AND c.group_name = ? AND c.subject = t.subject AND c.is_active = 1
+    )
     ORDER BY item_order ASC
-  `).all(grade, subject)) as any[]
+  `).all(grade,subject,user.schoolId,user.groupName)) as any[]
   return c.json(items)
+})
+
+// Resolve a displayed class subject to its curriculum TOC. Book titles in the
+// index can be longer than the class label, so only return rows whose subject
+// is an exact active enrollment match and whose book carries the class label.
+studentRoutes.get('/toc-class/:subject', async (c) => {
+  const user = c.get('user')
+  const grade = user.grade ?? 7
+  const subject = decodeURIComponent(c.req.param('subject'))
+  const items = await db.query(`
+    SELECT t.id, t.unit_name, t.page_number, t.book_title, t.subject, t.item_order, t.depth, t.discipline, t.parent_id
+    FROM toc_items t
+    WHERE t.grade = ? AND t.depth > 0 AND EXISTS (
+      SELECT 1 FROM classes cl WHERE cl.school_id = ? AND cl.grade = t.grade
+        AND cl.group_name = ? AND cl.subject = ? AND cl.is_active = 1
+    ) AND (t.subject = ? OR t.book_title = ? OR t.book_title LIKE ?)
+    ORDER BY t.item_order ASC
+  `).all(grade, user.schoolId, user.groupName, subject, subject, subject, `${subject}%`)
+  return c.json(items)
+})
+
+studentRoutes.get('/textbook-sections/:id', async (c) => {
+  const user = c.get('user')
+  const grade = user.grade ?? 7
+  const section = await db.query(`SELECT t.* FROM toc_items t WHERE t.id = ? AND t.grade = ? AND t.depth > 0
+    AND EXISTS (SELECT 1 FROM classes c WHERE c.school_id = ? AND c.grade = t.grade
+      AND c.group_name = ? AND c.subject = t.subject AND c.is_active = 1)`)
+    .get(c.req.param('id'),grade,user.schoolId,user.groupName) as any
+  if (!section) return c.json({error:'Sección no encontrada'},404)
+  const nextPage = await db.query(`SELECT MIN(page_number) AS page FROM toc_items WHERE grade = ? AND file_name = ? AND page_number > ?`)
+    .get(grade,section.file_name,section.page_number) as any
+  const pageEnd = section.page_end ?? (nextPage?.page ? nextPage.page - 1 : section.page_number)
+  const rows = await db.query(`SELECT page_approx, content FROM pdf_chunks WHERE grade = ? AND subject = ?
+    AND book_title = ? AND file_name = ? AND (unit_id = ? OR (page_approx >= ? AND page_approx <= ?))
+    ORDER BY page_approx, chunk_index LIMIT 200`)
+    .all(grade,section.subject,section.book_title,section.file_name,section.id,section.page_number,pageEnd) as any[]
+  const grouped = new Map<number,string[]>()
+  for (const row of rows) {
+    const page = Number(row.page_approx ?? section.page_number ?? 1)
+    const list = grouped.get(page) ?? []
+    list.push(String(row.content ?? ''))
+    grouped.set(page,list)
+  }
+  const pages = [...grouped].map(([page,contents])=>({page,content:contents.join('\n\n')}))
+  const totalPages = await db.query('SELECT MAX(page_number) AS total FROM toc_items WHERE grade = ? AND file_name = ?')
+    .get(grade,section.file_name) as any
+  return c.json({section:{id:section.id,unit_name:section.unit_name,subject:section.subject,book_title:section.book_title,
+    file_name:section.file_name,page_number:section.page_number,page_end:pageEnd},totalPages:totalPages?.total ?? pageEnd,pages})
 })
 
 studentRoutes.get('/history', async (c) => {

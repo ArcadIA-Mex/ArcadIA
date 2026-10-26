@@ -40,7 +40,7 @@ export function TrendsPage() {
   };
 
   return (
-    <TeacherFrame surface title={t('trends.title')} subtitle={t('trends.subtitle')}
+    <TeacherFrame surface title={t('trends.title')} subtitle={t('trends.subtitle')} className={styles.trendsPage}
       back={{ to: '/docente/monitor', label: t('monitor.title'), current: t('trends.title') }}>
       <WithClasses query={classes}>
         {(list) => (
@@ -67,7 +67,7 @@ export function TrendsPage() {
                     <Grid min={320}>
                       <Card>
                         <CardHeader title={t('trends.agentsTitle')} />
-                        <ul className={homeStyles.bars}>
+                        <ul className={`${homeStyles.bars} ${styles.trendBars}`}>
                           {d.agentStats.map((x) => (
                             <li key={x.agent} className={homeStyles.barRow}>
                               <span>{agentLabel(x.agent)}</span>
@@ -79,7 +79,7 @@ export function TrendsPage() {
                       </Card>
                       <Card>
                         <CardHeader title={t('trends.unitsTitle')} />
-                        <ul className={homeStyles.bars}>
+                        <ul className={`${homeStyles.bars} ${styles.trendBars}`}>
                           {d.unitStats.slice(0, 6).map((x) => (
                             <li key={x.unit_name} className={homeStyles.barRow}>
                               <span>{x.unit_name}</span>
@@ -128,13 +128,13 @@ export function TrendsPage() {
                       <Stack gap={2}>
                         <h3>{t('trends.clusters')}</h3>
                         {p.friction_clusters.map((c) => (
-                          <div key={c.concept} className={styles.cluster}>
+                          <div key={c.concept} className={`${styles.cluster} ${styles.clusterLayout}`}>
                             <div className={styles.clusterHead}>
                               <strong>{c.concept}</strong>
                               <Badge tone={SEVERITY_TONE[c.severity]}>{t(`trends.severity.${c.severity}`)}</Badge>
                             </div>
                             <Muted>{t('trends.students', { n: c.student_count, prompts: c.prompt_count, rate: c.reask_rate })}</Muted>
-                            <dl className={styles.dl}>
+                            <dl className={`${styles.dl} ${styles.dlLayout}`}>
                               {c.misconception && <><dt>{t('trends.misconception')}</dt><dd>{c.misconception}</dd></>}
                               {c.suggestion && <><dt>{t('trends.suggestion')}</dt><dd>{c.suggestion}</dd></>}
                               {c.prescription && <><dt>{t('trends.prescription')}</dt><dd>{c.prescription}</dd></>}

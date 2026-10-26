@@ -9,6 +9,9 @@ import { Buffer } from 'node:buffer'
 import pdfParse from 'pdf-parse'
 import AdmZip from 'adm-zip'
 
+const MAX_DOCX_XML_BYTES = 15 * 1024 * 1024
+const MAX_DOCX_ENTRIES = 2_000
+
 export interface ParsedDocument {
   text: string
   /** Detected student name from document header, first line, or filename */
@@ -104,10 +107,17 @@ async function parsePdf(buffer: Buffer, filename: string): Promise<ParsedDocumen
 function parseDocx(buffer: Buffer, filename: string): ParsedDocument {
   try {
     const zip = new AdmZip(buffer)
+    const entries = zip.getEntries()
+    if (entries.length > MAX_DOCX_ENTRIES) {
+      return { text: '', studentName: null, charCount: 0, success: false, error: 'El DOCX contiene demasiados elementos.' }
+    }
     // word/document.xml contains the main body text
     const xmlEntry = zip.getEntry('word/document.xml')
     if (!xmlEntry) {
       return { text: '', studentName: null, charCount: 0, success: false, error: 'No se encontró contenido en el DOCX.' }
+    }
+    if (xmlEntry.header.size > MAX_DOCX_XML_BYTES) {
+      return { text: '', studentName: null, charCount: 0, success: false, error: 'El DOCX supera el tamaño máximo de texto procesable.' }
     }
     const xml = xmlEntry.getData().toString('utf-8')
     const text = stripXml(xml)

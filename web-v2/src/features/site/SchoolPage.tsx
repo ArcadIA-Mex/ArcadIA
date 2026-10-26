@@ -4,7 +4,7 @@ import { buttonClass } from '@/ui';
 import { ContactForm } from './ContactForm';
 import { SiteLayout, siteStyles as s } from './SiteLayout';
 import styles from './school.module.css';
-import photo from '@/assets/site/home/imgRectangle8.png';
+import photo from '@/assets/site/home/imgRectangle8.jpg';
 import circle1 from '@/assets/site/school/imgEllipse20.svg';
 import circle2 from '@/assets/site/school/imgEllipse21.svg';
 import step1 from '@/assets/site/school/imgEllipse11.svg';
