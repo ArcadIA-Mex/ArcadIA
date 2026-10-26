@@ -14,10 +14,10 @@ test('out of scope returns generic refusal without spending quota or answering',
  expect(used()).toBe(0);expect(calls.length).toBe(1)
 })
 test('invalid section or another class cannot expand the scope',async()=>{
- const calls=installRecordingAI('{}')
+ const calls=installSequencedAI([JSON.stringify({allowed:true,subject:null})])
  expect((await (await ask({sectionId:'fake'})).json() as any).questionUsed).toBe(false)
  expect((await (await ask({subject:'Lenguajes'})).json() as any).questionUsed).toBe(false)
- expect(calls.length).toBe(0);expect(used()).toBe(0)
+ expect(calls.length).toBe(1);expect(used()).toBe(0)
 })
 test('selected textbook section reaches the answer and retains citation',async()=>{
  const sectionId=insertTocItem({grade:7,subject:SUBJECT_1,unitName:'Fractions',page:40,depth:1,bookTitle:'Math book',fileName:'test.pdf'})
@@ -42,6 +42,39 @@ test('regular polygon question is answered without textbook coverage and uses on
  expect(calls[0].systemPrompt).toContain('Textbook coverage is NOT a condition for approval')
  expect(calls[1].systemPrompt).toContain('using established general knowledge')
  expect(calls[1].systemPrompt).toContain('do not invent book titles')
+ expect(used()).toBe(1)
+})
+
+test('general education is available without active class subjects',async()=>{
+ db.run('UPDATE classes SET is_active = 0 WHERE school_id = ? AND grade = 7 AND group_name = ?', ['school-test','A'])
+ const answer='Un polígono regular tiene todos sus lados y ángulos iguales.'
+ const calls=installSequencedAI([
+   JSON.stringify({allowed:true,subject:null,generalEducation:true}),
+   answer,
+   JSON.stringify({allowed:true,subject:null,generalEducation:false}),
+ ])
+ const general=await ask({prompt:'¿Qué es un polígono regular?',language:'es'})
+ expect(general.status).toBe(200)
+ expect(await general.json()).toMatchObject({respuesta:answer,fuentes:[],promptsUsedToday:1})
+
+ const material=await ask({prompt:'Explica esta sección del libro',language:'es'})
+ expect(material.status).toBe(200)
+ expect(await material.json()).toMatchObject({outOfScope:true,questionUsed:false,promptsUsedToday:1})
+ expect(calls).toHaveLength(3)
+ expect(calls[0].systemPrompt).toContain('Available classes: []')
+ expect(used()).toBe(1)
+})
+
+test('an unrelated requested subject does not block a general educational question',async()=>{
+ const calls=installSequencedAI([
+   JSON.stringify({allowed:true,subject:null,generalEducation:true}),
+   'Un polígono regular tiene todos sus lados y ángulos iguales.',
+ ])
+ const r=await ask({prompt:'¿Qué es un polígono regular?',subject:'Lenguajes',language:'es'})
+ expect(r.status).toBe(200)
+ expect(await r.json()).toMatchObject({fuentes:[],promptsUsedToday:1})
+ expect(calls).toHaveLength(2)
+ expect(calls[0].systemPrompt).toContain('Selected class: null')
  expect(used()).toBe(1)
 })
 
