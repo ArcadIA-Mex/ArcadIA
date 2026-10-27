@@ -25,7 +25,7 @@ cd web
 npm ci
 npm run dev        # against the backend at PUBLIC_API_URL (default http://localhost:3001)
 npm run dev:mock   # no backend needed: the API is served by MSW mocks
-npm run dev:demo   # demo: mocks, data kept across reloads, one-click demo logins
+npm run dev:demo   # demo: mocks, data kept across reloads, demo account buttons
 ```
 
 The dev server runs on port **3002** (override with `PORT`), which the backend allows by default.
@@ -33,7 +33,7 @@ The dev server runs on port **3002** (override with `PORT`), which the backend a
 ### Demo logins (`dev:mock`, `dev:demo`)
 
 Password `arcadia123` for all of them. Registration accepts the invite code `ARC-DEMO2026`.
-Demo builds also show one-click buttons for these on the login page.
+Demo builds also show buttons on the login page that fill these in.
 
 | Email | Role | Notes |
 |---|---|---|
@@ -52,7 +52,7 @@ mock builds.
 |---|---|
 | `PUBLIC_API_URL` | Backend API origin. Defaults to `http://localhost:3001`. |
 | `PUBLIC_API_MOCKS` | `1` serves the API from `src/mocks` instead of a backend. Leave unset in production builds. |
-| `PUBLIC_DEMO` | `1` with `PUBLIC_API_MOCKS=1`: demo build (data kept across reloads, demo logins). |
+| `PUBLIC_DEMO` | `1` with `PUBLIC_API_MOCKS=1`: demo build (data kept across reloads, demo account buttons). |
 | `PUBLIC_ERROR_ENDPOINT` | Optional. Receives browser error reports (no student content). |
 | `PUBLIC_RELEASE` | Optional. Release id attached to error reports, e.g. the git SHA. |
 | `PUBLIC_CONTACT_EMAIL` | Optional. Shown as a `mailto:` link when the `/contacto` form cannot send. |

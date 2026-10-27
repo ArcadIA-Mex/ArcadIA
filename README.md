@@ -50,7 +50,7 @@ npm ci
 npm run dev:demo
 ```
 
-Open http://localhost:3002 and use the one-click demo logins on the sign-in page (password `arcadia123`): `docente@demo.mx`, `estudiante@demo.mx`, `admin@demo.mx`. AI answers are simulated.
+Open http://localhost:3002/ingresar. The *Entrar como docente / estudiante / administración* buttons fill in a demo account; then press *Entrar a mi aula*. (Or type one: `docente@demo.mx`, `estudiante@demo.mx` or `admin@demo.mx`, password `arcadia123`.) AI answers are simulated.
 
 ### Option 2: the full stack
 

@@ -8,7 +8,7 @@ npm run dev:demo      # local, on http://localhost:3002 (or PORT)
 npm run build:demo    # static build in dist/client, for a demo deployment
 ```
 
-- The sign-in page has one-click buttons for the demo teacher, student and admin.
+- On the sign-in page, *Entrar como docente / estudiante / administración* fill in the demo account; then press *Entrar a mi aula*.
 - Data lives in the browser's local storage, so a reload keeps it. A private window or a different
   browser starts from the example data; clear the site's data to reset.
 - AI is simulated: the mock returns prepared Spanish content with realistic delays. Say so if asked.
