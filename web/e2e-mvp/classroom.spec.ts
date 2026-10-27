@@ -116,9 +116,6 @@ test('real API: admin setup, teacher assignment, student submission, reviewed re
   await translateButton(page.getByRole('dialog').getByRole('button', { name: 'Revisar y publicar calificación' }));
   await page.getByRole('dialog').getByRole('button', { name: 'Revisar y publicar calificación' }).click();
   await expect(page.getByText('Calificación publicada.')).toBeVisible();
-  // Batch grading needs an endpoint the backend does not have yet, so live builds defer it.
-  await page.goto(`${teacherUrl}/lote`);
-  await expect(page.getByRole('heading', { name: 'Disponible en una próxima etapa' })).toBeVisible();
   await logout(page);
 
   await login(page, 'student1@test.com', '/estudiante', false);

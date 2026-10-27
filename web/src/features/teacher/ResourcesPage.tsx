@@ -10,7 +10,6 @@ import { WorkflowCard } from './WorkflowCard';
 import styles from './resources.module.css';
 import activityStyles from './newActivity.module.css';
 import yellowCircle from '@/assets/figma/new-activity/circle-yellow.svg';
-import coralCircle from '@/assets/figma/new-activity/circle-coral.svg';
 import mintCircle from '@/assets/figma/new-activity/circle-mint.svg';
 import lavenderCircle from '@/assets/figma/new-activity/circle-lavender.svg';
 import folderCoral from '@/assets/figma/new-activity/folder-coral.svg';
@@ -19,8 +18,6 @@ import arrowRight from '@/assets/figma/new-activity/arrow-right.svg';
 
 const resourceOptions = [
   { key: 'assistant', href: '/docente/ia', image: mintCircle, tint: 'mint' },
-  { key: 'presentations', href: '/docente/presentaciones', image: lavenderCircle, tint: 'lavender' },
-  { key: 'lessons', href: '/docente/lecciones', image: coralCircle, tint: 'coral' },
   { key: 'notes', href: '/docente/notas', image: yellowCircle, tint: 'yellow' },
   { key: 'concepts', href: '/docente/conceptos', image: lavenderCircle, tint: 'lavender' },
   { key: 'export', href: '/docente/exportar', image: mintCircle, tint: 'mint' },

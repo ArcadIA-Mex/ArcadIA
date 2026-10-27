@@ -1,9 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
 import { useAuth } from '@/auth';
-import { useFeature } from '@/flags';
 import { useI18n } from '@/i18n';
-import { MVP_MODE } from '@/lib/env';
 import { Button, Logo } from '@/ui';
 import bell from '@/assets/teacher/bell.svg';
 import avatar from '@/assets/teacher/avatar.svg';
@@ -16,8 +14,6 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
   const { t, locale } = useI18n();
   const es = locale === 'es';
-  const insights = useFeature('learning_insights');
-  const staff = Boolean((user as { isPlatformStaff?: boolean } | null)?.isPlatformStaff);
   const initials = `${user?.nombre.charAt(0) ?? ''}${user?.apellido.charAt(0) ?? ''}`;
   return <div className={s.shell}>
     <div className={s.decorations} aria-hidden="true">
@@ -33,7 +29,6 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         <NavLink to="/admin/usuarios">{t('nav.users')}</NavLink>
         <NavLink to="/admin/analitica">{t('nav.analytics')}</NavLink>
         <NavLink to="/admin/limites">{t('nav.caps')}</NavLink>
-        {!MVP_MODE && <NavLink to="/admin/libros">{t('nav.books')}</NavLink>}
       </nav>
       <Link to="/admin/analitica" aria-label={t('nav.analytics')} className={s.bell}><img src={bell} alt="" /></Link>
       <details className={s.account}>
@@ -44,8 +39,6 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           <img src={chevron} alt="" />
         </summary>
         <div className={s.accountMenu}>
-          {insights.state !== 'off' && <Link to="/admin/aprendizaje">{t('nav.insights')}</Link>}
-          {staff && !MVP_MODE && <Link to="/admin/libros/revision">{t('nav.bookReview')}</Link>}
           <Link to="/admin/cuenta">{es ? 'Mi cuenta' : 'My account'}</Link>
           <Button variant="ghost" size="sm" onClick={logout}>{es ? 'Cerrar sesión' : 'Sign out'}</Button>
         </div>

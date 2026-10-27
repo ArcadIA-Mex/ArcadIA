@@ -40,8 +40,8 @@ afterEach(()=>{cleanup();routers.splice(0).forEach(r=>r.dispose());clients.splic
 
 it('maps every former teacher placeholder to a screen',()=>{
   expect(pendingRoutes.docente).toEqual([]);
-  expect(teacherRoutes).toHaveLength(26);
-  expect(new Set(teacherRoutes.map(r=>r.path)).size).toBe(26);
+  expect(teacherRoutes).toHaveLength(20);
+  expect(new Set(teacherRoutes.map(r=>r.path)).size).toBe(20);
 });
 it('loads teacher classes and preserves class detail URLs',async()=>{
   show('/docente/clases');
@@ -55,16 +55,6 @@ it('rejects student access to teacher workflows without fetching teacher data',a
   show('/docente/tareas');
   await waitFor(()=>expect(routers[0]?.state.location.pathname).toBe('/estudiante'));
   expect(fetchMock.mock.calls.some(([input])=>path(input).includes('/teacher/'))).toBe(false);
-});
-it('shows the later-phase screen for batch grading in live builds',async()=>{
-  show('/docente/tareas/a1/lote');
-  expect(await screen.findByRole('heading',{name:'Available in a later phase'})).toBeInTheDocument();
-});
-it('keeps slides behind its feature flag and never loads the generator',async()=>{
-  show('/docente/presentaciones');
-  expect(await screen.findByText('Coming soon')).toBeInTheDocument();
-  expect(screen.queryByRole('button',{name:/Generate/i})).not.toBeInTheDocument();
-  expect(fetchMock.mock.calls.some(([,init])=>init?.method==='POST')).toBe(false);
 });
 it('generates and publishes a quiz with the live API contract and text answer',async()=>{
   const base=fetchMock.getMockImplementation()!;

@@ -1,8 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import type { SetConceptsData, TeacherQuizHistoryQuiz, TeacherQuizHistoryResponse } from '@/api';
-import type { MixedQuizQuestion, OpenAnswerResult, QuizAttemptReview, QuizGenerateInput, QuizReview, TeacherQuizHistoryExtras } from '@/api/proposed';
-import { OPEN_SCORES } from '@/api/proposed';
-import type { MockAttempt } from '../db';
+import type { MixedQuizQuestion, QuizGenerateInput, TeacherQuizHistoryExtras } from '@/api/proposed';
 import { db } from '../db';
 import { api, badRequest, forbidden, isResponse, latency, newId, notFound, nowS, requireRole } from './util';
 
@@ -30,15 +28,6 @@ function build(type: 'open' | 'mcq', i: number, unit: string): MixedQuizQuestion
   }
   const b = OPEN_BANK[i % OPEN_BANK.length]!;
   return { type, pregunta: b.pregunta, opciones: [], respuesta: '', explicacion: b.explicacion, fuentes: [{ libro: LIBRO, pagina: b.pagina, seccion: unit }] };
-}
-
-function attemptReview(a: MockAttempt): QuizAttemptReview {
-  const st = db.students.find((s) => s.id === a.student_id);
-  return {
-    id: a.id, student_id: a.student_id, nombre: st?.nombre ?? '', apellido: st?.apellido ?? '', submitted_at: a.submitted_at!,
-    auto_submitted: a.auto_submitted ?? false, answers: a.answers ?? [], mcq_score: a.score ?? 0, open: a.open ?? [],
-    status: a.status ?? 'released', released_at: a.released_at ?? null,
-  };
 }
 
 function ownQuiz(request: Request, quizId: string) {
@@ -145,77 +134,6 @@ export const quizHandlers = [
     db.quizzes = db.quizzes.filter((x) => x.id !== q.id);
     db.attempts = db.attempts.filter((a) => a.quiz_id !== q.id);
     return HttpResponse.json({ ok: true });
-  }),
-
-  // ── Quiz review (US-05): open answers are drafts until the teacher releases them ──
-  http.get(api('/teacher/quizzes/:id/review'), async ({ request, params }) => {
-    const u = requireRole(request, 'docente');
-    if (isResponse(u)) return u;
-    await latency();
-    const q = db.quizzes.find((x) => x.id === params.id);
-    if (!q) return notFound();
-    if (q.teacher_id !== u.id) return forbidden();
-    const cls = db.classes.find((c) => c.id === q.class_id)!;
-    const body: QuizReview = {
-      quiz: {
-        id: q.id, title: q.title, topic: q.topic, grade: cls.grade, group_name: cls.group_name, subject: cls.subject,
-        time_limit_minutes: q.time_limit_minutes, created_at: q.created_at, class_size: cls.student_ids.length,
-      },
-      questions: q.questions,
-      attempts: db.attempts
-        .filter((a) => a.quiz_id === q.id && a.submitted_at)
-        .sort((a, b) => b.submitted_at! - a.submitted_at!)
-        .map(attemptReview),
-    };
-    return HttpResponse.json(body);
-  }),
-
-  http.post(api('/teacher/quiz-attempts/:id/approve'), async ({ request, params }) => {
-    const found = ownAttempt(request, String(params.id));
-    if (isResponse(found)) return found;
-    const { attempt } = found;
-    if (attempt.status === 'released') return badRequest('Esta calificación ya está publicada');
-    const { open } = (await request.json()) as { open: OpenAnswerResult[] };
-    const grades = attempt.open ?? [];
-    for (const g of grades) {
-      const r = open.find((x) => x.question_index === g.question_index);
-      if (!r || !(OPEN_SCORES as readonly number[]).includes(r.score)) return badRequest('Califica cada respuesta abierta con 0, 0.5 o 1 punto');
-      g.score = r.score;
-      g.feedback = r.feedback?.trim() || null;
-    }
-    attempt.status = 'approved';
-    return HttpResponse.json(attemptReview(attempt));
-  }),
-
-  http.post(api('/teacher/quiz-attempts/:id/release'), ({ request, params }) => {
-    const found = ownAttempt(request, String(params.id));
-    if (isResponse(found)) return found;
-    const { attempt } = found;
-    if (attempt.status !== 'approved') return badRequest('Aprueba la calificación antes de publicarla');
-    Object.assign(attempt, { status: 'released', released_at: nowS() });
-    return HttpResponse.json(attemptReview(attempt));
-  }),
-
-  http.post(api('/teacher/quizzes/:id/approve-drafts'), ({ request, params }) => {
-    const found = ownQuiz(request, String(params.id));
-    if (isResponse(found)) return found;
-    const drafts = db.attempts.filter((a) => a.quiz_id === found.id && a.status === 'draft');
-    for (const a of drafts) {
-      for (const g of a.open ?? []) {
-        g.score = g.ai_score ?? 0;
-        g.feedback = g.ai_feedback;
-      }
-      a.status = 'approved';
-    }
-    return HttpResponse.json({ approved: drafts.length });
-  }),
-
-  http.post(api('/teacher/quizzes/:id/release-approved'), ({ request, params }) => {
-    const found = ownQuiz(request, String(params.id));
-    if (isResponse(found)) return found;
-    const approved = db.attempts.filter((a) => a.quiz_id === found.id && a.status === 'approved');
-    for (const a of approved) Object.assign(a, { status: 'released', released_at: nowS() });
-    return HttpResponse.json({ released: approved.length });
   }),
 
   http.delete(api('/teacher/quiz-attempts/:id'), ({ request, params }) => {

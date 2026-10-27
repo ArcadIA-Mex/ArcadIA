@@ -2,9 +2,8 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { AdminUser } from '@/api';
 import { admin, messageForError } from '@/api';
-import { consent } from '@/api/proposed';
 import { gradeKey, useI18n } from '@/i18n';
-import { Button, Dialog, FormError, Muted, Select, Stack, TextField, useToast } from '@/ui';
+import { Button, Dialog, FormError, Select, Stack, TextField, useToast } from '@/ui';
 import styles from './admin.module.css';
 import { GRADES } from './grades';
 
@@ -82,55 +81,6 @@ export function ResetPasswordDialog({ user, onClose }: { user: AdminUser; onClos
             {t('resetPassword.generate')}
           </Button>
         </div>
-        <FormError>{error}</FormError>
-      </Stack>
-    </Dialog>
-  );
-}
-
-/** Records that the school received the signed parental consent form. */
-export function ConsentDialog({ user, onClose }: { user: AdminUser; onClose: () => void }) {
-  const { t } = useI18n();
-  const qc = useQueryClient();
-  const toast = useToast();
-  const [guardian, setGuardian] = useState('');
-  const [error, setError] = useState<string | null>(null);
-
-  const save = useMutation({
-    mutationFn: () => consent.set(user.id, { status: 'granted', guardian_name: guardian.trim() }),
-    onSuccess: () => {
-      toast.success(t('consent.granted'));
-      void qc.invalidateQueries({ queryKey: ['admin', 'users'] });
-      onClose();
-    },
-    onError: (err) => setError(messageForError(err, t('errors.generic'))),
-  });
-
-  function onSubmit() {
-    if (!guardian.trim()) return setError(t('consent.guardianRequired'));
-    setError(null);
-    save.mutate();
-  }
-
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      title={t('consent.grantTitle', { name: fullName(user) })}
-      actions={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            {t('ui.cancel')}
-          </Button>
-          <Button onClick={onSubmit} loading={save.isPending}>
-            {t('consent.grant')}
-          </Button>
-        </>
-      }
-    >
-      <Stack gap={4}>
-        <Muted>{t('consent.grantBody')}</Muted>
-        <TextField label={t('consent.guardian')} autoComplete="off" value={guardian} onChange={(e) => setGuardian(e.target.value)} />
         <FormError>{error}</FormError>
       </Stack>
     </Dialog>

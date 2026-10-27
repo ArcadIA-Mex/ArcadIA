@@ -5,7 +5,7 @@ export const DEMO = {
   estudiante: { email: 'estudiante@demo.mx', name: 'Valeria', home: '/estudiante' },
   docente: { email: 'docente@demo.mx', name: 'Guadalupe', home: '/docente' },
   admin: { email: 'admin@demo.mx', name: 'Ricardo', home: '/admin' },
-  /** A student who has not acknowledged the privacy notice yet. */
+  /** A second student, used by the privacy notice test (login() leaves the notice open for them). */
   nuevo: { email: 'estudiante.nuevo@demo.mx', name: 'Mateo', home: '/estudiante' },
 } as const;
 export const DEMO_PASSWORD = 'arcadia123';
@@ -22,6 +22,10 @@ export async function login(page: Page, role: DemoRole, { navigate = true } = {}
   await page.getByTestId('login-submit').click();
   await expect(page).toHaveURL(new RegExp(`${DEMO[role].home}(/|$)`));
   await expect(accountMenu(page)).toContainText(DEMO[role].name);
+  // Students see the privacy summary once per browser session; close it so the test can use the page.
+  if (role === 'estudiante') {
+    await page.getByRole('dialog', { name: 'Antes de empezar' }).getByRole('button', { name: 'Entendido' }).click({ timeout: 3000 }).catch(() => undefined);
+  }
 }
 
 /** The header's account disclosure (name, role and the settings/sign-out menu). */
