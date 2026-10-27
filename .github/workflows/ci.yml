@@ -1,9 +1,11 @@
 name: CI
 
 on:
-  # All target branches, including dev branches, staging, and main.
+  # Every pull request, plus every push to staging so the branch itself shows a status.
   pull_request:
-    types: [opened, synchronize, reopened, edited, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [staging]
   workflow_dispatch:
 
 permissions:
@@ -47,6 +49,8 @@ jobs:
           bun-version: '1.3.3'
       - name: Install locked dependencies
         run: bun install --frozen-lockfile
+      - name: Typecheck
+        run: bun run typecheck
       - name: Run unit, integration, and lifecycle tests
         run: bun run test
       - name: PostgreSQL schema and API workflows
