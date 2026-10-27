@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { db } from '../../src/db/client'
-import { importAllIndices } from '../../src/scripts/import-indices'
+import { importAllIndices } from '../../src/services/indexImport'
 import { seedTestData, seedCurriculum } from '../helpers/fixtures'
 
 let directory: string

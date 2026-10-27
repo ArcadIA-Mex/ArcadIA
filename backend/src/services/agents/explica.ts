@@ -1,9 +1,7 @@
 import { callAI } from '../openai'
 import { robustSubjectSearch, buildContext } from '../rag'
-import { looksEnglish, translateToSpanish } from '../queryExpander'
 import { sanitizePrompt } from '../../utils/crypto'
-
-const STEM_SUBJECTS = /matemat|matemát|quimica|química|fisica|física|biolog|calculo|cálculo|algebra|álgebra|trigon|estadist|ecolog|pensamiento cient/i
+import { citations, gradeLabelFor, inSpanish, isStemSubject } from './shared'
 
 export async function runExplica(params: {
   prompt: string
@@ -23,11 +21,9 @@ export async function runExplica(params: {
 
   const hasContext = context.length > 0
   const isPrepa = params.grade >= 10
-  const isStem = STEM_SUBJECTS.test(params.subject ?? '')
+  const isStem = isStemSubject(params.subject)
 
-  const gradeLabel = isPrepa
-    ? { 10: 'Cuarto semestre de preparatoria', 11: 'Quinto semestre de preparatoria', 12: 'Sexto semestre de preparatoria' }[params.grade] ?? 'preparatoria'
-    : `${params.grade}° grado de secundaria`
+  const gradeLabel = gradeLabelFor(params.grade)
 
   const audienceNote = isPrepa
     ? 'Usa lenguaje preciso y académico, apropiado para estudiantes de preparatoria de 15-18 años.'
@@ -68,7 +64,7 @@ Responde SOLO con la explicación en español. No saludes ni te despidas extensa
   // Spanish context directly answered the question — confirmed by holding
   // context fixed and only changing the message language. Translating the
   // message itself sidesteps that rather than trying to prompt around it.
-  const userMessage = looksEnglish(clean) ? await translateToSpanish(clean) : clean
+  const userMessage = await inSpanish(clean)
 
   const result = await callAI({
     systemPrompt,
@@ -77,11 +73,7 @@ Responde SOLO con la explicación en español. No saludes ni te despidas extensa
     temperature: 0.3,
   })
 
-  const sources = chunks.slice(0, 3).map(c => ({
-    libro: c.bookTitle,
-    materia: c.subject,
-    pagina: c.pageApprox,
-  }))
+  const sources = citations(chunks)
 
   return { respuesta: result.text, fuentes: sources, tokensUsed: result.tokensUsed }
 }

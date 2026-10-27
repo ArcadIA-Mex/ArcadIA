@@ -139,7 +139,7 @@ try {
   const originalIndexPath = process.env.INDEX_GRADE7_PATH
   process.env.INDEX_GRADE7_PATH = indexDirectory
   try {
-    const { importAllIndices } = await import('../../src/scripts/import-indices')
+    const { importAllIndices } = await import('../../src/services/indexImport')
     const before = await runtime.db.query('SELECT * FROM toc_items ORDER BY id').all()
     await assert.rejects(importAllIndices([7]), /No curriculum JSON/)
     assert.deepEqual(await runtime.db.query('SELECT * FROM toc_items ORDER BY id').all(), before)

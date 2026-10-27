@@ -10,7 +10,7 @@
  * Chunks that match nothing keep NULL and stay reachable by subject alone.
  */
 import { db } from '../db/runtime'
-import { normalizeText } from '../services/queryExpander'
+import { normalizeText } from './queryExpander'
 
 interface TocNode {
   id: string

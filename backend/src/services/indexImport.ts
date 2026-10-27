@@ -1,12 +1,12 @@
 /**
  * Import TOC from pre-built JSON index files into toc_items table.
  * All index files use the canonical format: { book: { subjects: [{ name, units: [{ title, page, sections? }] }] } }
- * Usage: bun run src/scripts/import-indices.ts
+ * Usage: bun run import-indices (or bun run src/services/indexImport.ts)
  */
 
 import { db, initializeDatabase, withTransaction, closeDatabase } from '../db/runtime'
 import { newId } from '../utils/id'
-import { normalizeText } from '../services/queryExpander'
+import { normalizeText } from './queryExpander'
 import { env } from '../utils/env'
 import { readdirSync, readFileSync, existsSync } from 'fs'
 import { join, basename } from 'path'

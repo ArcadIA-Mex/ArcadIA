@@ -1,7 +1,7 @@
 /**
  * Quiz generation pipeline — parsing, validation and filtering.
  *
- * Extracted verbatim from routes/teacher.ts so these functions can be unit
+ * Extracted verbatim from the teacher quiz route (routes/teacher/quizzes.ts) so these functions can be unit
  * tested. They are pure: no DB, no network, no request context.
  */
 import { normalizeText } from './queryExpander'

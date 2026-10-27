@@ -3,8 +3,8 @@ import { gunzipSync } from 'node:zlib'
 import { join } from 'node:path'
 import { db, withTransaction, isPostgres } from '../db/runtime'
 import { hashPassword } from '../utils/crypto'
-import { importAllIndices } from '../scripts/import-indices'
-import { bindChunksToUnits } from '../scripts/bind-chunks'
+import { importAllIndices } from './indexImport'
+import { bindChunksToUnits } from './chunkBinding'
 
 const GRADES = [6, 7, 8, 10, 11, 12]
 const SCHOOL = 'arcadia-staging-demo'
@@ -14,7 +14,7 @@ export const demoEmail = (role: string, grade?: number) => `${role}${grade ?? ''
 export async function setupStaging(password: string) {
   if (password.length < 12) throw new Error('STAGING_DEMO_PASSWORD must contain at least 12 characters.')
   const readBundle = (path: string) => JSON.parse(gunzipSync(readFileSync(path)).toString('utf8'))
-  const middle = readBundle(join(import.meta.dir, '../migrations/secundaria-content-2026-08.json.gz'))
+  const middle = readBundle(join(import.meta.dir, '../../data/secundaria-content-2026-08.json.gz'))
   const high = readBundle(join(import.meta.dir, '../../data/hs_chunks.json.gz'))
   const chunks = [...middle.chunks, ...high]
   if (!GRADES.every(grade => chunks.some(row => row.grade === grade && typeof row.content === 'string' && row.content.length))) {
