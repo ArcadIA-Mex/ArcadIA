@@ -1,0 +1,93 @@
+# ArcadIA backend
+
+The ArcadIA API: [Bun](https://bun.sh) + [Hono](https://hono.dev) in TypeScript. It serves the web app in `../web`, stores data in SQLite (default) or PostgreSQL, and answers AI requests through [OpenRouter](https://openrouter.ai), grounded in the bundled SEP textbook text.
+
+## Run it
+
+```bash
+bun install
+bun run seed:test   # optional: a test school with demo accounts (see the root README)
+bun run dev         # http://localhost:3001, restarts on changes
+```
+
+No `.env` is needed to try it locally: `bun run dev` uses a development signing key, and AI calls return a placeholder until you add an OpenRouter key. For anything else, copy the example and fill in what you need:
+
+```bash
+cp .env.example .env
+```
+
+| Variable | When you need it |
+|---|---|
+| `OPENROUTER_API_KEY` | Real AI answers. (`OPENAI_API_KEY` is read as a fallback.) |
+| `JWT_SECRET` | Anything except `bun run dev`: at least 32 bytes. Startup refuses short or known development secrets. |
+| `ALLOWED_ORIGINS` | Extra browser origins. `http://localhost:3002` (the web dev server) and arcadialearning.org are allowed by default. |
+| `DATABASE_ENGINE=postgres` + `DATABASE_URL` | Run on PostgreSQL instead of SQLite. |
+| `ADMIN_PASSWORD` (+ `SCHOOL_NAME`, `ADMIN_EMAIL`, …) | Only for `bun run seed`, which creates a real school and its admin. |
+
+`.env.example` documents the rest (Google sign-in, data folders, index and PDF paths).
+
+On first start with an empty SQLite database, the server imports the curriculum indexes (`indices/`) and the bundled textbook text (`data/`) for grades 6–8 and 10–12. `GET /ready` returns 200 once every grade has both.
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `bun run dev` / `start` | Start the API (dev mode watches files) |
+| `bun run typecheck` | TypeScript check |
+| `bun test` / `test:watch` | Unit, integration and lifecycle tests (in-memory SQLite, stubbed AI) |
+| `bun run test:postgres` | PostgreSQL tests; needs `ARCADIA_TEST_DATABASE_URL` (a disposable local `*_test` database) |
+| `bun run seed:test` | Reset the local database to a test school with demo accounts |
+| `bun run seed` | Create a real school and admin (needs `ADMIN_PASSWORD`) |
+| `bun run import-indices` | Re-import the curriculum indexes from `indices/` |
+| `bun run ingest` | OCR source PDFs into textbook text (needs the PDFs plus `pdfinfo`, `pdftoppm` and `tesseract`) |
+| `bun run db:check` / `db:status` / `db:migrate` | PostgreSQL connection check, migration status, apply migrations |
+| `bun run db:preflight-sqlite` / `db:import-sqlite` / `db:verify-sqlite` | Copy a SQLite database into PostgreSQL (see [docs/POSTGRES_OPERATIONS.md](../docs/POSTGRES_OPERATIONS.md)) |
+| `bun run setup:staging` | One-time staging initialization (see [docs/STAGING_SETUP.md](docs/STAGING_SETUP.md)) |
+
+## Layout
+
+```
+src/
+  index.ts          App setup: CORS, routes, health and readiness, boot-time content import
+  routes/           One router per role, mounted under /api
+    auth.ts           Login, registration with invite codes, Google sign-in, logout
+    student.ts        Student work, quizzes, books, the AI agents
+    teacher/          Split by area: agent, classes, insights, notes, curriculum, quizzes, assignments
+    admin.ts          Users, invite codes, classes, timetables, AI limits, analytics
+    chats.ts          Saved AI conversations
+  services/         The logic behind the routes
+    agents/           Explica, ResumIA, Destaca, Planifica, Busca, plus shared helpers
+    rag.ts            Search over textbook passages for a grade and subject
+    openai.ts         The OpenRouter client: timeout, retries, an 8-call concurrency limit
+    assignmentGrading.ts, quizPipeline.ts, pedagogy.ts, ...
+  db/               SQLite client and schema, PostgreSQL runtime and migrations runner
+  middleware/       Auth (JWT plus session check) and rate limiting
+  utils/            Small helpers: CSV cells, IDs, passwords, tokens, env
+  scripts/          Command-line tools (seed, ingest, Postgres, SQLite transfer)
+migrations/        PostgreSQL migrations (NNN_name.up.sql / .down.sql)
+data/              Bundled textbook text (grades 6–8 and 10–12), loaded at boot
+indices/           Curriculum indexes (units, sections, pages) per grade and book
+tests/             unit/, integration/, lifecycle/ and postgres/, with shared helpers
+```
+
+## How AI answers are grounded
+
+Every agent and generator follows the same path:
+
+1. Search `pdf_chunks` for passages from the student's grade and subject (`services/rag.ts`).
+2. Put only those passages into the prompt, with rules to answer from them and say so when they don't cover the question.
+3. Return the answer with the book and page of the passages used.
+
+The model never sees the open internet. When the text doesn't cover a question, the agent says so instead of guessing.
+
+## Database
+
+- **SQLite** is the default. The schema is created at startup in `src/db/client.ts`.
+- **PostgreSQL** is used when `DATABASE_ENGINE=postgres` is set explicitly; setting `DATABASE_URL` alone doesn't switch. Its schema lives in `migrations/`. The server never migrates on startup: run `bun run db:migrate` after a deploy that adds a migration.
+- A column change has to be made in both places: the SQLite schema in `client.ts`, and a new migration.
+
+Operations runbook: [docs/POSTGRES_OPERATIONS.md](../docs/POSTGRES_OPERATIONS.md). Schema reference: [docs/POSTGRES_SCHEMA.md](../docs/POSTGRES_SCHEMA.md).
+
+## Deploys
+
+The staging API runs on Render from the `staging` branch (`bun run start`). Secrets live in Render's environment, never in the repo.

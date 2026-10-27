@@ -17,11 +17,9 @@ const app = new Hono()
 const allowedOrigins = [
   'https://arcadialearning.org',
   'https://www.arcadialearning.org',
-  'http://localhost:8081',
-  'http://localhost:19006',
-  'http://localhost:3000',
-  'http://localhost:3001',
-  'http://127.0.0.1:8081',
+  // The web dev server (web/, npm run dev).
+  'http://localhost:3002',
+  'http://127.0.0.1:3002',
   ...envList('ALLOWED_ORIGINS'),
 ]
 

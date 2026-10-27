@@ -1,13 +1,12 @@
-# ArcadIA CTO task-list Playwright suite
+# Real-provider diagnostic suite (manual)
 
-Diagnostic tests for the 8 tasks in the CTO review (June 2026). These drive
-the **real running web app** (backend on :3001, `web/` dev server on :3000 —
-both must already be running) through **real UI clicks**, with **real AI
-generation calls** — nothing is mocked. Run headed so you can watch each one.
+**Run by hand, not in CI.** Diagnostic tests for the 8 tasks in the CTO review (June 2026). They
+drive the **real running web app** (backend on :3001, `web/` dev server on :3002, both already
+running) through **real UI clicks**, with **real AI generation calls**: nothing is mocked. Run
+headed so you can watch each one.
 
-The suite was retargeted from the Expo app (:8081) to `web/` in #41. For the
-deterministic smoke suite (seeded mock data, no backend, no AI, runs in CI),
-see `web/e2e` and run `npm run e2e` in `web/`.
+For the deterministic suites that run in CI (mock data or a disposable backend, stubbed AI), see
+`web/e2e` and `web/e2e-mvp`, and run `npm run e2e` / `npm run e2e:mvp` in `web/`.
 
 ## Setup (already done once, but for reference)
 
@@ -20,7 +19,7 @@ cd ../web && npm run dev   # in another terminal, with the backend running on :3
 
 Credentials live in `.env` (gitignored), never in the test code — this suite
 logs into a real account in the real database, so nothing gets hardcoded here.
-`E2E_BASE_URL` (default `http://localhost:3000`) and `E2E_API_URL` (default
+`E2E_BASE_URL` (default `http://localhost:3002`) and `E2E_API_URL` (default
 `http://localhost:3001`) point it at other environments.
 
 ## Running

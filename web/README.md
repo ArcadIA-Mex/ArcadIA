@@ -1,26 +1,19 @@
 # ArcadIA web
 
-Browser app for ArcadIA: React DOM + TypeScript, built with [Rsbuild](https://rsbuild.rs) and
-served by a Cloudflare Worker that server-renders the public homepage. It is the web
-replacement for the Expo app (`../expo`), which stays in production until this one is promoted.
+Browser app for ArcadIA: React 19 + TypeScript, built with [Rsbuild](https://rsbuild.rs) and
+served by a Cloudflare Worker that server-renders the public homepage. It replaced the original
+Expo app, which now lives only on the `main` branch.
 
 The screens follow the latest frames on the **Arcadia design systems** page of the
 [ArcadIA Figma board](https://www.figma.com/design/pjc8R555rq1sIhzvz8QzRK/ArcadIA?node-id=313-2).
-This app started as Sean's `web-v2/` (branch `feat/web-v2`) and replaced the earlier `web/` in
-October 2026. The older app's project setup, worker, mocks, tests and remaining screens were
-moved into it. [`HANDOFF.md`](HANDOFF.md) is Sean's design and backend handoff from that branch.
+This app started as Sean's `web-v2/` and replaced the earlier `web/` in October 2026. Production
+builds require `PUBLIC_API_URL`.
 
-Live API builds show what the backend supports today. Mock and demo builds keep the later
-prototypes. Production builds require `PUBLIC_API_URL`.
+Related docs:
 
-Related docs in this folder:
-
-- [`HANDOFF.md`](HANDOFF.md): Figma frame references, Google login, upload assignments and the
-  backend contracts behind the teacher screens.
-- [`API_PROPOSALS.md`](API_PROPOSALS.md): endpoints the screens need that the backend does not
-  have yet.
-- [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md): pilot blockers outside the frontend.
-- [`DEMO.md`](DEMO.md): the Demo Day build.
+- [`DEMO.md`](DEMO.md): running a demo on mock data.
+- [`../docs/ROADMAP.md`](../docs/ROADMAP.md) and [`../docs/API_PROPOSALS.md`](../docs/API_PROPOSALS.md): planned features and their endpoint contracts.
+- [`../docs/LAUNCH_CHECKLIST.md`](../docs/LAUNCH_CHECKLIST.md): pilot blockers outside the frontend.
 - [`src/assets/README.md`](src/assets/README.md): which Figma node each image comes from.
 
 ## Setup
@@ -32,27 +25,26 @@ cd web
 npm ci
 npm run dev        # against the backend at PUBLIC_API_URL (default http://localhost:3001)
 npm run dev:mock   # no backend needed: the API is served by MSW mocks
-npm run dev:demo   # Demo Day: mocks, every feature on, data kept across reloads, demo logins
+npm run dev:demo   # demo: mocks, data kept across reloads, demo account buttons
 ```
 
-The dev server runs on port **3002** (override with `PORT`). The backend only allows
-`localhost:3000` by default, so start it with `ALLOWED_ORIGINS=http://localhost:3002`
-(see [`HANDOFF.md`](HANDOFF.md#backend)).
+The dev server runs on port **3002** (override with `PORT`), which the backend allows by default.
 
 ### Demo logins (`dev:mock`, `dev:demo`)
 
 Password `arcadia123` for all of them. Registration accepts the invite code `ARC-DEMO2026`.
-Demo builds also show one-click buttons for these on the login page.
+Demo builds also show buttons on the login page that fill these in.
 
 | Email | Role | Notes |
 |---|---|---|
 | `estudiante@demo.mx` | Student | 2° de secundaria, group B; has pending work and a quiz |
 | `estudiante.nuevo@demo.mx` | Student | Has not acknowledged the privacy notice, so it shows on login |
 | `docente@demo.mx` | Teacher | Two classes, assignments with submissions to review |
-| `admin@demo.mx` | Admin | Also ArcadIA platform staff (textbook review queue) |
+| `admin@demo.mx` | Admin | One school with three classes |
 
-The mock data lives in the browser's memory (`src/mocks/db.ts`, `src/mocks/pilot.ts`), so a
-full page reload resets it. Google sign-in reports itself unavailable in mock builds.
+The mock data lives in the browser's memory (`src/mocks/db.ts`), so a full page reload resets it
+(the demo build keeps it in local storage instead). Google sign-in reports itself unavailable in
+mock builds.
 
 ### Environment
 
@@ -60,7 +52,7 @@ full page reload resets it. Google sign-in reports itself unavailable in mock bu
 |---|---|
 | `PUBLIC_API_URL` | Backend API origin. Defaults to `http://localhost:3001`. |
 | `PUBLIC_API_MOCKS` | `1` serves the API from `src/mocks` instead of a backend. Leave unset in production builds. |
-| `PUBLIC_DEMO` | `1` with `PUBLIC_API_MOCKS=1`: Demo Day build (every feature on, data kept, demo logins). |
+| `PUBLIC_DEMO` | `1` with `PUBLIC_API_MOCKS=1`: demo build (data kept across reloads, demo account buttons). |
 | `PUBLIC_ERROR_ENDPOINT` | Optional. Receives browser error reports (no student content). |
 | `PUBLIC_RELEASE` | Optional. Release id attached to error reports, e.g. the git SHA. |
 | `PUBLIC_CONTACT_EMAIL` | Optional. Shown as a `mailto:` link when the `/contacto` form cannot send. |
@@ -74,7 +66,7 @@ Google login is configured only on the backend (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIE
 | Command | What it does |
 |---|---|
 | `npm run dev` / `dev:mock` | Dev server with hot reload and SPA fallback for deep links |
-| `npm run dev:demo` / `build:demo` | Demo Day build on mocks with every feature on ([`DEMO.md`](DEMO.md)) |
+| `npm run dev:demo` / `build:demo` | Demo build on mocks ([`DEMO.md`](DEMO.md)) |
 | `npm run build` | Production build: the app into `dist/client`, the Worker into `dist/worker` |
 | `npm run preview` | Serve the client build (no Worker) |
 | `npm run typecheck` | TypeScript check |
@@ -110,33 +102,20 @@ command `npx wrangler deploy`; pull request branches get previews through `wrang
   single-page-application`), so deep links work.
 - `robots.txt` disallows the app routes; `sitemap.xml` lists the public pages.
 
-## Feature flags and live-build gaps
+## Mock and live builds
 
-`GET /api/school/features` returns `on | soon | off` per key in `FeatureKey`
-(`src/api/proposed.ts`). Flagged routes use `gatedPage()` in `src/app/*Routes.ts(x)`: `soon`
-shows the Próximamente page with a "Me interesa" button, `off` is a 404, `on` loads the screen.
-Live builds always use `DEFAULT_FEATURES`.
-
-| Key | Screen | Pilot default |
-|---|---|---|
-| `materials` | `/docente/materiales` | soon |
-| `slides` | `/docente/presentaciones`, `/docente/presentaciones/:id` | soon |
-| `lessons` | `/docente/lecciones`, `/docente/lecciones/:id` | soon |
-| `topics` | `/docente/preguntas` | soon |
-| `trends` | `/docente/tendencias` | soon |
-| `learning_insights` | `/admin/aprendizaje` | soon |
-| `agent_evalua` | Evalúa card on `/estudiante/agentes` | soon |
-
-Screens whose endpoints the backend does not have yet show "Disponible en una próxima etapa"
-(`features/mvp/DeferredPage`) in live builds: batch grading (`/docente/tareas/:id/lote`, which
-needs `/batch-documents`; the backend's `/bulk-grade` is a different contract) and textbook
-requests (`/admin/libros`, `/admin/libros/revision`).
+Every build runs the same screens. Live builds (`PUBLIC_API_MOCKS` unset) call the backend at
+`PUBLIC_API_URL`; mock builds (`dev:mock`, `dev:demo`, the e2e suite) answer the same requests
+from the MSW handlers in `src/mocks/handlers/`, which only mock endpoints the app calls.
+Features the backend doesn't support yet aren't in the app; they're listed in
+[`../docs/ROADMAP.md`](../docs/ROADMAP.md).
 
 ## Routes
 
 Routes are prefixed by role, so a refresh or a shared link lands on the same screen.
+Pages load on first visit (`src/app/lazyPage.ts`), except the dashboards and public pages.
 `src/app/legacyRoutes.test.tsx` checks that every URL the earlier `web/` served still reaches a
-real screen.
+real screen, and that URLs for roadmap features show the 404 page.
 
 | Path | Screen |
 |---|---|
@@ -144,25 +123,24 @@ real screen.
 | `/secundaria`, `/preparatoria`, `/precios`, `/contacto`, `/contacto?tipo=escuela` | Public pages and school intake |
 | `/privacidad`, `/terminos` | Legal pages (drafts) |
 | `/ingresar`, `/ingresar/google`, `/registro` | Login (password or Google) and invite-code registration |
-| `/estudiante` | Dashboard with the AI assistant |
-| `/estudiante/notas`, `/estudiante/materias/:subject` | Mis materias and a subject's unit index |
+| `/estudiante` | Dashboard: Para hoy, continue reading, Mi progreso, subjects |
+| `/estudiante/notas`, `/estudiante/materias/:subject`, `…/seccion/:sectionId` | Mis materias, a subject's unit index, the textbook section reader |
 | `/estudiante/explorar/libro/:book`, `…/unidad/:unitId` | Book index; unit reader with the book page reader and AI panel |
 | `/estudiante/explorar`, `…/materia/:subject` | Redirect to Mis materias and the subject page |
-| `/estudiante/agentes`, `/estudiante/agentes/:agent` | The agents (Evalúa flagged) |
+| `/estudiante/agentes`, `/estudiante/agentes/:agent` | AI chat with the five assistants |
 | `/estudiante/trabajo`, `…/tarea/:id`, `…/quiz/:id` | Work list, assignment hand-in (including file uploads), quiz |
 | `/estudiante/perfil` | Schedule and question history |
-| `/docente` | Dashboard |
-| `/docente/recursos`, `/docente/actividades/nueva`, `/docente/calificar` | Resources, new activity, assessments |
-| `/docente/clases/…`, `/docente/alumnos/:id` | Classes, live session, student detail |
-| `/docente/tareas`, `/nueva`, `/:id`, `/:id/lote` | Assignments, creation (rubric, answer keys), review, batch grading |
+| `/docente` | Dashboard: needs your attention, upcoming work, classes |
+| `/docente/recursos`, `/docente/ia`, `/docente/actividades/nueva`, `/docente/calificar` | Resources, AI assistant, new activity, assessments |
+| `/docente/clases/…`, `/docente/alumnos/:id` | Classes (with the student spotlight), live session, student detail |
+| `/docente/tareas`, `/nueva`, `/:id` | Assignments, the 3-step creation wizard, review and release |
 | `/docente/quizzes`, `/nuevo`, `/:id` | Quizzes |
-| `/docente/notas`, `/monitor`, `/conceptos`, `/exportar` | Notes, monitor, key concepts, exam export |
+| `/docente/notas`, `/monitor`, `/tendencias`, `/preguntas`, `/conceptos`, `/exportar` | Notes, monitor, trends, student questions, key concepts, exam export |
 | `/docente/limites` | Redirects to the dashboard (limits are an admin page now) |
-| `/admin` | Dashboard (Figma 358:1329) |
-| `/admin/usuarios`, `/admin/consentimiento` | Users and the printable consent form |
-| `/admin/clases`, `/admin/clases/:id` | Classes |
-| `/admin/limites`, `/admin/analitica`, `/admin/libros`, `/admin/libros/revision` | AI limits, analytics, textbook requests |
-| `/admin/aprendizaje` | Flagged |
+| `/admin` | Dashboard with the school setup checklist (Figma 358:1329) |
+| `/admin/usuarios` | Users and invite codes |
+| `/admin/clases`, `/admin/clases/:id` | Classes and timetables |
+| `/admin/limites`, `/admin/analitica` | AI limits, analytics |
 | `/<rol>/cuenta` | Account: profile, language, password, log out |
 
 ## Tests
@@ -175,7 +153,7 @@ real screen.
   - `auth.spec.ts`: login per role, deep links, cross-role URLs blocked.
   - `grading-loop.spec.ts`: publish → submit → review the AI draft → release → student sees the grade.
   - `quiz.spec.ts`: quiz generation and publishing; a student attempt.
-  - `pilot.spec.ts`: a Próximamente resource, roster import dry run, password reset, privacy notice.
+  - `accounts.spec.ts`: admin password reset, the student privacy notice.
   - `a11y.spec.ts`: axe (WCAG 2.1 AA, serious and critical fail) plus a no-horizontal-scroll check.
 
   First run: `npx playwright install chromium`.
@@ -189,19 +167,15 @@ src/
   app/        Entry, App routes, teacher/student/admin route files, system pages
   assets/     Figma exports (site/, figma/, teacher/) and the favicon
   auth/       AuthProvider, role guards, role helpers
-  features/   Screens by area (teacher, work, explore, agents, admin, assignments, site, …)
-  flags/      Feature flags: useFeature, FeatureGate, ComingSoonPage
+  features/   Screens by area (teacher, work, explore, chat, admin, assignments, site, …)
   i18n/       es (default) + en dictionaries, v2.ts and messages/ for screen copy
-  lib/        Small helpers (CSV, downloads, time, monitoring)
+  lib/        Small helpers (downloads, PDF export, time, monitoring)
   mocks/      MSW handlers and demo data (dev:mock, dev:demo, one unit suite)
   styles/     Design tokens (tokens.css) and global styles
   ui/         Shared components
   worker/     Cloudflare Worker (SSR homepage)
 e2e/, e2e-mvp/  Playwright suites
 ```
-
-`temp/` is Git-ignored: Sean's planning documents, reference assets and the local design gallery
-(`/dev/ui`, `/dev/tokens` when `temp/preview/` exists). Production builds never include it.
 
 ## Conventions
 
@@ -213,6 +187,6 @@ e2e/, e2e-mvp/  Playwright suites
 - **Feedback:** `useToast()` and `useConfirm()`, never `window.alert` or `confirm`.
 - **Text:** every user-facing string goes through `t('key')` (Spanish first, English in `en.ts`).
 - **Server data:** TanStack Query; every screen handles loading, empty and error states.
-- **New endpoints:** add the wrapper to `src/api/proposed.ts`, a mock in `src/mocks/handlers/`,
-  and an entry in `API_PROPOSALS.md`.
+- **New endpoints:** add the wrapper to `src/api/endpoints.ts` (or `proposed.ts` while the backend
+  catches up) and a mock in `src/mocks/handlers/` so the e2e suite can use it.
 - **Test IDs:** keep `login-email`, `login-password`, `login-submit`.

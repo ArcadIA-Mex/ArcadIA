@@ -1,18 +1,12 @@
 # API proposals for the web app
 
-These are the full experience contracts, including later batches. The first live MVP
-uses the existing class and assignment APIs with a smaller workflow; see
-[`MVP_BATCH_1.md`](../MVP_BATCH_1.md). Its implementation does not imply these richer
-contracts are complete.
+Request and response contracts for the features on the [roadmap](ROADMAP.md), with the
+business rules each one has to enforce. Their prototype screens were removed from the web app
+(they can be recovered from staging commit `7446ca9`), so most of these endpoints have no
+caller today.
 
-Every endpoint the web app calls that the backend does not have yet. The screens are built
-against these shapes and served by MSW mocks (`src/mocks`) until the backend lands them.
-The TypeScript source of truth is [`src/api/proposed.ts`](src/api/proposed.ts); the mock
-behaviour, which encodes the business rules below, is in `src/mocks/handlers/`.
-
-**How to use this file:** agree the final shape of each endpoint with the frontend, record it
-in `docs/MIGRATION_CONTRACT.md` §7, then delete the proposal here. If the backend changes a
-shape, update `proposed.ts` and the mock in the same PR so the screens keep working.
+**How to use this file:** when you build one of these, agree the final shape with the frontend,
+add it to the backend and to `web/src/api/endpoints.ts`, and delete its section here.
 
 Conventions for every endpoint below:
 
@@ -125,7 +119,7 @@ interface RosterImportResult {
 enforces 8+ characters; the backend must too, and should revoke the user's existing
 sessions (audit M1). Screen: "Restablecer contraseña" on each row of `/admin/usuarios`.
 
-### Uploads (R2) and background jobs — MIGRATION_CONTRACT §3
+### Uploads (R2) and background jobs
 
 | Method | Path | Request | Response |
 |---|---|---|---|
