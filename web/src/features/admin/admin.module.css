@@ -52,83 +52,10 @@
   font-family: ui-monospace, monospace;
 }
 
-.checks {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.linkButton {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-text);
-  font-weight: 600;
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.linkButton:hover {
-  color: var(--color-primary-strong);
-  text-decoration: underline;
-}
-
 .overrides {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-}
-
-.overrideRow {
-  display: grid;
-  grid-template-columns: 1fr 120px auto;
-  gap: var(--space-3);
-  align-items: end;
-}
-
-.usageCell {
-  display: grid;
-  grid-template-columns: 100px auto;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 180px;
-}
-
-.results {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.results li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.scheduleRow {
-  display: grid;
-  grid-template-columns: 1.4fr 1fr 1fr;
-  gap: var(--space-3);
-}
-
-@media (max-width: 519px) {
-  .scheduleRow {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .scheduleRow > :first-child {
-    grid-column: 1 / -1;
-  }
 }
 
 .rowActions {
@@ -136,12 +63,4 @@
   flex-wrap: wrap;
   gap: var(--space-1);
   justify-content: flex-end;
-}
-
-.consentBar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
 }

@@ -2,9 +2,9 @@ import type { AssignmentQuestion } from '@/api';
 import type { CriterionScore, Rubric, SubmissionReview } from '@/api/proposed';
 import type { MockAssignment } from '../db';
 
-export const AI_DRAFT_CAP = 0.8;
+const AI_DRAFT_CAP = 0.8;
 
-export function parseAnswers(content: string): string[] | null {
+function parseAnswers(content: string): string[] | null {
   try {
     const parsed = JSON.parse(content) as { answers?: unknown };
     return Array.isArray(parsed.answers) ? parsed.answers.map((a) => String(a ?? '')) : null;
@@ -44,7 +44,7 @@ export function draftGrade(assignment: MockAssignment, content: string): Pick<Su
   };
 }
 
-export function criteriaFor(rubric: Rubric, ratio: number): CriterionScore[] {
+function criteriaFor(rubric: Rubric, ratio: number): CriterionScore[] {
   return rubric.criteria.map((c) => ({
     criterion_id: c.id,
     name: c.name,

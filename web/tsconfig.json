@@ -32,6 +32,7 @@
   "include": [
     "src",
     "vitest.config.ts",
-    "temp/preview"
+    "playwright.config.ts",
+    "playwright.mvp.config.ts"
   ]
 }

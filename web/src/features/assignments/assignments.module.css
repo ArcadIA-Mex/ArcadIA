@@ -10,52 +10,6 @@
   border-bottom: 1px solid #e8e5d3;
 }
 
-.progressStep {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--color-text-subtle);
-  font-size: 14px;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.progressStep:not(:last-child)::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: calc(100% + 20px);
-  width: clamp(20px, 5vw, 70px);
-  height: 1px;
-  background: #d8d4c2;
-}
-
-.progressStep > span {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid #d8d4c2;
-  border-radius: 50%;
-  background: #faf8f3;
-  font-weight: 800;
-}
-
-.progressStepActive { color: #15533e; }
-.progressStepActive > span { border-color: #15533e; background: #b5dccf; }
-
-.assignmentSteps {
-  display: grid;
-  gap: 24px;
-  min-width: 0;
-}
-
-.assignmentSteps > section {
-  box-shadow: none;
-  border-color: #e8e5d3;
-}
-
 .titleCell {
   display: flex;
   flex-direction: column;
@@ -265,7 +219,6 @@
 
 @media (max-width: 700px) {
   .progress { justify-content: flex-start; gap: 32px; }
-  .progressStep:not(:last-child)::after { width: 16px; left: calc(100% + 8px); }
 }
 
 @media (max-width: 599px) {
@@ -274,8 +227,6 @@
   }
 }
 
-/* Teacher's own rubric and the AI answer keys, from web/'s task wizard. */
-.rubricSection { display: grid; gap: 12px; padding-top: 20px; border-top: 1px solid #e8e5d3; }
-.rubricHead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+/* Teacher's own rubric and the AI answer keys { display: grid; gap: 12px; padding-top: 20px; border-top: 1px solid #e8e5d3; }
 .answerKey { color: #15533e; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
 .answerKey[data-missing] { color: var(--color-danger); }

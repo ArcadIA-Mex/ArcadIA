@@ -43,11 +43,6 @@ export function Grid({ min = 300, gap = 6, className, style, ...rest }: HTMLAttr
   );
 }
 
-/** Two-pane layout: main content and a side panel that stacks below on narrow screens. */
-export function Split({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cx(styles.split, className)} {...rest} />;
-}
-
 export function Muted({ className, ...rest }: HTMLAttributes<HTMLParagraphElement>) {
   return <p className={cx(styles.muted, className)} {...rest} />;
 }

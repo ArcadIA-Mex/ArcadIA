@@ -1,21 +1,5 @@
 import type { AgentName } from '@/api';
-import type { Tint } from '@/ui';
 import type { Locale } from '@/i18n';
-
-export const AGENT_KEYS: AgentName[] = ['explica', 'resumia', 'destaca', 'planifica', 'busca'];
-
-/** Tints follow the Figma "Siete formas de aprender" tool cards. */
-export const AGENT_TINT: Record<AgentName, Tint> = {
-  explica: 'yellow',
-  resumia: 'sage',
-  destaca: 'lavender',
-  planifica: 'cream',
-  busca: 'mint',
-};
-
-export function isAgent(v: string | undefined): v is AgentName {
-  return !!v && (AGENT_KEYS as string[]).includes(v);
-}
 
 /** Starter prompts for a unit (ported from Expo's generatePresets). */
 export function presetsFor(agent: AgentName, unit: string, locale: Locale = 'es'): string[] {

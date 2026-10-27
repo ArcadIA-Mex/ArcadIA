@@ -160,18 +160,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const { mutateAsync: loginAsync } = loginMutation;
   const { mutateAsync: registerAsync } = registerMutation;
 
+  const { data: currentUser, isPending, isError, refetch } = userQuery;
   const value = useMemo<AuthValue>(
     () => ({
-      user: userQuery.data ?? null,
-      isLoading: userQuery.isPending,
-      error: userQuery.isError,
-      retry: () => { void userQuery.refetch(); },
+      user: currentUser ?? null,
+      isLoading: isPending,
+      error: isError,
+      retry: () => { void refetch(); },
       login: (email, password) => loginAsync({ email, password }),
       register: (data) => registerAsync(data),
       completeSession,
       logout,
     }),
-    [userQuery.data, userQuery.isPending, userQuery.isError, userQuery.refetch, loginAsync, registerAsync, completeSession, logout],
+    [currentUser, isPending, isError, refetch, loginAsync, registerAsync, completeSession, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -22,7 +22,7 @@ export function LanguageSelect({ full = false }: { full?: boolean }) {
     </select><img src={chevron} alt="" /></span>
   </label>;
 }
-export function SiteHeader() {
+function SiteHeader() {
   const { t } = useI18n();
   const { user } = useAuth();
   return <><a className={styles.skip} href="#main-content">{t('v2.skip')}</a><header className={styles.header}>
@@ -35,7 +35,7 @@ export function SiteHeader() {
     </nav>
   </header></>;
 }
-export function SiteFooter({ school = false }: { school?: boolean }) {
+function SiteFooter({ school = false }: { school?: boolean }) {
   const { t } = useI18n();
   const columns = [
     {title: t('v2.product'), links: [[t('v2.tools'), '/secundaria'], [t('v2.safety'), '/privacidad'], [t('v2.schools'), '/contacto?tipo=escuela']]},

@@ -1,7 +1,6 @@
 import { ROLE_HOME } from '@/global';
 import type { Role } from '@/global';
 export type { Role } from '@/global';
-export { ROLES } from '@/global';
 export const roleHome = (role: Role): string => ROLE_HOME[role];
 /** Normalize before checking boundaries so dot segments cannot escape the role. */
 export function safeNext(next: string | null, role: Role): string {

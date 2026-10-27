@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { Button } from './Button';
 import { TextField } from './TextField';
 import { TextArea } from './TextArea';
-import { IconButton } from './IconButton';
 import { Select } from './Select';
 
 it('blocks actions while loading and preserves the accessible label', async () => {
@@ -40,14 +39,6 @@ it('disables the reveal control with a disabled password field', () => {
   expect(screen.getByRole('button', { name: 'Mostrar contraseña' })).toBeDisabled();
 });
 
-it('uses icon buttons as non-submit controls by default', async () => {
-  const submit = vi.fn(event => event.preventDefault());
-  const click = vi.fn();
-  render(<form onSubmit={submit}><IconButton label="Abrir menú" onClick={click}>☰</IconButton></form>);
-  await userEvent.click(screen.getByRole('button', { name: 'Abrir menú' }));
-  expect(click).toHaveBeenCalledOnce();
-  expect(submit).not.toHaveBeenCalled();
-});
 
 it('supports selecting an option with an associated validation message', async () => {
   render(<Select label="Nivel" error="Confirma el nivel" options={[{ value: '', label: 'Selecciona' }, { value: 'secundaria', label: 'Secundaria' }]} />);

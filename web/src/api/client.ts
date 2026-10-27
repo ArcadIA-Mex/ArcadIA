@@ -24,7 +24,7 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): voi
   onUnauthorized = handler;
 }
 
-export async function request<T = unknown>(path: string, options: RequestOptions = {}): Promise<T> {
+async function request<T = unknown>(path: string, options: RequestOptions = {}): Promise<T> {
   const token = tokenStore.get();
   const { timeoutMs, signal: callerSignal, headers: extraHeaders, ...init } = options;
   // Kept on our side for error codes and reports. Not sent as an X-Request-Id header yet:
