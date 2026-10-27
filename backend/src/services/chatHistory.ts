@@ -5,7 +5,7 @@ export class ChatRequestError extends Error {
   constructor(message: string, readonly status: 400 | 404) { super(message) }
 }
 
-export const CHAT_PAGE_SIZE = 25
+const CHAT_PAGE_SIZE = 25
 export const CHAT_MESSAGE_LIMIT = 100
 
 function metadata(row: any) {

@@ -279,11 +279,3 @@ export async function extractTextFromDocument(
     case 'image': return parseImage(buffer, filename)
   }
 }
-
-/**
- * Truncate extracted text to a safe length for AI processing (~10 000 chars max).
- */
-export function truncateForAI(text: string, maxChars = 10_000): string {
-  if (text.length <= maxChars) return text
-  return text.slice(0, maxChars) + '\n\n[... texto truncado por longitud ...]'
-}

@@ -95,7 +95,6 @@ describe('auth and tenancy', () => {
 
   test('class question limits are managed by administrators, not teachers', async () => {
     expect((await app.request('/api/admin/limits', authed(await asTeacher1()))).status).toBe(403)
-    expect((await app.request('/api/teacher/limits', authed(await asTeacher1()))).status).toBe(403)
 
     const admin = await asAdmin()
     const saved = await app.request('/api/admin/limits', authed(admin, {

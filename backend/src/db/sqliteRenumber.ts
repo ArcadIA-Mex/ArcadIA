@@ -12,7 +12,7 @@ function titleFor(a: { assignment_type: string | null; title: string | null }, n
 }
 
 /** Renumber Text Analysis 1, 2, 3… per teacher + grade + group + subject, keeping custom titles. */
-export function renumberPublishedAssignments(
+function renumberPublishedAssignments(
   teacherId: string,
   grade: number,
   groupName: string,

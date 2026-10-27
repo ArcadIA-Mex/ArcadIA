@@ -70,7 +70,6 @@ test('trends exclude other subjects and pedagogy excludes other groups', async (
   const refresh = await app.request('/api/teacher/pedagogy/refresh?grade=8&group=B', authed(token, { method: 'POST', body: {} }))
   expect(refresh.status).toBe(200)
   expect((await refresh.json() as any).prompt_count).toBe(0)
-  expect((await app.request('/api/teacher/pedagogy/debug', authed(token))).status).toBe(403)
 })
 test('pedagogy includes students who have never used an agent', async () => {
   const token = await asTeacher1()

@@ -21,15 +21,10 @@ import { normalizeQuestionType, validateTypedQuestion, type QuestionType } from 
 import {
   defaultAssignmentType,
   gradeSubmissionWithAI,
-  gradeDocumentWithAI,
   parseQuestions,
   type AssignmentType,
-  type AssignmentQuestion,
 } from '../services/assignmentGrading'
-import {
-  extractTextFromDocument,
-  truncateForAI,
-} from '../services/documentParser'
+import { extractTextFromDocument } from '../services/documentParser'
 import {
   buildQuizSystemPrompt,
   dropDuplicateStems,
@@ -86,7 +81,6 @@ draftStemCleanup.unref?.()
 export function __resetDraftStemCache(): void {
   draftStemCache.clear()
 }
-
 
 // Teacher learning assistant: reuse the student agent services without student scope checks or student quotas.
 teacherRoutes.post('/agent', async (c) => {
@@ -356,13 +350,6 @@ teacherRoutes.get('/trends', async (c) => {
     FROM prompt_logs p JOIN users u ON p.user_id = u.id
     WHERE ${timeFilter} ${gradeFilter}
     GROUP BY day ORDER BY day
-  `).all(...params)) as any[]
-
-  // All prompts for keyword extraction (all subjects — for general view)
-  const allPromptTexts = (await db.query(`
-    SELECT p.prompt FROM prompt_logs p JOIN users u ON p.user_id = u.id
-    WHERE ${timeFilter} ${gradeFilter}
-    ORDER BY p.created_at DESC LIMIT 200
   `).all(...params)) as any[]
 
   let teacherClassesSQL = `SELECT DISTINCT grade, group_name, subject FROM classes WHERE teacher_id = ? AND is_active = 1`
@@ -832,13 +819,6 @@ function computeConceptRephrasers(clusters: ConceptCluster[], itemsMap: Map<stri
   return rephrasers
 }
 
-// Key concepts
-// Keep the old URLs as an explicit authorization boundary while clients move
-// to /api/admin/limits. Teachers receive 403 instead of accidentally retaining
-// access through a stale client; administrators get a clear migration error.
-teacherRoutes.get('/limits', requireRole('admin'), (c) => c.json({ error: 'Usa /api/admin/limits' }, 410))
-teacherRoutes.put('/limits', requireRole('admin'), (c) => c.json({ error: 'Usa /api/admin/limits' }, 410))
-
 teacherRoutes.get('/concepts', async (c) => {
   const user = c.get('user')
   const rows = (await db.query(`
@@ -981,25 +961,6 @@ teacherRoutes.delete('/class-note-files/:fileId', async (c) => {
   if (!file) return c.json({ error: 'Archivo no encontrado' }, 404)
   await db.run('DELETE FROM class_note_files WHERE id = ?', [fileId])
   return c.json({ ok: true })
-})
-
-teacherRoutes.get('/book-context', async (c) => {
-  const grade = Number(c.req.query('grade'))
-  const subject = c.req.query('subject')
-  if (!grade || !subject) {
-    return c.json({ error: 'Grado y materia requeridos' }, 400)
-  }
-  const { getSubjectChunkCount, getSubjectBooks } = await import('../services/rag')
-  const chunkCount = (await getSubjectChunkCount(grade, subject))
-  const books = (await getSubjectBooks(grade, subject))
-  const toc = (await db.query(`
-    SELECT id, unit_name, page_number, book_title, item_order, depth, discipline
-    FROM toc_items
-    WHERE grade = ? AND subject = ? AND depth > 0
-    ORDER BY item_order ASC
-  `).all(grade, subject)) as Array<{ unit_name: string; page_number: number | null; book_title: string; item_order: number }>
-
-  return c.json({ chunkCount, books, toc })
 })
 
 /**
@@ -1353,17 +1314,6 @@ teacherRoutes.post('/quizzes/publish', atomicRoute(async (c) => {
   }
   return c.json({ id, quiz_number: quizNumber, grade: cls.grade, group_name: cls.group_name, subject: cls.subject }, 201)
 }))
-
-teacherRoutes.get('/quizzes', async (c) => {
-  const user = c.get('user')
-  const rows = (await db.query(`
-    SELECT id, grade, group_name, subject, title, quiz_number, created_at,
-           (SELECT COUNT(*) FROM quiz_attempts qa WHERE qa.quiz_id = published_quizzes.id) as attempt_count
-    FROM published_quizzes WHERE teacher_id = ?
-    ORDER BY created_at DESC
-  `).all(user.sub)) as any[]
-  return c.json(rows)
-})
 
 teacherRoutes.get('/quiz-history', async (c) => {
   const user = c.get('user')
@@ -1976,14 +1926,12 @@ teacherRoutes.get('/assignments/:id/submissions', async (c) => {
 teacherRoutes.post('/assignments/:id/ai-grade', async (c) => {
   const user = c.get('user')
   const assignmentId = c.req.param('id')
-  const body = await c.req.json().catch(() => null)
 
   const assignment = (await db.query(`
     SELECT id, title, subject, instructions, assignment_type, questions, max_score, rubric
     FROM published_assignments WHERE id = ? AND teacher_id = ?
   `).get(assignmentId, user.sub)) as any
   if (!assignment) return c.json({ error: 'Tarea no encontrada' }, 404)
-
 
   const rubric = assignment.rubric?.trim()
   if (!rubric) return c.json({ error: 'Agrega una rúbrica al crear la tarea para calificar con IA.' }, 400)
@@ -1995,7 +1943,6 @@ teacherRoutes.post('/assignments/:id/ai-grade', async (c) => {
       WHERE assignment_id = ? AND released = 0`, [assignmentId])
     return c.json({ graded: 0, queued: true, results: [] })
   }
-
 
   const questions = parseQuestions(assignment.questions)
   // Anything the teacher has not yet released is fair game: never-graded rows
@@ -2367,41 +2314,6 @@ teacherRoutes.get('/pedagogy', async (c) => {
   })
 })
 
-// GET /api/teacher/pedagogy/debug — temporary diagnostic endpoint
-teacherRoutes.get('/pedagogy/debug', requireRole('admin'), async (c) => {
-  const user = c.get('user')
-  const gradeQ = c.req.query('grade')
-  const groupQ = c.req.query('group')
-  const days = Math.min(Number(c.req.query('days') ?? 7), 30)
-  const since = Math.floor(Date.now() / 1000) - days * 86400
-
-  const myClasses = (await db.query(`SELECT id, grade, group_name, subject, is_active FROM classes WHERE teacher_id = ?`).all(user.sub)) as any[]
-  const schoolPromptCount = (await db.query(`SELECT COUNT(*) as cnt FROM prompt_logs WHERE school_id = ?`).get(user.schoolId)) as any
-  const gradeGroupPrompts = gradeQ && groupQ ? (await db.query(`
-    SELECT COUNT(*) as cnt FROM prompt_logs p JOIN users u ON p.user_id = u.id
-    WHERE p.school_id = ? AND u.grade = ? AND u.group_name = ? AND p.created_at >= ?
-  `).get(user.schoolId, Number(gradeQ), groupQ, since)) as any : null
-  const directJoin = gradeQ && groupQ && myClasses.length > 0 ? (await db.query(`
-    SELECT COUNT(*) as cnt FROM prompt_logs p
-    JOIN users u ON p.user_id = u.id
-    JOIN classes cls ON cls.teacher_id = ? AND cls.grade = u.grade AND cls.group_name = u.group_name AND cls.is_active = 1
-    WHERE p.school_id = ? AND p.created_at >= ? AND u.grade = ? AND u.group_name = ?
-  `).get(user.sub, user.schoolId, since, Number(gradeQ), groupQ)) as any : null
-
-  return c.json({
-    teacher_id: user.sub,
-    school_id: user.schoolId,
-    grade_param: gradeQ,
-    group_param: groupQ,
-    since_epoch: since,
-    days,
-    my_classes: myClasses,
-    school_prompt_total: schoolPromptCount?.cnt,
-    grade_group_prompts_no_class_filter: gradeGroupPrompts?.cnt,
-    grade_group_prompts_with_join: directJoin?.cnt,
-  })
-})
-
 // POST /api/teacher/pedagogy/refresh
 // 3-step pipeline: (1) AI concept labeling → (2) in-code clustering with accurate counts →
 // (3) AI misconception articulation + RAG prescriptions. AI never counts students.
@@ -2601,42 +2513,6 @@ teacherRoutes.get('/student/:studentId/prompts', async (c) => {
   return c.json({ student, prompts })
 })
 
-// Dashboard summary for teacher home
-teacherRoutes.get('/dashboard', async (c) => {
-  const user = c.get('user')
-  const todayStart = mexicoDayStart()
-
-  const classCount = ((await db.query(
-    'SELECT COUNT(*) as cnt FROM classes WHERE teacher_id = ? AND is_active = 1'
-  ).get(user.sub)) as any)?.cnt ?? 0
-
-  const studentCount = ((await db.query(
-    `SELECT COUNT(DISTINCT u.id) as cnt
-     FROM users u JOIN classes c ON c.school_id = u.school_id AND c.grade = u.grade AND c.group_name = u.group_name
-     WHERE c.teacher_id = ? AND c.is_active = 1 AND u.role = 'estudiante' AND u.is_active = 1`
-  ).get(user.sub)) as any)?.cnt ?? 0
-
-  const promptsToday = ((await db.query(
-    `SELECT COUNT(*) as cnt FROM prompt_logs p JOIN users u ON p.user_id = u.id
-     WHERE p.school_id = ? AND p.created_at >= ?
-     AND EXISTS (
-       SELECT 1 FROM classes c
-       WHERE c.teacher_id = ? AND c.grade = u.grade AND c.group_name = u.group_name AND c.is_active = 1
-     )`
-  ).get(user.schoolId, todayStart, user.sub)) as any)?.cnt ?? 0
-
-  const activeToday = ((await db.query(
-    `SELECT COUNT(DISTINCT p.user_id) as cnt FROM prompt_logs p JOIN users u ON p.user_id = u.id
-     WHERE p.school_id = ? AND p.created_at >= ?
-     AND EXISTS (
-       SELECT 1 FROM classes c
-       WHERE c.teacher_id = ? AND c.grade = u.grade AND c.group_name = u.group_name AND c.is_active = 1
-     )`
-  ).get(user.schoolId, todayStart, user.sub)) as any)?.cnt ?? 0
-
-  return c.json({ classCount, studentCount, promptsToday, activeToday })
-})
-
 // Single class by id
 teacherRoutes.get('/classes/:id', async (c) => {
   const user = c.get('user')
@@ -2777,388 +2653,5 @@ teacherRoutes.get('/students/:grade/:group', async (c) => {
 
   return c.json(students)
 })
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// ── BULK GRADING ───────────────────────────────────────────────────────────────
-// ═══════════════════════════════════════════════════════════════════════════════
-
-// ── GET /api/teacher/bulk-grade/sessions ─────────────────────────────────────
-// List last 20 bulk grading sessions for this teacher
-teacherRoutes.get('/bulk-grade/sessions', async (c) => {
-  const user = c.get('user')
-  const rows = (await db.query(`
-    SELECT s.id, s.assignment_id, s.title, s.rubric, s.max_score, s.status,
-           s.total_docs, s.graded_docs, s.created_at, s.completed_at,
-           pa.title as assignment_title, pa.subject, pa.grade, pa.group_name
-    FROM bulk_grading_sessions s
-    LEFT JOIN published_assignments pa ON pa.id = s.assignment_id
-    WHERE s.teacher_id = ?
-    ORDER BY s.created_at DESC
-    LIMIT 20
-  `).all(user.sub)) as any[]
-  return c.json(rows)
-})
-
-// ── POST /api/teacher/bulk-grade/sessions ─────────────────────────────────────
-// Create a new session (no documents yet)
-teacherRoutes.post('/bulk-grade/sessions', async (c) => {
-  const user = c.get('user')
-  const body = await c.req.json().catch(() => null)
-  if (!body?.rubric || !body?.title) {
-    return c.json({ error: 'Se requieren título y rúbrica de calificación.' }, 400)
-  }
-
-  const maxScore = Math.min(100, Math.max(1, Number(body.maxScore) || 100))
-
-  // Optional: validate assignment belongs to teacher
-  let assignmentId: string | null = null
-  if (body.assignmentId) {
-    const asgn = (await db.query(`SELECT id FROM published_assignments WHERE id = ? AND teacher_id = ?`)
-      .get(String(body.assignmentId), user.sub)) as any
-    if (!asgn) return c.json({ error: 'Tarea no encontrada.' }, 404)
-    assignmentId = String(body.assignmentId)
-  }
-
-  const id = newId()
-  await db.run(`
-    INSERT INTO bulk_grading_sessions (id, teacher_id, assignment_id, title, rubric, max_score)
-    VALUES (?, ?, ?, ?, ?, ?)
-  `, [id, user.sub, assignmentId, String(body.title).trim(), String(body.rubric).trim(), maxScore])
-
-  return c.json({ id }, 201)
-})
-
-// ── GET /api/teacher/bulk-grade/sessions/:id ─────────────────────────────────
-teacherRoutes.get('/bulk-grade/sessions/:id', async (c) => {
-  const user = c.get('user')
-  const sessionId = c.req.param('id')
-
-  const session = (await db.query(`
-    SELECT s.id, s.assignment_id, s.title, s.rubric, s.max_score, s.status,
-           s.total_docs, s.graded_docs, s.created_at, s.completed_at,
-           pa.title as assignment_title, pa.subject, pa.grade, pa.group_name,
-           pa.instructions as assignment_instructions, pa.assignment_type, pa.questions
-    FROM bulk_grading_sessions s
-    LEFT JOIN published_assignments pa ON pa.id = s.assignment_id
-    WHERE s.id = ? AND s.teacher_id = ?
-  `).get(sessionId, user.sub)) as any
-  if (!session) return c.json({ error: 'Sesión no encontrada.' }, 404)
-
-  const documents = (await db.query(`
-    SELECT id, filename, student_name, ai_score, ai_feedback, per_question_scores,
-           percentage, status, error_message, graded_at, created_at, low_confidence
-    FROM bulk_grading_documents
-    WHERE session_id = ?
-    ORDER BY created_at ASC
-  `).all(sessionId)) as any[]
-
-  const docs = documents.map((d: any) => ({
-    ...d,
-    per_question_scores: d.per_question_scores ? JSON.parse(d.per_question_scores) : null,
-  }))
-
-  return c.json({ session, documents: docs })
-})
-
-// ── POST /api/teacher/bulk-grade/sessions/:id/documents ──────────────────────
-// Upload 1-N documents (base64). Returns list of uploaded doc IDs.
-// Max 30 docs per session, max 10 MB per file (base64 ≈ 14 MB)
-teacherRoutes.post('/bulk-grade/sessions/:id/documents', async (c) => {
-  const user = c.get('user')
-  const sessionId = c.req.param('id')
-
-  const session = (await db.query(`SELECT id, status, total_docs FROM bulk_grading_sessions WHERE id = ? AND teacher_id = ?`)
-    .get(sessionId, user.sub)) as any
-  if (!session) return c.json({ error: 'Sesión no encontrada.' }, 404)
-  if (session.status === 'processing') return c.json({ error: 'La sesión ya está siendo calificada.' }, 409)
-
-  const body = await c.req.json().catch(() => null)
-  if (!body?.documents || !Array.isArray(body.documents) || body.documents.length === 0) {
-    return c.json({ error: 'Se requiere un array de documentos.' }, 400)
-  }
-  if (body.documents.length > 30) {
-    return c.json({ error: 'Máximo 30 documentos por sesión.' }, 400)
-  }
-
-  const created: { id: string; filename: string; status: string; error?: string }[] = []
-
-  for (const doc of body.documents) {
-    const filename = String(doc.filename ?? 'documento').trim()
-    const mimeType = String(doc.mime_type ?? 'text/plain').trim()
-    const fileData = String(doc.file_data ?? '')
-
-    if (fileData.length > 14_000_000) {
-      created.push({ id: '', filename, status: 'error', error: 'Archivo demasiado grande (máx 10 MB).' })
-      continue
-    }
-
-    // Extract text immediately so we can detect parse errors early
-    const parsed = await extractTextFromDocument(fileData, mimeType, filename)
-
-    const docId = newId()
-    await db.run(`
-      INSERT INTO bulk_grading_documents (id, session_id, filename, student_name, content_text, status, error_message, low_confidence)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `, [
-      docId, sessionId, filename,
-      parsed.studentName ?? doc.student_name ?? null,
-      parsed.success ? parsed.text : '',
-      parsed.success ? 'pending' : 'error',
-      parsed.success ? null : parsed.error ?? 'Error al procesar',
-      parsed.lowConfidence ? 1 : 0,
-    ])
-
-    created.push({
-      id: docId,
-      filename,
-      status: parsed.success ? 'pending' : 'error',
-      error: parsed.error,
-    })
-  }
-
-  // Update total_docs count
-  const pendingCount = ((await db.query(`SELECT COUNT(*) as cnt FROM bulk_grading_documents WHERE session_id = ? AND status = 'pending'`)
-    .get(sessionId)) as any).cnt
-  const totalCount = ((await db.query(`SELECT COUNT(*) as cnt FROM bulk_grading_documents WHERE session_id = ?`)
-    .get(sessionId)) as any).cnt
-
-  await db.run(`UPDATE bulk_grading_sessions SET total_docs = ? WHERE id = ?`, [totalCount, sessionId])
-
-  return c.json({ uploaded: created, total_docs: totalCount, gradable_docs: pendingCount }, 201)
-})
-
-// ── DELETE /api/teacher/bulk-grade/documents/:docId ─────────────────────────
-// Remove a single document from a session (before grading)
-teacherRoutes.delete('/bulk-grade/documents/:docId', async (c) => {
-  const user = c.get('user')
-  const docId = c.req.param('docId')
-
-  const doc = (await db.query(`
-    SELECT d.id, s.teacher_id, s.status as session_status
-    FROM bulk_grading_documents d
-    JOIN bulk_grading_sessions s ON s.id = d.session_id
-    WHERE d.id = ?
-  `).get(docId)) as any
-  if (!doc || doc.teacher_id !== user.sub) return c.json({ error: 'Documento no encontrado.' }, 404)
-  if (doc.session_status === 'processing') return c.json({ error: 'La sesión ya está siendo calificada.' }, 409)
-
-  await db.run('DELETE FROM bulk_grading_documents WHERE id = ?', [docId])
-  return c.json({ ok: true })
-})
-
-// ── PATCH /api/teacher/bulk-grade/documents/:docId ──────────────────────────
-// Update student name or other metadata before grading
-teacherRoutes.patch('/bulk-grade/documents/:docId', async (c) => {
-  const user = c.get('user')
-  const docId = c.req.param('docId')
-  const body = await c.req.json().catch(() => null)
-
-  const doc = (await db.query(`
-    SELECT d.id, s.teacher_id, s.status as session_status
-    FROM bulk_grading_documents d
-    JOIN bulk_grading_sessions s ON s.id = d.session_id
-    WHERE d.id = ?
-  `).get(docId)) as any
-  if (!doc || doc.teacher_id !== user.sub) return c.json({ error: 'Documento no encontrado.' }, 404)
-
-  if (body?.student_name !== undefined) {
-    await db.run('UPDATE bulk_grading_documents SET student_name = ? WHERE id = ?',
-      [String(body.student_name).trim() || null, docId])
-  }
-  return c.json({ ok: true })
-})
-
-// ── POST /api/teacher/bulk-grade/sessions/:id/grade ─────────────────────────
-// Grade all pending documents in a session using AI (sequential, returns when done)
-teacherRoutes.post('/bulk-grade/sessions/:id/grade', async (c) => {
-  const user = c.get('user')
-  const sessionId = c.req.param('id')
-
-  const session = (await db.query(`
-    SELECT s.id, s.assignment_id, s.title, s.rubric, s.max_score, s.status,
-           pa.title as assignment_title, pa.subject, pa.instructions,
-           pa.assignment_type, pa.questions
-    FROM bulk_grading_sessions s
-    LEFT JOIN published_assignments pa ON pa.id = s.assignment_id
-    WHERE s.id = ? AND s.teacher_id = ?
-  `).get(sessionId, user.sub)) as any
-  if (!session) return c.json({ error: 'Sesión no encontrada.' }, 404)
-  if (session.status === 'processing') {
-    return c.json({ error: 'La sesión ya está siendo calificada. Espera a que termine.' }, 409)
-  }
-
-  const pendingDocs = (await db.query(`
-    SELECT id, filename, student_name, content_text
-    FROM bulk_grading_documents
-    WHERE session_id = ? AND status = 'pending' AND content_text != ''
-    ORDER BY created_at ASC
-  `).all(sessionId)) as any[]
-
-  if (pendingDocs.length === 0) {
-    return c.json({ error: 'No hay documentos pendientes para calificar.' }, 400)
-  }
-
-  // Parse assignment questions if present
-  let questions: AssignmentQuestion[] = []
-  if (session.questions) {
-    try { questions = parseQuestions(session.questions) } catch {}
-  }
-
-  const assignmentTitle = session.assignment_title ?? session.title
-  const assignmentInstructions = session.instructions ?? session.title
-  const subject = session.subject ?? 'General'
-
-  // Mark session as processing
-  await db.run(`UPDATE bulk_grading_sessions SET status = 'processing' WHERE id = ?`, [sessionId])
-
-  const results: { docId: string; score: number; status: string }[] = []
-  let gradedCount = 0
-  let errorCount = 0
-
-  for (const doc of pendingDocs) {
-    // Mark as grading
-    await db.run(`UPDATE bulk_grading_documents SET status = 'grading' WHERE id = ?`, [doc.id])
-
-    try {
-      const truncated = truncateForAI(doc.content_text)
-      const studentIdentifier = doc.student_name || doc.filename
-
-      const graded = await gradeDocumentWithAI({
-        assignmentTitle,
-        assignmentInstructions,
-        questions,
-        rubric: session.rubric,
-        maxScore: session.max_score,
-        documentText: truncated,
-        subject,
-        studentIdentifier,
-      })
-
-      await db.run(`
-        UPDATE bulk_grading_documents
-        SET ai_score = ?, ai_feedback = ?, per_question_scores = ?,
-            percentage = ?, status = 'graded', graded_at = ${db.now}
-        WHERE id = ?
-      `, [
-        graded.score,
-        graded.feedback,
-        graded.questionBreakdown ? JSON.stringify(graded.questionBreakdown) : null,
-        graded.percentage,
-        doc.id,
-      ])
-
-      gradedCount++
-      results.push({ docId: doc.id, score: graded.score, status: 'graded' })
-
-      // Update live progress counter
-      await db.run(`UPDATE bulk_grading_sessions SET graded_docs = ? WHERE id = ?`, [gradedCount, sessionId])
-    } catch (err: any) {
-      errorCount++
-      await db.run(`
-        UPDATE bulk_grading_documents
-        SET status = 'error', error_message = ?
-        WHERE id = ?
-      `, [err?.message ?? 'Error al calificar con IA', doc.id])
-      results.push({ docId: doc.id, score: 0, status: 'error' })
-    }
-  }
-
-  // Mark session as completed
-  await db.run(`
-    UPDATE bulk_grading_sessions
-    SET status = 'completed', graded_docs = ?, completed_at = ${db.now}
-    WHERE id = ?
-  `, [gradedCount, sessionId])
-
-  return c.json({
-    ok: true,
-    graded: gradedCount,
-    errors: errorCount,
-    total: pendingDocs.length,
-    results,
-  })
-})
-
-// ── GET /api/teacher/bulk-grade/sessions/:id/csv ─────────────────────────────
-teacherRoutes.get('/bulk-grade/sessions/:id/csv', async (c) => {
-  const user = c.get('user')
-  const sessionId = c.req.param('id')
-
-  const session = (await db.query(`
-    SELECT s.id, s.title, s.max_score, s.created_at,
-           pa.subject, pa.grade, pa.group_name
-    FROM bulk_grading_sessions s
-    LEFT JOIN published_assignments pa ON pa.id = s.assignment_id
-    WHERE s.id = ? AND s.teacher_id = ?
-  `).get(sessionId, user.sub)) as any
-  if (!session) return c.json({ error: 'Sesión no encontrada.' }, 404)
-
-  const docs = (await db.query(`
-    SELECT filename, student_name, ai_score, ai_feedback, per_question_scores,
-           percentage, status, error_message, graded_at
-    FROM bulk_grading_documents
-    WHERE session_id = ?
-    ORDER BY student_name, filename
-  `).all(sessionId)) as any[]
-
-  const esc = (v: string | null | undefined) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  const today = new Date().toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' })
-
-  const hasBreakdown = docs.some((d: any) => d.per_question_scores)
-
-  const headerMeta = [
-    `Sesión:,${esc(session.title)}`,
-    `Puntaje máximo:,${session.max_score}`,
-    ...(session.subject ? [`Materia:,${esc(session.subject)}`] : []),
-    `Fecha exportación:,${today}`,
-    '',
-  ]
-
-  const cols = ['Alumno / Archivo', 'Calificación', `Máximo`, 'Porcentaje', 'Estado']
-  if (hasBreakdown) cols.push('Desglose por pregunta')
-  cols.push('Observaciones IA')
-
-  const header = [...headerMeta, cols.join(',')]
-
-  const rows = docs.map((d: any) => {
-    const name = esc(d.student_name || d.filename)
-    const score = d.ai_score !== null ? d.ai_score : ''
-    const pct = d.percentage !== null ? `${d.percentage}%` : ''
-    const status = d.status === 'graded' ? 'Calificado' : d.status === 'error' ? 'Error' : 'Pendiente'
-    const feedback = esc(d.ai_feedback ?? d.error_message ?? '')
-
-    if (hasBreakdown) {
-      let breakdown = ''
-      if (d.per_question_scores) {
-        try {
-          const qs = JSON.parse(d.per_question_scores)
-          breakdown = qs.map((q: any) => `P: ${q.question} → ${q.score}/${q.max_points}`).join(' | ')
-        } catch {}
-      }
-      return `${name},${score},${session.max_score},${pct},${esc(status)},${esc(breakdown)},${feedback}`
-    }
-    return `${name},${score},${session.max_score},${pct},${esc(status)},${feedback}`
-  })
-
-  const safeName = (session.title ?? 'session').replace(/[^a-z0-9]/gi, '_').toLowerCase().slice(0, 30)
-  const filename = `calificacion_masiva_${safeName}_${new Date().toISOString().slice(0, 10)}.csv`
-
-  return c.json({ csv: [...header, ...rows].join('\n'), filename })
-})
-
-// ── DELETE /api/teacher/bulk-grade/sessions/:id ─────────────────────────────
-teacherRoutes.delete('/bulk-grade/sessions/:id', atomicRoute(async (c) => {
-  const user = c.get('user')
-  const sessionId = c.req.param('id')
-
-  const session = (await db.query(`SELECT id, status FROM bulk_grading_sessions WHERE id = ? AND teacher_id = ?`)
-    .get(sessionId, user.sub)) as any
-  if (!session) return c.json({ error: 'Sesión no encontrada.' }, 404)
-  if (session.status === 'processing') return c.json({ error: 'No se puede eliminar una sesión en proceso.' }, 409)
-
-  await db.run('DELETE FROM bulk_grading_documents WHERE session_id = ?', [sessionId])
-  await db.run('DELETE FROM bulk_grading_sessions WHERE id = ?', [sessionId])
-  return c.json({ ok: true })
-}))
 
 teacherRoutes.get('/submissions/:id/file', c => downloadAssignmentFile(c, 'docente'))

@@ -54,7 +54,7 @@ try {
         const paths = user.role === 'admin'
           ? ['users', 'invite-codes', 'analytics', 'teacher-stats', 'classes', 'rag-status', 'limits']
           : user.role === 'docente'
-            ? ['classes', 'monitor', 'trends', 'concepts', 'quizzes', 'quiz-history', 'assignments', 'dashboard', 'bulk-grade/sessions']
+            ? ['classes', 'monitor', 'trends', 'concepts', 'quiz-history', 'assignments']
             : ['limits', 'books', 'history', 'stats', 'schedule', 'work', 'quiz-history']
         const prefix = user.role === 'docente' ? 'teacher' : user.role === 'estudiante' ? 'student' : 'admin'
         for (const path of paths) await request(user, `/api/${prefix}/${path}`)
@@ -108,12 +108,6 @@ try {
       }, 201)
       assert.equal((await request(teacher, `/api/teacher/class-note-files/${attachment.id}`)).file_data, 'VGVzdA==')
       await request(teacher, `/api/teacher/class-note-files/${attachment.id}`, 'DELETE')
-      const bulk = await request(teacher, '/api/teacher/bulk-grade/sessions', 'POST', {
-        title: 'Local rehearsal', rubric: 'Local rehearsal', maxScore: 20.5,
-      }, 201)
-      await request(teacher, `/api/teacher/bulk-grade/sessions/${bulk.id}`)
-      await request(teacher, `/api/teacher/bulk-grade/sessions/${bulk.id}/csv`)
-      await request(teacher, `/api/teacher/bulk-grade/sessions/${bulk.id}`, 'DELETE')
       const invitation = await request(admin, '/api/admin/invite-codes', 'POST', {
         role: 'estudiante', grade: match.grade, group_name: match.group_name,
       }, 201)

@@ -347,7 +347,7 @@ export type QuizQuestion = { pregunta: string; opciones: string[]; respuesta: st
  * be redundant and breaks edge cases where the teacher's terminology doesn't
  * exactly match the book's (e.g., "ángulo recto" vs. chunks that say "ángulos").
  */
-export function buildContextVocabulary(
+function buildContextVocabulary(
   chunks: RagChunk[],
   _topicTerms?: string[],
 ): Set<string> {
