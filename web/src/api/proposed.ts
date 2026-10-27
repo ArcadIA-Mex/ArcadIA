@@ -1,15 +1,10 @@
 /**
- * PROPOSED endpoints — not in the backend yet.
- *
- * The screens for the MVP 1 stories are built against these shapes and served by
- * MSW mocks (src/mocks) until the backend implements them. Every endpoint here is
- * listed in web/API_PROPOSALS.md for review with the backend owner; agree the
- * final shape there and record it in docs/MIGRATION_CONTRACT.md §7.
+ * Response fields and endpoints the screens use that the backend doesn't fully have yet.
+ * The MSW mocks (src/mocks) serve them in demo and test builds. The full contracts are in
+ * docs/API_PROPOSALS.md; when the backend implements one, move its types to endpoints.ts.
  */
 import { get } from './client';
 import type { QuestionType, QuizQuestion } from './endpoints';
-
-// ─── Files (R2) and background jobs — MIGRATION_CONTRACT §3 ──────────────────
 
 // ─── US-03 grade review and US-02 rubrics ────────────────────────────────────
 
@@ -65,8 +60,6 @@ export interface GradeAuditEntry {
   new_score: number | null;
   note: string | null;
 }
-
-// ─── US-09 class manager, US-08 prompt caps ──────────────────────────────────
 
 // ─── US-05 quiz settings and timed attempts, US-10 hint mode ─────────────────
 
@@ -130,9 +123,7 @@ export interface AgentResponseExtras {
   fuentes_detalle?: Array<{ libro: string; materia: string; pagina: number | null; seccion: string | null }>;
 }
 
-// ─── US-01 batch grading, US-04 materials, US-12 textbook requests ───────────
-
-// ─── US-06 teacher topics, US-07 school insights, US-11 lessons ──────────────
+// ─── US-06 teacher topics ─────────────────────────────────────────────────────
 
 export interface UnitTopics {
   unit_id: string;
@@ -145,13 +136,3 @@ export const topics = {
   forClass: (classId: string, days: 7 | 30) =>
     get<{ refreshed_at: number; units: UnitTopics[] }>(`/api/teacher/topics?classId=${classId}&days=${days}`),
 };
-
-// ─── TCH-07 slide decks ──────────────────────────────────────────────────────
-
-// ─── Public contact form (#38) ───────────────────────────────────────────────
-
-// ─── Pilot v1: per-school feature flags ──────────────────────────────────────
-
-// ─── Pilot v1: CSV roster import (#54) ───────────────────────────────────────
-
-// ─── Pilot v1: privacy notice acknowledgement and parental consent (#51) ─────

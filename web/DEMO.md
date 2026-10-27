@@ -1,51 +1,51 @@
-# Demo Day
+# Demo build
 
-The web app has a demo build for presentations. It runs entirely on the mock API (no backend,
-no real students), turns every feature on, and keeps what you generate across page reloads.
+The web app has a demo build for presentations. It runs entirely on the mock API (no backend, no
+real students) and keeps what you do across page reloads.
 
 ```bash
-npm run dev:demo      # local, on PORT or 3000
+npm run dev:demo      # local, on http://localhost:3002 (or PORT)
 npm run build:demo    # static build in dist/client, for a demo deployment
 ```
 
-- A **Demostración** badge sits in the top bar. **Reiniciar demo** clears everything you
-  generated and reloads the example data. Do this before every run-through.
-- The login page has one-click buttons for the demo teacher, student and admin.
-- Data lives in the browser's local storage. A different browser or a private window starts
-  from the example data.
-- Generation is simulated: the mock returns prepared Spanish content with realistic delays.
-  Say so if asked; the real generators depend on the backend endpoints in
-  [`API_PROPOSALS.md`](API_PROPOSALS.md).
+- The sign-in page has one-click buttons for the demo teacher, student and admin.
+- Data lives in the browser's local storage, so a reload keeps it. A private window or a different
+  browser starts from the example data; clear the site's data to reset.
+- AI is simulated: the mock returns prepared Spanish content with realistic delays. Say so if asked.
 
 ## Script (about 8 minutes)
 
-The story is one unit taught end to end: *Ecuaciones lineales*, 2° de secundaria, group B.
-Sign in as **docente**.
+The story is one class taught end to end: *Saberes y pensamiento científico*, 2° de secundaria,
+group B.
 
-1. **Own material** (`/docente/materiales`). Show *Presentación: despejar ecuaciones*, tagged
-   to the unit. Point: no other tool works from the teacher's own files.
-2. **Slide deck** (`/docente/presentaciones`). Pick the class, the material and the unit
-   *Despejar una incógnita*, then generate. Open a slide and show its source chip
-   (file and page). Scroll to slide 4: it came back without a source, so it is hidden and
-   will not be exported. Regenerate it. Export to PowerPoint.
-   Point: every claim traces to the teacher's material, and ungrounded output never reaches
-   the classroom.
-3. **Lesson plan** (`/docente/lecciones`). Generate a 50-minute plan for the same unit.
-   Show the timed sections, then the *Texto para estudiantes* and *Guion docente* tabs.
-   Regenerate one section. Export to Word.
-4. **Quiz** (`/docente/quizzes/nuevo`). 10 questions, 30% open, 15 minutes. Regenerate one
-   question, then publish.
-5. **Review open answers** (`/docente/quizzes`, open *Quiz 3*). Ximena ran out of time; her
-   open answer has an AI draft of 0.5. Change it to 1 with a comment, approve, release.
-   Point: AI drafts, the teacher decides, students only see released grades.
-6. **Homework grading** (`/docente/tareas`, open an assignment). Batch upload, the rubric,
-   and the review panel with the AI cap and the teacher bonus. Release.
-7. **What students ask** (`/docente/preguntas`). Top topics per unit, no student names.
-8. Optional: sign in as **estudiante** and open *Quiz 3* or the released homework to show
-   what the student sees, including the teacher's comment.
+**Teacher** (`docente@demo.mx`)
+
+1. **Home** (`/docente`). *Necesita tu atención* shows three submissions waiting for review and two
+   students with no activity this week. Point: the teacher sees what needs doing first.
+2. **Class page** (`/docente/clases/c-1`). *Estudiantes en foco* splits the class into students who
+   need support and students doing well, from their quiz averages.
+3. **New task** (`/docente/tareas/nueva`). Give it a title, pick the class and the unit *Despejar
+   una incógnita*, continue, describe the task and generate questions. Show the answer keys, then
+   publish. Point: questions come from the textbook unit, not the open internet.
+4. **Review and release** (`/docente/tareas`, open the published task). Open a submission, show the
+   AI-drafted score, adjust it, and release. Point: AI drafts, the teacher decides, students only
+   see released grades.
+5. **What students ask** (`/docente/preguntas`) and **trends** (`/docente/tendencias`).
+
+**Student** (`estudiante@demo.mx`)
+
+6. **Home** (`/estudiante`). *Para hoy* (today's classes and due work), *Continúa donde te quedaste*
+   and *Mi progreso*.
+7. **AI chat** (`/estudiante/agentes`). Ask Explica about the unit and point out the page citation.
+8. Open the released task to show the grade and the teacher's comment.
+
+**Admin** (`admin@demo.mx`, optional)
+
+9. **Home** (`/admin`). The *Configura tu escuela* checklist walks a school through teachers, classes,
+   timetables, invite codes and AI limits.
 
 ## Before presenting
 
-- Run **Reiniciar demo**, then do the script once to warm the screens.
+- Open the demo in a fresh private window so it starts from the example data, and run through the
+  script once to warm the screens.
 - Use a desktop browser at 1280 px or wider; close other tabs.
-- Have the exported PowerPoint and Word files open in a second window as a fallback.

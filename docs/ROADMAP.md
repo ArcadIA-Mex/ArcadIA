@@ -4,14 +4,14 @@ What we would build next, in priority order. Our focus is the **teacher side**.
 
 Every item below was once a front-end prototype running against mock data, but the backend never supported it, so production showed "Próximamente" or hid it. We removed that code to keep the app lean. To start on one:
 
-- **Endpoint contracts** (request and response shapes, user story numbers) are in [`web/API_PROPOSALS.md`](../web/API_PROPOSALS.md).
+- **Endpoint contracts** (request and response shapes, user story numbers) are in [`API_PROPOSALS.md`](API_PROPOSALS.md).
 - **The old prototype screens and mocks** can be recovered from staging commit `7446ca9`, the last commit that had them, for example `git show 7446ca9:web/src/features/decks/DecksPage.tsx`.
 
 ## Teacher
 
 | Priority | Feature | What it does | Backend needed |
 |---|---|---|---|
-| 1 | **Batch grading** (US-01) | Upload a stack of scanned submissions, match them to students and grade them in one pass with AI drafts. | `/teacher/assignments/:id/batch` and `/teacher/batch-documents/*`, plus uploads (see below). The backend's `/teacher/bulk-grade` sessions use a different contract and aren't used by the web app. |
+| 1 | **Batch grading** (US-01) | Upload a stack of scanned submissions, match them to students and grade them in one pass with AI drafts. | `/teacher/assignments/:id/batch` and `/teacher/batch-documents/*`, plus uploads (see below). An older `/teacher/bulk-grade` API with a different contract was removed; its `bulk_grading_*` tables are still in the schema and could be reused. |
 | 2 | **Rubric review with AI draft caps** (US-02, US-03) | Criteria-based rubrics, per-criterion scores, an approve-then-release flow and an audit trail of grade changes. | `/teacher/assignments/:id/review`, `/teacher/submissions/:id/approve` and `/release`, and rubric storage per assignment. |
 | 3 | **Lesson plans** (US-11) | Generate a lesson plan from a unit, edit block by block, export to Word. | `/teacher/lessons/*`, grounded in the textbook (TCH-09). |
 | 4 | **Slide decks** (TCH-07) | Generate a slide deck from a unit, edit slides, export to PowerPoint. | `/teacher/decks/*`, grounded in the textbook. |

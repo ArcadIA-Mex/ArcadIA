@@ -20,8 +20,8 @@ beforeEach(() => {
 
 describe('CORS — EXTRA-03', () => {
   test('an allowed origin is echoed back', async () => {
-    const res = await app.request('/health', { headers: { Origin: 'http://localhost:8081' } })
-    expect(res.headers.get('access-control-allow-origin')).toBe('http://localhost:8081')
+    const res = await app.request('/health', { headers: { Origin: 'http://localhost:3002' } })
+    expect(res.headers.get('access-control-allow-origin')).toBe('http://localhost:3002')
   })
 
   test('the production origin is allowed out of the box', async () => {
@@ -37,14 +37,14 @@ describe('CORS — EXTRA-03', () => {
 
   /**
    * The bug behind the "Load failed" screenshot: an unknown origin used to get
-   * `Access-Control-Allow-Origin: http://localhost:8081`, which never matches
+   * `Access-Control-Allow-Origin: http://localhost:3002`, which never matches
    * the caller. The browser blocks it and reports a bare network failure while
    * the server logs a 200.
    */
   test('an unknown origin gets NO allow-origin header, and never localhost', async () => {
     const res = await app.request('/health', { headers: { Origin: 'https://evil.example' } })
     const allow = res.headers.get('access-control-allow-origin')
-    expect(allow).not.toBe('http://localhost:8081')
+    expect(allow).not.toBe('http://localhost:3002')
     expect(allow).toBeNull()
   })
 

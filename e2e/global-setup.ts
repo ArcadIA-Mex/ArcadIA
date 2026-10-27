@@ -25,7 +25,7 @@ export default async function globalSetup(config: FullConfig) {
     return;
   }
 
-  const baseURL = config.projects[0]?.use?.baseURL ?? 'http://localhost:3000';
+  const baseURL = config.projects[0]?.use?.baseURL ?? 'http://localhost:3002';
   const browser = await chromium.launch();
 
   const teacherPage = await (await browser.newContext({ baseURL })).newPage();

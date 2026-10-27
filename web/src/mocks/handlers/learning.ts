@@ -266,7 +266,7 @@ export const learningHandlers = [
       submitted_at: now,
       auto_submitted: attempt.deadline_at !== null && now >= attempt.deadline_at,
       open,
-      // Only fully multiple-choice attempts skip review (PROJECT_AUDIT H5).
+      // Only fully multiple-choice attempts skip review (security audit finding H5).
       status: open.length ? 'draft' : 'released',
       released_at: open.length ? null : now,
     });

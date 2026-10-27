@@ -1,14 +1,9 @@
 # Pilot launch checklist
 
-The first MVP implementation and current release gates are in
-[`MVP_BATCH_1.md`](../MVP_BATCH_1.md). Security fixes and the narrower assignment/class
-workflow have been implemented locally; the checkboxes here are not proof of deployment.
-Later full-experience API proposals are deferred, while privacy/consent, vendor, content
-and recovery obligations remain launch prerequisites.
-
 What has to be true before the web app goes to pilot schools, for everything **outside the
-frontend**. IDs such as C1 and H2 refer to findings in [`PROJECT_AUDIT.md`](../PROJECT_AUDIT.md).
-The endpoints the pilot screens need are in [`API_PROPOSALS.md`](API_PROPOSALS.md), section
+frontend**: privacy and consent, vendors, content and recovery. The checkboxes are not proof of
+deployment. IDs such as C1 and H2 refer to findings from the October 2026 security audit. The
+endpoints a full pilot would add are in [`API_PROPOSALS.md`](API_PROPOSALS.md), section
 "Needed for pilot (core)".
 
 A pilot does not start until every item under **Backend** and **Legal** is checked.
@@ -50,7 +45,7 @@ are tracked with file references and tests in
   downstream model provider in use: no training on our data and no retention (or a stated
   short retention), subprocessor list, and region. Minimize payloads (no student names
   where not needed). The provider names go into the final privacy notice.
-- [ ] **First-batch integration.** Verify the live workflows selected in MVP_BATCH_1.md;
+- [ ] **First-batch integration.** Verify the live workflows listed under "What it does" in the root README;
   keep deferred controls gated. Durable privacy acknowledgement and the school's
   consent requirements remain required before launch.
 - [ ] **H7 — Quiz retrieval scoped to unit and discipline** (listed in the audit as High; the

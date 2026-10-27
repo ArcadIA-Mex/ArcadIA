@@ -36,8 +36,8 @@ export default defineConfig({
   retries: 0,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    // The web app (web/, `npm run dev`) on port 3000, which the backend's CORS allows.
-    baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:3000',
+    // The web app (web/, `npm run dev`) on port 3002, which the backend's CORS allows by default.
+    baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:3002',
     // The specs match Spanish UI text; the app follows the browser language otherwise.
     locale: 'es-MX',
     // Headed by default so a human can watch, but overridable for
