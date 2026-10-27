@@ -15,7 +15,6 @@ concurrency:
 
 env:
   CI: 'true'
-  EXPO_NO_TELEMETRY: '1'
 
 jobs:
   backend-tests:
@@ -54,32 +53,6 @@ jobs:
         env:
           ARCADIA_TEST_DATABASE_URL: postgresql://postgres:ci-test-only@127.0.0.1:5432/arcadia_test
         run: bun run test:postgres
-
-  frontend:
-    name: Frontend tests and web build
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: expo
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: expo/package-lock.json
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: '1.3.3'
-      - name: Install locked dependencies
-        run: npm ci
-      - name: Run frontend unit tests
-        run: npm run test
-      - name: Build the web app
-        run: npm run build:web
 
   web:
     name: Web app (web/) checks and build
@@ -157,18 +130,17 @@ jobs:
   ci-required:
     name: CI required
     if: ${{ always() }}
-    needs: [backend-tests, frontend, web, web-e2e]
+    needs: [backend-tests, web, web-e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Require all CI jobs to pass
         env:
           BACKEND_RESULT: ${{ needs.backend-tests.result }}
-          FRONTEND_RESULT: ${{ needs.frontend.result }}
           WEB_RESULT: ${{ needs.web.result }}
           E2E_RESULT: ${{ needs.web-e2e.result }}
         run: |
-          if [[ "$BACKEND_RESULT" != "success" || "$FRONTEND_RESULT" != "success" || "$WEB_RESULT" != "success" || "$E2E_RESULT" != "success" ]]; then
-            printf 'CI failed: backend=%s frontend=%s web=%s e2e=%s\n' "$BACKEND_RESULT" "$FRONTEND_RESULT" "$WEB_RESULT" "$E2E_RESULT"
+          if [[ "$BACKEND_RESULT" != "success" || "$WEB_RESULT" != "success" || "$E2E_RESULT" != "success" ]]; then
+            printf 'CI failed: backend=%s web=%s e2e=%s\n' "$BACKEND_RESULT" "$WEB_RESULT" "$E2E_RESULT"
             exit 1
           fi
