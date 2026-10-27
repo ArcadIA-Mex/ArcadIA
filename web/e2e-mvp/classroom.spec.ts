@@ -50,10 +50,15 @@ test('real API: admin setup, teacher assignment, student submission, reviewed re
 
   await login(page, 'teacher1@test.com', '/docente');
   await page.goto('/docente/tareas/nueva');
-  await page.getByLabel('Clase', { exact: true }).selectOption('class-7a-saberes');
-  await page.getByLabel('¿Qué tarea quieres crear?').fill('Practicar triángulos');
-  await page.getByRole('button', { name: 'Generar con IA' }).click();
+  // Step 1: title and class.
   await page.getByLabel('Título', { exact: true }).fill('Triángulos: práctica');
+  await page.getByLabel('Clase', { exact: true }).selectOption('class-7a-saberes');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  // Step 2: generate the questions with AI.
+  await page.getByLabel('¿Qué tarea quieres crear?').fill('Practicar triángulos');
+  await page.getByRole('button', { name: 'Generar preguntas' }).click();
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  // Step 3: review and publish.
   await page.getByRole('button', { name: 'Publicar tarea' }).click();
   await expect(page).not.toHaveURL(/\/nueva$/);
   await expect(page).toHaveURL(/\/docente\/tareas\/[a-z0-9-]+$/);
@@ -69,10 +74,9 @@ test('real API: admin setup, teacher assignment, student submission, reviewed re
   await page.getByRole('link', { name: /Saberes y Pensamiento Científico/ }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'Saberes y Pensamiento Científico' })).toBeVisible();
   await page.goto('/estudiante/agentes/explica');
-  await page.getByLabel('Materia (opcional)').selectOption('Saberes y Pensamiento Científico');
-  await page.getByLabel('Escribe tu pregunta').fill('¿Cómo construyo un triángulo?');
-  await translateButton(page.getByRole('button', { name: 'Enviar', exact: true }));
-  await page.getByRole('button', { name: 'Enviar', exact: true }).click();
+  await page.getByLabel('Tu pregunta').fill('¿Cómo construyo un triángulo?');
+  await translateButton(page.getByRole('button', { name: 'Enviar mensaje' }));
+  await page.getByRole('button', { name: 'Enviar mensaje' }).click();
   await expect(page.getByText('Respuesta de prueba.')).toBeVisible();
   await page.goto(`/estudiante/trabajo/tarea/${assignmentId}`);
   await page.getByLabel('Tu respuesta (1)').fill('El ángulo mide 50 grados.');
