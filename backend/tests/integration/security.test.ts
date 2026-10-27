@@ -5,7 +5,7 @@ import { resetAll, IDS, SCHOOL_ID, SUBJECT_1 } from '../helpers/fixtures'
 import { asTeacher1, asStudent1, asStudent3, asAdmin, authed } from '../helpers/auth'
 import { setAIHandler } from '../../src/services/openai'
 import { signingSecret } from '../../src/utils/jwt'
-import { SignJWT } from 'jose'
+import { sign } from 'hono/jwt'
 import { mexicoDayStart } from '../../src/utils/calendar'
 
 beforeEach(resetAll)
@@ -30,7 +30,7 @@ test('current database role replaces stale token role', async () => {
   expect((await app.request('/api/teacher/classes', authed(token))).status).toBe(403)
 })
 test('refresh tokens cannot authenticate and logout revokes the session', async () => {
-  const refresh = await new SignJWT({ sub: IDS.teacher1, type: 'refresh' }).setProtectedHeader({ alg: 'HS256' }).setExpirationTime('7d').sign(signingSecret())
+  const refresh = await sign({ sub: IDS.teacher1, type: 'refresh', exp: Math.floor(Date.now() / 1000) + 7 * 86400 }, new TextDecoder().decode(signingSecret()), 'HS256')
   expect((await app.request('/api/teacher/classes', authed(refresh))).status).toBe(401)
   const token = await asTeacher1()
   expect((await app.request('/api/auth/logout', authed(token, { method: 'POST' }))).status).toBe(200)

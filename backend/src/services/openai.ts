@@ -1,23 +1,11 @@
-import OpenAI from 'openai'
 import { env } from '../utils/env'
 
-// OpenRouter is OpenAI-compatible — same SDK, different baseURL + key
-let _client: OpenAI | null = null
+// OpenRouter speaks the OpenAI chat completions API, so a plain fetch is all we need.
+const CHAT_COMPLETIONS_URL = 'https://openrouter.ai/api/v1/chat/completions'
 
-function getClient(): OpenAI | null {
+function apiKey(): string | null {
   const key = env('OPENROUTER_API_KEY') ?? env('OPENAI_API_KEY')
-  if (!key || key.length < 20) return null
-  if (!_client) {
-    _client = new OpenAI({
-      apiKey: key,
-      baseURL: 'https://openrouter.ai/api/v1',
-      defaultHeaders: {
-        'HTTP-Referer': 'https://arcadia.edu.mx',
-        'X-Title': 'ArcadIA',
-      },
-    })
-  }
-  return _client
+  return key && key.length >= 20 ? key : null
 }
 
 // Concurrency limiter — max 8 simultaneous OpenAI calls for 40 users
@@ -75,10 +63,9 @@ export function setAIHandler(fn: AIHandler | null): void {
   _handler = fn
 }
 
-/** Drop the memoized client and clear the concurrency gate. Test-only. */
+/** Clear the test handler and the concurrency gate. Test-only. */
 export function __resetAIState(): void {
   _handler = null
-  _client = null
   activeAICalls = 0
   aiQueue.length = 0
 }
@@ -95,6 +82,40 @@ export function __activeAICalls(): number {
  */
 const AI_CALL_TIMEOUT_MS = 45_000
 
+/** Rate limits, timeouts and server errors are retried twice, the same as the OpenAI SDK's default. */
+const MAX_RETRIES = 2
+const RETRYABLE_STATUS = new Set([408, 409, 429, 500, 502, 503, 504])
+
+interface ChatCompletion {
+  choices?: Array<{ message?: { content?: string | null } }>
+  usage?: { total_tokens?: number }
+}
+
+async function postChatCompletion(key: string, body: unknown): Promise<ChatCompletion> {
+  for (let attempt = 0; ; attempt++) {
+    let response: Response
+    try {
+      response = await fetch(CHAT_COMPLETIONS_URL, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${key}`,
+          'Content-Type': 'application/json',
+          'HTTP-Referer': 'https://arcadia.edu.mx',
+          'X-Title': 'ArcadIA',
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(AI_CALL_TIMEOUT_MS),
+      })
+    } catch (error) {
+      if (attempt < MAX_RETRIES) { await Bun.sleep(500 * 2 ** attempt); continue }
+      throw error
+    }
+    if (response.ok) return (await response.json()) as ChatCompletion
+    if (attempt < MAX_RETRIES && RETRYABLE_STATUS.has(response.status)) { await Bun.sleep(500 * 2 ** attempt); continue }
+    throw new Error(`AI request failed with status ${response.status}`)
+  }
+}
+
 export async function callAI(opts: AICallOptions): Promise<AIResult> {
   // Snapshot so the branch below stays narrowed across awaits.
   const handler = _handler
@@ -110,8 +131,8 @@ export async function callAI(opts: AICallOptions): Promise<AIResult> {
     }
   }
 
-  const client = getClient()
-  if (!client) {
+  const key = apiKey()
+  if (!key) {
     return { text: PLACEHOLDER, tokensUsed: 0, fromCache: false }
   }
 
@@ -120,27 +141,24 @@ export async function callAI(opts: AICallOptions): Promise<AIResult> {
     // When an image is provided, build a multimodal content block; otherwise plain text.
     const userContent = opts.image
       ? [
-          { type: 'text' as const, text: opts.userMessage },
+          { type: 'text', text: opts.userMessage },
           {
-            type: 'image_url' as const,
+            type: 'image_url',
             image_url: { url: `data:${opts.image.mediaType};base64,${opts.image.base64}` },
           },
         ]
       : opts.userMessage
 
-    const response = await client.chat.completions.create(
-      {
-        model: opts.model ?? 'openai/gpt-4o-mini',
-        max_tokens: opts.maxTokens ?? 600,
-        temperature: opts.temperature ?? 0.3,
-        messages: [
-          { role: 'system', content: opts.systemPrompt },
-          { role: 'user', content: userContent as any },
-        ],
-      },
-      { timeout: AI_CALL_TIMEOUT_MS },
-    )
-    const text = response.choices[0]?.message?.content ?? ''
+    const response = await postChatCompletion(key, {
+      model: opts.model ?? 'openai/gpt-4o-mini',
+      max_tokens: opts.maxTokens ?? 600,
+      temperature: opts.temperature ?? 0.3,
+      messages: [
+        { role: 'system', content: opts.systemPrompt },
+        { role: 'user', content: userContent },
+      ],
+    })
+    const text = response.choices?.[0]?.message?.content ?? ''
     const tokensUsed = response.usage?.total_tokens ?? 0
     return { text, tokensUsed, fromCache: false }
   } finally {
