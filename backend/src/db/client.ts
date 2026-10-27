@@ -88,7 +88,12 @@ function openDB(): Database {
   if (DB_PATH === IN_MEMORY) return new Database(IN_MEMORY)
   try {
     const d = new Database(DB_PATH, { create: true })
-    d.run('PRAGMA integrity_check')
+    // quick_check reports problems as rows instead of throwing, so read the result.
+    const result = Object.values(d.query('PRAGMA quick_check').get() ?? {})[0]
+    if (result !== 'ok') {
+      d.close()
+      throw new Error(`SQLite quick_check failed: ${String(result)}`)
+    }
     return d
   } catch {
     quarantineCorruptDB(DB_PATH)

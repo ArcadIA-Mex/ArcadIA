@@ -151,12 +151,10 @@ export async function importBundledContent(): Promise<void> {
     await setMeta('curriculum_version', CURRICULUM_SCHEMA_VERSION)
   }
 
-  // Auto-import HS pdf_chunks from bundled file if missing
-  const hsChunkCount = (await db.query('SELECT COUNT(*) as cnt FROM pdf_chunks WHERE grade >= 10').get() as { cnt: number }).cnt
-  if (hsChunkCount === 0) {
-    console.log('📦 Importando fragmentos PDF de preparatoria...')
-    const { importHsChunks } = await import('./services/hsChunkImport')
-    await importHsChunks()
+  // Load the bundled textbook text for any level that has none (a fresh database has neither).
+  const { chunkCount, importBundledChunks } = await import('./services/bundledChunks')
+  for (const level of ['secundaria', 'preparatoria'] as const) {
+    if (chunkCount(level) === 0) await importBundledChunks(level)
   }
 
   // Resolve chunks to units. Cheap and idempotent, and it has to re-run whenever

@@ -2,6 +2,7 @@ import { bodyLimit } from 'hono/body-limit'
 import { downloadAssignmentFile, validateAssignmentFile } from '../../services/assignmentFiles'
 import { atomicRoute } from '../../db/atomicRoute'
 import { Hono } from 'hono'
+import { csvCell } from '../../utils/csv'
 import { db, lockPublication } from '../../db/runtime'
 import type { AppEnv } from '../../middleware/auth'
 import { newId } from '../../utils/id'
@@ -750,7 +751,7 @@ assignmentsRoutes.get('/assignments/:id/csv', async (c) => {
     try { questions = JSON.parse(assignment.questions) } catch { questions = [] }
   }
 
-  const esc = (v: string | number | null | undefined) => `"${String(v ?? '').replace(/"/g, '""')}"`
+  const esc = csvCell
   const today = new Date().toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' })
   const fmtDate = (unix: number | null) =>
     unix ? new Date(unix * 1000).toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''
