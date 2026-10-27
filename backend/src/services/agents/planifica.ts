@@ -1,9 +1,7 @@
 import { callAI } from '../openai'
 import { robustSubjectSearch, buildContext } from '../rag'
-import { looksEnglish, translateToSpanish } from '../queryExpander'
 import { sanitizePrompt } from '../../utils/crypto'
-
-const STEM_SUBJECTS = /matemat|matemát|quimica|química|fisica|física|biolog|calculo|cálculo|algebra|álgebra|trigon|estadist|ecolog|pensamiento cient/i
+import { gradeLabelFor, inSpanish, isStemSubject } from './shared'
 
 export async function runPlanifica(params: {
   prompt: string
@@ -25,11 +23,9 @@ export async function runPlanifica(params: {
 
   const hasContext = context.length > 0
   const isPrepa = params.grade >= 10
-  const isStem = STEM_SUBJECTS.test(params.subject ?? '')
+  const isStem = isStemSubject(params.subject)
 
-  const gradeLabel = isPrepa
-    ? { 10: 'Cuarto semestre de preparatoria', 11: 'Quinto semestre de preparatoria', 12: 'Sexto semestre de preparatoria' }[params.grade] ?? 'preparatoria'
-    : `${params.grade}° grado de secundaria`
+  const gradeLabel = gradeLabelFor(params.grade)
 
   const stemNote = isStem
     ? '\n7. Para fórmulas y ecuaciones usa: $$formula$$ o $formula$ (nunca \\( \\) ni \\[ \\])'
@@ -75,7 +71,7 @@ R: [respuesta concisa]
 
   // See explica.ts for why the message itself is translated rather than
   // relying on the system prompt's "always respond in Spanish" instruction.
-  const userMessage = looksEnglish(clean) ? await translateToSpanish(clean) : clean
+  const userMessage = await inSpanish(clean)
 
   const result = await callAI({
     systemPrompt,

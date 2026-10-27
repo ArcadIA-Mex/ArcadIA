@@ -1,6 +1,6 @@
 /**
  * Import pre-exported HS pdf_chunks from the bundled gzipped JSON file.
- * Usage: bun run src/scripts/import-hs-chunks.ts
+ * Usage: bun run src/services/hsChunkImport.ts
  * Called automatically at server startup when HS grades have no chunks.
  */
 

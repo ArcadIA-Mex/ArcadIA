@@ -388,12 +388,12 @@ adminRoutes.post('/reimport-indices', async (c) => {
     : undefined // undefined ⇒ importAllIndices's own default: every configured grade
 
   try {
-    const { importAllIndices } = await import('../scripts/import-indices')
+    const { importAllIndices } = await import('../services/indexImport')
     const imported = await importAllIndices(grades)
 
     // Chunk↔unit binding depends on toc_items page ranges, so it has to
     // re-run whenever the indices change underneath it — same as at boot.
-    const { bindChunksToUnits } = await import('../scripts/bind-chunks')
+    const { bindChunksToUnits } = await import('../services/chunkBinding')
     const bound = (await bindChunksToUnits())
 
     const perGrade = (await db.query(

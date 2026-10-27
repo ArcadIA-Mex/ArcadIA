@@ -6,7 +6,7 @@
  * pile under a single `subject`. These tests pin the tree it produces now.
  */
 import { describe, expect, test } from 'bun:test'
-import { extractEntries, derivePageRanges } from '../../src/scripts/import-indices'
+import { extractEntries, derivePageRanges } from '../../src/services/indexImport'
 
 /** Shaped like the real grade-6 "Saberes y pensamiento científico" index. */
 function multiDisciplineBook() {

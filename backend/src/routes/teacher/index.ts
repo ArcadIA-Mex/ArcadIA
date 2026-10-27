@@ -1,0 +1,24 @@
+import { Hono } from 'hono'
+import { authMiddleware, requireRole, type AppEnv } from '../../middleware/auth'
+import { quizzesRoutes } from './quizzes'
+import { agentRoutes } from './agent'
+import { classesRoutes } from './classes'
+import { insightsRoutes } from './insights'
+import { notesRoutes } from './notes'
+import { curriculumRoutes } from './curriculum'
+import { assignmentsRoutes } from './assignments'
+
+export { __resetDraftStemCache } from './quizzes'
+
+/** Every /api/teacher route: signed-in teachers (and admins), split by area. */
+export const teacherRoutes = new Hono<AppEnv>()
+teacherRoutes.use('*', authMiddleware)
+teacherRoutes.use('*', requireRole('docente', 'admin'))
+
+teacherRoutes.route('/', quizzesRoutes)
+teacherRoutes.route('/', agentRoutes)
+teacherRoutes.route('/', classesRoutes)
+teacherRoutes.route('/', insightsRoutes)
+teacherRoutes.route('/', notesRoutes)
+teacherRoutes.route('/', curriculumRoutes)
+teacherRoutes.route('/', assignmentsRoutes)

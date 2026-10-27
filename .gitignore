@@ -37,9 +37,10 @@ logs/
 .vscode/
 .DS_Store
 
-# Local textbook sources and data. The bundled high-school chunks are loaded at runtime.
+# Local textbook sources and data. The two bundled textbook snapshots in backend/data are loaded at runtime.
 books/
 data/
 !backend/data/
 backend/data/*
 !backend/data/hs_chunks.json.gz
+!backend/data/secundaria-content-2026-08.json.gz

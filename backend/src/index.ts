@@ -4,7 +4,7 @@ import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { secureHeaders } from 'hono/secure-headers'
 import { db, initializeDatabase, isPostgres, DatabaseError } from './db/runtime'
-import { importAllIndices } from './scripts/import-indices'
+import { importAllIndices } from './services/indexImport'
 import { authRoutes } from './routes/auth'
 import { adminRoutes } from './routes/admin'
 import { teacherRoutes } from './routes/teacher'
@@ -155,13 +155,13 @@ export async function importBundledContent(): Promise<void> {
   const hsChunkCount = (await db.query('SELECT COUNT(*) as cnt FROM pdf_chunks WHERE grade >= 10').get() as { cnt: number }).cnt
   if (hsChunkCount === 0) {
     console.log('📦 Importando fragmentos PDF de preparatoria...')
-    const { importHsChunks } = await import('./scripts/import-hs-chunks')
+    const { importHsChunks } = await import('./services/hsChunkImport')
     await importHsChunks()
   }
 
   // Resolve chunks to units. Cheap and idempotent, and it has to re-run whenever
   // either side changed, so it is not gated on the marker.
-  const { bindChunksToUnits } = await import('./scripts/bind-chunks')
+  const { bindChunksToUnits } = await import('./services/chunkBinding')
   await bindChunksToUnits({ verbose: true })
 }
 

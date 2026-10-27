@@ -1,10 +1,8 @@
 import { callAI } from '../openai'
 import { robustSubjectSearch, buildContext } from '../rag'
-import { looksEnglish, translateToSpanish } from '../queryExpander'
 import { sanitizePrompt } from '../../utils/crypto'
+import { citations, gradeLabelFor, inSpanish, isStemSubject } from './shared'
 import { db } from '../../db/runtime'
-
-const STEM_SUBJECTS = /matemat|matemát|quimica|química|fisica|física|biolog|calculo|cálculo|algebra|álgebra|trigon|estadist|ecolog|pensamiento cient/i
 
 export async function runDestaca(params: {
   prompt: string
@@ -42,11 +40,9 @@ export async function runDestaca(params: {
 
   const hasContext = context.length > 0
   const isPrepa = params.grade >= 10
-  const isStem = STEM_SUBJECTS.test(params.subject ?? '')
+  const isStem = isStemSubject(params.subject)
 
-  const gradeLabel = isPrepa
-    ? { 10: 'Cuarto semestre de preparatoria', 11: 'Quinto semestre de preparatoria', 12: 'Sexto semestre de preparatoria' }[params.grade] ?? 'preparatoria'
-    : `${params.grade}° grado de secundaria`
+  const gradeLabel = gradeLabelFor(params.grade)
 
   const topicAnchor = params.topic
     ? `\nTEMA ACTUAL DE LA PÁGINA: "${params.topic}". El estudiante está viendo esta página específica — los puntos destacados deben tratar sobre este tema, interpretando la petición en ese contexto en lugar de su sentido más genérico posible.`
@@ -72,7 +68,7 @@ Responde con los 5 puntos destacados en español. Formato:
 
   // See explica.ts for why the message itself is translated rather than
   // relying on the system prompt's "always respond in Spanish" instruction.
-  const userMessage = looksEnglish(clean) ? await translateToSpanish(clean) : clean
+  const userMessage = await inSpanish(clean)
 
   const result = await callAI({
     systemPrompt,
@@ -81,11 +77,7 @@ Responde con los 5 puntos destacados en español. Formato:
     temperature: 0.2,
   })
 
-  const sources = chunks.slice(0, 3).map(c => ({
-    libro: c.bookTitle,
-    materia: c.subject,
-    pagina: c.pageApprox,
-  }))
+  const sources = citations(chunks)
 
   return {
     respuesta: result.text,

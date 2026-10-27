@@ -35,7 +35,7 @@ are tracked with file references and tests in
   (`review.approve` / `release` in API_PROPOSALS). Submissions are passed to the model as
   untrusted data, separate from the rubric, and score totals are checked in code.
 - [ ] **H6 — Reproducible secundaria content, out of git.** The grade 6–8 and preparatoria
-  book text is now committed (`backend/src/migrations/secundaria-content-2026-08.json.gz`,
+  book text is now committed (`backend/data/secundaria-content-2026-08.json.gz`,
   `backend/data/hs_chunks.json.gz`, about 33 MB). Move both to private storage with a
   SHA-256 checksum, verify it on load, untrack them, expose per-grade readiness, and fail
   closed when content is missing. Purging them from git history is a separate team decision.

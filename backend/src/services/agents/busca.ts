@@ -1,7 +1,7 @@
 import { callAI } from '../openai'
 import { quickSearchChunks, buildContext } from '../rag'
-import { looksEnglish, translateToSpanish } from '../queryExpander'
 import { sanitizePrompt } from '../../utils/crypto'
+import { gradeLabelFor, inSpanish } from './shared'
 
 export async function runBusca(params: {
   prompt: string
@@ -20,9 +20,7 @@ export async function runBusca(params: {
   const hasContext = context.length > 0
   const isPrepa = params.grade >= 10
 
-  const gradeLabel = isPrepa
-    ? { 10: 'Cuarto semestre de preparatoria', 11: 'Quinto semestre de preparatoria', 12: 'Sexto semestre de preparatoria' }[params.grade] ?? 'preparatoria'
-    : `${params.grade}° grado de secundaria`
+  const gradeLabel = gradeLabelFor(params.grade)
 
   const nivelRef = isPrepa ? `${gradeLabel}` : `${params.grade}° de secundaria`
 
@@ -52,7 +50,7 @@ Responde en máximo 100 palabras en español.`
 
   // See explica.ts for why the message itself is translated rather than
   // relying on the system prompt's "always respond in Spanish" instruction.
-  const userMessage = looksEnglish(clean) ? await translateToSpanish(clean) : clean
+  const userMessage = await inSpanish(clean)
 
   const result = await callAI({
     systemPrompt,

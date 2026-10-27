@@ -1,7 +1,7 @@
 import { callAI } from '../openai'
 import { robustSubjectSearch, buildContext } from '../rag'
-import { looksEnglish, translateToSpanish } from '../queryExpander'
 import { sanitizePrompt } from '../../utils/crypto'
+import { citations, gradeLabelFor, inSpanish, isStemSubject } from './shared'
 
 export async function runResumia(params: {
   prompt: string
@@ -24,12 +24,9 @@ export async function runResumia(params: {
   }[params.tipo ?? 'resumen']
 
   const hasContext = context.length > 0
-  const isPrepa = params.grade >= 10
-  const isStem = /matemat|matemát|quimica|química|fisica|física|biolog|calculo|cálculo|algebra|álgebra|trigon|estadist|pensamiento cient/i.test(params.subject ?? '')
+  const isStem = isStemSubject(params.subject)
 
-  const gradeLabel = isPrepa
-    ? { 10: 'Cuarto semestre de preparatoria', 11: 'Quinto semestre de preparatoria', 12: 'Sexto semestre de preparatoria' }[params.grade] ?? 'preparatoria'
-    : `${params.grade}° grado de secundaria`
+  const gradeLabel = gradeLabelFor(params.grade)
 
   const stemNote = isStem
     ? `- Para fórmulas y ecuaciones usa: $$formula$$ (nunca \\( \\) ni \\[ \\])\n- Usa notación científica estándar`
@@ -57,7 +54,7 @@ Responde directamente con el resumen en español.`
 
   // See explica.ts for why the message itself is translated rather than
   // relying on the system prompt's "always respond in Spanish" instruction.
-  const userMessage = looksEnglish(clean) ? await translateToSpanish(clean) : clean
+  const userMessage = await inSpanish(clean)
 
   const result = await callAI({
     systemPrompt,
@@ -66,11 +63,7 @@ Responde directamente con el resumen en español.`
     temperature: 0.2,
   })
 
-  const sources = chunks.slice(0, 3).map(c => ({
-    libro: c.bookTitle,
-    materia: c.subject,
-    pagina: c.pageApprox,
-  }))
+  const sources = citations(chunks)
 
   return { respuesta: result.text, fuentes: sources, tokensUsed: result.tokensUsed }
 }

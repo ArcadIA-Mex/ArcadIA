@@ -37,7 +37,7 @@ interface TocRow {
 async function main() {
   initDB()
 
-  const gzPath = join(import.meta.dir, '..', 'migrations', 'secundaria-content-2026-08.json.gz')
+  const gzPath = join(import.meta.dir, '..', '..', 'data', 'secundaria-content-2026-08.json.gz')
   console.log(`Reading ${gzPath}...`)
   const raw = gunzipSync(readFileSync(gzPath))
   const { chunks, toc } = JSON.parse(raw.toString('utf-8')) as { chunks: ChunkRow[]; toc: TocRow[] }
