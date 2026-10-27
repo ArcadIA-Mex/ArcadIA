@@ -6,7 +6,6 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { buildRoutes, Providers } from './App';
 import { tokenStore } from '@/api';
 import { teacherRoutes } from './teacherRoutes';
-import { pendingRoutes } from './pendingRoutes';
 
 const user = {id:'teacher-fixture',nombre:'Ana',apellido:'Ruiz',email:'teacher@example.test',role:'docente',schoolId:'school-fixture',schoolName:'School'};
 const cls = {id:'class-1',grade:7,group_name:'A',subject:'Lenguajes',student_count:4,day_of_week:1,start_time:'09:00',end_time:'10:00'};
@@ -38,8 +37,7 @@ beforeEach(()=>{
 });
 afterEach(()=>{cleanup();routers.splice(0).forEach(r=>r.dispose());clients.splice(0).forEach(c=>c.clear());tokenStore.clear();vi.unstubAllGlobals();});
 
-it('maps every former teacher placeholder to a screen',()=>{
-  expect(pendingRoutes.docente).toEqual([]);
+it('maps every teacher URL to its own screen',()=>{
   expect(teacherRoutes).toHaveLength(20);
   expect(new Set(teacherRoutes.map(r=>r.path)).size).toBe(20);
 });

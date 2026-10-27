@@ -5,9 +5,7 @@
  */
 export const APP_NAME = 'ArcadIA';
 
-export const SUPPORTED_LOCALES = ['es', 'en'] as const;
-export type Locale = (typeof SUPPORTED_LOCALES)[number];
-export const DEFAULT_LOCALE: Locale = 'es';
+export type Locale = 'es' | 'en';
 
 /** Existing role identifiers, not an authorization policy. */
 export const ROLES = ['estudiante', 'docente', 'admin'] as const;
@@ -18,16 +16,3 @@ export const ROLE_HOME = {
   docente: '/docente',
   admin: '/admin',
 } as const satisfies Record<Role, string>;
-
-/** Existing public URL contracts; exporting a path does not register a route. */
-export const PUBLIC_ROUTES = {
-  home: '/',
-  secundaria: '/secundaria',
-  preparatoria: '/preparatoria',
-  pricing: '/precios',
-  contact: '/contacto',
-  privacy: '/privacidad',
-  terms: '/terminos',
-  login: '/ingresar',
-  register: '/registro',
-} as const;

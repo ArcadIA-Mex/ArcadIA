@@ -2,13 +2,11 @@ import { matchRoutes } from 'react-router';
 import type { RouteObject } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { buildRoutes } from './App';
-import { pendingRoutes } from './pendingRoutes';
-import { studentRoutes } from './studentRoutes';
 
 /**
  * Every URL the old web/ app served on staging (Oct 2026), with params filled in. Links and
  * bookmarks to these must keep working: each one has to reach a real screen, not the 404
- * catch-all or a migration placeholder.
+ * catch-all.
  */
 const WEB_URLS = [
   '/', '/secundaria', '/preparatoria', '/precios', '/contacto', '/privacidad', '/terminos', '/ingresar', '/registro',
@@ -29,8 +27,6 @@ const ROADMAP_URLS = [
   '/docente/lecciones', '/docente/lecciones/l-1', '/admin/consentimiento', '/admin/aprendizaje', '/admin/libros', '/admin/libros/revision',
 ];
 
-const pending = new Set(Object.values(pendingRoutes).flat());
-
 function leaf(url: string): RouteObject | undefined {
   return matchRoutes(buildRoutes(), url)?.at(-1)?.route;
 }
@@ -40,7 +36,6 @@ describe('URLs from web/', () => {
     const route = leaf(url);
     expect(route, `${url} has no route`).toBeDefined();
     expect(route?.path === '*' || route?.path?.endsWith('/*'), `${url} falls through to the 404 page`).toBe(false);
-    expect(pending.has(route?.path ?? ''), `${url} is still a migration placeholder`).toBe(false);
   });
 
   it.each(ROADMAP_URLS)('%s shows the 404 page now that it is on the roadmap', (url) => {
@@ -52,10 +47,7 @@ describe('URLs from web/', () => {
     expect(leaf('/docente/no-existe')?.path).toBe('/docente/*');
   });
 
-  it('keeps the student AI URLs on the shared chat route without duplicate picker routes', () => {
-    const paths = studentRoutes.map(route => route.path);
-    expect(paths).not.toContain('/estudiante/agentes');
-    expect(paths).not.toContain('/estudiante/agentes/:agent');
+  it('sends every student AI URL to the shared chat route', () => {
     expect(leaf('/estudiante/agentes')?.path).toBe('/estudiante/agentes');
     expect(leaf('/estudiante/agentes/explica')?.path).toBe('/estudiante/agentes/:agent');
   });

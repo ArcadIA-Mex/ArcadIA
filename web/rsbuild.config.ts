@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs';
 import { defineConfig } from '@rsbuild/core';
 import { pluginReact } from '@rsbuild/plugin-react';
 
@@ -19,9 +18,7 @@ if (process.env.NODE_ENV === 'production' && process.env.PUBLIC_API_MOCKS !== '1
  * CSS module class names and asset URLs are identical in both builds, so the
  * server-rendered markup uses the browser build's stylesheet and images.
  */
-export default defineConfig(({ command }) => {
-  // Local-only design gallery is optional; the final build never imports temp/.
-  const preview = command === 'dev' && existsSync(new URL('./temp/preview/main.tsx', import.meta.url));
+export default defineConfig(() => {
   return {
     plugins: [pluginReact()],
     // Rsbuild 2 compiles dynamic imports on first request in dev. Routes that share modules
@@ -32,7 +29,7 @@ export default defineConfig(({ command }) => {
       alias: { '@': './src' },
     },
     html: {
-      title: preview ? 'ArcadIA · Fundamentos' : 'ArcadIA',
+      title: 'ArcadIA',
       lang: 'es',
       favicon: './src/assets/brand/mascot-preparatoria.png',
       meta: {
@@ -47,7 +44,7 @@ export default defineConfig(({ command }) => {
     },
     environments: {
       web: {
-        source: { entry: { index: preview ? './temp/preview/main.tsx' : './src/app/main.tsx' } },
+        source: { entry: { index: './src/app/main.tsx' } },
         output: { target: 'web', distPath: { root: 'dist/client' } },
       },
       worker: {
