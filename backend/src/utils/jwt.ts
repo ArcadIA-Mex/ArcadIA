@@ -1,4 +1,4 @@
-import { SignJWT, jwtVerify } from 'jose'
+import { sign, verify } from 'hono/jwt'
 import { env } from './env'
 import { db } from '../db/runtime'
 
@@ -10,7 +10,9 @@ export function signingSecret(value = env('JWT_SECRET'), mode = env('NODE_ENV'))
   }
   return new TextEncoder().encode(value)
 }
-const secret = signingSecret()
+// HS256 key from the same secret bytes as before, so tokens issued before a deploy still verify.
+const secret = await crypto.subtle.importKey('raw', signingSecret() as Uint8Array<ArrayBuffer>, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify'])
+const TOKEN_LIFETIME_S = 24 * 60 * 60
 
 export interface JWTPayload {
   sub: string
@@ -31,21 +33,17 @@ export async function signAccessToken(payload: JWTPayload, expectedPasswordHash?
   if (!user) throw new Error('Cannot create a session for an inactive or missing user.')
   if (expectedPasswordHash && user.password_hash !== expectedPasswordHash) throw new Error('Credentials changed during sign-in.')
   const id = crypto.randomUUID()
-  const expiresAt = Math.floor(Date.now() / 1000) + 86400
+  const issuedAt = Math.floor(Date.now() / 1000)
+  const expiresAt = issuedAt + TOKEN_LIFETIME_S
   await db.run(`DELETE FROM sessions WHERE expires_at <= ${db.now}`)
   await db.run('INSERT INTO sessions (id, user_id, refresh_token_hash, expires_at) VALUES (?, ?, ?, ?)',
     [id, payload.sub, await credentialHash(user.password_hash), expiresAt])
-  return new SignJWT({ ...payload, type: 'access' })
-    .setProtectedHeader({ alg: 'HS256' })
-    .setJti(id)
-    .setIssuedAt()
-    .setExpirationTime('24h')
-    .sign(secret)
+  return sign({ ...payload, type: 'access', jti: id, iat: issuedAt, exp: expiresAt }, secret, 'HS256')
 }
 
 export async function verifyToken(token: string): Promise<JWTPayload | null> {
   try {
-    const { payload } = await jwtVerify(token, secret, { algorithms: ['HS256'] })
+    const payload = await verify(token, secret, 'HS256')
     if (payload.type !== 'access' || typeof payload.sub !== 'string' || !payload.sub ||
         typeof payload.jti !== 'string' || !payload.jti || typeof payload.exp !== 'number') return null
     return payload as unknown as JWTPayload
