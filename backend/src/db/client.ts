@@ -101,15 +101,6 @@ export const db = openDB()
 /** True when running against a throwaway in-process database (tests). */
 export const isInMemoryDB = DB_PATH === IN_MEMORY
 
-/** Close the handle. Safe to call more than once. */
-export function closeDB(): void {
-  try {
-    db.close()
-  } catch {
-    // already closed
-  }
-}
-
 /**
  * One-off repair for submissions whose grade was computed but never visible.
  *

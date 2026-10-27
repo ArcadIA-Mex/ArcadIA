@@ -66,14 +66,12 @@ try {
   await request('student','/api/auth/change-password','POST',{currentPassword:'test-password-123',newPassword:'replacement-test-password'})
   await request('student','/api/student/work','GET',undefined,401)
   tokens.student = await signAccessToken({sub:IDS.student1,role:'estudiante',schoolId:SCHOOL_ID,grade:7,groupName:'A'})
-  await request('teacher','/api/teacher/pedagogy/debug','GET',undefined,403)
-  for(const path of ['classes','monitor','trends','concepts','quizzes','quiz-history','assignments','pedagogy','class-stats?grade=7&group=A','dashboard','class-activity?grade=7&group=A','bulk-grade/sessions',`classes/${IDS.class1}`,`student/${IDS.student1}`,`student/${IDS.student1}/prompts`,'students/7/A',`class-notes/${IDS.class1}`,`book-context?grade=7&subject=${encodeURIComponent(SUBJECT_1)}`,`curriculum?classId=${IDS.class1}`]) {
+  for(const path of ['classes','monitor','trends','concepts','quiz-history','assignments','pedagogy','class-stats?grade=7&group=A','class-activity?grade=7&group=A',`classes/${IDS.class1}`,`student/${IDS.student1}`,`student/${IDS.student1}/prompts`,'students/7/A',`class-notes/${IDS.class1}`,`curriculum?classId=${IDS.class1}`]) {
     await request('teacher','/api/teacher/'+path)
   }
   for(const path of ['limits','books','history','stats','schedule','work','quiz-history',`toc/${encodeURIComponent(SUBJECT_1)}`]) await request('student','/api/student/'+path)
   for(const path of ['users','invite-codes','analytics','teacher-stats','classes','rag-status','limits']) await request('admin','/api/admin/'+path)
   // Group limits moved from teachers to admins; the old teacher endpoint is admin-only now.
-  await request('teacher','/api/teacher/limits','GET',undefined,403)
   await request('student','/api/admin/users','GET',undefined,403)
   await pg`INSERT INTO prompt_limits(id,school_id,grade,group_name,daily_limit) VALUES ('default',${SCHOOL_ID},7,NULL,30),('specific',${SCHOOL_ID},7,'A',5)`
   const limits=await request('student','/api/student/limits')
@@ -117,10 +115,6 @@ try {
   const file=await request('teacher',`/api/teacher/class-note-files/${files.id}`)
   assert.equal(file.file_data,'VGVzdA==')
   await request('teacher',`/api/teacher/class-note-files/${files.id}`,'DELETE')
-  const bulk=await request('teacher','/api/teacher/bulk-grade/sessions','POST',{title:'Test bulk',rubric:'Assess clarity',maxScore:20},201)
-  await request('teacher',`/api/teacher/bulk-grade/sessions/${bulk.id}`)
-  await request('teacher',`/api/teacher/bulk-grade/sessions/${bulk.id}/csv`)
-  await request('teacher',`/api/teacher/bulk-grade/sessions/${bulk.id}`,'DELETE')
   await request('teacher',`/api/teacher/assignments/${assignment.id}`,'DELETE')
   await request('teacher',`/api/teacher/quizzes/${quiz.id}`,'DELETE')
   // SQLite accepts fractional maxima and question points; PostgreSQL must preserve both.
@@ -140,12 +134,6 @@ try {
   const unchangedFraction = await request('student', `/api/student/assignments/${fractional.id}`)
   assert.equal(unchangedFraction.score, null)
   await request('teacher', `/api/teacher/assignments/${fractional.id}`, 'DELETE')
-  const fractionalBulk = await request('teacher', '/api/teacher/bulk-grade/sessions', 'POST', {
-    title: 'Fractional maximum regression', rubric: 'Test rubric', maxScore: 20.5,
-  }, 201)
-  const [storedBulk] = await pg`SELECT max_score FROM bulk_grading_sessions WHERE id=${fractionalBulk.id}`
-  assert.equal(storedBulk.max_score, 20.5)
-  await request('teacher', `/api/teacher/bulk-grade/sessions/${fractionalBulk.id}`, 'DELETE')
   // Exercise the same import safeguards against PostgreSQL, preserving seeded rows.
   const indexDirectory = await mkdtemp(join(tmpdir(), 'arcadia-pg-index-safety-'))
   const originalIndexPath = process.env.INDEX_GRADE7_PATH

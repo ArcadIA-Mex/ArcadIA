@@ -251,7 +251,7 @@ export async function searchChunksForSubject(
  * that prompt for what is functionally the same job: pull Spanish
  * book-search terms out of a possibly-English, possibly-loose query.
  */
-export async function searchChunksWithTranslation(
+async function searchChunksWithTranslation(
   query: string,
   grade: number,
   limit: number,
@@ -275,7 +275,7 @@ export async function searchChunksWithTranslation(
  * is Spanish; an all-English query legitimately returns false here, which
  * is exactly the "try translation next" signal callers need.
  */
-export function hasRelevantOverlap(chunks: RagChunk[], query: string): boolean {
+function hasRelevantOverlap(chunks: RagChunk[], query: string): boolean {
   if (chunks.length === 0) return false
   const terms = normalizeText(query).split(' ').filter((w) => w.length >= 4)
   if (terms.length === 0) return true
@@ -614,22 +614,8 @@ export function resolveCitations(
   return out
 }
 
-export async function getGradeChunkCount(grade: number): Promise<number> {
-  const row = (await db.query('SELECT COUNT(*) as cnt FROM pdf_chunks WHERE grade = ?').get(grade)) as any
-  return row?.cnt ?? 0
-}
-
 export async function getSubjectChunkCount(grade: number, subject: string): Promise<number> {
   const row = (await db.query('SELECT COUNT(*) as cnt FROM pdf_chunks WHERE grade = ? AND subject = ?')
     .get(grade, subject)) as { cnt: number } | null
   return row?.cnt ?? 0
-}
-
-export async function getSubjectBooks(grade: number, subject: string): Promise<string[]> {
-  const rows = (await db.query(`
-    SELECT DISTINCT book_title FROM pdf_chunks
-    WHERE grade = ? AND subject = ?
-    ORDER BY book_title
-  `).all(grade, subject)) as { book_title: string }[]
-  return rows.map((r) => r.book_title)
 }
