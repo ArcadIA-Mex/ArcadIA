@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import type { SavedChat, AgentName, BookInfo, BookPage, CurriculumNode, ScheduleClassRow, StudentQuizDetail, TocItem } from '@/api';
-import type { AgentResponseExtras, OpenAnswerGrade, QuizAttemptSession, StudentQuizExtras } from '@/api/proposed';
+import type { AgentResponseExtras, OpenAnswerGrade, StudentQuizExtras } from '@/api/proposed';
 import type { MockQuizQuestion } from '../db';
 import { db } from '../db';
 import { mockPrompts } from '../prompts';
@@ -237,22 +237,6 @@ export const learningHandlers = [
       open_results: released ? (attempt?.open ?? []).map((g) => ({ question_index: g.question_index, score: g.score ?? 0, feedback: g.feedback })) : null,
     };
     return HttpResponse.json(body);
-  }),
-
-  http.post(api('/student/quizzes/:id/start'), ({ request, params }) => {
-    const u = requireRole(request, 'estudiante');
-    if (isResponse(u)) return u;
-    const q = studentQuizzes(u.id).find((x) => x.id === params.id);
-    if (!q) return notFound();
-    let attempt = db.attempts.find((a) => a.quiz_id === q.id && a.student_id === u.id);
-    if (attempt?.submitted_at) return badRequest('Ya entregaste este quiz');
-    if (!attempt) {
-      const started = nowS();
-      attempt = { id: newId('att'), quiz_id: q.id, student_id: u.id, started_at: started, deadline_at: q.time_limit_minutes ? started + q.time_limit_minutes * 60 : null, answers: null, score: null, total: null, submitted_at: null };
-      db.attempts.push(attempt);
-    }
-    const session: QuizAttemptSession = { started_at: attempt.started_at, deadline_at: attempt.deadline_at, server_now: nowS() };
-    return HttpResponse.json(session);
   }),
 
   http.post(api('/student/quizzes/:id/submit'), async ({ request, params }) => {

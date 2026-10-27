@@ -5,7 +5,6 @@ import { resetMocks } from './reset';
 describe('demo mode state', () => {
   it('keeps mock data across a reload and resets to the seed', () => {
     db.quizzes[0]!.title = 'Quiz de la demo';
-    db.materials[0]!.status = 'processing';
     saveDemoState();
 
     resetMocks(); // what a page reload does to the in-memory data
@@ -13,8 +12,6 @@ describe('demo mode state', () => {
 
     restoreDemoState();
     expect(db.quizzes[0]!.title).toBe('Quiz de la demo');
-    // Jobs are not kept, so nothing can stay stuck in "processing".
-    expect(db.materials[0]!.status).toBe('ready');
 
     resetDemoState();
     restoreDemoState();

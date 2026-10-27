@@ -17,12 +17,16 @@ const WEB_URLS = [
   '/estudiante/explorar/libro/Lenguajes/unidad/u-1', '/estudiante/trabajo', '/estudiante/trabajo/tarea/a-1',
   '/estudiante/trabajo/quiz/q-1', '/estudiante/perfil', '/estudiante/cuenta',
   '/docente', '/docente/actividades/nueva', '/docente/tareas', '/docente/tareas/nueva', '/docente/tareas/a-1',
-  '/docente/tareas/a-1/lote', '/docente/clases', '/docente/clases/c-1', '/docente/clases/c-1/sesion', '/docente/alumnos/s-1',
-  '/docente/quizzes', '/docente/quizzes/nuevo', '/docente/quizzes/q-1', '/docente/conceptos', '/docente/materiales',
-  '/docente/presentaciones', '/docente/presentaciones/d-1', '/docente/notas', '/docente/monitor', '/docente/tendencias',
-  '/docente/preguntas', '/docente/limites', '/docente/lecciones', '/docente/lecciones/l-1', '/docente/exportar', '/docente/cuenta',
-  '/admin', '/admin/usuarios', '/admin/consentimiento', '/admin/clases', '/admin/clases/c-1', '/admin/limites',
-  '/admin/analitica', '/admin/aprendizaje', '/admin/libros', '/admin/libros/revision', '/admin/cuenta',
+  '/docente/clases', '/docente/clases/c-1', '/docente/clases/c-1/sesion', '/docente/alumnos/s-1',
+  '/docente/quizzes', '/docente/quizzes/nuevo', '/docente/quizzes/q-1', '/docente/conceptos', '/docente/notas', '/docente/monitor', '/docente/tendencias',
+  '/docente/preguntas', '/docente/limites', '/docente/exportar', '/docente/cuenta',
+  '/admin', '/admin/usuarios', '/admin/clases', '/admin/clases/c-1', '/admin/limites', '/admin/analitica', '/admin/cuenta',
+];
+
+/** Prototype screens for features the backend never shipped; they moved to docs/ROADMAP.md and now 404. */
+const ROADMAP_URLS = [
+  '/docente/tareas/a-1/lote', '/docente/materiales', '/docente/presentaciones', '/docente/presentaciones/d-1',
+  '/docente/lecciones', '/docente/lecciones/l-1', '/admin/consentimiento', '/admin/aprendizaje', '/admin/libros', '/admin/libros/revision',
 ];
 
 const pending = new Set(Object.values(pendingRoutes).flat());
@@ -37,6 +41,10 @@ describe('URLs from web/', () => {
     expect(route, `${url} has no route`).toBeDefined();
     expect(route?.path === '*' || route?.path?.endsWith('/*'), `${url} falls through to the 404 page`).toBe(false);
     expect(pending.has(route?.path ?? ''), `${url} is still a migration placeholder`).toBe(false);
+  });
+
+  it.each(ROADMAP_URLS)('%s shows the 404 page now that it is on the roadmap', (url) => {
+    expect(leaf(url)?.path?.endsWith('*'), `${url} should fall through to the 404 page`).toBe(true);
   });
 
   it('still shows the 404 page for unknown URLs', () => {

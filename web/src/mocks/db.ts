@@ -1,6 +1,5 @@
 import type { AssignmentQuestion, AssignmentType, CurriculumNode, CurriculumResponse } from '@/api';
 import type { GradeAuditEntry, OpenAnswerGrade, ReviewStatus, Rubric, SubmissionReview } from '@/api/proposed';
-import { resetPilot } from './pilot';
 
 /**
  * In-memory database behind the MSW mocks, so actions persist within a session
@@ -119,57 +118,6 @@ export interface MockConcept {
   group_name: string | null;
   subject: string;
   concepts: string[];
-}
-
-export interface MockBatchDoc {
-  id: string;
-  assignment_id: string;
-  file_id: string | null;
-  filename: string;
-  student_id: string | null;
-  match_status: 'matched' | 'unmatched' | 'manual';
-  status: 'pending' | 'grading' | 'graded' | 'error';
-  ai_score: number | null;
-  ai_feedback: string | null;
-  error_message: string | null;
-  low_confidence: boolean;
-  plagiarism: { status: 'clear' | 'possible_match'; source: string | null } | null;
-  job_id: string | null;
-}
-
-export interface MockMaterial {
-  id: string;
-  teacher_id: string;
-  title: string;
-  filename: string;
-  mime_type: string;
-  size_bytes: number;
-  unit_id: string;
-  unit_name: string;
-  class_ids: string[];
-  status: 'processing' | 'ready' | 'failed';
-  job_id: string | null;
-  created_at: number;
-  text: string;
-}
-
-export interface MockTextbookRequest {
-  id: string;
-  school_id: string;
-  title: string;
-  edition: string | null;
-  isbn: string | null;
-  grade: number | null;
-  subject: string | null;
-  file_id: string | null;
-  status: 'requested' | 'approved' | 'rejected' | 'ingesting' | 'ready';
-  rejection_reason: string | null;
-  school_name: string;
-  requested_by_name: string;
-  created_at: number;
-  updated_at: number;
-  chapters: Array<{ title: string; page_start: number; page_end: number }>;
-  job_id: string | null;
 }
 
 export interface MockNote {
@@ -433,51 +381,6 @@ function seed() {
     { id: 'kc-1', teacher_id: 'u-doc-1', grade: 7, group_name: 'B', subject: 'Saberes y pensamiento científico', concepts: ['Ecuación', 'Incógnita', 'Operación inversa', 'Igualdad'] },
   ];
 
-  const batchDocs: MockBatchDoc[] = [
-    {
-      id: 'bd-1', assignment_id: 'a-2', file_id: null, filename: 'cruz_ximena_independencia.pdf', student_id: 's-3', match_status: 'matched',
-      status: 'graded', ai_score: 68, ai_feedback: 'Identifica las causas sociales pero no menciona las económicas. Cita el libro en una ocasión.',
-      error_message: null, low_confidence: false, plagiarism: { status: 'clear', source: null }, job_id: null,
-    },
-    {
-      id: 'bd-2', assignment_id: 'a-2', file_id: null, filename: 'IMG_2041.jpg', student_id: null, match_status: 'unmatched',
-      status: 'graded', ai_score: 55, ai_feedback: 'Texto manuscrito legible en su mayoría; la conclusión está incompleta.',
-      error_message: null, low_confidence: true, plagiarism: { status: 'clear', source: null }, job_id: null,
-    },
-  ];
-
-  const materials: MockMaterial[] = [
-    {
-      id: 'm-1', teacher_id: 'u-doc-1', title: 'Presentación: despejar ecuaciones', filename: 'despejar-ecuaciones.pptx',
-      mime_type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', size_bytes: 3_400_000,
-      unit_id: 'c-1-u1', unit_name: 'Ecuaciones lineales', class_ids: ['c-1'], status: 'ready', job_id: null, created_at: now - 6 * day,
-      text: 'Balanza de ecuaciones. Operaciones inversas. Ejemplos resueltos paso a paso.',
-    },
-    {
-      id: 'm-2', teacher_id: 'u-doc-1', title: 'Ejercicios de proporcionalidad', filename: 'proporcionalidad.pdf', mime_type: 'application/pdf',
-      size_bytes: 1_200_000, unit_id: 'c-1-u2', unit_name: 'Proporcionalidad directa', class_ids: ['c-1', 'c-2'], status: 'ready', job_id: null,
-      created_at: now - 3 * day, text: 'Tablas de variación, constante de proporcionalidad, problemas de recetas y mapas.',
-    },
-  ];
-
-  const textbookRequests: MockTextbookRequest[] = [
-    {
-      id: 'tr-1', school_id: 'sch-demo', title: 'History for the IB Diploma: Paper 2', edition: '2a edición', isbn: '9781510432321', grade: 11,
-      subject: 'Historia', file_id: null, status: 'requested', rejection_reason: null, school_name: 'Secundaria Técnica No. 42 "Lázaro Cárdenas"',
-      requested_by_name: 'Ricardo Salgado Mena', created_at: now - 2 * day, updated_at: now - 2 * day, chapters: [], job_id: null,
-    },
-    {
-      id: 'tr-0', school_id: 'sch-demo', title: 'Matemáticas 2. Editorial Santillana', edition: '2024', isbn: '9786070140000', grade: 7,
-      subject: 'Matemáticas', file_id: null, status: 'ready', rejection_reason: null, school_name: 'Secundaria Técnica No. 42 "Lázaro Cárdenas"',
-      requested_by_name: 'Ricardo Salgado Mena', created_at: now - 30 * day, updated_at: now - 20 * day, job_id: null,
-      chapters: [
-        { title: 'Números con signo', page_start: 10, page_end: 34 },
-        { title: 'Ecuaciones lineales', page_start: 35, page_end: 62 },
-        { title: 'Proporcionalidad', page_start: 63, page_end: 90 },
-      ],
-    },
-  ];
-
   const notes: MockNote[] = [
     {
       id: 'n-1', class_id: 'c-1', note_date: new Date((now - day) * 1000).toISOString().slice(0, 10),
@@ -490,9 +393,6 @@ function seed() {
     { id: 'lim-1', teacher_id: 'u-doc-1', grade: 7, group_name: 'B', daily_limit: 25, busca_daily_limit: 10, is_enabled: 1 },
   ];
 
-  const lessons: import('@/api/proposed').LessonPlan[] = [];
-  const decks: import('@/api/proposed').SlideDeck[] = [];
-
   const promptCounts: Record<string, number> = { 'u-stu-1': 12, 'u-stu-1:busca': 3 };
 
   const curriculum: Record<string, CurriculumResponse> = {
@@ -500,7 +400,7 @@ function seed() {
     'c-2': curriculumFor('c-2', 8),
   };
 
-  return { students, teachers, invites, aiSettings, classes, assignments, submissions, audit, curriculum, quizzes, attempts, concepts, promptCounts, batchDocs, materials, textbookRequests, notes, teacherLimits, lessons, decks };
+  return { students, teachers, invites, aiSettings, classes, assignments, submissions, audit, curriculum, quizzes, attempts, concepts, promptCounts, notes, teacherLimits };
 }
 
 function node(id: string, title: string, depth: number, pageStart: number, pageEnd: number, children: CurriculumNode[] = []): CurriculumNode {
@@ -552,5 +452,4 @@ export let db = seed();
 
 export function resetDb() {
   db = seed();
-  resetPilot();
 }

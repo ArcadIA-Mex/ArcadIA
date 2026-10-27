@@ -9,12 +9,12 @@ import type {
   StudentStat,
   TeacherAssignmentListItem,
 } from '@/api';
-import type { ApproveData, AssignmentReview, RubricCriterion } from '@/api/proposed';
+import type { RubricCriterion } from '@/api/proposed';
 import { classStats } from '../data';
 import { mockPrompts } from '../prompts';
 import type { MockAssignment } from '../db';
 import { db } from '../db';
-import { AI_DRAFT_CAP, criteriaFor, draftGrade, parseAnswers } from './grading';
+import { draftGrade } from './grading';
 import { api, badRequest, forbidden, isResponse, latency, newId, notFound, nowS, requireRole } from './util';
 
 const now = nowS();
@@ -305,138 +305,6 @@ export const teacherHandlers = [
     return HttpResponse.json({ graded: results.length, results });
   }),
 
-  // ── Proposed: US-03 review ────────────────────────────────────────────────
-  http.get(api('/teacher/assignments/:id/review'), async ({ request, params }) => {
-    const u = requireRole(request, 'docente');
-    if (isResponse(u)) return u;
-    await latency();
-    const a = ownAssignment(u.id, String(params.id));
-    if (isResponse(a)) return a;
-    const base = submissionsResponse(a);
-    const body: AssignmentReview = {
-      assignment: { ...base.assignment, due_at: a.due_at, class_size: db.classes.find((c) => c.id === a.class_id)?.student_ids.length ?? 0 },
-      rubric: a.rubric,
-      ai_draft_cap: AI_DRAFT_CAP,
-      submissions: base.submissions.map((s) => {
-        const sub = db.submissions.find((x) => x.id === s.id)!;
-        return { ...s, review: sub.review, answers: parseAnswers(sub.content) };
-      }),
-    };
-    return HttpResponse.json(body);
-  }),
-
-  http.post(api('/teacher/submissions/:id/approve'), async ({ request, params }) => {
-    const u = requireRole(request, 'docente');
-    if (isResponse(u)) return u;
-    const sub = db.submissions.find((s) => s.id === params.id);
-    if (!sub) return notFound();
-    const a = ownAssignment(u.id, sub.assignment_id);
-    if (isResponse(a)) return a;
-    const body = (await request.json()) as ApproveData;
-    const maxBonus = Math.round(a.max_score * (1 - AI_DRAFT_CAP));
-    if (body.bonus_points < 0 || body.bonus_points > maxBonus) return badRequest(`El bonus debe estar entre 0 y ${maxBonus}`);
-    if (body.score < 0 || body.score + body.bonus_points > a.max_score) return badRequest('La calificación excede el puntaje máximo');
-    if (body.score !== sub.review.score || body.bonus_points !== sub.review.bonus_points) {
-      audit(sub.id, 'edit', sub.review.score, body.score, body.bonus_points ? `Bonus +${body.bonus_points}` : null);
-    }
-    sub.review = {
-      ...sub.review, score: body.score, bonus_points: body.bonus_points, feedback: body.feedback,
-      criteria: body.criteria ?? sub.review.criteria, status: sub.review.status === 'released' ? 'released' : 'approved', approved_at: nowS(),
-    };
-    audit(sub.id, 'approve', body.score, body.score);
-    return HttpResponse.json(sub.review);
-  }),
-
-  http.post(api('/teacher/submissions/:id/release'), ({ request, params }) => {
-    const u = requireRole(request, 'docente');
-    if (isResponse(u)) return u;
-    const sub = db.submissions.find((s) => s.id === params.id);
-    if (!sub) return notFound();
-    const a = ownAssignment(u.id, sub.assignment_id);
-    if (isResponse(a)) return a;
-    if (sub.review.status !== 'approved') return badRequest('Aprueba la calificación antes de publicarla');
-    sub.review = { ...sub.review, status: 'released', released_at: nowS() };
-    audit(sub.id, 'release', sub.review.score, sub.review.score);
-    return HttpResponse.json(sub.review);
-  }),
-
-  http.post(api('/teacher/assignments/:id/approve-drafts'), ({ request, params }) => {
-    const u = requireRole(request, 'docente');
-    if (isResponse(u)) return u;
-    const a = ownAssignment(u.id, String(params.id));
-    if (isResponse(a)) return a;
-    let approved = 0;
-    for (const s of db.submissions.filter((x) => x.assignment_id === a.id && x.review.status === 'draft')) {
-      s.review = { ...s.review, status: 'approved', approved_at: nowS() };
-      audit(s.id, 'approve', s.review.score, s.review.score);
-      approved++;
-    }
-    return HttpResponse.json({ approved });
-  }),
-
-  http.post(api('/teacher/assignments/:id/release-approved'), ({ request, params }) => {
-    const u = requireRole(request, 'docente');
-    if (isResponse(u)) return u;
-    const a = ownAssignment(u.id, String(params.id));
-    if (isResponse(a)) return a;
-    let released = 0;
-    for (const s of db.submissions.filter((x) => x.assignment_id === a.id && x.review.status === 'approved')) {
-      s.review = { ...s.review, status: 'released', released_at: nowS() };
-      audit(s.id, 'release', s.review.score, s.review.score);
-      released++;
-    }
-    return HttpResponse.json({ released });
-  }),
-
-  http.get(api('/teacher/submissions/:id/history'), ({ request, params }) => {
-    const u = requireRole(request, 'docente');
-    if (isResponse(u)) return u;
-    return HttpResponse.json([...(db.audit[String(params.id)] ?? [])].reverse());
-  }),
-
-  // ── Proposed: US-02 rubrics ───────────────────────────────────────────────
-  http.post(api('/teacher/rubrics/parse'), async ({ request }) => {
-    const u = requireRole(request, 'docente');
-    if (isResponse(u)) return u;
-    await latency(900);
-    const body = (await request.json()) as { text?: string; fileId?: string };
-    let criteria: RubricCriterion[];
-    if (body.text) {
-      criteria = parseCriteria(body.text);
-    } else {
-      criteria = [
-        { id: newId('k'), name: 'Comprensión del tema', description: 'Demuestra que entiende los conceptos.', max_points: 40 },
-        { id: newId('k'), name: 'Uso de evidencia del libro', description: 'Cita o parafrasea el libro.', max_points: 30 },
-        { id: newId('k'), name: 'Redacción y ortografía', description: 'Texto claro y bien escrito.', max_points: 30 },
-      ];
-    }
-    return HttpResponse.json({ criteria });
-  }),
-
-  http.put(api('/teacher/assignments/:id/rubric'), async ({ request, params }) => {
-    const u = requireRole(request, 'docente');
-    if (isResponse(u)) return u;
-    const a = ownAssignment(u.id, String(params.id));
-    if (isResponse(a)) return a;
-    const body = (await request.json()) as { criteria: RubricCriterion[]; source_filename: string | null };
-    const total = body.criteria.reduce((s, c) => s + c.max_points, 0);
-    if (total !== a.max_score) return badRequest(`Los criterios suman ${total}; deben sumar ${a.max_score}`);
-    a.rubric = { id: a.rubric?.id ?? newId('r'), criteria: body.criteria, source_filename: body.source_filename };
-    // Existing drafts get a per-criterion breakdown against the new rubric.
-    for (const s of db.submissions.filter((x) => x.assignment_id === a.id && x.review.status === 'draft')) {
-      s.review.criteria = criteriaFor(a.rubric, (s.review.score ?? 0) / Math.max(1, a.max_score * AI_DRAFT_CAP));
-    }
-    return HttpResponse.json(a.rubric);
-  }),
-
-  http.delete(api('/teacher/assignments/:id/rubric'), ({ request, params }) => {
-    const u = requireRole(request, 'docente');
-    if (isResponse(u)) return u;
-    const a = ownAssignment(u.id, String(params.id));
-    if (isResponse(a)) return a;
-    a.rubric = null;
-    return HttpResponse.json({ ok: true });
-  }),
 ];
 
 /** One criterion per line: "Nombre (puntos)" or "Nombre - puntos". */

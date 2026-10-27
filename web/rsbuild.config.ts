@@ -49,12 +49,6 @@ export default defineConfig(({ command }) => {
       web: {
         source: { entry: { index: preview ? './temp/preview/main.tsx' : './src/app/main.tsx' } },
         output: { target: 'web', distPath: { root: 'dist/client' } },
-        tools: {
-          // pptxgenjs only imports these when running under Node; in the browser it writes Blobs.
-          rspack: (config, { rspack }) => {
-            config.plugins.push(new rspack.IgnorePlugin({ resourceRegExp: /^node:(fs|https)$/ }));
-          },
-        },
       },
       worker: {
         source: { entry: { index: './src/worker/index.tsx' } },
@@ -73,9 +67,8 @@ export default defineConfig(({ command }) => {
         performance: { chunkSplit: { strategy: 'all-in-one' } },
         tools: {
           htmlPlugin: false,
-          rspack: (config, { rspack }) => {
+          rspack: (config) => {
             config.output = { ...config.output, library: { type: 'module' } };
-            config.plugins.push(new rspack.IgnorePlugin({ resourceRegExp: /^node:(fs|https)$/ }));
           },
         },
       },

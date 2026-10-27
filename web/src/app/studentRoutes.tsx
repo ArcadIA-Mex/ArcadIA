@@ -1,18 +1,6 @@
-import type { ComponentType } from 'react';
-import { lazy } from 'react';
 import type { RouteObject } from 'react-router';
 import { Navigate, useParams } from 'react-router';
-import type { FeatureKey } from '@/api/proposed';
-import { FeatureGate } from '@/flags';
-
-function page<M>(path: string, load: () => Promise<M>, name: keyof M): RouteObject {
-  return { path, lazy: async () => ({ Component: (await load())[name] as ComponentType }) };
-}
-
-function gatedPage<M>(feature: FeatureKey, path: string, load: () => Promise<M>, name: keyof M): RouteObject {
-  const Page = lazy(async () => ({ default: (await load())[name] as ComponentType }));
-  return { path, element: <FeatureGate feature={feature}><Page /></FeatureGate> };
-}
+import { lazyPage as page } from './lazyPage';
 
 /** web/'s subject URL; subjects now live at /estudiante/materias/:subject. */
 function SubjectRedirect() {
@@ -27,6 +15,5 @@ export const studentRoutes: RouteObject[] = [
   { path: '/estudiante/explorar/materia/:subject', element: <SubjectRedirect /> },
   page('/estudiante/explorar/libro/:book', () => import('@/features/explore/BookPage'), 'BookPage'),
   page('/estudiante/explorar/libro/:book/unidad/:unitId', () => import('@/features/explore/UnitPage'), 'UnitPage'),
-  gatedPage('agent_evalua', '/estudiante/agentes/evalua', () => import('@/features/agents/EvaluaPlaceholder'), 'EvaluaPlaceholder'),
   page('/estudiante/perfil', () => import('@/features/profile/StudentProfilePage'), 'StudentProfilePage'),
 ];

@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ApiUser, RegisterData } from '@/api';
 import { ApiError, auth as authApi, setUnauthorizedHandler, tokenStore } from '@/api';
 import { setMonitoringRole } from '@/lib/monitoring';
-import { MVP_MODE } from '@/lib/env';
 
 export type User = ApiUser & { schoolType: 'secundaria' | 'preparatoria' };
 
@@ -105,7 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
 
   const logout = useCallback(() => {
-    if (MVP_MODE && tokenStore.get()) void authApi.logout().catch(() => undefined);
+    if (tokenStore.get()) void authApi.logout().catch(() => undefined);
     tokenStore.clear();
     setUser(null);
     qc.removeQueries({ predicate: (q) => q.queryKey[0] !== USER_QUERY[0] });
