@@ -3,6 +3,8 @@ import { useComposerKeyboard } from '@/features/chat/useComposerKeyboard';
 import { useId, useState } from 'react';
 import { ArrowUp, Sparkles } from 'lucide-react';
 import { useI18n } from '@/i18n';
+import arcadiaCharacter from '@/assets/brand/arcadia-character.svg';
+import arcadiaLogo from '@/assets/brand/arcadia-logo.svg';
 import styles from './DashboardChatPreview.module.css';
 
 export function DashboardChatPreview({ audience = 'student' }: { audience?: 'student' | 'teacher' }) {
@@ -24,8 +26,13 @@ export function DashboardChatPreview({ audience = 'student' }: { audience?: 'stu
   return (
     <section className={styles.panel} aria-labelledby={titleId}>
       <div className={styles.header}>
-        <span className={styles.identity}><span className={styles.icon}><Sparkles size={20} aria-hidden="true" /></span>ArcadIA</span>
-        <span className={styles.preview}>{isTeacher ? (es ? 'Vista previa' : 'Chat preview') : (es ? 'Asistente de aprendizaje' : 'Learning assistant')}</span>
+        {isTeacher
+          ? <span className={styles.identity}><span className={styles.icon}><FilledSparkles /></span><img className={styles.logo} src={arcadiaLogo} alt="ArcadIA" width={88} height={22} /></span>
+          : <span className={styles.identity}><span className={styles.icon}><Sparkles size={20} aria-hidden="true" /></span>ArcadIA</span>}
+        <span className={styles.headerEnd}>
+          <span className={styles.preview}>{isTeacher ? (es ? 'Vista previa' : 'Chat preview') : (es ? 'Asistente de aprendizaje' : 'Learning assistant')}</span>
+          {isTeacher && <img className={styles.character} src={arcadiaCharacter} alt="" width={45} height={56} />}
+        </span>
       </div>
       <h2 id={titleId}>{title}</h2>
       <div className={styles.composer}>
@@ -42,5 +49,14 @@ export function DashboardChatPreview({ audience = 'student' }: { audience?: 'stu
         </div>
       </div>
     </section>
+  );
+}
+
+/** Two solid four-point stars: the filled version of the AI sparkle icon. */
+function FilledSparkles() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="#3f8f63" aria-hidden="true" focusable="false">
+      <path d="M9 1Q10.44 7.56 17 9Q10.44 10.44 9 17Q7.56 10.44 1 9Q7.56 7.56 9 1ZM17.5 12Q18.49 16.51 23 17.5Q18.49 18.49 17.5 23Q16.51 18.49 12 17.5Q16.51 16.51 17.5 12Z" />
+    </svg>
   );
 }
