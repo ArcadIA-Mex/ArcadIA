@@ -82,11 +82,11 @@ function SubjectsHero({ locale }: { locale: 'es' | 'en' }) {
         <p>{locale === 'es' ? 'Explora todos los temas de tu grado y empieza a aprender' : 'Explore every topic in your grade and start learning'}</p>
       </div>
       <img className={s.heroPhoto} src={heroPhoto} alt="" />
-      <section className={s.aiCard} aria-labelledby="student-ai-title">
+      <Link className={s.aiCard} to="/estudiante/agentes" aria-labelledby="student-ai-title">
         <div className={s.aiArtwork}><img className={s.aiIcon} src={aiIcon} alt="" /><img className={s.aiAccent} src={aiAccent} alt="" /></div>
         <div className={s.aiCopy}><h2 id="student-ai-title">{locale === 'es' ? 'Asistente IA' : 'AI assistant'}</h2><p>{locale === 'es' ? 'Explora cualquier materia con la ayuda de IA.' : 'Explore any subject with help from AI.'}</p></div>
-        <Link className={s.aiLink} to="/estudiante/agentes" aria-label={locale === 'es' ? 'Abrir asistente IA' : 'Open AI assistant'}><img src={arrowIcon} alt="" /></Link>
-      </section>
+        <span className={s.aiLink} aria-hidden="true"><img src={arrowIcon} alt="" /></span>
+      </Link>
     </div>
   </section>;
 }
