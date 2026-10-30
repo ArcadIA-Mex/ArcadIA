@@ -23,7 +23,10 @@ export function ReviewPage() {
     subtitle={detail.data ? `${detail.data.assignment.subject} · ${detail.data.assignment.group_name}` : undefined}
     back={{ to: fromAssessments ? '/docente/calificar' : '/docente/tareas', label: fromAssessments ? (locale === 'es' ? 'Calificar' : 'Assessments') : t('review.back'), current: detail.data?.assignment.title ?? t('assign.title') }}>
     <QueryState query={detail}>{d => <>
-      <Card><RichText text={d.assignment.instructions} /></Card>
+      <Card>
+        <CardHeader title={locale === 'es' ? 'Instrucciones' : 'Instructions'} />
+        <RichText text={d.assignment.instructions} />
+      </Card>
       <Regrade id={id} rubric={d.assignment.rubric} max={d.assignment.max_score} />
       {!d.submissions.length && <EmptyState title={t('review.empty')} />}
       {d.submissions.map(s => <SubmissionCard key={`${s.id}:${s.released}:${s.score}:${s.ai_score}:${s.feedback}:${s.extra_credit}`} assignment={d.assignment} submission={s} />)}
@@ -70,8 +73,19 @@ function SubmissionCard({ assignment, submission: s }: { assignment: AssignmentS
   return <Card aria-label={t('review.panelTitle', { name: `${s.nombre} ${s.apellido}` })}><Stack gap={3}>
     <CardHeader title={`${s.nombre} ${s.apellido}`} action={<Badge tone={s.released ? 'success' : 'info'}>{t(s.released ? 'reviewStatus.released' : s.ai_score !== null ? 'reviewStatus.draft' : 'reviewStatus.ungraded')}</Badge>} />
     <div className={styles.workspace}><div className={styles.work}>
-    {s.filename && <SubmissionPreview id={s.id} filename={s.filename} />}
-    {answers ? <ol>{assignment.questions.map((q, i) => <li key={i}><strong>{q.text}</strong><p>{answers[i] ?? '—'}</p></li>)}</ol> : <RichText text={s.content} />}
+    {assignment.assignment_type === 'upload' ? <Stack gap={3}>
+      <h3>{locale === 'es' ? 'Archivo entregado' : 'Submitted file'}</h3>
+      {s.filename ? <SubmissionPreview id={s.id} filename={s.filename} /> : <Muted>{locale === 'es' ? 'No hay un archivo disponible para esta entrega.' : 'No file is available for this submission.'}</Muted>}
+      {s.content.trim() && <section><h4>{locale === 'es' ? 'Comentario del estudiante' : 'Student comment'}</h4><RichText text={s.content} /></section>}
+    </Stack> : <Stack gap={3}>
+      <h3>{locale === 'es' ? 'Respuestas del estudiante' : 'Student answers'}</h3>
+      {assignment.questions.length > 0 ? <ol className={styles.answers}>{assignment.questions.map((q, i) => <li key={i}>
+        <strong>{q.text}</strong>
+        {q.options && <ul className={styles.options}>{q.options.map((option, j) => <li key={j}>{option}</li>)}</ul>}
+        <p className={styles.studentAnswer}><strong>{locale === 'es' ? 'Respuesta:' : 'Answer:'}</strong> {answers?.[i]?.trim() || (assignment.questions.length === 1 && !answers ? s.content.trim() : '') || (locale === 'es' ? 'Sin respuesta' : 'No answer')}</p>
+      </li>)}</ol> : <RichText text={s.content || (locale === 'es' ? 'Sin respuesta' : 'No answer')} />}
+      {!answers && assignment.questions.length > 1 && s.content.trim() && <section><h4>{locale === 'es' ? 'Respuesta escrita' : 'Written response'}</h4><RichText text={s.content} /></section>}
+    </Stack>}
     </div><aside className={styles.review}>
     {s.grading_error && <FormError>{s.grading_error}</FormError>}
     {assignment.assignment_type === 'upload' && !assignment.rubric && s.ai_score === null && !s.grading_error && <Muted>{locale === 'es' ? 'No hay calificación de IA: esta tarea no tiene una rúbrica cargada. Las tareas con entrega de archivo necesitan una rúbrica para generar un borrador.' : 'No AI grade is available: this assignment has no uploaded rubric. File assignments need a rubric before AI can draft a grade.'}</Muted>}

@@ -3,3 +3,7 @@
 .review { display: grid; gap: 20px; min-width: 0; padding: 24px; background: #faf8f3; border: 1px solid #e8e5d3; border-radius: 16px; }
 .aiFeedback { display: grid; gap: 12px; padding: 16px; border-radius: 12px; background: #eaf4ef; overflow-wrap: anywhere; }
 @media (max-width: 900px) { .workspace { grid-template-columns: minmax(0, 1fr); } .review { padding: 16px; } }
+.answers { display: grid; gap: 20px; margin: 0; padding-left: 24px; }
+.answers > li { padding: 16px; border: 1px solid #e8e5d3; border-radius: 12px; }
+.options { margin: 12px 0; padding-left: 20px; }
+.studentAnswer { margin: 12px 0 0; padding: 12px; border-radius: 8px; background: #eaf4ef; white-space: pre-wrap; }

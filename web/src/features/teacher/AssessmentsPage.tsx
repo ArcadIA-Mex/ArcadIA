@@ -15,6 +15,7 @@ export function AssessmentsPage() {
   const { locale } = useI18n();
   const es = locale === 'es';
   const [selectedClass, setSelectedClass] = useState('');
+  const [assignmentKind, setAssignmentKind] = useState('');
   const classes = useQuery({ queryKey: ['teacher', 'classes'], queryFn: () => teacher.classes() });
   const list = useQuery({ queryKey: ['teacher', 'assignments'], queryFn: () => teacher.assignments() });
   const createLink = <Link className={buttonClass()} to="/docente/tareas/nueva?from=assessments">{es ? 'Crear tarea' : 'Create assignment'}</Link>;
@@ -23,12 +24,18 @@ export function AssessmentsPage() {
     <QueryState query={classes}>{classRows => <QueryState query={list}>{assignments => {
       // Retain classes with past assignments as well as classes with no work yet.
       const availableClasses = [...new Map([...classRows, ...assignments].map(item => [classKey(item), item])).entries()];
-      const rows = selectedClass ? assignments.filter(item => classKey(item) === selectedClass) : assignments;
+      const rows = assignments.filter(item => (!selectedClass || classKey(item) === selectedClass) &&
+        (!assignmentKind || (assignmentKind === 'upload' ? item.assignment_type === 'upload' : item.assignment_type !== 'upload')));
       return <>
         <div className={styles.filters}>
           <Select label={es ? 'Clase' : 'Class'} value={selectedClass} onChange={event => setSelectedClass(event.target.value)} options={[
             { value: '', label: es ? 'Todas las clases' : 'All classes' },
             ...availableClasses.map(([value, item]) => ({ value, label: `${item.subject} · ${es ? 'Grado' : 'Grade'} ${item.grade} · ${es ? 'Grupo' : 'Group'} ${item.group_name}` })),
+          ]} />
+          <Select label={es ? 'Tipo de tarea' : 'Assignment type'} value={assignmentKind} onChange={event => setAssignmentKind(event.target.value)} options={[
+            { value: '', label: es ? 'Todos los tipos' : 'All types' },
+            { value: 'regular', label: es ? 'Preguntas y respuestas' : 'Question and answer assignments' },
+            { value: 'upload', label: es ? 'Entrega de archivo' : 'Upload assignments' },
           ]} />
         </div>
         <div className={styles.layout}>
