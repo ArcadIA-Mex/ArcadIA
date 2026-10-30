@@ -264,6 +264,7 @@ export interface MonitorParams {
   group?: string;
   agent?: string;
   limit?: number;
+  offset?: number;
 }
 
 export interface MonitorRow {

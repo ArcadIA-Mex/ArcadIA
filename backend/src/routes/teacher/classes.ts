@@ -68,7 +68,10 @@ classesRoutes.get('/monitor', async (c) => {
   let grade = c.req.query('grade')
   let group = c.req.query('group')
   const agent = c.req.query('agent')
-  const limit = Math.min(Number(c.req.query('limit') ?? 50), 100)
+  const requestedLimit = Number(c.req.query('limit') ?? 50)
+  const limit = Number.isFinite(requestedLimit) && requestedLimit > 0 ? Math.min(Math.floor(requestedLimit), 100) : 50
+  const requestedOffset = Number(c.req.query('offset') ?? 0)
+  const offset = Number.isFinite(requestedOffset) && requestedOffset > 0 ? Math.min(Math.floor(requestedOffset), 100_000) : 0
 
   let selectedClass: any = null
   if (classId) {
@@ -109,20 +112,23 @@ classesRoutes.get('/monitor', async (c) => {
   if (grade) { query += ' AND u.grade = ?'; params.push(Number(grade)) }
   if (group) { query += ' AND u.group_name = ?'; params.push(group) }
   if (agent) { query += ' AND p.agent = ?'; params.push(agent) }
-  // Fetch extra rows to account for subject filtering
-  query += ' ORDER BY p.created_at DESC LIMIT ?'
-  params.push(limit * 4)
-
-  const rows = (await db.query(query).all(...params)) as any[]
-
-  // Keep only prompts whose subject maps to this teacher's subject for that class
-  const filtered = rows.filter(row => {
+  // Page after subject filtering so offset positions reflect visible prompts.
+  const matches: any[] = []
+  const chunkSize = 200
+  let scanned = 0
+  while (matches.length < offset + limit) {
+    const rows = (await db.query(`${query} ORDER BY p.created_at DESC, p.id DESC LIMIT ? OFFSET ?`).all(...params, chunkSize, scanned)) as any[]
+    if (rows.length === 0) break
+    scanned += rows.length
+    matches.push(...rows.filter(row => {
     const subjects = classSubjectMap.get(`${row.grade}-${row.group_name}`) ?? []
     if (subjects.length === 0 || !row.subject) return false
     return normalizeSubject(row.subject, subjects) !== null
-  }).slice(0, limit)
+    }))
+    if (rows.length < chunkSize) break
+  }
 
-  return c.json(filtered)
+  return c.json(matches.slice(offset, offset + limit))
 })
 
 // Stats for a specific class — used by the teacher class activity panel

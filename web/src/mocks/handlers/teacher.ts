@@ -147,11 +147,12 @@ export const teacherHandlers = [
     const group = url.searchParams.get('group');
     const agent = url.searchParams.get('agent');
     const limit = Number(url.searchParams.get('limit') ?? 50);
+    const offset = Number(url.searchParams.get('offset') ?? 0);
     const classes = teacherClasses(u.id).filter((c) => (!grade || String(c.grade) === grade) && (!group || c.group_name === group));
     const ids = new Set(classes.flatMap((c) => c.student_ids));
     const rows = mockPrompts
       .filter((p) => ids.has(p.student_id) && (!agent || p.agent === agent))
-      .slice(0, limit)
+      .slice(offset, offset + limit)
       .map((p) => {
         const st = db.students.find((s) => s.id === p.student_id)!;
         return { id: p.id, agent: p.agent, subject: p.subject, prompt: p.prompt, response_preview: p.response_preview, created_at: p.created_at, nombre: st.nombre, apellido: st.apellido, grade: st.grade, group_name: st.group_name };
