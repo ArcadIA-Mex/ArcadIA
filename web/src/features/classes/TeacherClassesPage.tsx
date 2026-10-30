@@ -41,7 +41,7 @@ export function TeacherClassesPage() {
                 <aside className={styles.scheduleIsland}>
                   <Card className={styles.schedule}>
                     <CardHeader title={t('profile.schedule')} />
-                    <WeeklySchedule classes={rows} caption={t('profile.scheduleCaption')} empty={t('profile.noSchedule')} />
+                    <WeeklySchedule classes={rows} caption={t('profile.scheduleCaption')} empty={t('profile.noSchedule')} preview="three-day" />
                   </Card>
                 </aside>
               </div>
