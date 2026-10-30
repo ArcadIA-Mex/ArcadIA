@@ -4,6 +4,7 @@ import { teacher } from '@/api';
 import { gradeKey, useI18n } from '@/i18n';
 import { Card, CardHeader, EmptyState, Muted, QueryState } from '@/ui';
 import { TeacherFrame } from '@/features/teacher/TeacherFrame';
+import { ClassActivityPanel } from '@/features/teacher/ClassActivityPanel';
 import { WeeklySchedule } from '../profile/WeeklySchedule';
 import styles from './classes.module.css';
 
@@ -22,26 +23,29 @@ export function TeacherClassesPage() {
           rows.length === 0 ? (
             <EmptyState title={t('tclass.empty')} text={t('tclass.emptyText')} />
           ) : (
-            <div className={styles.classLayout}>
-              <div className={styles.cards}>
-                {rows.map((c) => (
-                  <Link key={c.id} to={`/docente/clases/${c.id}`} className={styles.classCard}>
-                    <span className={styles.classTitle}>
-                      {t(gradeKey(c.grade))} · {c.group_name}
-                    </span>
-                    <span>{c.subject}</span>
-                    <Muted>{c.student_count === 1 ? t('tclass.cardOne') : t('tclass.card', { students: c.student_count })}</Muted>
-                    <Muted>{scheduleLabel({ day_of_week: c.day_of_week ?? null, start_time: c.start_time ?? null, end_time: c.end_time ?? null })}</Muted>
-                  </Link>
-                ))}
+            <>
+              <ClassActivityPanel classes={rows} className={styles.activityPanel} />
+              <div className={styles.classLayout}>
+                <div className={styles.cards}>
+                  {rows.map((c) => (
+                    <Link key={c.id} to={`/docente/clases/${c.id}`} className={styles.classCard}>
+                      <span className={styles.classTitle}>
+                        {t(gradeKey(c.grade))} · {c.group_name}
+                      </span>
+                      <span>{c.subject}</span>
+                      <Muted>{c.student_count === 1 ? t('tclass.cardOne') : t('tclass.card', { students: c.student_count })}</Muted>
+                      <Muted>{scheduleLabel({ day_of_week: c.day_of_week ?? null, start_time: c.start_time ?? null, end_time: c.end_time ?? null })}</Muted>
+                    </Link>
+                  ))}
+                </div>
+                <aside className={styles.scheduleIsland}>
+                  <Card className={styles.schedule}>
+                    <CardHeader title={t('profile.schedule')} />
+                    <WeeklySchedule classes={rows} caption={t('profile.scheduleCaption')} empty={t('profile.noSchedule')} />
+                  </Card>
+                </aside>
               </div>
-              <aside className={styles.scheduleIsland}>
-                <Card className={styles.schedule}>
-                  <CardHeader title={t('profile.schedule')} />
-                  <WeeklySchedule classes={rows} caption={t('profile.scheduleCaption')} empty={t('profile.noSchedule')} />
-                </Card>
-              </aside>
-            </div>
+            </>
           )
         }
       </QueryState>

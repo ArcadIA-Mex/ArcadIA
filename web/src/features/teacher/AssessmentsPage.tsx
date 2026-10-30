@@ -19,7 +19,7 @@ export function AssessmentsPage() {
   const list = useQuery({ queryKey: ['teacher', 'assignments'], queryFn: () => teacher.assignments() });
   const createLink = <Link className={buttonClass()} to="/docente/tareas/nueva?from=assessments">{es ? 'Crear tarea' : 'Create assignment'}</Link>;
 
-  return <TeacherFrame surface title={es ? 'Evaluaciones' : 'Assessments'} subtitle={es ? 'Revisa entregas y publica calificaciones desde cada tarea.' : 'Review submissions and release grades within each assignment.'} className={styles.page}>
+  return <TeacherFrame surface title={es ? 'Calificar' : 'Assessments'} subtitle={es ? 'Revisa entregas y publica calificaciones desde cada tarea.' : 'Review submissions and release grades within each assignment.'} className={styles.page}>
     <QueryState query={classes}>{classRows => <QueryState query={list}>{assignments => {
       // Retain classes with past assignments as well as classes with no work yet.
       const availableClasses = [...new Map([...classRows, ...assignments].map(item => [classKey(item), item])).entries()];

@@ -54,7 +54,7 @@ export function NewAssignmentPage() {
   const activeClassId = classes.data?.find(c => c.id === classId)?.id ?? classes.data?.[0]?.id ?? null;
   const from = params.get('from');
   const parentPath = from === 'activity' ? '/docente/actividades/nueva' : from === 'assessments' ? '/docente/calificar' : from === 'class' && activeClassId ? `/docente/clases/${encodeURIComponent(activeClassId)}` : '/docente/tareas';
-  const parentLabel = from === 'activity' ? (locale === 'es' ? 'Actividad' : 'Activity') : from === 'assessments' ? (locale === 'es' ? 'Evaluaciones' : 'Assessments') : from === 'class' ? t('tclass.studentBack') : t('assign.title');
+  const parentLabel = from === 'activity' ? (locale === 'es' ? 'CrearIA' : 'Activity') : from === 'assessments' ? (locale === 'es' ? 'Calificar' : 'Assessments') : from === 'class' ? t('tclass.studentBack') : t('assign.title');
 
   const generate = useMutation({
     mutationFn: (data: GenerateAssignmentData) => teacher.generateAssignment(data),

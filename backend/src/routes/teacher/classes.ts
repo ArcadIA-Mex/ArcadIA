@@ -125,7 +125,7 @@ classesRoutes.get('/monitor', async (c) => {
   return c.json(filtered)
 })
 
-// Stats for a specific class — used by the home page dropdown
+// Stats for a specific class — used by the teacher class activity panel
 classesRoutes.get('/class-stats', async (c) => {
   const user = c.get('user')
   const grade = c.req.query('grade')

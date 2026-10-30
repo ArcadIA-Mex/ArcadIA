@@ -21,7 +21,7 @@ export function ReviewPage() {
   const detail = useQuery({ queryKey: ['teacher', 'assignment-submissions', id], queryFn: () => teacher.assignmentSubmissions(id), refetchInterval: query => query.state.data?.assignment.rubric && query.state.data?.submissions.some(s => !s.released && s.status === 'pending' && (s.grading_attempts ?? 0) < 3) ? 5000 : false });
   return <TeacherFrame surface title={detail.data?.assignment.title ?? t('assign.title')}
     subtitle={detail.data ? `${detail.data.assignment.subject} · ${detail.data.assignment.group_name}` : undefined}
-    back={{ to: fromAssessments ? '/docente/calificar' : '/docente/tareas', label: fromAssessments ? (locale === 'es' ? 'Evaluaciones' : 'Assessments') : t('review.back'), current: detail.data?.assignment.title ?? t('assign.title') }}>
+    back={{ to: fromAssessments ? '/docente/calificar' : '/docente/tareas', label: fromAssessments ? (locale === 'es' ? 'Calificar' : 'Assessments') : t('review.back'), current: detail.data?.assignment.title ?? t('assign.title') }}>
     <QueryState query={detail}>{d => <>
       <Card><RichText text={d.assignment.instructions} /></Card>
       <Regrade id={id} rubric={d.assignment.rubric} max={d.assignment.max_score} />
