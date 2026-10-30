@@ -35,7 +35,6 @@ export function StudentNotesPage() {
   const schedule = useQuery({ queryKey: ['student', 'schedule'], queryFn: () => student.schedule() });
   const classNotes = useQuery({ queryKey: ['student', 'class-notes'], queryFn: () => student.classNotes(), enabled: books.isError });
   const [search, setSearch] = useState('');
-  const [category, setCategory] = useState<'all' | 'core' | 'elective'>('all');
   const grade = user?.grade ? t(gradeKey(user.grade)) : (locale === 'es' ? 'Segundo de secundaria' : '7th grade');
   const enrolledSubjects = useMemo(() => new Set((Array.isArray(schedule.data) ? schedule.data : []).map((item) => item.subject)), [schedule.data]);
   const hasEnrolledBooks = useMemo(() => (Array.isArray(books.data) ? books.data : []).some((book) => enrolledSubjects.has(book.subject)), [books.data, enrolledSubjects]);
@@ -45,11 +44,9 @@ export function StudentNotesPage() {
       // A student with no classes yet (or classes with no matching books) still sees every book for their grade.
       if (enrolledSubjects.size > 0 && hasEnrolledBooks && !enrolledSubjects.has(book.subject)) return false;
       if (query && !`${book.subject} ${book.book_title}`.toLocaleLowerCase().includes(query)) return false;
-      // The books endpoint does not expose a category yet; keep the chips as
-      // visual filters until that metadata is available instead of hiding all cards.
-      return category === 'all' || category === 'core' || category === 'elective';
+      return true;
     });
-  }, [books.data, category, enrolledSubjects, hasEnrolledBooks, search]);
+  }, [books.data, enrolledSubjects, hasEnrolledBooks, search]);
 
   if (books.isPending || schedule.isPending) return <div className={s.page}><SubjectsHero locale={locale} /><div className={s.loadingGrid}>{Array.from({ length: 4 }, (_, index) => <div className={s.loadingCard} key={index} />)}</div></div>;
   if (books.isError) return <LegacyClassNotes query={classNotes} locale={locale} />;
@@ -60,11 +57,6 @@ export function StudentNotesPage() {
     <main className={s.content}>
       <div className={s.controls}>
         <label className={s.gradeSelect}><span className={s.srOnly}>{locale === 'es' ? 'Grado' : 'Grade'}</span><select value={grade} onChange={() => undefined} aria-label={locale === 'es' ? 'Grado' : 'Grade'}><option>{grade}</option></select><img src={filterChevron} alt="" /></label>
-        <div className={s.filterChips} role="group" aria-label={locale === 'es' ? 'Filtrar materias' : 'Filter subjects'}>
-          <button className={`${s.filterChip} ${category === 'all' ? s.filterChipActive : ''}`} onClick={() => setCategory('all')}>{locale === 'es' ? 'Todas' : 'All'}</button>
-          <button className={`${s.filterChip} ${category === 'core' ? s.filterChipActive : ''}`} onClick={() => setCategory('core')}>{locale === 'es' ? 'Tronco común' : 'Core'}</button>
-          <button className={`${s.filterChip} ${category === 'elective' ? s.filterChipActive : ''}`} onClick={() => setCategory('elective')}>{locale === 'es' ? 'Optativas' : 'Electives'}</button>
-        </div>
         <label className={s.searchBox}><span className={s.srOnly}>{locale === 'es' ? 'Buscar materia' : 'Search subject'}</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={locale === 'es' ? 'Buscar materia...' : 'Search subject...'} /><img src={searchIcon} alt="" /></label>
       </div>
       <div className={s.catalogGrid}>
