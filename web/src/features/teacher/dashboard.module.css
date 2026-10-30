@@ -51,12 +51,6 @@
 .cardChevron, .activityChevron { transform: rotate(-90deg); flex-shrink: 0; }
 .all { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 16px; color: var(--color-primary); font-weight: 700; text-decoration: none; }
 .side { display: grid; gap: 20px; align-content: start; }
-.activityPanel { display: grid; gap: 24px; margin-top: 32px; padding: 24px; }
-.activityHeader { display: flex; align-items: start; justify-content: space-between; gap: 24px; }
-.activityHeader h2 { margin: 0; font-size: 24px; }
-.activityHeader p { margin: 8px 0 0; color: var(--color-text-muted); }
-.activityHeader > :last-child { min-width: 220px; }
-.activitySelector { width: 220px; flex: 0 0 220px; min-width: 0; }
 .activities { padding: 28px 24px; border: 2px solid var(--dashboard-border); border-radius: 7px; background: var(--dashboard-bg); }
 .sectionHeading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
 .sectionHeading h2 { font-size: 20px; margin: 0; }

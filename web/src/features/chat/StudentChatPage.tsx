@@ -63,13 +63,13 @@ function ChatWorkspace() {
   const handedOff = useRef(false); const sending = useRef(false);
   const limits = useQuery({queryKey:['student','limits'],queryFn:student.limits,enabled:!isTeacher});
   const history = useQuery({queryKey:['student','history'],queryFn:student.history,enabled:!isTeacher});
-  useEffect(() => {
-    if (chatSummary) {
-      setSectionId(chatSummary.sectionId ?? '');
-      setBook(chatSummary.book ?? '');
-      setSubject(chatSummary.subject ?? '');
-    }
-  }, [chatSummary?.id]);
+  const [referenceChatId, setReferenceChatId] = useState<string>();
+  if (chatSummary && referenceChatId !== chatSummary.id) {
+    setReferenceChatId(chatSummary.id);
+    setSectionId(chatSummary.sectionId ?? '');
+    setBook(chatSummary.book ?? '');
+    setSubject(chatSummary.subject ?? '');
+  }
   const monitoring = useQuery({queryKey:['teacher','monitor','assistant',currentClassId],queryFn:()=>teacher.monitor({classId:currentClassId,limit:100}),enabled:isTeacher&&!!currentClassId,refetchInterval:30_000});
   const commonQuestions = useMemo(() => {
     const groups = new Map<string,{prompt:string;count:number}>();

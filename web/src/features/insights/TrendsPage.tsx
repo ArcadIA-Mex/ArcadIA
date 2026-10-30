@@ -16,7 +16,6 @@ const SEVERITY_TONE: Record<'high' | 'medium' | 'low', Tone> = { high: 'danger',
 
 function FrequentWords({ keywords }: { keywords: Array<{ word: string; count: number }> }) {
   const { t, locale } = useI18n();
-  const es = locale === 'es';
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState('frequency');
   const [wordLimit, setWordLimit] = useState(25);
@@ -30,23 +29,23 @@ function FrequentWords({ keywords }: { keywords: Array<{ word: string; count: nu
     <CardHeader title={t('trends.keywordsTitle')} />
     {filtered.length ? <ul className={styles.chips}>
       {filtered.map((item) => <li key={item.word} className={styles.chip}>{item.word} · {formatNumber(item.count, locale)}</li>)}
-    </ul> : <Muted>{es ? 'No hay palabras que coincidan con estos filtros.' : 'No words match these filters.'}</Muted>}
+    </ul> : <Muted>{t('teacherUiNoWordsMatchTheseFilters')}</Muted>}
     <div className={styles.wordFooter}>
       <label className={styles.wordSearch}>
-        <span className="sr-only">{es ? 'Buscar palabra' : 'Search words'}</span>
-        <input type="search" placeholder={es ? 'Buscar palabra…' : 'Search words…'} value={search} onChange={(event) => setSearch(event.target.value)} />
+        <span className="sr-only">{t('teacherUiSearchWords')}</span>
+        <input type="search" placeholder={t('teacherUiSearchWordsPlaceholder')} value={search} onChange={(event) => setSearch(event.target.value)} />
       </label>
       <label className={styles.wordSort}>
-        <span>{es ? 'Palabras más frecuentes' : 'Top words'}</span>
+        <span>{t('teacherUiTopWords')}</span>
         <select value={wordLimit} onChange={(event) => setWordLimit(Number(event.target.value))}>
           {[5, 10, 25, 50, 100].map((limit) => <option key={limit} value={limit}>{limit}</option>)}
         </select>
       </label>
       <label className={styles.wordSort}>
-        <span>{es ? 'Ordenar por' : 'Sort by'}</span>
+        <span>{t('teacherUiSortBy')}</span>
         <select value={sort} onChange={(event) => setSort(event.target.value)}>
-          <option value="frequency">{es ? 'Más frecuentes' : 'Most frequent'}</option>
-          <option value="alphabetical">{es ? 'Orden alfabético' : 'Alphabetical'}</option>
+          <option value="frequency">{t('teacherUiMostFrequent')}</option>
+          <option value="alphabetical">{t('teacherUiAlphabetical')}</option>
         </select>
       </label>
     </div>

@@ -69,9 +69,16 @@ classesRoutes.get('/monitor', async (c) => {
   let group = c.req.query('group')
   const agent = c.req.query('agent')
   const requestedLimit = Number(c.req.query('limit') ?? 50)
-  const limit = Number.isFinite(requestedLimit) && requestedLimit > 0 ? Math.min(Math.floor(requestedLimit), 100) : 50
-  const requestedOffset = Number(c.req.query('offset') ?? 0)
-  const offset = Number.isFinite(requestedOffset) && requestedOffset > 0 ? Math.min(Math.floor(requestedOffset), 100_000) : 0
+  const limit = Number.isFinite(requestedLimit) && requestedLimit > 0 ? Math.max(1, Math.min(Math.floor(requestedLimit), 100)) : 50
+  const paged = c.req.query('paged') === 'true'
+  let cursor: { created_at: number; id: string } | undefined
+  try {
+    const raw = c.req.query('cursor')
+    if (raw) {
+      cursor = JSON.parse(raw)
+      if (!cursor || !Number.isFinite(cursor.created_at) || typeof cursor.id !== 'string' || cursor.id.length > 200) throw new Error('Invalid cursor')
+    }
+  } catch { return c.json({ error: 'Invalid cursor' }, 400) }
 
   let selectedClass: any = null
   if (classId) {
@@ -112,23 +119,41 @@ classesRoutes.get('/monitor', async (c) => {
   if (grade) { query += ' AND u.grade = ?'; params.push(Number(grade)) }
   if (group) { query += ' AND u.group_name = ?'; params.push(group) }
   if (agent) { query += ' AND p.agent = ?'; params.push(agent) }
-  // Page after subject filtering so offset positions reflect visible prompts.
+  // Bound historical alias matching; continue from the last scanned row even
+  // when a batch contains no visible matches. Keyset paging avoids OFFSET scans.
   const matches: any[] = []
-  const chunkSize = 200
   let scanned = 0
-  while (matches.length < offset + limit) {
-    const rows = (await db.query(`${query} ORDER BY p.created_at DESC, p.id DESC LIMIT ? OFFSET ?`).all(...params, chunkSize, scanned)) as any[]
-    if (rows.length === 0) break
-    scanned += rows.length
-    matches.push(...rows.filter(row => {
-    const subjects = classSubjectMap.get(`${row.grade}-${row.group_name}`) ?? []
-    if (subjects.length === 0 || !row.subject) return false
-    return normalizeSubject(row.subject, subjects) !== null
-    }))
-    if (rows.length < chunkSize) break
+  let exhausted = false
+  while (matches.length < limit && scanned < 2000) {
+    const boundary = cursor ? ' AND (p.created_at < ? OR (p.created_at = ? AND p.id < ?))' : ''
+    const args = cursor ? [...params, cursor.created_at, cursor.created_at, cursor.id] : params
+    const rows = await db.query(`${query}${boundary} ORDER BY p.created_at DESC, p.id DESC LIMIT 200`).all(...args) as any[]
+    if (!rows.length) { exhausted = true; break }
+    for (const row of rows) {
+      scanned++
+      cursor = { created_at: row.created_at, id: row.id }
+      const subjects = classSubjectMap.get(`${row.grade}-${row.group_name}`) ?? []
+      if (row.subject && normalizeSubject(row.subject, subjects) !== null) matches.push(row)
+      if (matches.length === limit) break
+    }
+    if (matches.length < limit && rows.length < 200) { exhausted = true; break }
   }
+  return c.json(paged ? { items: matches, nextCursor: exhausted || !cursor ? null : JSON.stringify(cursor) } : matches)
+})
 
-  return c.json(matches.slice(offset, offset + limit))
+// Aggregate each owned cohort once, regardless of subject or timetable rows.
+classesRoutes.get('/class-stats-all', async (c) => {
+  const user = c.get('user')
+  const rows = await db.query(`
+    SELECT u.grade, u.group_name, COUNT(DISTINCT CASE WHEN u.is_active = 1 THEN u.id END) AS "totalStudents",
+      COUNT(DISTINCT p.user_id) AS "activeToday", COUNT(p.id) AS "promptsToday"
+    FROM users u LEFT JOIN prompt_logs p ON p.user_id = u.id AND p.school_id = ? AND p.created_at >= ?
+    WHERE u.school_id = ? AND u.role = 'estudiante' AND EXISTS (
+      SELECT 1 FROM classes c WHERE c.teacher_id = ? AND c.school_id = u.school_id
+      AND c.grade = u.grade AND c.group_name = u.group_name AND c.is_active = 1)
+    GROUP BY u.grade, u.group_name
+  `).all(user.schoolId, mexicoDayStart(), user.schoolId, user.sub)
+  return c.json(rows)
 })
 
 // Stats for a specific class — used by the teacher class activity panel
