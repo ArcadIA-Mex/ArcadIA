@@ -519,7 +519,7 @@ assignmentsRoutes.get('/assignments/:id/submissions', async (c) => {
   const user = c.get('user')
   const assignmentId = c.req.param('id')
   const assignment = (await db.query(`
-    SELECT id, title, subject, grade, group_name, instructions, assignment_type, questions, max_score, rubric, assignment_number
+    SELECT id, title, subject, grade, group_name, instructions, assignment_type, questions, max_score, rubric, assignment_number, due_at
     FROM published_assignments
     WHERE id = ? AND teacher_id = ?
   `).get(assignmentId, user.sub)) as any
@@ -536,11 +536,22 @@ assignmentsRoutes.get('/assignments/:id/submissions', async (c) => {
     ORDER BY s.submitted_at DESC
   `).all(assignmentId)) as any[]
 
+  // Include every active student in the assignment's class so the teacher can
+  // distinguish work that is missing from work that is waiting for review.
+  const students = (await db.query(`
+    SELECT id, nombre, apellido
+    FROM users
+    WHERE school_id = (SELECT school_id FROM published_assignments WHERE id = ?)
+      AND grade = ? AND group_name = ? AND role = 'estudiante' AND is_active = 1
+    ORDER BY apellido, nombre, id
+  `).all(assignmentId, assignment.grade, assignment.group_name)) as any[]
+
   return c.json({
     assignment: {
       ...assignment,
       questions: parseQuestions(assignment.questions),
     },
+    students,
     submissions,
   })
 })

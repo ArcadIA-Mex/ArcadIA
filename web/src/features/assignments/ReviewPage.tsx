@@ -1,13 +1,14 @@
 import { SubmissionPreview } from '@/features/work/SubmissionPreview';
 import styles from './review.module.css';
-import { useState } from 'react';
-import { useParams, useSearchParams } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { messageForError, teacher } from '@/api';
 import type { AssignmentSubmissionsResponse } from '@/api';
 import { useI18n } from '@/i18n';
 import { parseAnswers } from '@/lib/submission';
-import { Badge, Button, Card, CardHeader, EmptyState, FormError, Muted, QueryState, RichText, Stack, TextArea, TextField, useConfirm, useToast } from '@/ui';
+import { Badge, Button, Card, CardHeader, EmptyState, FormError, Muted, QueryState, RichText, Stack, Table, TextArea, TextField, useConfirm, useToast } from '@/ui';
+import type { Column } from '@/ui';
 import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 
 type Submission = AssignmentSubmissionsResponse['submissions'][number];
@@ -17,18 +18,74 @@ export function ReviewPage() {
   const { id = '' } = useParams();
   const { t, locale } = useI18n();
   const [params] = useSearchParams();
+  const selectedStudentId = params.get('student');
   const fromAssessments = params.get('from') === 'assessments';
   const detail = useQuery({ queryKey: ['teacher', 'assignment-submissions', id], queryFn: () => teacher.assignmentSubmissions(id), refetchInterval: query => query.state.data?.assignment.rubric && query.state.data?.submissions.some(s => !s.released && s.status === 'pending' && (s.grading_attempts ?? 0) < 3) ? 5000 : false });
+  const dueAt = detail.data?.assignment.due_at ?? null;
+  const [, setDeadlineTick] = useState(0);
+
+  // The roster has no polling when grading is idle, so schedule a render at the deadline
+  // to move unsubmitted students from "Unsubmitted" to "Late" without reopening the page.
+  useEffect(() => {
+    if (dueAt === null) return;
+    const deadline = dueAt * 1000;
+    if (deadline <= Date.now()) return;
+
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const refreshAtDeadline = () => {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) {
+        setDeadlineTick(tick => tick + 1);
+        return;
+      }
+      // Long deadlines can exceed the platform's maximum timeout, so recheck in bounded intervals.
+      timer = setTimeout(refreshAtDeadline, Math.min(remaining + 1, 2_147_000_000));
+    };
+    refreshAtDeadline();
+
+    return () => { if (timer !== null) clearTimeout(timer); };
+  }, [dueAt]);
+
   return <TeacherFrame surface title={detail.data?.assignment.title ?? t('assign.title')}
     subtitle={detail.data ? `${detail.data.assignment.subject} · ${detail.data.assignment.group_name}` : undefined}
     back={{ to: fromAssessments ? '/docente/calificar' : '/docente/tareas', label: fromAssessments ? (locale === 'es' ? 'Evaluaciones' : 'Assessments') : t('review.back'), current: detail.data?.assignment.title ?? t('assign.title') }}>
-    <QueryState query={detail}>{d => <>
-      <Card><RichText text={d.assignment.instructions} /></Card>
-      <Regrade id={id} rubric={d.assignment.rubric} max={d.assignment.max_score} />
-      {!d.submissions.length && <EmptyState title={t('review.empty')} />}
-      {d.submissions.map(s => <SubmissionCard key={`${s.id}:${s.released}:${s.score}:${s.ai_score}:${s.feedback}:${s.extra_credit}`} assignment={d.assignment} submission={s} />)}
-    </>}</QueryState>
+    <QueryState query={detail}>{d => {
+      // Merge submitted students into the active roster so historical work remains reachable.
+      const roster = new Map<string, RosterStudent>(d.students.map(student => [student.id, student]));
+      d.submissions.forEach(submission => roster.set(submission.student_id, submission));
+      const students = [...roster.values()].sort((a, b) => a.apellido.localeCompare(b.apellido) || a.nombre.localeCompare(b.nombre));
+      const columns: Column<(typeof students)[number]>[] = [
+        { key: 'name', header: t('teacherUiStudent'), render: student => <Link to={`?${fromAssessments ? 'from=assessments&' : ''}student=${encodeURIComponent(student.id)}`}>{student.nombre} {student.apellido}</Link> },
+        { key: 'stage', header: t('teacherUiStage'), render: student => {
+          const stage = studentStage(student, d.assignment.due_at);
+          return <Badge tone={stage === 'returned' ? 'success' : stage === 'pending' || stage === 'late_submission' ? 'warning' : 'info'}>{t(`teacherUiStage_${stage}`)}</Badge>;
+        } },
+        { key: 'score', header: t('teacherUiScore'), numeric: true, render: student => 'score' in student && student.released && student.score !== null ? `${student.score} / ${d.assignment.max_score}` : '—' },
+      ];
+      const selected = students.find(student => student.id === selectedStudentId);
+      const selectedSubmission = d.submissions.find(submission => submission.student_id === selectedStudentId);
+      return <>
+        <Card><RichText text={d.assignment.instructions} /></Card>
+        <Regrade id={id} rubric={d.assignment.rubric} max={d.assignment.max_score} />
+        {selectedStudentId ? <>
+          <p><Link to={`?${fromAssessments ? 'from=assessments' : ''}`}>{t('teacherUiBackToRoster')}</Link></p>
+          {!selected ? <EmptyState title={t('teacherUiStudentNotFound')} /> : selectedSubmission
+            ? <SubmissionCard key={`${selectedSubmission.id}:${selectedSubmission.released}:${selectedSubmission.score}:${selectedSubmission.ai_score}:${selectedSubmission.feedback}:${selectedSubmission.extra_credit}`} assignment={d.assignment} submission={selectedSubmission} />
+            : <Card><CardHeader title={`${selected.nombre} ${selected.apellido}`} /><EmptyState title={t('teacherUiNoSubmission')} /></Card>}
+        </> : students.length ? <Table caption={t('teacherUiRosterCaption')} columns={columns} rows={students} rowKey={student => student.id} emptyText={t('teacherUiNoStudents')} />
+          : <EmptyState title={t('teacherUiNoStudents')} />}
+      </>;
+    }}</QueryState>
   </TeacherFrame>;
+}
+
+type RosterStudent = AssignmentSubmissionsResponse['students'][number] | Submission;
+
+/** Keep the five displayed stages exclusive; late work is identified by its submission timestamp. */
+function studentStage(student: RosterStudent, dueAt: number | null): 'unsubmitted' | 'late' | 'pending' | 'returned' | 'late_submission' {
+  if (!('submitted_at' in student)) return dueAt !== null && dueAt * 1000 < Date.now() ? 'late' : 'unsubmitted';
+  if (dueAt !== null && student.submitted_at > dueAt) return 'late_submission';
+  return student.released ? 'returned' : 'pending';
 }
 
 function Regrade({ id, rubric, max }: { id: string; rubric: string | null; max: number }) {

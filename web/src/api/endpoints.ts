@@ -612,7 +612,9 @@ export interface AssignmentSubmissionsResponse {
     questions: AssignmentQuestion[];
     max_score: number;
     rubric: string | null;
+    due_at: number | null;
   };
+  students: Array<{ id: string; nombre: string; apellido: string }>;
   submissions: Array<{
     filename?: string | null;
     mime_type?: string | null;

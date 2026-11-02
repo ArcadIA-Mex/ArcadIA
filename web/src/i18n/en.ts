@@ -4,6 +4,19 @@ import { screensEn } from './messages/screens';
 // Existing application messages retained for the migrated teacher workflows.
 export const en = {
   ...{
+  "teacherUiStudent": "Student",
+  "teacherUiStage": "Completion stage",
+  "teacherUiScore": "Score",
+  "teacherUiRosterCaption": "Assignment student roster",
+  "teacherUiNoStudents": "No students are enrolled in this class.",
+  "teacherUiBackToRoster": "Back to student list",
+  "teacherUiStudentNotFound": "This student is not in the assignment roster.",
+  "teacherUiNoSubmission": "No submission has been received yet.",
+  "teacherUiStage_unsubmitted": "Unsubmitted",
+  "teacherUiStage_late": "Late",
+  "teacherUiStage_pending": "Pending review",
+  "teacherUiStage_returned": "Returned",
+  "teacherUiStage_late_submission": "Late submission",
   "transport": {
     "offline": "No connection. Check your internet and try again.",
     "timeout": "The request took too long. Please try again.",
