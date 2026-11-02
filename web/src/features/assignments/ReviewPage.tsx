@@ -20,7 +20,17 @@ export function ReviewPage() {
   const [params] = useSearchParams();
   const selectedStudentId = params.get('student');
   const fromAssessments = params.get('from') === 'assessments';
-  const detail = useQuery({ queryKey: ['teacher', 'assignment-submissions', id], queryFn: () => teacher.assignmentSubmissions(id), refetchInterval: query => query.state.data?.assignment.rubric && query.state.data?.submissions.some(s => !s.released && s.status === 'pending' && (s.grading_attempts ?? 0) < 3) ? 5000 : false });
+  const detail = useQuery({
+    queryKey: ['teacher', 'assignment-submissions', id],
+    queryFn: () => teacher.assignmentSubmissions(id),
+    refetchInterval: query => {
+      const data = query.state.data;
+      const gradingInProgress = data?.assignment.rubric && data.submissions.some(s => !s.released && s.status === 'pending' && (s.grading_attempts ?? 0) < 3);
+      // A teacher may leave an empty student detail open while the student uploads their file.
+      const selectedSubmissionMissing = selectedStudentId !== null && data && !data.submissions.some(s => s.student_id === selectedStudentId);
+      return gradingInProgress || selectedSubmissionMissing ? 5000 : false;
+    },
+  });
   const dueAt = detail.data?.assignment.due_at ?? null;
   const [, setDeadlineTick] = useState(0);
 
@@ -50,9 +60,15 @@ export function ReviewPage() {
     subtitle={detail.data ? `${detail.data.assignment.subject} · ${detail.data.assignment.group_name}` : undefined}
     back={{ to: fromAssessments ? '/docente/calificar' : '/docente/tareas', label: fromAssessments ? t('teacherUiAssessments') : t('review.back'), current: detail.data?.assignment.title ?? t('assign.title') }}>
     <QueryState query={detail}>{d => {
-      // Merge submitted students into the active roster so historical work remains reachable.
-      const roster = new Map<string, RosterStudent>(d.students.map(student => [student.id, student]));
-      d.submissions.forEach(submission => roster.set(submission.student_id, submission));
+      // Keep each row keyed by the student's ID; a submission has its own, different ID.
+      const roster = new Map<string, RosterStudent>(d.students.map(student => [student.id, { ...student }] as const));
+      // Retain submissions from students no longer active, and attach work without replacing the roster ID.
+      d.submissions.forEach(submission => roster.set(submission.student_id, {
+        id: submission.student_id,
+        nombre: submission.nombre,
+        apellido: submission.apellido,
+        submission,
+      }));
       const students = [...roster.values()].sort((a, b) => a.apellido.localeCompare(b.apellido) || a.nombre.localeCompare(b.nombre));
       const columns: Column<(typeof students)[number]>[] = [
         { key: 'name', header: t('teacherUiStudent'), render: student => <Link to={`?${fromAssessments ? 'from=assessments&' : ''}student=${encodeURIComponent(student.id)}`}>{student.nombre} {student.apellido}</Link> },
@@ -60,10 +76,10 @@ export function ReviewPage() {
           const stage = studentStage(student, d.assignment.due_at);
           return <Badge tone={stage === 'returned' ? 'success' : stage === 'pending' || stage === 'late_submission' ? 'warning' : 'info'}>{t(`teacherUiStage_${stage}`)}</Badge>;
         } },
-        { key: 'score', header: t('teacherUiScore'), numeric: true, render: student => 'score' in student && student.released && student.score !== null ? `${student.score} / ${d.assignment.max_score}` : '—' },
+        { key: 'score', header: t('teacherUiScore'), numeric: true, render: student => student.submission?.released && student.submission.score !== null ? `${student.submission.score} / ${d.assignment.max_score}` : '—' },
       ];
       const selected = students.find(student => student.id === selectedStudentId);
-      const selectedSubmission = d.submissions.find(submission => submission.student_id === selectedStudentId);
+      const selectedSubmission = selected?.submission;
       return <>
         <Card>
           <CardHeader title={t('teacherUiInstructions')} />
@@ -82,13 +98,13 @@ export function ReviewPage() {
   </TeacherFrame>;
 }
 
-type RosterStudent = AssignmentSubmissionsResponse['students'][number] | Submission;
+type RosterStudent = AssignmentSubmissionsResponse['students'][number] & { submission?: Submission };
 
 /** Keep the five displayed stages exclusive; late work is identified by its submission timestamp. */
 function studentStage(student: RosterStudent, dueAt: number | null): 'unsubmitted' | 'late' | 'pending' | 'returned' | 'late_submission' {
-  if (!('submitted_at' in student)) return dueAt !== null && dueAt * 1000 < Date.now() ? 'late' : 'unsubmitted';
-  if (dueAt !== null && student.submitted_at > dueAt) return 'late_submission';
-  return student.released ? 'returned' : 'pending';
+  if (!student.submission) return dueAt !== null && dueAt * 1000 < Date.now() ? 'late' : 'unsubmitted';
+  if (dueAt !== null && student.submission.submitted_at > dueAt) return 'late_submission';
+  return student.submission.released ? 'returned' : 'pending';
 }
 
 function Regrade({ id, rubric, max }: { id: string; rubric: string | null; max: number }) {
