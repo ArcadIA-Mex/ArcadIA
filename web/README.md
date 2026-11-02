@@ -190,3 +190,5 @@ e2e/, e2e-mvp/  Playwright suites
 - **New endpoints:** add the wrapper to `src/api/endpoints.ts` (or `proposed.ts` while the backend
   catches up) and a mock in `src/mocks/handlers/` so the e2e suite can use it.
 - **Test IDs:** keep `login-email`, `login-password`, `login-submit`.
+
+Teacher feature usage: school administrators can open `/admin/uso-docente`. See [the tracking contract and retention policy](../docs/TEACHER_FEATURE_USAGE.md).

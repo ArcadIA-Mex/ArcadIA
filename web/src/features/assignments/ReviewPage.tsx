@@ -1,3 +1,4 @@
+import { useFeatureView } from '@/features/usage/useFeatureView';
 import { SubmissionPreview } from '@/features/work/SubmissionPreview';
 import styles from './review.module.css';
 import { useState } from 'react';
@@ -15,6 +16,7 @@ type Submission = AssignmentSubmissionsResponse['submissions'][number];
 /** Existing API's explicit teacher review-and-release workflow. No invented approval states. */
 export function ReviewPage() {
   const { id = '' } = useParams();
+  useFeatureView('grading_review', id);
   const { t, locale } = useI18n();
   const [params] = useSearchParams();
   const fromAssessments = params.get('from') === 'assessments';

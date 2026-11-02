@@ -1,3 +1,4 @@
+import { useFeatureView } from '@/features/usage/useFeatureView';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -15,6 +16,7 @@ import styles from './insights.module.css';
 const SEVERITY_TONE: Record<'high' | 'medium' | 'low', Tone> = { high: 'danger', medium: 'warning', low: 'neutral' };
 
 export function TrendsPage() {
+  useFeatureView('trends');
   const { t, locale } = useI18n();
   const qc = useQueryClient();
   const toast = useToast();

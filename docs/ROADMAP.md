@@ -39,3 +39,7 @@ Every item below was once a front-end prototype running against mock data, but t
 - **Uploads and background jobs.** Batch grading, materials and class-note attachments all need signed uploads (R2) and job status: `/files/uploads`, `/files/:id/complete` and `/jobs/:id`.
 - **Privacy notice acknowledgements.** Students see the privacy summary once per browser session today. Recording it server side (`/me/privacy-ack`) would show it once per notice version instead.
 - **Per-school feature flags.** If features ship one school at a time, add `/school/features` and bring back a small flag check in the router.
+
+## Teacher usage tracking (#114)
+
+Local implementation adds content-free teacher events and a school-admin-only dashboard at `/admin/uso-docente`. Brian approved school scoping and 30-day raw retention. See [implementation and deployment notes](TEACHER_FEATURE_USAGE.md). Maintainer review and deployment remain pending; textbook exercise producers are reserved until that feature exists.

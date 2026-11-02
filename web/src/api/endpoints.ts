@@ -1,6 +1,8 @@
 // Endpoint wrappers and response types for the backend API (first ported from the Expo app on main).
 // Keep shapes in sync with the route handlers in backend/src/routes.
 import { del, get, patch, post, put } from './client';
+import { withUsageAttempt } from '@/lib/featureUsage';
+import type { FeatureUsageReport, UsageFeature } from '../../../shared/featureUsage';
 
 // Auth endpoints
 export const auth = {
@@ -80,18 +82,18 @@ export const teacher = {
     questions?: number,
     language?: 'en' | 'es',
   ) =>
-    post<QuizResponse>('/api/teacher/quiz', { topic, grade, subject, questions, language }),
+    withUsageAttempt('assessment_creation', () => post<QuizResponse>('/api/teacher/quiz', { topic, grade, subject, questions, language })),
   quizHistory: (params?: TeacherQuizHistoryParams) =>
     get<TeacherQuizHistoryResponse>(`/api/teacher/quiz-history${toQuery(params as Record<string, unknown>)}`),
   publishQuiz: (classId: string, questions: QuizQuestion[]) =>
-    post<{ id: string; title: string }>('/api/teacher/quizzes/publish', { classId, questions }),
+    withUsageAttempt('assessment_creation', () => post<{ id: string; title: string }>('/api/teacher/quizzes/publish', { classId, questions })),
   deletePublishedQuiz: (id: string) => del(`/api/teacher/quizzes/${id}`),
   /** Deletes a student's attempt so they can take the quiz again. */
   deleteQuizAttempt: (id: string) => del(`/api/teacher/quiz-attempts/${id}`),
   generateAssignment: (data: GenerateAssignmentData) =>
-    post<GenerateAssignmentResult>('/api/teacher/assignments/generate', data),
+    withUsageAttempt('assessment_creation', () => post<GenerateAssignmentResult>('/api/teacher/assignments/generate', data)),
   createAssignment: (data: CreateAssignmentData) =>
-    post<PublishedAssignmentMeta>('/api/teacher/assignments', data),
+    withUsageAttempt('assessment_creation', () => post<PublishedAssignmentMeta>('/api/teacher/assignments', data)),
   assignments: () => get<TeacherAssignmentListItem[]>('/api/teacher/assignments'),
   assignmentSubmissions: (id: string) =>
     get<AssignmentSubmissionsResponse>(`/api/teacher/assignments/${id}/submissions`),
@@ -100,7 +102,7 @@ export const teacher = {
   assignmentCsv: (id: string) =>
     get<{ csv: string; filename: string }>(`/api/teacher/assignments/${id}/csv`),
   confirmSubmission: (id: string, data: { score: number; feedback: string; extraCredit?: number }) =>
-    post<{ ok: boolean; score: number; released: boolean }>(`/api/teacher/assignments/submissions/${id}/confirm`, data),
+    withUsageAttempt('grade_release', () => post<{ ok: boolean; score: number; released: boolean }>(`/api/teacher/assignments/submissions/${id}/confirm`, data)),
   deletePublishedAssignment: (id: string) => del(`/api/teacher/assignments/${id}`),
 
   // ── Bulk grading ──────────────────────────────────────────────────────────
@@ -123,14 +125,13 @@ export const teacher = {
   pedagogy: (params?: { grade?: number; group?: string; days?: number }) =>
     get<PedagogyData>(`/api/teacher/pedagogy${toQuery(params as Record<string, unknown>)}`),
   refreshPedagogy: (params?: { grade?: number; group?: string; days?: number }) =>
-    post<{ ok: boolean; prompt_count: number; message?: string }>(
-      `/api/teacher/pedagogy/refresh${toQuery(params as Record<string, unknown>)}`,
-      {}
-    ),
+    withUsageAttempt('teaching_analysis', () => post<{ ok: boolean; prompt_count: number; message?: string }>(
+      `/api/teacher/pedagogy/refresh${toQuery(params as Record<string, unknown>)}`, {})),
 };
 
 // Admin endpoints
 export const admin = {
+  featureUsage: (days: number, feature?: UsageFeature) => get<FeatureUsageReport>(`/api/admin/feature-usage${toQuery({ days, feature })}`),
   users: (role?: string) => get<AdminUser[]>(`/api/admin/users${role ? `?role=${role}` : ''}`),
   createUser: (data: CreateUserData) => post<{ id: string }>('/api/admin/users', data),
   updateUser: (id: string, data: Partial<{ is_active: boolean; password: string }>) =>

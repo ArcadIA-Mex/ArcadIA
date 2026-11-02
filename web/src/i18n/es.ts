@@ -3,6 +3,45 @@ import { screensEs } from './messages/screens';
 
 // Existing application messages retained for the migrated teacher workflows.
 export const es = {
+  featureUsage: {
+    "nav": "Uso docente",
+    "title": "Uso de funciones docentes",
+    "subtitle": "Actividad agregada de tu escuela, sin contenido de estudiantes.",
+    "period": "Periodo",
+    "days": "Últimos {count} días",
+    "function": "Función",
+    "all": "Todas las funciones",
+    "source": "Origen",
+    "both": "Ambos orígenes",
+    "refresh": "Actualizar",
+    "explanation": "Los intentos y las vistas del navegador se registran sin bloquear el trabajo. Las acciones confirmadas se cuentan en el servidor. Son medidas diferentes y sus totales pueden variar.",
+    "retention": "Los eventos se eliminan automáticamente después de {count} días. No se guardan nombres, identificadores de usuario ni contenido escolar.",
+    "empty": "No hay eventos registrados para estos filtros",
+    "coverage": "Las funciones aún no disponibles no registran eventos. Algunos eventos del navegador pueden no llegar a registrarse.",
+    "actions": "Por función y acción",
+    "daily": "Por día y origen",
+    "timezone": "Fechas de Ciudad de México.",
+    "origin": {
+        "ui": "Navegador",
+        "server": "Servidor"
+    },
+    "feature": {
+        "assessment_creation": "Creación de evaluaciones",
+        "grading_review": "Revisión de entregas",
+        "grade_release": "Publicación de calificaciones",
+        "trends": "Tendencias",
+        "teaching_analysis": "Análisis docente",
+        "textbook_exercises": "Ejercicios del libro"
+    },
+    "action": {
+        "attempt": "Intento",
+        "view": "Vista",
+        "generated": "Generación completada",
+        "created": "Creación completada",
+        "released": "Publicación completada",
+        "refreshed": "Análisis actualizado"
+    }
+},
   ...{
   "transport": {
     "offline": "No hay conexión. Revisa tu internet e intenta de nuevo.",

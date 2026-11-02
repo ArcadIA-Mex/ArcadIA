@@ -60,6 +60,23 @@ try {
     assert.equal(response.status,expected,`${method} ${path}: ${JSON.stringify(data)}`)
     return data
   }
+  // Content-free usage ingestion, deduplication, tenant boundaries, and expiry on PostgreSQL.
+  const usageEvent = { id: crypto.randomUUID(), feature: 'trends', action: 'view' }
+  assert.deepEqual(await request('teacher', '/api/usage/events', 'POST', { events: [usageEvent] }), { accepted: 1 })
+  assert.deepEqual(await request('teacher', '/api/usage/events', 'POST', { events: [usageEvent] }), { accepted: 0 })
+  await request('student', '/api/usage/events', 'POST', { events: [usageEvent] }, 403)
+  await request('teacher', '/api/usage/events', 'POST', { events: [{ ...usageEvent, content: 'must reject' }] }, 400)
+  await pg`INSERT INTO schools (id, name, code) VALUES ('usage-other', 'Other', 'USAGEOTHER')`
+  await pg`INSERT INTO feature_usage_events VALUES ('usage-other', ${usageEvent.id}, 'docente', 'trends', 'view', 'ui', extract(epoch FROM now())::bigint)`
+  const usageReport = await request('admin', '/api/admin/feature-usage?days=7')
+  assert.deepEqual(usageReport.summary, [{ feature: 'trends', action: 'view', origin: 'ui', count: 1 }])
+  assert.equal(usageReport.daily.reduce((sum: number, row: any) => sum + row.count, 0), 1)
+  assert.equal(JSON.stringify(usageReport).includes(usageEvent.id), false)
+  const { purgeExpiredFeatureUsage, usageCutoff } = await import('../../src/services/featureUsage')
+  await pg`INSERT INTO feature_usage_events VALUES (${SCHOOL_ID}, ${crypto.randomUUID()}, 'docente', 'trends', 'view', 'ui', ${usageCutoff()})`
+  await purgeExpiredFeatureUsage()
+  const [{ expired }] = await pg`SELECT count(*)::int AS expired FROM feature_usage_events WHERE created_at <= ${usageCutoff()}`
+  assert.equal(expired, 0)
   const login=await request('student','/api/auth/login','POST',{email:'student1@test.com',password:'test-password-123'})
   assert.ok(login.token); assert.equal(login.user.grade,7); assert.equal('password_hash' in login.user,false)
   await request('student','/api/auth/me')

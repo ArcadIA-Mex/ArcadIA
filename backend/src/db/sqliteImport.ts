@@ -10,7 +10,7 @@ export const importTables = [
   'prompt_limits', 'key_concepts', 'classes', 'class_notes', 'class_note_files',
   'toc_items', 'pedagogy_cache', 'published_quizzes', 'quiz_attempts',
   'published_assignments', 'assignment_submissions', 'assignment_files', 'bulk_grading_sessions',
-  'bulk_grading_documents', 'schema_meta', 'chat_conversations',
+  'bulk_grading_documents', 'schema_meta', 'chat_conversations', 'feature_usage_events',
 ] as const
 
 type Client = Pick<SQL, 'unsafe'>
@@ -73,7 +73,7 @@ async function readSource(client: Client, source: Database): Promise<SourceTable
     requireValid(JSON.stringify(sourceColumns.map(col => col.name).sort()) === JSON.stringify(columns.map(col => col.name).sort()),
       `Column mismatch in ${name}.`)
     for (const column of columns) column.primary = sourceColumns.some(col => col.name === column.name && col.pk > 0)
-    requireValid(columns.filter(col => col.primary).length === 1, `Unexpected primary key in ${name}.`)
+    requireValid(columns.filter(col => col.primary).length === (name === 'feature_usage_events' ? 2 : 1), `Unexpected primary key in ${name}.`)
     const rows = source.query(`SELECT * FROM ${identifier(name)}`).all() as Row[]
     for (const row of rows) {
       for (const column of columns) {
@@ -96,9 +96,15 @@ async function readSource(client: Client, source: Database): Promise<SourceTable
 }
 
 function digest(table: SourceTable, rows: Row[]): string {
-  const primary = table.columns.find(column => column.primary)!.name
+  const primary = table.columns.filter(column => column.primary).map(column => column.name)
   // Sort identically in JavaScript, independently of database collation.
-  const ordered = [...rows].sort((a, b) => String(a[primary]) < String(b[primary]) ? -1 : String(a[primary]) > String(b[primary]) ? 1 : 0)
+  const ordered = [...rows].sort((a, b) => {
+    for (const key of primary) {
+      if (String(a[key]) < String(b[key])) return -1
+      if (String(a[key]) > String(b[key])) return 1
+    }
+    return 0
+  })
   const hash = createHash('sha256')
   for (const row of ordered) {
     const values = table.columns.map(column => {
