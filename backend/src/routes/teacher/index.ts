@@ -1,5 +1,6 @@
 import { massGradingRoutes } from './massGrading'
 import { Hono } from 'hono'
+import { recordTeacherUsage } from '../../services/featureUsage'
 import { authMiddleware, requireRole, type AppEnv } from '../../middleware/auth'
 import { quizzesRoutes } from './quizzes'
 import { agentRoutes } from './agent'
@@ -19,6 +20,7 @@ export { __resetDraftStemCache } from '../../services/quizGeneration'
 export const teacherRoutes = new Hono<AppEnv>()
 teacherRoutes.use('*', authMiddleware)
 teacherRoutes.use('*', requireRole('docente', 'admin'))
+teacherRoutes.use('*', recordTeacherUsage)
 
 teacherRoutes.route('/', quizzesRoutes)
 teacherRoutes.route('/', agentRoutes)

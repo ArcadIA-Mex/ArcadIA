@@ -28,6 +28,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         <NavLink to="/admin/clases">{t('nav.classes')}</NavLink>
         <NavLink to="/admin/usuarios">{t('nav.users')}</NavLink>
         <NavLink to="/admin/analitica">{t('nav.analytics')}</NavLink>
+        <NavLink to="/admin/uso-docente">{t('featureUsage.nav')}</NavLink>
         <NavLink to="/admin/limites">{t('nav.caps')}</NavLink>
       </nav>
       <Link to="/admin/analitica" aria-label={t('nav.analytics')} className={s.bell}><img src={bell} alt="" /></Link>

@@ -5,6 +5,7 @@ import { FileDrop } from '@/features/files/FileDrop';
 import { readFileAsBase64 } from '@/features/files/readFileAsBase64';
 import { RubricInterpreter, type RubricPlan } from './RubricInterpreter';
 import { put } from '@/api/client';
+import { useFeatureView } from '@/features/usage/useFeatureView';
 import { SubmissionPreview } from '@/features/work/SubmissionPreview';
 import styles from './review.module.css';
 import { useEffect, useState } from 'react';
@@ -23,6 +24,7 @@ type Submission = AssignmentSubmissionsResponse['submissions'][number];
 /** Existing API's explicit teacher review-and-release workflow. No invented approval states. */
 export function ReviewPage() {
   const { id = '' } = useParams();
+  useFeatureView('grading_review', id);
   const { t } = useI18n();
   const [page, setPage] = useState(0);
   const [selection, setSelection] = useState<string[]>([]);

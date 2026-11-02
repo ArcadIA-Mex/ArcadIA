@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { adminFeatureUsageRoutes } from './featureUsage'
 import { db, isPostgres } from '../db/runtime'
 import { authMiddleware, requireRole, type AppEnv } from '../middleware/auth'
 import { hashPassword } from '../utils/crypto'
@@ -7,6 +8,7 @@ import { newId, newInviteCode } from '../utils/id'
 export const adminRoutes = new Hono<AppEnv>()
 adminRoutes.use('*', authMiddleware)
 adminRoutes.use('*', requireRole('admin'))
+adminRoutes.route('/', adminFeatureUsageRoutes)
 
 // Users
 adminRoutes.get('/users', async (c) => {

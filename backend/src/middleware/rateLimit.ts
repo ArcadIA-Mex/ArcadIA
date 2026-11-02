@@ -53,6 +53,14 @@ export function ipRateLimit(limit: number, windowMs: number, scope = 'global') {
   }
 }
 
+/** Ephemeral abuse-control keys only; never retained in events. */
+export function userRateLimit(limit: number, windowMs: number, scope: string) {
+  return async (c: Context, next: Next) => {
+    const user = c.get('user')
+    if (!user || !check(`${scope}:user:${user.schoolId}:${user.sub}`, limit, windowMs)) return c.json({ error: 'Demasiadas solicitudes, intenta más tarde' }, 429)
+    await next()
+  }
+}
 export function loginRateLimit() {
   return ipRateLimit(10, 15 * 60 * 1000, 'login')
 }

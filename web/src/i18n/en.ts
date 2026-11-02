@@ -383,6 +383,45 @@ export const en = {
   "teacherUiLoadingDocument": "Loading document…",
   "teacherUiPreparingPreview": "Preparing preview…",
 
+  featureUsage: {
+    "nav": "Teacher usage",
+    "title": "Teacher feature usage",
+    "subtitle": "Aggregated school activity without student content.",
+    "period": "Period",
+    "days": "Last {count} days",
+    "function": "Feature",
+    "all": "All features",
+    "source": "Origin",
+    "both": "Both origins",
+    "refresh": "Refresh",
+    "explanation": "Browser attempts and views are recorded without blocking work. Confirmed actions are counted on the server. These are different measurements and their totals may differ.",
+    "retention": "Events are automatically deleted after {count} days. Names, user identifiers and school content are not stored.",
+    "empty": "No events recorded for these filters",
+    "coverage": "Features that are not available yet do not record events. Browser delivery is best effort.",
+    "actions": "By feature and action",
+    "daily": "By day and origin",
+    "timezone": "Dates use Mexico City time.",
+    "origin": {
+        "ui": "Browser",
+        "server": "Server"
+    },
+    "feature": {
+        "assessment_creation": "Assessment creation",
+        "grading_review": "Submission review",
+        "grade_release": "Grade release",
+        "trends": "Trends",
+        "teaching_analysis": "Teaching analysis",
+        "textbook_exercises": "Textbook exercises"
+    },
+    "action": {
+        "attempt": "Attempt",
+        "view": "View",
+        "generated": "Generation completed",
+        "created": "Creation completed",
+        "released": "Release completed",
+        "refreshed": "Analysis refreshed"
+    }
+},
   ...{
   "teacherUiStudent": "Student",
   "teacherUiStage": "Completion stage",
