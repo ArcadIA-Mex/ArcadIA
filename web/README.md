@@ -130,6 +130,7 @@ real screen, and that URLs for roadmap features show the 404 page.
 | `/estudiante/agentes`, `/estudiante/agentes/:agent` | AI chat with the five assistants |
 | `/estudiante/trabajo`, `…/tarea/:id`, `…/quiz/:id` | Work list, assignment hand-in (including file uploads), quiz |
 | `/estudiante/perfil` | Schedule and question history |
+| `/docente/calendario` | Weekly class/deadline agenda and all-date pending review queue ([details](../docs/TEACHER_CALENDAR.md)) |
 | `/docente` | Dashboard: needs your attention, upcoming work, classes |
 | `/docente/recursos`, `/docente/ia`, `/docente/actividades/nueva`, `/docente/calificar` | Resources, AI assistant, new activity, assessments |
 | `/docente/clases/…`, `/docente/alumnos/:id` | Classes (with the student spotlight), live session, student detail |
