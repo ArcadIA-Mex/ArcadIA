@@ -4,6 +4,10 @@
   gap: var(--space-3);
 }
 
+.threeDay {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .day {
   display: flex;
   flex-direction: column;

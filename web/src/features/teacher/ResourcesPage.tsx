@@ -66,7 +66,7 @@ export function ResourcesPage() {
         </main>
         <aside className={activityStyles.sidebar}>
           <ActivityPanel title={locale === 'es' ? 'Próximas actividades' : 'Upcoming activities'} allLabel={locale === 'es' ? 'Ver todas' : 'View all'} allHref="/docente/tareas" items={upcoming} pending={assignments.isPending} empty={locale === 'es' ? 'No hay actividades próximas.' : 'No upcoming activities.'} date={date} folder={folderCoral} />
-          <ActivityPanel title={locale === 'es' ? 'Recursos recientes' : 'Recent resources'} allLabel={locale === 'es' ? 'Ver todas' : 'View all'} allHref="/docente/tareas" items={recent} pending={assignments.isPending} empty={locale === 'es' ? 'Aún no hay recursos.' : 'No resources yet.'} date={date} folder={folderYellow} />
+          <ActivityPanel title={locale === 'es' ? 'Tareas recientes' : 'Recent tasks'} allLabel={locale === 'es' ? 'Ver todas' : 'View all'} allHref="/docente/tareas" items={recent} pending={assignments.isPending} empty={locale === 'es' ? 'Aún no hay recursos.' : 'No resources yet.'} date={date} folder={folderYellow} />
         </aside>
       </div>
     </TeacherFrame>

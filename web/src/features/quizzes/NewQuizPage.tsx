@@ -30,7 +30,7 @@ export function NewQuizPage() {
   const fromActivity = params.get('from') === 'activity';
   function update(index: number, patch: Partial<QuizQuestion>) {setQuestions(prev => prev.map((q,i)=>i===index?{...q,...patch}:q));}
   return <TeacherFrame title={t('quizGen.new')} subtitle={t('quizGen.subtitle')} surface
-    back={{ to: fromActivity ? '/docente/actividades/nueva' : '/docente/quizzes', current: t('quizGen.new'), label: fromActivity ? (locale === 'es' ? 'Actividad' : 'Activity') : t('quizGen.title') }}>
+    back={{ to: fromActivity ? '/docente/actividades/nueva' : '/docente/quizzes', current: t('quizGen.new'), label: fromActivity ? (locale === 'es' ? 'CrearIA' : 'Activity') : t('quizGen.title') }}>
     <QueryState query={classes}>{list => !list.length ? <EmptyState title={t('home.teacher.noClasses')} /> : <>
       <Card><Stack gap={4}>
         <Select label={t('assign.class')} disabled={busy} value={active?.id ?? ''} onChange={e=>{setClassId(e.target.value);setUnit(null);setTopic('');setQuestions([]);}} options={list.map(c=>({value:c.id,label:`${t(gradeKey(c.grade))} · ${c.group_name} · ${c.subject}`}))} />

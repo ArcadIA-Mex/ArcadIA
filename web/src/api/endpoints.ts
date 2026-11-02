@@ -61,6 +61,9 @@ export const teacher = {
   submissionFile: (id: string) => get<SubmissionFile>(`/api/teacher/submissions/${id}/file`),
   classes: () => get<ClassRow[]>('/api/teacher/classes'),
   classById: (id: string) => get<ClassRow>(`/api/teacher/classes/${id}`),
+  monitorPage: (params: MonitorParams) =>
+    get<{ items: MonitorRow[]; nextCursor: string | null }>(`/api/teacher/monitor${toQuery({ ...params, paged: true })}`),
+  allClassStats: () => get<Array<ClassStats & { grade: number; group_name: string }>>('/api/teacher/class-stats-all'),
   monitor: (params?: MonitorParams) =>
     get<MonitorRow[]>(`/api/teacher/monitor${toQuery(params as Record<string, unknown>)}`),
   classActivity: (grade: number, group: string) =>
@@ -264,6 +267,7 @@ export interface MonitorParams {
   group?: string;
   agent?: string;
   limit?: number;
+  cursor?: string;
 }
 
 export interface MonitorRow {

@@ -1,0 +1,21 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { I18nProvider } from '@/i18n';
+import { teacher } from '@/api';
+import { SubmissionPreview } from './SubmissionPreview';
+vi.mock('@/api', () => ({ teacher: { submissionPreview: vi.fn() }, messageForError: () => 'Error' }));
+vi.mock('./FileDownload', () => ({ FileDownload: () => null }));
+it('revokes the PDF URL when unmounted', async () => {
+  const create = vi.fn(() => 'blob:preview');
+  const revoke = vi.fn();
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: create, revokeObjectURL: revoke }));
+  vi.mocked(teacher.submissionPreview).mockResolvedValue({filename:'work.pdf',mime_type:'application/pdf',file_data:btoa('pdf')});
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(<QueryClientProvider client={client}><I18nProvider locale="en"><SubmissionPreview id="s1" filename="work.pdf" /></I18nProvider></QueryClientProvider>);
+  await waitFor(() => expect(screen.getByTitle('work.pdf')).toHaveAttribute('src','blob:preview'));
+  expect(screen.getByRole('link', {name:'Open PDF'})).toHaveAttribute('href','blob:preview');
+  view.unmount();
+  expect(revoke).toHaveBeenCalledWith('blob:preview');
+  client.clear();
+  vi.unstubAllGlobals();
+});

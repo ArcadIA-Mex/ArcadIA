@@ -6,6 +6,12 @@
 
 .classLayout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; padding: 0; align-items: start; }
 
+.activityPanel { margin: 0; gap: 20px; padding: 24px; }
+
+.activityPanel > :global(div:first-child) { flex-wrap: wrap; align-items: center; }
+
+.activityPanel :global(select) { max-width: 100%; }
+
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
@@ -57,6 +63,7 @@
   .page { padding-top: 8px; gap: 24px; }
   .classLayout { grid-template-columns: 1fr; padding: 0; }
   .classCard { min-height: 170px; padding: 24px; }
+  .activityPanel { padding: 18px; }
 }
 
 .feed {

@@ -14,6 +14,44 @@ import styles from './insights.module.css';
 
 const SEVERITY_TONE: Record<'high' | 'medium' | 'low', Tone> = { high: 'danger', medium: 'warning', low: 'neutral' };
 
+function FrequentWords({ keywords }: { keywords: Array<{ word: string; count: number }> }) {
+  const { t, locale } = useI18n();
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState('frequency');
+  const [wordLimit, setWordLimit] = useState(25);
+  const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase(locale);
+  const query = normalize(search.trim());
+  const filtered = keywords.filter((item) => normalize(item.word).includes(query))
+    .sort((a, b) => b.count - a.count || a.word.localeCompare(b.word, locale))
+    .slice(0, wordLimit);
+  if (sort === 'alphabetical') filtered.sort((a, b) => a.word.localeCompare(b.word, locale));
+  return <Card>
+    <CardHeader title={t('trends.keywordsTitle')} />
+    {filtered.length ? <ul className={styles.chips}>
+      {filtered.map((item) => <li key={item.word} className={styles.chip}>{item.word} · {formatNumber(item.count, locale)}</li>)}
+    </ul> : <Muted>{t('teacherUiNoWordsMatchTheseFilters')}</Muted>}
+    <div className={styles.wordFooter}>
+      <label className={styles.wordSearch}>
+        <span className="sr-only">{t('teacherUiSearchWords')}</span>
+        <input type="search" placeholder={t('teacherUiSearchWordsPlaceholder')} value={search} onChange={(event) => setSearch(event.target.value)} />
+      </label>
+      <label className={styles.wordSort}>
+        <span>{t('teacherUiTopWords')}</span>
+        <select value={wordLimit} onChange={(event) => setWordLimit(Number(event.target.value))}>
+          {[5, 10, 25, 50, 100].map((limit) => <option key={limit} value={limit}>{limit}</option>)}
+        </select>
+      </label>
+      <label className={styles.wordSort}>
+        <span>{t('teacherUiSortBy')}</span>
+        <select value={sort} onChange={(event) => setSort(event.target.value)}>
+          <option value="frequency">{t('teacherUiMostFrequent')}</option>
+          <option value="alphabetical">{t('teacherUiAlphabetical')}</option>
+        </select>
+      </label>
+    </div>
+  </Card>;
+}
+
 export function TrendsPage() {
   const { t, locale } = useI18n();
   const qc = useQueryClient();
@@ -50,61 +88,8 @@ export function TrendsPage() {
               <Select label={t('trends.period')} value={String(days)} onChange={(e) => setDays(Number(e.target.value))} options={[7, 30].map((n) => ({ value: String(n), label: t('trends.days', { n }) }))} />
             </div>
             <QueryState query={trends}>
-              {(d) => {
-                if (d.agentStats.length === 0) return <EmptyState title={t('trends.empty')} />;
-                const agentTotal = d.agentStats.reduce((s, x) => s + x.count, 0);
-                const unitTotal = d.unitStats.reduce((s, x) => s + x.count, 0);
-                return (
-                  <>
-                    <Card>
-                      <CardHeader title={t('trends.dailyTitle')} />
-                      <ColumnChart
-                        label={t('trends.dailyLabel')}
-                        data={d.dailyUsage.map((x) => ({ key: x.day, label: formatDate(new Date(`${x.day}T12:00:00`), locale, { day: 'numeric', month: 'short' }), value: x.count }))}
-                        formatValue={(v) => formatNumber(v, locale)}
-                      />
-                    </Card>
-                    <Grid min={320}>
-                      <Card>
-                        <CardHeader title={t('trends.agentsTitle')} />
-                        <ul className={homeStyles.bars}>
-                          {d.agentStats.map((x) => (
-                            <li key={x.agent} className={homeStyles.barRow}>
-                              <span>{agentLabel(x.agent)}</span>
-                              <Meter value={x.count / Math.max(1, agentTotal)} label={agentLabel(x.agent)} />
-                              <span className={homeStyles.barValue}>{formatNumber(x.count, locale)}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </Card>
-                      <Card>
-                        <CardHeader title={t('trends.unitsTitle')} />
-                        <ul className={homeStyles.bars}>
-                          {d.unitStats.slice(0, 6).map((x) => (
-                            <li key={x.unit_name} className={homeStyles.barRow}>
-                              <span>{x.unit_name}</span>
-                              <Meter value={x.count / Math.max(1, unitTotal)} label={x.unit_name} />
-                              <span className={homeStyles.barValue}>{formatNumber(x.count, locale)}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </Card>
-                    </Grid>
-                    <Card>
-                      <CardHeader title={t('trends.keywordsTitle')} />
-                      <ul className={styles.chips}>
-                        {d.keywords.map((k) => (
-                          <li key={k.word} className={styles.chip}>
-                            {k.word} · {k.count}
-                          </li>
-                        ))}
-                      </ul>
-                    </Card>
-                  </>
-                );
-              }}
+              {(d) => <FrequentWords key={`${classId}:${days}`} keywords={d.keywords} />}
             </QueryState>
-
             <QueryState query={pedagogy}>
               {(p) => (
                 <Card>
@@ -162,6 +147,54 @@ export function TrendsPage() {
                 </Card>
               )}
             </QueryState>
+            <QueryState query={trends}>
+              {(d) => {
+                if (d.agentStats.length === 0) return <EmptyState title={t('trends.empty')} />;
+                const agentTotal = d.agentStats.reduce((s, x) => s + x.count, 0);
+                const unitTotal = d.unitStats.reduce((s, x) => s + x.count, 0);
+                return (
+                  <>
+                    <Card>
+                      <CardHeader title={t('trends.dailyTitle')} />
+                      <ColumnChart
+                        label={t('trends.dailyLabel')}
+                        data={d.dailyUsage.map((x) => ({ key: x.day, label: formatDate(new Date(`${x.day}T12:00:00`), locale, { day: 'numeric', month: 'short' }), value: x.count }))}
+                        formatValue={(v) => formatNumber(v, locale)}
+                      />
+                    </Card>
+                    <Grid min={320}>
+                      <Card>
+                        <CardHeader title={t('trends.agentsTitle')} />
+                        <ul className={homeStyles.bars}>
+                          {d.agentStats.map((x) => (
+                            <li key={x.agent} className={homeStyles.barRow}>
+                              <span>{agentLabel(x.agent)}</span>
+                              <Meter value={x.count / Math.max(1, agentTotal)} label={agentLabel(x.agent)} />
+                              <span className={homeStyles.barValue}>{formatNumber(x.count, locale)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </Card>
+                      <Card>
+                        <CardHeader title={t('trends.unitsTitle')} />
+                        <ul className={homeStyles.bars}>
+                          {d.unitStats.slice(0, 6).map((x) => (
+                            <li key={x.unit_name} className={homeStyles.barRow}>
+                              <span>{x.unit_name}</span>
+                              <Meter value={x.count / Math.max(1, unitTotal)} label={x.unit_name} />
+                              <span className={homeStyles.barValue}>{formatNumber(x.count, locale)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </Card>
+                    </Grid>
+
+                  </>
+                );
+              }}
+            </QueryState>
+
+
           </>
         )}
       </WithClasses>

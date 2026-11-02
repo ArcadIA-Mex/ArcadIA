@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, FolderOpen, Pencil, Plus, Sparkles } from 'lucide-react';
+import { Check, FolderOpen, Pencil, Plus, Printer, Sparkles } from 'lucide-react';
 import type { AssignmentType, GeneratedQuestion, GenerateAssignmentData, QuestionSource, QuestionType } from '@/api';
 import { messageForError, teacher } from '@/api';
 import { gradeKey, useI18n } from '@/i18n';
 import { endOfDaySeconds } from '@/lib/time';
+import { useAuth } from '@/auth';
+import { assignmentQuestionsToPdf, openExamPrintWindow, todayMX } from '@/lib/exportPdf';
 import { Button, Checkbox, EmptyState, FormError, Muted, QueryState, Select, TextArea, TextField, useToast } from '@/ui';
 import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 import styles from './assignments.module.css';
@@ -30,6 +32,7 @@ interface Draft {
 
 export function NewAssignmentPage() {
   const { t, locale } = useI18n();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const qc = useQueryClient();
@@ -54,7 +57,7 @@ export function NewAssignmentPage() {
   const activeClassId = classes.data?.find(c => c.id === classId)?.id ?? classes.data?.[0]?.id ?? null;
   const from = params.get('from');
   const parentPath = from === 'activity' ? '/docente/actividades/nueva' : from === 'assessments' ? '/docente/calificar' : from === 'class' && activeClassId ? `/docente/clases/${encodeURIComponent(activeClassId)}` : '/docente/tareas';
-  const parentLabel = from === 'activity' ? (locale === 'es' ? 'Actividad' : 'Activity') : from === 'assessments' ? (locale === 'es' ? 'Evaluaciones' : 'Assessments') : from === 'class' ? t('tclass.studentBack') : t('assign.title');
+  const parentLabel = from === 'activity' ? (locale === 'es' ? 'CrearIA' : 'Activity') : from === 'assessments' ? (locale === 'es' ? 'Calificar' : 'Assessments') : from === 'class' ? t('tclass.studentBack') : t('assign.title');
 
   const generate = useMutation({
     mutationFn: (data: GenerateAssignmentData) => teacher.generateAssignment(data),
@@ -174,6 +177,27 @@ export function NewAssignmentPage() {
     });
   const pointsTotal = draft?.questions.reduce((s, q) => s + (q.points || 0), 0) ?? 0;
 
+  function exportDraft() {
+    if (!draft) return;
+    const result = openExamPrintWindow({
+      docType: locale === 'es' ? 'TAREA' : 'ASSIGNMENT',
+      schoolName: user?.schoolName ?? '',
+      teacherName: user ? `${user.nombre} ${user.apellido}` : '',
+      subject: activeClass?.subject ?? '',
+      grade: activeClass ? t(gradeKey(activeClass.grade)) : '',
+      group: activeClass?.group_name ?? '',
+      date: todayMX(),
+      title: draft.title,
+      instructions: draft.instructions,
+      questions: assignmentQuestionsToPdf(draft.questions.map(question => ({ ...question, points: question.points ?? 10 }))),
+      showAnswerKey: false,
+      showPoints: true,
+      teacherNotes: rubric.trim() || undefined,
+    });
+    if (result === 'blocked') toast.error(locale === 'es' ? 'Permite las ventanas emergentes para exportar el PDF.' : 'Allow pop-up windows to export the PDF.');
+    if (result === 'empty') toast.error(locale === 'es' ? 'Agrega al menos una pregunta para exportar.' : 'Add at least one question to export.');
+  }
+
   const es = locale === 'es';
   const steps = es ? ['Configuración', 'Contenido', 'Revisar y publicar'] : ['Configuration', 'Content', 'Review & publish'];
   const activeClass = classes.data?.find(item => item.id === activeClassId);
@@ -279,11 +303,13 @@ export function NewAssignmentPage() {
         <FormError>{formError}</FormError>
         <footer className={w.navigation}>
           {step > 1 && <Button variant="secondary" disabled={busy} onClick={() => {setFormError(null); setStep(step - 1);}}>{es ? 'Atrás' : 'Back'}</Button>}
-          <Button className={w.next} disabled={generate.isPending || uploadRubric.isPending} loading={publish.isPending} onClick={() => {
+          {step === 3 ? <div className={w.publishActions}>
+            <Button variant="secondary" icon={<Printer size={16} />} disabled={busy} onClick={exportDraft}>{es ? 'Exportar como PDF' : 'Export as PDF'}</Button>
+            <Button className={w.next} disabled={generate.isPending || uploadRubric.isPending} loading={publish.isPending} onClick={onPublish}>{publish.isPending ? t('assign.publishing') : t('assign.publish')}</Button>
+          </div> : <Button className={w.next} disabled={generate.isPending || uploadRubric.isPending} loading={publish.isPending} onClick={() => {
             if (step === 1) continueSetup();
             else if (step === 2) { if (validateContent()) setStep(3); }
-            else onPublish();
-          }}>{step === 3 ? (publish.isPending ? t('assign.publishing') : t('assign.publish')) : (es ? 'Continuar' : 'Continue')}</Button>
+          }}>{es ? 'Continuar' : 'Continue'}</Button>}
         </footer>
       </div>
     }</QueryState>

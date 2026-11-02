@@ -97,6 +97,13 @@ export const teacherHandlers = [
     return c ? HttpResponse.json(toClassRow(c)) : notFound();
   }),
 
+  http.get(api('/teacher/class-stats-all'), ({ request }) => {
+    const u = requireRole(request, 'docente');
+    if (isResponse(u)) return u;
+    const cohorts = new Map(teacherClasses(u.id).map(c => [`${c.grade}-${c.group_name}`, c]));
+    return HttpResponse.json([...cohorts].map(([key, c]) => ({ grade: c.grade, group_name: c.group_name, ...(classStats[key] ?? { totalStudents: 0, activeToday: 0, promptsToday: 0 }) })));
+  }),
+
   http.get(api('/teacher/class-stats'), ({ request }) => {
     const u = requireRole(request, 'docente');
     if (isResponse(u)) return u;
@@ -147,16 +154,21 @@ export const teacherHandlers = [
     const group = url.searchParams.get('group');
     const agent = url.searchParams.get('agent');
     const limit = Number(url.searchParams.get('limit') ?? 50);
-    const classes = teacherClasses(u.id).filter((c) => (!grade || String(c.grade) === grade) && (!group || c.group_name === group));
+    const cursor = JSON.parse(url.searchParams.get('cursor') ?? 'null') as { created_at: number; id: string } | null;
+    const classId = url.searchParams.get('classId');
+    const classes = teacherClasses(u.id).filter((c) => (!classId || c.id === classId) && (!grade || String(c.grade) === grade) && (!group || c.group_name === group));
     const ids = new Set(classes.flatMap((c) => c.student_ids));
     const rows = mockPrompts
       .filter((p) => ids.has(p.student_id) && (!agent || p.agent === agent))
+      .filter(p => !cursor || p.created_at < cursor.created_at || p.created_at === cursor.created_at && p.id < cursor.id)
+      .sort((a, b) => b.created_at - a.created_at || b.id.localeCompare(a.id))
       .slice(0, limit)
       .map((p) => {
         const st = db.students.find((s) => s.id === p.student_id)!;
         return { id: p.id, agent: p.agent, subject: p.subject, prompt: p.prompt, response_preview: p.response_preview, created_at: p.created_at, nombre: st.nombre, apellido: st.apellido, grade: st.grade, group_name: st.group_name };
       });
-    return HttpResponse.json(rows);
+    const last = rows.at(-1);
+    return HttpResponse.json(url.searchParams.get('paged') === 'true' ? { items: rows, nextCursor: rows.length === limit && last ? JSON.stringify({ created_at: last.created_at, id: last.id }) : null } : rows);
   }),
 
   http.get(api('/teacher/student/:id'), async ({ request, params }) => {
