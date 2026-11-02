@@ -5,7 +5,7 @@ import type { ClassActivity, ClassStats, StudentStat } from '@/api';
 import { teacher as apiTeacher } from '@/api';
 import { teacher, upcomingAssignments } from '@/api/teacher';
 import { useAuth } from '@/auth';
-import { formatNumber, useI18n } from '@/i18n';
+import { formatDateTime, formatNumber, useI18n } from '@/i18n';
 import { Button, Card, Select, Skeleton } from '@/ui';
 import { DashboardHeroBackdrop } from '@/ui/DashboardHeroBackdrop';
 import flourish from '@/assets/teacher/flourish.svg';
@@ -147,7 +147,10 @@ function ClassActivityPanel({
           : <ul className={s.studentBars}>{ranked.map((student) => {
             const percent = student.prompts_today / maxPrompts * 100;
             return <li key={student.id}>
-              <Link to={`/docente/alumnos/${student.id}`}>{student.nombre} {student.apellido}</Link>
+              <span className={s.studentName}>
+                <Link to={`/docente/alumnos/${student.id}`}>{student.nombre} {student.apellido}</Link>
+                <small><span className="sr-only">{t.lastActivity}: </span>{student.last_activity ? formatDateTime(student.last_activity, locale) : t.never}</small>
+              </span>
               <span className={s.barTrack} aria-hidden="true"><span className={s.barFill} style={{ width: `${percent}%`, opacity: student.prompts_today === 0 ? 0 : 0.45 + 0.55 * (percent / 100) }} /></span>
               <span className={s.barValue} aria-label={`${formatNumber(student.prompts_today, locale)} ${t.prompts}`}>{formatNumber(student.prompts_today, locale)}</span>
             </li>;
