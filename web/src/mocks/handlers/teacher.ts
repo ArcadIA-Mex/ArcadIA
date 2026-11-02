@@ -13,7 +13,7 @@ import type { RubricCriterion } from '@/api/proposed';
 import { classStats } from '../data';
 import { mockPrompts } from '../prompts';
 import type { MockAssignment } from '../db';
-import { db } from '../db';
+import { db, submissionFiles } from '../db';
 import { draftGrade } from './grading';
 import { api, badRequest, forbidden, isResponse, latency, newId, notFound, nowS, requireRole } from './util';
 
@@ -45,13 +45,22 @@ function submissionsResponse(a: MockAssignment): AssignmentSubmissionsResponse {
     assignment: {
       id: a.id, title: a.title, subject: cls.subject, grade: cls.grade, group_name: cls.group_name,
       instructions: a.instructions, assignment_type: a.assignment_type, assignment_number: a.assignment_number,
-      questions: a.questions, max_score: a.max_score, rubric: a.rubric ? a.rubric.criteria.map((c) => `${c.name} (${c.max_points})`).join('\n') : null,
+      questions: a.questions, max_score: a.max_score, due_at: a.due_at, rubric: a.rubric ? a.rubric.criteria.map((c) => `${c.name} (${c.max_points})`).join('\n') : null,
     },
+    students: cls.student_ids.flatMap(id => {
+      const student = db.students.find(item => item.id === id);
+      return student ? [{ id: student.id, nombre: student.nombre, apellido: student.apellido }] : [];
+    }),
     submissions: db.submissions
       .filter((s) => s.assignment_id === a.id)
-      .map((s) => ({
+      .map((s) => {
+        const file = submissionFiles.get(s.id);
+        return {
         id: s.id,
         content: s.content,
+        filename: file?.filename ?? null,
+        mime_type: file?.mime_type ?? null,
+        size_bytes: file ? Math.floor((file.file_data.length * 3) / 4) : null,
         score: s.review.score,
         feedback: s.review.feedback,
         status: s.review.status === 'released' || s.review.status === 'approved' ? 'graded' : 'pending',
@@ -63,7 +72,8 @@ function submissionsResponse(a: MockAssignment): AssignmentSubmissionsResponse {
         released: s.review.status === 'released' ? 1 : 0,
         student_id: s.student_id,
         ...studentName(s.student_id),
-      })),
+        };
+      }),
   };
 }
 

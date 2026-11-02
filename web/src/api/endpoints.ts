@@ -45,6 +45,7 @@ export const student = {
     post<QuizSubmitResult>(`/api/student/quizzes/${id}/submit`, { answers }),
   assignment: (id: string) => get<StudentAssignmentDetail>(`/api/student/assignments/${id}`),
   submitFile: (id: string, file: { filename: string; file_data: string }, content: string) => post(`/api/student/assignments/${id}/submit-file`, { file, content }),
+  submissionPreview: (id: string) => get<SubmissionFile & { preview_text?: string }>(`/api/student/submissions/${encodeURIComponent(id)}/preview`),
   submissionFile: (id: string) => get<SubmissionFile>(`/api/student/submissions/${id}/file`),
   submitAssignment: (id: string, data: { content?: string; answers?: string[] }) =>
     post<AssignmentSubmitResult>(`/api/student/assignments/${id}/submit`, data),

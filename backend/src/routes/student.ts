@@ -752,4 +752,5 @@ studentRoutes.post('/assignments/:id/submit-file', bodyLimit({ maxSize: 15 * 102
     VALUES (?, ?, ?, ?, ?)`, [id, file.filename, file.mime_type, file.size_bytes, file.file_data])
   return c.json({ id, status: 'pending' }, 201)
 }))
+studentRoutes.get('/submissions/:id/preview', c => downloadAssignmentFile(c, 'estudiante', true))
 studentRoutes.get('/submissions/:id/file', c => downloadAssignmentFile(c, 'estudiante'))

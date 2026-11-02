@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import type { AdminClass, ClassNote, PromptLimit, QuizQuestion, SetLimitsData, StudentQuizHistoryItem, SubmissionFile, TocItem } from '@/api';
 import type { MockClass, MockNote } from '../db';
-import { db } from '../db';
+import { db, submissionFiles } from '../db';
 import { api, badRequest, forbidden, isResponse, latency, newId, notFound, nowS, requireRole } from './util';
 
 /**
@@ -11,9 +11,6 @@ import { api, badRequest, forbidden, isResponse, latency, newId, notFound, nowS,
  */
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
-
-/** Uploaded submission files by submission id (kept for the session, like the rest of the mock db). */
-const submissionFiles = new Map<string, SubmissionFile>();
 
 /** A tiny text file so downloads work in mock mode without real storage. */
 const sampleFile = (filename: string): SubmissionFile => ({
@@ -139,6 +136,18 @@ export const v2Handlers = [
     db.submissions.push(sub);
     submissionFiles.set(sub.id, { filename: body.file.filename, mime_type: 'application/octet-stream', file_data: body.file.file_data });
     return HttpResponse.json({ id: sub.id, status: 'pending', released: false, score: null, feedback: null, grade_pending: true });
+  }),
+
+  http.get(api('/student/submissions/:id/preview'), ({ request, params }) => {
+    const u = requireRole(request, 'estudiante');
+    if (isResponse(u)) return u;
+    const sub = db.submissions.find((s) => s.id === params.id && s.student_id === u.id);
+    if (!sub) return notFound();
+    const file = submissionFiles.get(sub.id) ?? sampleFile('entrega.txt');
+    const preview_text = file.mime_type === 'text/plain'
+      ? new TextDecoder().decode(Uint8Array.from(atob(file.file_data), character => character.charCodeAt(0)))
+      : undefined;
+    return HttpResponse.json({ ...file, preview_text });
   }),
 
   http.get(api('/student/submissions/:id/file'), ({ request, params }) => {

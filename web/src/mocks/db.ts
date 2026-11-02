@@ -1,4 +1,4 @@
-import type { AssignmentQuestion, AssignmentType, CurriculumNode, CurriculumResponse } from '@/api';
+import type { AssignmentQuestion, AssignmentType, CurriculumNode, CurriculumResponse, SubmissionFile } from '@/api';
 import type { GradeAuditEntry, OpenAnswerGrade, ReviewStatus, Rubric, SubmissionReview } from '@/api/proposed';
 
 /**
@@ -449,7 +449,10 @@ function curriculumFor(classId: string, grade: number): CurriculumResponse {
 }
 
 export let db = seed();
+/** Mock uploaded files share the session lifetime of the rest of the in-memory database. */
+export const submissionFiles = new Map<string, SubmissionFile>();
 
 export function resetDb() {
   db = seed();
+  submissionFiles.clear();
 }
