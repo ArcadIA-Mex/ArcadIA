@@ -56,7 +56,7 @@ export function TeacherDashboard() {
         {classes.isSuccess && assignments.isSuccess && <AttentionPanel classes={classes.data} assignments={assignments.data} now={now} />}
         <DashboardChatPreview audience="teacher" />
         <section aria-labelledby="teacher-classes-title">
-          <div className={s.sectionHeading}><h2 id="teacher-classes-title">{t.classes}</h2></div>
+          <div className={s.sectionHeading}><h2 id="teacher-classes-title">{t.classes}</h2>{!!classes.data?.length && <Link to="/docente/clases" className={s.all}>{t.all}<img src={arrow} alt="" /></Link>}</div>
           {classes.isPending ? <div role="status" aria-label={t.loading} className={s.classGrid}>{Array.from({length: 6}, (_, i) => <Skeleton key={i} height={205} />)}</div>
             : classes.isError ? retry(() => { void classes.refetch(); })
             : !classes.data.length ? <Card className={s.state}><h2>{t.noClasses}</h2><p>{t.noClassesBody}</p></Card>
@@ -70,7 +70,6 @@ export function TeacherDashboard() {
                 </div>
               </Link>;
             })}</div>}
-          {!!classes.data?.length && <Link to="/docente/clases" className={s.all}>{t.all}<img src={arrow} alt="" /></Link>}
           {selected && <ClassActivityPanel selected={selected} stats={stats} students={students} activity={activity} locale={locale} t={t} onSelect={setSelectedId} classes={classes.data ?? []} />}
         </section>
       </div>
