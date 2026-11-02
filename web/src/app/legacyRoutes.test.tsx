@@ -14,7 +14,7 @@ const WEB_URLS = [
   '/estudiante/explorar', '/estudiante/explorar/materia/Lenguajes', '/estudiante/explorar/libro/Lenguajes',
   '/estudiante/explorar/libro/Lenguajes/unidad/u-1', '/estudiante/trabajo', '/estudiante/trabajo/tarea/a-1',
   '/estudiante/trabajo/quiz/q-1', '/estudiante/perfil', '/estudiante/cuenta',
-  '/docente', '/docente/actividades/nueva', '/docente/tareas', '/docente/tareas/nueva', '/docente/tareas/a-1',
+  '/docente', '/docente/calendario', '/docente/actividades/nueva', '/docente/tareas', '/docente/tareas/nueva', '/docente/tareas/a-1',
   '/docente/clases', '/docente/clases/c-1', '/docente/clases/c-1/sesion', '/docente/alumnos/s-1',
   '/docente/quizzes', '/docente/quizzes/nuevo', '/docente/quizzes/q-1', '/docente/conceptos', '/docente/notas', '/docente/monitor', '/docente/tendencias',
   '/docente/preguntas', '/docente/limites', '/docente/exportar', '/docente/cuenta',

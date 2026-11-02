@@ -38,8 +38,8 @@ beforeEach(()=>{
 afterEach(()=>{cleanup();routers.splice(0).forEach(r=>r.dispose());clients.splice(0).forEach(c=>c.clear());tokenStore.clear();vi.unstubAllGlobals();});
 
 it('maps every teacher URL to its own screen',()=>{
-  expect(teacherRoutes).toHaveLength(20);
-  expect(new Set(teacherRoutes.map(r=>r.path)).size).toBe(20);
+  expect(teacherRoutes).toHaveLength(21);
+  expect(new Set(teacherRoutes.map(r=>r.path)).size).toBe(21);
 });
 it('loads teacher classes and preserves class detail URLs',async()=>{
   show('/docente/clases');

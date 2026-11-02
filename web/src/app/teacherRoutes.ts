@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router';
 import { lazyPage as page } from './lazyPage';
 
 export const teacherRoutes: RouteObject[] = [
+  page('/docente/calendario', () => import('@/features/calendar/CalendarPage'), 'CalendarPage'),
   page('/docente/recursos', () => import('@/features/teacher/ResourcesPage'), 'ResourcesPage'),
   page('/docente/ia', () => import('@/features/chat/StudentChatPage'), 'StudentChatPage'),
   page('/docente/actividades/nueva', () => import('@/features/teacher/NewActivityPage'), 'NewActivityPage'),

@@ -3,6 +3,35 @@ import { screensEn } from './messages/screens';
 
 // Existing application messages retained for the migrated teacher workflows.
 export const en = {
+  calendar: {
+    "jumpReviews": "Jump to reviews",
+    "nav": "Calendar",
+    "title": "Calendar and to-do",
+    "subtitle": "Plan your classes, due dates and reviews.",
+    "timezone": "Times are shown in Mexico City time.",
+    "loading": "Loading your calendar…",
+    "date": "Week containing date",
+    "class": "Class",
+    "allClasses": "All classes",
+    "refresh": "Refresh",
+    "weekNavigation": "Navigate weeks",
+    "previous": "Previous week",
+    "next": "Next week",
+    "today": "Today",
+    "emptyWeek": "No classes or deadlines are scheduled for this week.",
+    "noEvents": "No scheduled activities",
+    "scheduledClass": "Scheduled class",
+    "due": "Due date",
+    "reviewTitle": "To review",
+    "reviewScope": "All dates. The class filter also applies here.",
+    "reviewCount": "Submissions to review: {count}",
+    "reviewEmpty": "No submissions to review",
+    "missingDates": "Missing dates or times",
+    "undated": "Assignments without a due date: {count}.",
+    "unscheduled": "Classes without a schedule: {count}.",
+    "viewAssignments": "View assignments",
+    "viewClasses": "View classes"
+},
   ...{
   "transport": {
     "offline": "No connection. Check your internet and try again.",

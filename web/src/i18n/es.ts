@@ -3,6 +3,35 @@ import { screensEs } from './messages/screens';
 
 // Existing application messages retained for the migrated teacher workflows.
 export const es = {
+  calendar: {
+    "jumpReviews": "Ver pendientes",
+    "nav": "Calendario",
+    "title": "Calendario y pendientes",
+    "subtitle": "Organiza tus clases, fechas de entrega y revisiones.",
+    "timezone": "Horarios de Ciudad de México.",
+    "loading": "Cargando tu calendario…",
+    "date": "Semana de la fecha",
+    "class": "Clase",
+    "allClasses": "Todas las clases",
+    "refresh": "Actualizar",
+    "weekNavigation": "Navegar por semanas",
+    "previous": "Semana anterior",
+    "next": "Semana siguiente",
+    "today": "Hoy",
+    "emptyWeek": "No hay clases ni entregas programadas para esta semana.",
+    "noEvents": "Sin actividades programadas",
+    "scheduledClass": "Clase programada",
+    "due": "Fecha de entrega",
+    "reviewTitle": "Por revisar",
+    "reviewScope": "Todas las fechas. El filtro de clase también se aplica aquí.",
+    "reviewCount": "Entregas pendientes: {count}",
+    "reviewEmpty": "No tienes entregas por revisar",
+    "missingDates": "Sin fecha o sin horario",
+    "undated": "Tareas sin fecha de entrega: {count}.",
+    "unscheduled": "Clases sin horario: {count}.",
+    "viewAssignments": "Ver tareas",
+    "viewClasses": "Ver clases"
+},
   ...{
   "transport": {
     "offline": "No hay conexión. Revisa tu internet e intenta de nuevo.",
