@@ -114,6 +114,7 @@ function Regrade({ id, rubric, max, savedPlan, upload }: { id: string; rubric: s
   const [source, setSource] = useState(rubric ?? '');
   const [plan, setPlan] = useState<RubricPlan | null>(() => { try { return savedPlan ? JSON.parse(savedPlan) : null; } catch { return null; } });
   const [editing, setEditing] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [reading, setReading] = useState(false);
   const [error, setError] = useState('');
   const { t, locale } = useI18n();
@@ -157,8 +158,8 @@ function Regrade({ id, rubric, max, savedPlan, upload }: { id: string; rubric: s
         }} />
         <FormError>{error}</FormError>
       </Stack> : plan ? <>
-        {plan.criteria[0] ? <><strong>{plan.criteria[0].label}</strong><p className={styles.rubricPreview}>{plan.criteria[0].source}</p></> : <p className={styles.rubricPreview}>{plan.source}</p>}
-        <details className={styles.rubricDetails}><summary>{es ? 'Ver interpretación completa' : 'View full interpretation'}</summary>
+        {!expanded && (plan.criteria[0] ? <><strong>{plan.criteria[0].label}</strong><p className={styles.rubricPreview}>{plan.criteria[0].source}</p></> : <p className={styles.rubricPreview}>{plan.source}</p>)}
+        <details className={styles.rubricDetails} onToggle={event => setExpanded(event.currentTarget.open)}><summary>{expanded ? (es ? 'Ocultar interpretación' : 'Hide full interpretation') : es ? 'Ver interpretación completa' : 'View full interpretation'}</summary>
           {plan.criteria.map(criterion)}
           {plan.criteria.length === 0 && <p>{plan.source}</p>}
           {plan.rules.map(rule => <p key={rule.id}>{rule.condition} · {rule.points}<br />{rule.source}</p>)}
