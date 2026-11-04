@@ -1,3 +1,4 @@
+import { RetryGrading } from './RetryGrading';
 import { FileDrop } from '@/features/files/FileDrop';
 import { RubricInterpreter, type RubricPlan } from './RubricInterpreter';
 import { put } from '@/api/client';
@@ -166,6 +167,7 @@ function Regrade({ id, rubric, max, savedPlan, upload }: { id: string; rubric: s
         </details>
       </> : <><p className={styles.rubricPreview}>{rubric}</p><Muted>{es ? 'Edita la rúbrica para interpretar y confirmar sus criterios.' : 'Edit the rubric to interpret and confirm its criteria.'}</Muted></>}
     </Card>
+    {upload && <RetryGrading assignmentId={id} />}
     {upload ? <Link className={buttonClass('secondary')} to={`/docente/calificar/subir?assignment=${encodeURIComponent(id)}`}>{t('massManageMatching')}</Link>
       : <Button variant="secondary" loading={grade.isPending} disabled={!plan || editing} onClick={() => grade.mutate()}>{t('review.aiGrade')}</Button>}
   </Stack>;
@@ -198,6 +200,7 @@ function SubmissionCard({ assignment, submission: s }: { assignment: AssignmentS
     <div className={styles.workspace}><div className={styles.work}>
     <SubmissionWork assignment={assignment} submission={s} />
     </div><aside className={styles.review}>
+    {assignment.assignment_type === 'upload' && !s.released && <RetryGrading assignmentId={assignment.id} submissionId={s.id} />}
     {s.grading_error && <FormError>{s.grading_error}</FormError>}
     {assignment.assignment_type === 'upload' && !assignment.rubric && s.ai_score === null && !s.grading_error && <Muted>{t('teacherUiMissingRubric')}</Muted>}
     {!s.released && s.status === 'pending' && assignment.rubric && !s.grading_error && <Muted>{t('teacherUiAiGradingIsQueuedOrInProgress')}</Muted>}

@@ -68,3 +68,20 @@ massGradingRoutes.post('/mass-grading/:assignmentId/retry', atomicRoute(async c 
       (SELECT id FROM bulk_grading_sessions WHERE assignment_id = ? AND teacher_id = ?) RETURNING id`).all(assignment.id, teacherId)
   return c.json({ queued: rows.length })
 }))
+
+// Temporary recovery control. Never reset a live claim or a published grade.
+massGradingRoutes.post('/mass-grading/:assignmentId/retry-grading', atomicRoute(async c => {
+  const teacherId = c.get('user').sub
+  const body = await c.req.json().catch(() => null)
+  if (!body || (body.submissionId !== undefined && typeof body.submissionId !== 'string')) return c.json({error:'Invalid request'},400)
+  await lockPublication(`mass:${teacherId}`)
+  const assignment = await db.query("SELECT id FROM published_assignments WHERE id = ? AND teacher_id = ? AND assignment_type = 'upload'").get(c.req.param('assignmentId'),teacherId)
+  if (!assignment) return c.json({error:'Assignment not found'},404)
+  const rows = await db.query(`UPDATE assignment_submissions SET grading_attempts = 0,
+    grading_error = NULL, grading_started_at = NULL
+    WHERE assignment_id = ? AND released = 0 AND status = 'pending'
+      AND grading_error IS NOT NULL AND grading_token IS NULL
+      AND (? IS NULL OR id = ?) RETURNING id`).all(assignment.id,body.submissionId ?? null,body.submissionId ?? null)
+  console.info('[submission-grading] retry queued', {assignmentId:assignment.id,count:rows.length})
+  return c.json({queued:rows.length})
+}))

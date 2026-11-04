@@ -1,3 +1,4 @@
+import { RetryGrading } from '@/features/assignments/RetryGrading';
 import { RubricInterpreter, type RubricPlan } from '@/features/assignments/RubricInterpreter';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
@@ -151,6 +152,7 @@ export function MassGradingPage() {
       {assignmentId&&<><aside className={styles.notice}><p>{t('teacherUiMassGradingBackgroundNote')}</p>
         <Link className={buttonClass('secondary')} to={`/docente/tareas/${encodeURIComponent(assignmentId)}?from=assessments`}>{t('teacherUiMassGradingReviewAssignments')}</Link></aside>
         <QueryState query={progress}>{data=><>
+<RetryGrading assignmentId={assignmentId!} />
 <div className={styles.progressHeader}>          <h2 className={styles.sectionTitle}>{t('teacherUiMassGradingProcessing', { assigned: data.documents.filter(d=>d.status==='graded').length, total: data.documents.length })}</h2>{data.documents.some(paper => paper.status === 'error') && <Button variant="secondary" loading={retrying} onClick={() => void retryMatching()}>{t('massRetryMatching')}</Button>}</div>
           <PaginatedSection key={assignmentId} items={data.documents} label={t('teacherUiMassGradingPaperList')}>
             {visible => <div className={styles.paperList}>{visible.map(p => <PaperRow key={p.id} paper={p} students={data.unassigned} refresh={() => void progress.refetch()}/>)}</div>}

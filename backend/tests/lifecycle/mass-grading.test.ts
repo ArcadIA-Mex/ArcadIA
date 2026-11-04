@@ -204,3 +204,25 @@ test('a misspelled full name creates the correct student submission', async () =
   await processMassGrading()
   expect(db.query('SELECT student_id FROM assignment_submissions WHERE assignment_id = ?').get(id)).toMatchObject({student_id:IDS.student1})
 })
+
+test('grading retry is teacher-scoped and leaves active or published work untouched', async () => {
+  const {token,id,upload} = await setup()
+  setAIHandler(async opts => {
+    if (opts.image) return {text:'Nombre: Ana Prueba\nA sufficiently long response.\nConfianza: ALTA',tokensUsed:1,fromCache:false}
+    if (opts.systemPrompt.startsWith('Read only')) return {text:JSON.stringify({name:'Ana Prueba',confident:true}),tokensUsed:1,fromCache:false}
+    throw new Error('Unavailable')
+  })
+  await upload('paper-identifier-regrade')
+  await processMassGrading()
+  await processPendingFileGrades()
+  const sub = db.query('SELECT id FROM assignment_submissions WHERE assignment_id = ?').get(id) as any
+  const retry = (auth:string) => app.request(`/api/teacher/mass-grading/${id}/retry-grading`,authed(auth,{method:'POST',body:{submissionId:sub.id}}))
+  expect((await retry(await asTeacher2())).status).toBe(404)
+  db.run("UPDATE assignment_submissions SET grading_token = 'active' WHERE id = ?",[sub.id])
+  expect(await (await retry(token)).json()).toEqual({queued:0})
+  db.run("UPDATE assignment_submissions SET grading_token = NULL, released = 1 WHERE id = ?",[sub.id])
+  expect(await (await retry(token)).json()).toEqual({queued:0})
+  db.run("UPDATE assignment_submissions SET released = 0 WHERE id = ?",[sub.id])
+  expect(await (await retry(token)).json()).toEqual({queued:1})
+  expect(db.query('SELECT grading_attempts, grading_error FROM assignment_submissions WHERE id = ?').get(sub.id)).toMatchObject({grading_attempts:0,grading_error:null})
+})
