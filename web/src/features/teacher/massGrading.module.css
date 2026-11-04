@@ -1,0 +1,2 @@
+.files { display: grid; gap: 12px; padding: 0; list-style: none; }
+.files li { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 12px; border-bottom: 1px solid #ddd; overflow-wrap: anywhere; }

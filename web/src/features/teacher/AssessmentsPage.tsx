@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Upload } from 'lucide-react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { teacher } from '@/api';
@@ -27,15 +28,24 @@ export function AssessmentsPage() {
         (!assignmentKind || (assignmentKind === 'upload' ? item.assignment_type === 'upload' : item.assignment_type !== 'upload')));
       return <>
         <div className={styles.filters}>
-          <Select label={t('teacherUiClass')} value={selectedClass} onChange={event => setSelectedClass(event.target.value)} options={[
-            { value: '', label: t('teacherUiAllClasses') },
-            ...availableClasses.map(([value, item]) => ({ value, label: `${item.subject} · ${t('teacherUiGrade')} ${item.grade} · ${t('teacherUiGroup')} ${item.group_name}` })),
-          ]} />
+          <div className={styles.filterControls}>
+            <Select label={t('teacherUiClass')} value={selectedClass} onChange={event => setSelectedClass(event.target.value)} options={[
+              { value: '', label: t('teacherUiAllClasses') },
+              ...availableClasses.map(([value, item]) => ({ value, label: `${item.subject} · ${t('teacherUiGrade')} ${item.grade} · ${t('teacherUiGroup')} ${item.group_name}` })),
+            ]} />
           <Select label={t('teacherUiAssignmentType')} value={assignmentKind} onChange={event => setAssignmentKind(event.target.value)} options={[
             { value: '', label: t('teacherUiAllTypes') },
             { value: 'regular', label: t('teacherUiQuestionAndAnswerAssignments') },
             { value: 'upload', label: t('teacherUiUploadAssignments') },
           ]} />
+          </div>
+          <Card className={styles.massGrader}>
+            <div><h2>{t('teacherUiMassGrader')}</h2><p>{t('teacherUiMassGraderDescription')}</p></div>
+            <Link className={buttonClass('primary')} to="/docente/calificar/subir">
+              <Upload size={20} aria-hidden="true" />
+              <span>{t('teacherUiMassGraderUpload')}</span>
+            </Link>
+          </Card>
         </div>
         <div className={styles.layout}>
           {rows.length ? <div className={styles.grid}>{rows.map(a => <Card key={a.id}><Stack gap={3}>
@@ -43,11 +53,12 @@ export function AssessmentsPage() {
             <Badge tone={a.pending_count ? 'warning' : 'info'}>{a.pending_count} {t('teacherUiToReview')}</Badge>
             <Link className={buttonClass('secondary')} to={`/docente/tareas/${a.id}?from=assessments`}>{t('teacherUiReviewAssignment')}</Link>
           </Stack></Card>)}</div> : <EmptyState title={selectedClass ? (t('teacherUiNoAssignmentsForThisClassYet')) : (t('teacherUiNoAssignmentsYet'))} />}
-          <aside className={styles.summary} aria-label={t('teacherUiReviewSummary')}>
-            <h2>{t('teacherUiReviewSummary')}</h2>
+          <aside>
+            <section className={styles.summary} aria-label={t('teacherUiReviewSummary')}><h2>{t('teacherUiReviewSummary')}</h2>
             <strong aria-live="polite">{rows.reduce((total, item) => total + item.pending_count, 0)}</strong>
             <p>{t('teacherUiSubmissionsWaitingForReview')}</p>
             {createLink}
+            </section>
           </aside>
         </div>
       </>;
