@@ -1,6 +1,7 @@
 // Endpoint wrappers and response types for the backend API (first ported from the Expo app on main).
 // Keep shapes in sync with the route handlers in backend/src/routes.
 import { del, get, patch, post, put } from './client';
+import { ApiError } from './errors';
 
 // Auth endpoints
 export const auth = {
@@ -62,8 +63,15 @@ export const teacher = {
   submissionFile: (id: string) => get<SubmissionFile>(`/api/teacher/submissions/${id}/file`),
   classes: () => get<ClassRow[]>('/api/teacher/classes'),
   classById: (id: string) => get<ClassRow>(`/api/teacher/classes/${id}`),
-  monitorPage: (params: MonitorParams) =>
-    get<{ items: MonitorRow[]; nextCursor: string | null }>(`/api/teacher/monitor${toQuery({ ...params, paged: true })}`),
+  monitorPage: async (params: MonitorParams) => {
+    const result = await get<unknown>(`/api/teacher/monitor${toQuery({ ...params, paged: true })}`);
+    // Older servers return an array and cannot guarantee the requested pagination.
+    if (!result || typeof result !== 'object' || !('items' in result) || !Array.isArray(result.items)
+      || !('nextCursor' in result) || (result.nextCursor !== null && typeof result.nextCursor !== 'string')) {
+      throw new ApiError('Invalid monitor response', 502, { errorCode: 'monitor_response_invalid' });
+    }
+    return result as { items: MonitorRow[]; nextCursor: string | null };
+  },
   allClassStats: () => get<Array<ClassStats & { grade: number; group_name: string }>>('/api/teacher/class-stats-all'),
   monitor: (params?: MonitorParams) =>
     get<MonitorRow[]>(`/api/teacher/monitor${toQuery(params as Record<string, unknown>)}`),

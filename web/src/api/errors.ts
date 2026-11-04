@@ -38,6 +38,7 @@ export class NetworkError extends Error {
 }
 
 const errorTranslations: Record<string, MessageKey> = {
+  monitor_response_invalid: 'monitorResponseInvalid',
   mass_grading_request_failed: 'teacherUiMassGradingRequestFailed',
   mass_grading_match_failed: 'teacherUiMassGradingMatchingFailed',
   book_content_missing: 'errors.bookContentMissing',
