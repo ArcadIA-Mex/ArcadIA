@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { teacher, messageForError } from '@/api';
 import { useI18n } from '@/i18n';
 import { get, post } from '@/api/client';
-import { Button, Card, FormError, Muted, QueryState, Select, Stack, TextArea, TextField, buttonClass } from '@/ui';
+import { Badge, Button, Card, FormError, Muted, QueryState, Select, Stack, TextArea, TextField, buttonClass } from '@/ui';
 import { TeacherFrame } from './TeacherFrame';
 import { FileDrop } from '@/features/files/FileDrop';
 import { FileDownload } from '@/features/work/FileDownload';
@@ -91,10 +91,13 @@ export function MassGradingPage() {
     </li>)}</ol>
   </nav> : undefined;
   return <TeacherFrame surface heroFooter={wizardProgress} title={t('teacherUiMassGraderUpload')} subtitle={t('teacherUiMassGradingSubtitle')} back={{to:'/docente/calificar',label:t('teacherUiAssessments'),current:t('teacherUiMassGraderUpload')}}>
-    <div className={w.wizard}>
-      <header className={w.stepHeader}>
+    <div className={`${w.wizard} ${styles.page}`}>
+      <header className={styles.progressHeader}>
+        <div className={w.stepHeader}>
         <h2 ref={heading} tabIndex={-1}>{assignmentId ? t('teacherUiMassGradingProgress') : step === 1 ? t('teacherUiMassGradingBasicSetup') : step === 2 ? t('teacherUiMassGradingContent') : t('teacherUiMassGradingReviewUpload')}</h2>
         <p>{assignmentId ? t('teacherUiMassGradingProgressDescription') : step === 1 ? t('teacherUiMassGradingBasicDescription') : step === 2 ? t('teacherUiMassGradingContentDescription') : t('teacherUiMassGradingReviewDescription')}</p>
+        </div>
+        {assignmentId && <Button className={styles.uploadAction} loading={busy} disabled={!uploads.some(item => !item.done)} onClick={() => void upload()}>{t('teacherUiMassGradingRetryUpload')}</Button>}
       </header>
       {!assignmentId && step === 1 && <div className={w.editor}>
         <TextField label={t('teacherUiMassGradingAssignmentTitle')} maxLength={200} required value={title} onChange={e=>setTitle(e.target.value)} disabled={busy}/>
@@ -116,24 +119,38 @@ export function MassGradingPage() {
       </div>
       </>}
       {(assignmentId || step === 2) && <>
-      <FileDrop label={t('teacherUiMassGradingChooseFiles')} hint={t('teacherUiMassGradingFileHint')}
-        accept=".pdf,.png,.jpg,.jpeg" maxBytes={10*1024*1024} multiple disabled={busy} onFiles={addFiles} onReject={setError}/>
-      {!!uploads.length&&<ul className={styles.files}>{uploads.map(u=><li key={u.id}><span>{u.file.name}</span><span>{u.done?t('teacherUiMassGradingUploaded'):u.error??t('teacherUiMassGradingReady')}</span>{!busy&&!u.done&&<Button variant="ghost" onClick={()=>setUploads(old=>old.filter(x=>x.id!==u.id))}>{t('teacherUiMassGradingRemove')}</Button>}</li>)}</ul>}
+      <div className={styles.dropZone}><FileDrop label={t('teacherUiMassGradingChooseFiles')} hint={t('teacherUiMassGradingFileHint')}
+        accept=".pdf,.png,.jpg,.jpeg" maxBytes={10*1024*1024} multiple disabled={busy} onFiles={addFiles} onReject={setError}/></div>
+      {!!uploads.length&&<PaginatedSection items={uploads} label={t('teacherUiMassGradingUploadList')}>{visible => <ul className={styles.files}>{visible.map(u=><li key={u.id}><span>{u.file.name}</span><span>{u.done?t('teacherUiMassGradingUploaded'):u.error??t('teacherUiMassGradingReady')}</span>{!busy&&!u.done&&<Button variant="ghost" onClick={()=>setUploads(old=>old.filter(x=>x.id!==u.id))}>{t('teacherUiMassGradingRemove')}</Button>}</li>)}</ul>}</PaginatedSection>}
       </>}
       <FormError>{error}</FormError>
-      <div className={w.navigation}>
+      {!assignmentId && <div className={w.navigation}>
         {!assignmentId && step > 1 && <Button variant="secondary" disabled={busy || readingRubric} onClick={()=>{setError('');setStep(step-1);}}>{t('teacherUiMassGradingBack')}</Button>}
         {!assignmentId && step < 3 ? <Button className={w.next} disabled={readingRubric} onClick={()=>{
           if(step === 1 && (!classId || !title.trim())) {setError(t('teacherUiMassGradingChooseClassAndTitle'));return;}
           if(step === 2 && !uploads.length) {setError(t('teacherUiMassGradingChoosePapers'));return;}
           setError('');setStep(step+1);
-        }}>{t('teacherUiMassGradingContinue')}</Button> : <Button className={w.next} loading={busy} onClick={()=>void upload()}>{assignmentId?t('teacherUiMassGradingRetryUpload'):t('teacherUiMassGraderUpload')}</Button>}</div>
-      {assignmentId&&<><p>{t('teacherUiMassGradingBackgroundNote')}</p>
-        <Link className={buttonClass('secondary')} to={`/docente/tareas/${encodeURIComponent(assignmentId)}?from=assessments`}>{t('teacherUiMassGradingReviewAssignments')}</Link>
+        }}>{t('teacherUiMassGradingContinue')}</Button> : <Button className={w.next} loading={busy} onClick={()=>void upload()}>{assignmentId?t('teacherUiMassGradingRetryUpload'):t('teacherUiMassGraderUpload')}</Button>}</div>}
+      {assignmentId&&<><aside className={styles.notice}><p>{t('teacherUiMassGradingBackgroundNote')}</p>
+        <Link className={buttonClass('secondary')} to={`/docente/tareas/${encodeURIComponent(assignmentId)}?from=assessments`}>{t('teacherUiMassGradingReviewAssignments')}</Link></aside>
         <QueryState query={progress}>{data=><>
-          <h2>{t('teacherUiMassGradingProcessing', { assigned: data.documents.filter(d=>d.status==='graded').length, total: data.documents.length })}</h2>
-          {data.documents.map(p=><PaperRow key={p.id} paper={p} students={data.unassigned} refresh={()=>void progress.refetch()}/>)}
-          <Card><h2>{t('teacherUiMassGradingUnassignedStudents', { count: data.unassigned.length })}</h2><p>{t('teacherUiMassGradingUnassignedDescription')}</p><p>{data.unassigned.map(s=>`${s.nombre} ${s.apellido}`).join(', ')||t('teacherUiMassGradingEveryStudentAssigned')}</p></Card>
+          <h2 className={styles.sectionTitle}>{t('teacherUiMassGradingProcessing', { assigned: data.documents.filter(d=>d.status==='graded').length, total: data.documents.length })}</h2>
+          <PaginatedSection key={assignmentId} items={data.documents} label={t('teacherUiMassGradingPaperList')}>
+            {visible => <div className={styles.paperList}>{visible.map(p => <PaperRow key={p.id} paper={p} students={data.unassigned} refresh={() => void progress.refetch()}/>)}</div>}
+          </PaginatedSection>
+          <Card className={styles.unassignedCard} aria-labelledby="unassigned-students-title">
+            <header className={styles.unassignedHeader}>
+              <h2 id="unassigned-students-title">{t('teacherUiMassGradingUnassignedStudents', { count: data.unassigned.length })}</h2>
+              <p>{t('teacherUiMassGradingUnassignedDescription')}</p>
+            </header>
+            {data.unassigned.length ? (
+              <PaginatedSection items={data.unassigned} label={t('teacherUiMassGradingStudentList')}>{visible => <ul className={styles.studentList}>
+                {visible.map(student => (
+                  <li key={student.id}>{student.nombre} {student.apellido}</li>
+                ))}
+              </ul>}</PaginatedSection>
+            ) : <p className={styles.allAssigned}>{t('teacherUiMassGradingEveryStudentAssigned')}</p>}
+          </Card>
         </>}</QueryState>
       </>}
     </div>
@@ -158,11 +175,33 @@ function PaperRow({paper,students,refresh}:{paper:Paper;students:Progress['unass
     }
   }
 
-  return <Card><Stack gap={3}><strong>{paper.filename}</strong>{paper.assigned_name&&<span>{paper.assigned_name}</span>}<span>{paper.status==='graded'?t('teacherUiMassGradingAssigned'):paper.status==='error'?t('teacherUiMassGradingNeedsReview'):paper.status==='grading'?t('teacherUiMassGradingReadingAndGrading'):t('teacherUiMassGradingQueued')}</span>
+  return <Card className={styles.paperCard}><Stack gap={3}><strong>{paper.filename}</strong>{paper.assigned_name&&<span>{paper.assigned_name}</span>}<Badge tone={paper.status === 'error' ? 'warning' : paper.status === 'graded' ? 'success' : 'info'}>{paper.status==='graded'?t('teacherUiMassGradingAssigned'):paper.status==='error'?t('teacherUiMassGradingNeedsReview'):paper.status==='grading'?t('teacherUiMassGradingReadingAndGrading'):t('teacherUiMassGradingQueued')}</Badge>
     {paper.error_message&&<p>{t('teacherUiMassGradingProcessingError')}</p>}
     {paper.status==='error'&&<><FileDownload filename={paper.filename} load={()=>get<SubmissionFile>(`/api/teacher/mass-grading/papers/${paper.id}/file`)}/>
       <Select label={t('teacherUiMassGradingMatchStudent')} value={studentId} onChange={e=>setStudentId(e.target.value)} options={[{value:'',label:t('teacherUiMassGradingChooseUnassignedStudent')},...students.map(s=>({value:s.id,label:`${s.nombre} ${s.apellido}`}))]}/>
       <Button disabled={!studentId} loading={busy} onClick={() => void matchStudent()}>{t('teacherUiMassGradingAssignQueue')}</Button>
       <FormError>{error}</FormError></>}
   </Stack></Card>;
+}
+
+function PaginatedSection<T>({ items, label, children }: {
+  items: T[];
+  label: string;
+  children: (visible: T[]) => ReactNode;
+}) {
+  const { t } = useI18n();
+  const [page, setPage] = useState(0);
+  const pageSize = 5;
+  const pages = Math.max(1, Math.ceil(items.length / pageSize));
+  const current = Math.min(page, pages - 1);
+  return <section className={styles.paginated} aria-label={label}>
+    {children(items.slice(current * pageSize, (current + 1) * pageSize))}
+    {items.length > pageSize && <nav className={styles.pagination} aria-label={label}>
+      <span aria-live="polite">{t('teacherUiMassGradingPageCount', { page: current + 1, pages, total: items.length })}</span>
+      <div>
+        <Button variant="secondary" size="sm" disabled={current === 0} onClick={() => setPage(current - 1)}>{t('teacherUiPrevious')}</Button>
+        <Button variant="secondary" size="sm" disabled={current === pages - 1} onClick={() => setPage(current + 1)}>{t('teacherUiNext')}</Button>
+      </div>
+    </nav>}
+  </section>;
 }
