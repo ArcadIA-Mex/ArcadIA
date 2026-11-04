@@ -367,7 +367,7 @@ it('returns from an upload assignment to its saved student matching progress', a
     return base(input, init);
   });
   show('/docente/tareas/a1?from=assessments');
-  const resume = await screen.findByRole('link', { name: 'Grade with AI' });
+  const resume = await screen.findByRole('link', { name: 'Match students and manage uploads' });
   expect(resume).toHaveAttribute('href', '/docente/calificar/subir?assignment=a1');
   await userEvent.click(resume);
   expect(await screen.findByRole('heading', { name: 'Upload progress' })).toBeInTheDocument();

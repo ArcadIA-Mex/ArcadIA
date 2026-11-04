@@ -7,3 +7,9 @@
 .answers > li { padding: 16px; border: 1px solid #e8e5d3; border-radius: 12px; }
 .options { margin: 12px 0; padding-left: 20px; }
 .studentAnswer { margin: 12px 0 0; padding: 12px; border-radius: 8px; background: #eaf4ef; white-space: pre-wrap; }
+
+.rubricSummary { border: 1px solid #e8e5d3; border-radius: 16px; }
+.rubricPreview { margin: 8px 0 16px; color: var(--color-text-subtle); font-size: 14px; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.rubricDetails summary { color: var(--color-primary-strong); cursor: pointer; font-size: 14px; font-weight: 600; }
+.rubricCriterion { margin-top: 20px; font-size: 14px; line-height: 1.6; }
+.rubricCriterion p { margin: 6px 0; color: var(--color-text-subtle); }

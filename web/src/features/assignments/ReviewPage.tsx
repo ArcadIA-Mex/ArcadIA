@@ -1,3 +1,4 @@
+import { FileDrop } from '@/features/files/FileDrop';
 import { RubricInterpreter, type RubricPlan } from './RubricInterpreter';
 import { put } from '@/api/client';
 import { SubmissionPreview } from '@/features/work/SubmissionPreview';
@@ -112,24 +113,61 @@ function studentStage(student: RosterStudent, dueAt: number | null): 'unsubmitte
 function Regrade({ id, rubric, max, savedPlan, upload }: { id: string; rubric: string | null; max: number; savedPlan?: string | null; upload: boolean }) {
   const [source, setSource] = useState(rubric ?? '');
   const [plan, setPlan] = useState<RubricPlan | null>(() => { try { return savedPlan ? JSON.parse(savedPlan) : null; } catch { return null; } });
-  const { t } = useI18n();
+  const [editing, setEditing] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [error, setError] = useState('');
+  const { t, locale } = useI18n();
+  const es = locale === 'es';
   const qc = useQueryClient();
   const toast = useToast();
-
   const grade = useMutation({
     mutationFn: () => teacher.aiGradeAssignment(id, rubric ?? '', max),
     onSuccess: () => { toast.success(t('review.aiGrade')); void qc.invalidateQueries({ queryKey: ['teacher'] }); },
     onError: err => toast.error(messageForError(err, t('errors.generic'))),
   });
-  return rubric ? <Stack gap={3}>
-    <TextArea label={t('teacherUiMassGradingRubric')} value={source} maxLength={30000} onChange={event => setSource(event.target.value)} />
-    <RubricInterpreter source={source} maxScore={max} value={plan} disabled={grade.isPending} onConfirm={async next => {
-      await put(`/api/teacher/assignments/${encodeURIComponent(id)}/rubric-plan`, next);
-      setPlan(next);
-    }} />
-    {upload ? <Link className={buttonClass('secondary')} to={`/docente/calificar/subir?assignment=${encodeURIComponent(id)}`}>{t('review.aiGrade')}</Link>
-      : <Button variant="secondary" loading={grade.isPending} disabled={!plan || plan.source !== source.trim()} onClick={() => grade.mutate()}>{t('review.aiGrade')}</Button>}
-  </Stack> : null;
+  async function importRubric(file: File) {
+    setReading(true); setError('');
+    try {
+      const data = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
+        reader.onerror = () => reject(new Error(t('teacherUiMassGradingCouldNotReadFile')));
+        reader.readAsDataURL(file);
+      });
+      const result = await teacher.uploadRubric({ filename: file.name, file_data: data });
+      setSource(result.text);
+    } catch (error) { setError(messageForError(error, t('errors.generic'))); }
+    finally { setReading(false); }
+  }
+  const criterion = (item: RubricPlan['criteria'][number]) => <div key={item.id} className={styles.rubricCriterion}>
+    <strong>{item.label}{item.maxPoints === null ? '' : ` · ${item.maxPoints}${plan?.mode === 'weighted' ? '%' : es ? ' puntos' : ' points'}`}</strong>
+    <p>{item.source}</p>
+    {item.levels.length > 0 && <ul>{item.levels.map(level => <li key={level.label}>{level.label}: {level.description}{level.points === null ? '' : ` (${level.points})`}</li>)}</ul>}
+  </div>;
+  return <Stack gap={3}>
+    <Card className={styles.rubricSummary}>
+      <CardHeader title={t('teacherUiMassGradingRubric')} action={<Button variant="ghost" size="sm" disabled={reading} onClick={() => { setSource(plan?.source ?? rubric ?? ''); setError(''); setEditing(!editing); }}>{editing ? (es ? 'Cancelar' : 'Cancel') : (es ? 'Editar' : 'Edit')}</Button>} />
+      {editing ? <Stack gap={3}>
+        <FileDrop label={t('teacherUiMassGradingChooseRubric')} hint={t('teacherUiMassGradingRubricFileHint')} accept=".pdf,.docx,.txt,.png,.jpg,.jpeg" maxBytes={10*1024*1024} maxFiles={1} disabled={reading || grade.isPending} onFiles={files => { if (files[0]) void importRubric(files[0]); }} onReject={setError}/>
+        {reading && <p role="status">{t('teacherUiMassGradingReadingRubric')}</p>}
+        <TextArea label={t('teacherUiMassGradingCriteria')} value={source} maxLength={30000} disabled={reading} onChange={event => setSource(event.target.value)} />
+        <RubricInterpreter source={source} maxScore={max} value={plan} disabled={reading || grade.isPending} onConfirm={async next => {
+          await put(`/api/teacher/assignments/${encodeURIComponent(id)}/rubric-plan`, next);
+          setPlan(next); setEditing(false);
+        }} />
+        <FormError>{error}</FormError>
+      </Stack> : plan ? <>
+        {plan.criteria[0] ? <><strong>{plan.criteria[0].label}</strong><p className={styles.rubricPreview}>{plan.criteria[0].source}</p></> : <p className={styles.rubricPreview}>{plan.source}</p>}
+        <details className={styles.rubricDetails}><summary>{es ? 'Ver interpretación completa' : 'View full interpretation'}</summary>
+          {plan.criteria.map(criterion)}
+          {plan.criteria.length === 0 && <p>{plan.source}</p>}
+          {plan.rules.map(rule => <p key={rule.id}>{rule.condition} · {rule.points}<br />{rule.source}</p>)}
+        </details>
+      </> : <><p className={styles.rubricPreview}>{rubric}</p><Muted>{es ? 'Edita la rúbrica para interpretar y confirmar sus criterios.' : 'Edit the rubric to interpret and confirm its criteria.'}</Muted></>}
+    </Card>
+    {upload ? <Link className={buttonClass('secondary')} to={`/docente/calificar/subir?assignment=${encodeURIComponent(id)}`}>{t('massManageMatching')}</Link>
+      : <Button variant="secondary" loading={grade.isPending} disabled={!plan || editing} onClick={() => grade.mutate()}>{t('review.aiGrade')}</Button>}
+  </Stack>;
 }
 
 function SubmissionCard({ assignment, submission: s }: { assignment: AssignmentSubmissionsResponse['assignment']; submission: Submission }) {
