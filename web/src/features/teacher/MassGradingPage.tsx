@@ -129,7 +129,7 @@ export function MassGradingPage() {
       {(assignmentId || step === 2) && <>
       <div className={styles.dropZone}><FileDrop label={t('teacherUiMassGradingChooseFiles')} hint={t('teacherUiMassGradingFileHint')}
         accept=".pdf,.png,.jpg,.jpeg" maxBytes={10*1024*1024} multiple disabled={busy} onFiles={addFiles} onReject={setError}/></div>
-      {!!uploads.length&&<PaginatedSection items={uploads} label={t('teacherUiMassGradingUploadList')}>{visible => <ul className={styles.files}>{visible.map(u=><li key={u.id}><span>{u.file.name}</span><span>{u.done?t('teacherUiMassGradingUploaded'):u.error??t('teacherUiMassGradingReady')}</span>{!busy&&!u.done&&<Button variant="ghost" onClick={()=>setUploads(old=>old.filter(x=>x.id!==u.id))}>{t('teacherUiMassGradingRemove')}</Button>}</li>)}</ul>}</PaginatedSection>}
+      {!!uploads.length&&<PaginatedSection items={uploads} label={t('teacherUiMassGradingUploadList')}>{visible => <ul className={styles.files}>{visible.map(u=><li key={u.id}><span>{u.file.name}</span><span>{u.done?t('teacherUiMassGradingUploaded'):u.error??t('teacherUiMassGradingReady')}</span>{!busy&&!u.done&&<button type="button" className={styles.removeRubric} aria-label={`${t('teacherUiMassGradingRemove')} ${u.file.name}`} title={t('teacherUiMassGradingRemove')} onClick={()=>setUploads(old=>old.filter(x=>x.id!==u.id))}><X size={15} aria-hidden="true" /></button>}</li>)}</ul>}</PaginatedSection>}
       </>}
       <FormError>{error}</FormError>
       {!assignmentId && <div className={w.navigation}>
