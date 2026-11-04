@@ -38,8 +38,8 @@ beforeEach(()=>{
 afterEach(()=>{cleanup();routers.splice(0).forEach(r=>r.dispose());clients.splice(0).forEach(c=>c.clear());tokenStore.clear();vi.unstubAllGlobals();});
 
 it('maps every teacher URL to its own screen',()=>{
-  expect(teacherRoutes).toHaveLength(20);
-  expect(new Set(teacherRoutes.map(r=>r.path)).size).toBe(20);
+  expect(teacherRoutes).toHaveLength(21);
+  expect(new Set(teacherRoutes.map(r=>r.path)).size).toBe(21);
 });
 it('loads teacher classes and preserves class detail URLs',async()=>{
   show('/docente/clases');
@@ -90,7 +90,7 @@ it('keeps assessments in the teacher workspace and opens assignment review', asy
   const base=fetchMock.getMockImplementation()!;
   fetchMock.mockImplementation(async (input,init)=> {
     if (path(input).endsWith('/teacher/assignments')) return json([{id:'a1', title:'Project',subject:'Science',group_name:'A',pending_count:2}]);
-    if (path(input).endsWith('/assignments/a1/submissions')) return json({assignment:{id:'a1',title:'Project',subject:'Science',group_name:'A',instructions:'Submit your project.',assignment_type:'upload',questions:[]},submissions:[]});
+    if (path(input).endsWith('/assignments/a1/submissions')) return json({assignment:{id:'a1',title:'Project',subject:'Science',group_name:'A',instructions:'Submit your project.',assignment_type:'upload',questions:[]},students:[],submissions:[]});
     return base(input,init);
   });
   show('/docente/calificar');
@@ -125,7 +125,7 @@ it('filters assessments by subject, grade, and group and updates the review summ
   show('/docente/calificar');
   const filter = await screen.findByRole('combobox', {name:'Class'});
   expect(within(filter).getAllByRole('option')).toHaveLength(6);
-  const summary = screen.getByRole('complementary', {name:'Review summary'});
+  const summary = screen.getByRole('region', {name:'Review summary'});
   expect(within(summary).getByText('18')).toBeInTheDocument();
   await userEvent.selectOptions(filter, screen.getByRole('option', {name:'Lenguajes · Grade 7 · Group A'}));
   expect(screen.getByRole('heading', {name:'Reading project'})).toBeInTheDocument();
@@ -222,6 +222,10 @@ it('spells out answer keys and sends the teacher rubric with the assignment', as
       questions:[{text:'Pick one.', points:10, type:'mcq', options:['A','B','C','D'], answer:'B', fuentes:[]},{text:'Fill it in.', points:10, type:'fill_blank', answer:'', fuentes:[]}],
       fuentes:[], books:[], unitId:null, unitName:null, discipline:null,
     });
+    if(url.endsWith('/teacher/assignments/rubric/interpret')) {
+      const body = JSON.parse(String(init?.body));
+      return json({version:1, source:body.source, maxScore:body.maxScore, mode:'points', criteria:[{id:'questions',label:'Questions',source:body.source,maxPoints:body.maxScore,levels:[]}],rules:[],questions:[]});
+    }
     if(url.endsWith('/teacher/assignments') && init?.method==='POST') return json({id:'new-qa'});
     return base(input,init);
   });
@@ -237,6 +241,8 @@ it('spells out answer keys and sends the teacher rubric with the assignment', as
   await userEvent.click(screen.getByRole('button',{name:'Continue'}));
   await userEvent.click(screen.getByRole('button',{name:'Generate from questions'}));
   expect(screen.getByLabelText('Criteria')).toHaveValue('Question 1: Pick one. (10)\nQuestion 2: Fill it in. (10)');
+  await userEvent.click(screen.getByRole('button',{name:'Interpret rubric'}));
+  await userEvent.click(await screen.findByRole('button',{name:'Confirm interpretation'}));
   await userEvent.click(screen.getByRole('button',{name:'Publish assignment'}));
   await waitFor(()=>expect(fetchMock.mock.calls.some(([input,init])=>path(input).endsWith('/teacher/assignments')&&init?.method==='POST')).toBe(true));
   const call=fetchMock.mock.calls.find(([input,init])=>path(input).endsWith('/teacher/assignments')&&init?.method==='POST');
@@ -321,7 +327,7 @@ it('submits a student file only after confirmation and renders the saved submiss
     return json({},404);
   });
   show('/estudiante/trabajo/tarea/a1');
-  await userEvent.upload(await screen.findByLabelText('Submission file'),new File(['My work'],'work.txt',{type:'text/plain'}));
+  await userEvent.upload(await screen.findByLabelText(/^Submission file/),new File(['My work'],'work.txt',{type:'text/plain'}));
   await userEvent.click(screen.getByRole('button',{name:/^Submit/}));
   expect(submitted).toBe(false);
   await userEvent.click(within(screen.getByRole('dialog')).getByRole('button',{name:/Submit/}));

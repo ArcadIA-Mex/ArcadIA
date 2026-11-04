@@ -1,3 +1,4 @@
+import { RubricInterpreter, type RubricPlan } from '@/features/assignments/RubricInterpreter';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -34,6 +35,7 @@ export function MassGradingPage() {
   const [classId,setClassId]=useState('');
   const [title,setTitle]=useState('');
   const [rubric,setRubric]=useState('');
+  const [rubricPlan, setRubricPlan] = useState<RubricPlan | null>(null);
   const [rubricFilename,setRubricFilename]=useState('');
   const [readingRubric,setReadingRubric]=useState(false);
   const [instructions,setInstructions]=useState('');
@@ -61,12 +63,13 @@ export function MassGradingPage() {
     if(guard.current)return;
     if(!assignmentId&&(!classId||!title.trim())) {setError(t('teacherUiMassGradingChooseClassAndTitle'));return;}
     if(!assignmentId&&!rubric.trim()) {setError(t('teacherUiMassGradingEnterRubric'));return;}
+    if (!assignmentId && (!rubricPlan || rubricPlan.source !== rubric.trim())) {setError(t('rubricPlanRequired'));return;}
     if(!uploads.some(u=>!u.done)){setError(t('teacherUiMassGradingChoosePapers'));return;}
     guard.current=true;setBusy(true);setError('');
     try {
       let id=assignmentId;
       if(!id) {
-        const created=await teacher.createAssignment({classId,title:title.trim(),rubric:rubric.trim(),instructions:instructions.trim(),assignmentType:'upload',maxScore:100});
+        const created=await teacher.createAssignment({classId,title:title.trim(),rubric:rubric.trim(),rubricPlan,instructions:instructions.trim(),assignmentType:'upload',maxScore:100});
         id=created.id;setParams({assignment:id},{replace:true});
       }
       // Encode and send one file at a time: 45 originals never become 45 base64 strings in memory.
@@ -116,6 +119,7 @@ export function MassGradingPage() {
         {readingRubric && <p role="status">{t('teacherUiMassGradingReadingRubric')}</p>}
         {rubricFilename && <Muted>{rubricFilename}</Muted>}
         <TextArea label={t('teacherUiMassGradingCriteria')} rows={6} required maxLength={30000} value={rubric} onChange={e=>setRubric(e.target.value)} disabled={busy || readingRubric}/>
+        <RubricInterpreter source={rubric} maxScore={100} value={rubricPlan} onConfirm={setRubricPlan} disabled={busy || readingRubric} />
       </div>
       </>}
       {(assignmentId || step === 2) && <>

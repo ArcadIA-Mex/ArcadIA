@@ -1,3 +1,4 @@
+import { interpretRubric, validateRubricPlan } from '../../services/rubricPipeline'
 import { bodyLimit } from 'hono/body-limit'
 import { downloadAssignmentFile, validateAssignmentFile } from '../../services/assignmentFiles'
 import { atomicRoute } from '../../db/atomicRoute'
@@ -16,6 +17,29 @@ import { getTeacherClass } from './shared'
 
 /** Assignments: generation, publishing, submissions, AI grading, release and CSV export. */
 export const assignmentsRoutes = new Hono<AppEnv>()
+
+assignmentsRoutes.post('/assignments/rubric/interpret', bodyLimit({ maxSize: 100000 }), async c => {
+  const body = await c.req.json().catch(() => null)
+  if (typeof body?.source !== 'string' || !body.source.trim() || body.source.length > 30000
+    || typeof body.maxScore !== 'number' || !Number.isFinite(body.maxScore) || body.maxScore <= 0 || body.maxScore > 100) {
+    return c.json({ error: 'Invalid rubric', errorCode: 'rubric_plan_invalid' }, 400)
+  }
+  try { return c.json(await interpretRubric(body.source.trim(), body.maxScore)) }
+  catch { return c.json({ error: 'Could not interpret rubric', errorCode: 'rubric_plan_invalid' }, 422) }
+})
+
+assignmentsRoutes.put('/assignments/:id/rubric-plan', atomicRoute(async c => {
+  const assignment = await db.query('SELECT rubric, max_score FROM published_assignments WHERE id = ? AND teacher_id = ?').get(c.req.param('id'), c.get('user').sub)
+  if (!assignment) return c.json({ error: 'Assignment not found' }, 404)
+  const body = await c.req.json().catch(() => null)
+  try {
+    if (typeof body?.source !== 'string' || !body.source.trim() || body.source.length > 30000) throw new Error('Invalid rubric')
+    const plan = validateRubricPlan(body, body.source.trim(), Number(assignment.max_score))
+    await db.run('UPDATE published_assignments SET rubric_plan = ?, rubric = ? WHERE id = ?', [JSON.stringify(plan), plan.source, c.req.param('id')])
+    return c.json({ ok: true })
+  } catch { return c.json({ error: 'Invalid rubric', errorCode: 'rubric_plan_invalid' }, 400) }
+}))
+
 
 /**
  * Generate an assignment grounded in the class's textbook.
@@ -442,6 +466,11 @@ assignmentsRoutes.post('/assignments', atomicRoute(async (c) => {
   // it could only be set later, via the ai-grade endpoint.
   const rubric = body?.rubric ? String(body.rubric).trim() : null
   if (rubric && rubric.length > 30000) return c.json({ error: 'La rúbrica es demasiado larga' }, 400)
+  let rubricPlan: string | null = null
+  if (body.rubricPlan !== undefined && body.rubricPlan !== null) {
+    try { rubricPlan = JSON.stringify(validateRubricPlan(body.rubricPlan, rubric ?? '', maxScore)) }
+    catch { return c.json({ error: 'Invalid rubric', errorCode: 'rubric_plan_invalid' }, 400) }
+  }
   const autoRelease = 0
   const sourcesJson = Array.isArray(body?.fuentes) && body.fuentes.length > 0
     ? JSON.stringify(body.fuentes)
@@ -467,13 +496,13 @@ assignmentsRoutes.post('/assignments', atomicRoute(async (c) => {
     INSERT INTO published_assignments (
       id, teacher_id, school_id, class_id, grade, group_name, subject,
       title, instructions, due_at, assignment_type, questions, max_score, assignment_number,
-      rubric, auto_release, sources, unit_id
+      rubric, auto_release, sources, unit_id, rubric_plan
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `, [id, user.sub, cls.school_id, cls.id, cls.grade, cls.group_name, cls.subject,
       assignmentType === 'upload' ? customTitle || `Tarea ${assignmentNumber}` : title, instructions,
       body.dueAt ?? null, assignmentType, questionsJson, maxScore, assignmentNumber,
-      rubric, autoRelease, sourcesJson, unitId])
+      rubric, autoRelease, sourcesJson, unitId, rubricPlan])
   return c.json({
     id, assignment_number: assignmentNumber,
     grade: cls.grade, group_name: cls.group_name, subject: cls.subject,
@@ -521,7 +550,7 @@ assignmentsRoutes.get('/assignments/:id/submissions', async (c) => {
   const user = c.get('user')
   const assignmentId = c.req.param('id')
   const assignment = (await db.query(`
-    SELECT id, title, subject, grade, group_name, instructions, assignment_type, questions, max_score, rubric, assignment_number, due_at
+    SELECT id, title, subject, grade, group_name, instructions, assignment_type, questions, max_score, rubric, rubric_plan, assignment_number, due_at
     FROM published_assignments
     WHERE id = ? AND teacher_id = ?
   `).get(assignmentId, user.sub)) as any
@@ -564,7 +593,7 @@ assignmentsRoutes.post('/assignments/:id/ai-grade', async (c) => {
   const assignmentId = c.req.param('id')
 
   const assignment = (await db.query(`
-    SELECT id, title, subject, instructions, assignment_type, questions, max_score, rubric
+    SELECT id, title, subject, instructions, assignment_type, questions, max_score, rubric, rubric_plan
     FROM published_assignments WHERE id = ? AND teacher_id = ?
   `).get(assignmentId, user.sub)) as any
   if (!assignment) return c.json({ error: 'Tarea no encontrada' }, 404)
@@ -602,6 +631,7 @@ assignmentsRoutes.post('/assignments/:id/ai-grade', async (c) => {
         instructions: assignment.instructions,
         questions,
         rubric,
+        rubricPlan: assignment.rubric_plan,
         maxScore,
         submissionContent: sub.content,
         subject: assignment.subject,
@@ -611,9 +641,9 @@ assignmentsRoutes.post('/assignments/:id/ai-grade', async (c) => {
       await db.run(`
         UPDATE assignment_submissions
         SET ai_score = ?, ai_feedback = ?, grading_method = 'ai', status = 'graded',
-            question_breakdown = ?, grading_error = NULL, grading_attempts = grading_attempts + 1
+            question_breakdown = ?, grading_audit = ?, grading_error = NULL, grading_attempts = grading_attempts + 1
         WHERE id = ?
-      `, [graded.score, graded.feedback, breakdownJson, sub.id])
+      `, [graded.score, graded.feedback, breakdownJson, graded.rubricAudit ?? null, sub.id])
       results.push({ submissionId: sub.id, ai_score: graded.score, ai_feedback: graded.feedback })
     } catch (err) {
       // One bad submission must not abort the batch.

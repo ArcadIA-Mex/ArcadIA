@@ -1,3 +1,5 @@
+import { RubricInterpreter, type RubricPlan } from './RubricInterpreter';
+import { put } from '@/api/client';
 import { SubmissionPreview } from '@/features/work/SubmissionPreview';
 import styles from './review.module.css';
 import { useEffect, useState } from 'react';
@@ -85,7 +87,7 @@ export function ReviewPage() {
           <CardHeader title={t('teacherUiInstructions')} />
           <RichText text={d.assignment.instructions} />
         </Card>
-        <Regrade id={id} rubric={d.assignment.rubric} max={d.assignment.max_score} />
+        <Regrade key={`${id}:${d.assignment.rubric_plan}`} id={id} rubric={d.assignment.rubric} savedPlan={d.assignment.rubric_plan} max={d.assignment.max_score} />
         {selectedStudentId ? <>
           <p><Link to={`?${fromAssessments ? 'from=assessments' : ''}`}>{t('teacherUiBackToRoster')}</Link></p>
           {!selected ? <EmptyState title={t('teacherUiStudentNotFound')} /> : selectedSubmission
@@ -107,7 +109,9 @@ function studentStage(student: RosterStudent, dueAt: number | null): 'unsubmitte
   return student.submission.released ? 'returned' : 'pending';
 }
 
-function Regrade({ id, rubric, max }: { id: string; rubric: string | null; max: number }) {
+function Regrade({ id, rubric, max, savedPlan }: { id: string; rubric: string | null; max: number; savedPlan?: string | null }) {
+  const [source, setSource] = useState(rubric ?? '');
+  const [plan, setPlan] = useState<RubricPlan | null>(() => { try { return savedPlan ? JSON.parse(savedPlan) : null; } catch { return null; } });
   const { t } = useI18n();
   const qc = useQueryClient();
   const toast = useToast();
@@ -117,7 +121,14 @@ function Regrade({ id, rubric, max }: { id: string; rubric: string | null; max: 
     onSuccess: () => { toast.success(t('review.aiGrade')); void qc.invalidateQueries({ queryKey: ['teacher'] }); },
     onError: err => toast.error(messageForError(err, t('errors.generic'))),
   });
-  return rubric ? <div><Button variant="secondary" loading={grade.isPending} onClick={() => grade.mutate()}>{t('review.aiGrade')}</Button></div> : null;
+  return rubric ? <Stack gap={3}>
+    <TextArea label={t('teacherUiMassGradingRubric')} value={source} maxLength={30000} onChange={event => setSource(event.target.value)} />
+    <RubricInterpreter source={source} maxScore={max} value={plan} disabled={grade.isPending} onConfirm={async next => {
+      await put(`/api/teacher/assignments/${encodeURIComponent(id)}/rubric-plan`, next);
+      setPlan(next);
+    }} />
+    <Button variant="secondary" loading={grade.isPending} disabled={!plan || plan.source !== source.trim()} onClick={() => grade.mutate()}>{t('review.aiGrade')}</Button>
+  </Stack> : null;
 }
 
 function SubmissionCard({ assignment, submission: s }: { assignment: AssignmentSubmissionsResponse['assignment']; submission: Submission }) {

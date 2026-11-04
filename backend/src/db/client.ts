@@ -414,7 +414,9 @@ export function initDB() {
     `ALTER TABLE published_assignments ADD COLUMN questions TEXT`,
     `ALTER TABLE published_assignments ADD COLUMN max_score INTEGER NOT NULL DEFAULT 100`,
     `ALTER TABLE published_assignments ADD COLUMN rubric TEXT`,
+    `ALTER TABLE published_assignments ADD COLUMN rubric_plan TEXT`,
     `ALTER TABLE assignment_submissions ADD COLUMN ai_score INTEGER`,
+    `ALTER TABLE assignment_submissions ADD COLUMN grading_audit TEXT`,
     `ALTER TABLE assignment_submissions ADD COLUMN ai_feedback TEXT`,
     `ALTER TABLE assignment_submissions ADD COLUMN grading_method TEXT`,
     `ALTER TABLE assignment_submissions ADD COLUMN released INTEGER NOT NULL DEFAULT 0`,
@@ -479,6 +481,7 @@ export function initDB() {
 
   // Add low_confidence column to bulk_grading_documents (vision transcription flag)
   try { db.run(`ALTER TABLE bulk_grading_documents ADD COLUMN low_confidence INTEGER NOT NULL DEFAULT 0`) } catch {}
+  try { db.run(`ALTER TABLE bulk_grading_documents ADD COLUMN grading_audit TEXT`) } catch {}
 
   // ── High-school migrations ──────────────────────────────────────────────────
   // Add school_type to pdf_chunks and toc_items if not present

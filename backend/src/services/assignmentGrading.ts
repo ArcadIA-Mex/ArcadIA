@@ -1,3 +1,4 @@
+import { gradeWithPlan, validateRubricPlan } from './rubricPipeline'
 import { callAI } from './openai'
 import { isDeterministicType, normalizeQuestionType, type QuestionType } from './questionTypes'
 
@@ -68,6 +69,7 @@ export interface QuestionScore {
 }
 
 export interface AIGradeResult {
+  rubricAudit?: string
   score: number
   feedback: string
   questionBreakdown?: QuestionScore[]
@@ -200,6 +202,7 @@ async function gradeWithRubric(opts: {
  * fill_blank questions go through the AI, and only for their own points.
  */
 export async function gradeSubmissionWithAI(opts: {
+  rubricPlan?: string | null
   assignmentType: AssignmentType
   instructions: string
   questions: AssignmentQuestion[]
@@ -210,6 +213,10 @@ export async function gradeSubmissionWithAI(opts: {
   studentName: string
 }): Promise<AIGradeResult> {
   if (opts.assignmentType === 'upload' && !opts.rubric.trim()) throw new Error('File submissions require a teacher rubric')
+  if (opts.rubricPlan) {
+    const plan = validateRubricPlan(JSON.parse(opts.rubricPlan), opts.rubric.trim(), opts.maxScore)
+    return gradeWithPlan(plan, opts.submissionContent, JSON.stringify({ instructions: opts.instructions, questions: opts.questions }))
+  }
   const submission = parseSubmissionContent(opts.submissionContent, opts.assignmentType)
   const isQA = opts.assignmentType === 'qa' && opts.questions.length > 0
 

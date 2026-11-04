@@ -36,9 +36,9 @@ export async function attachPaper(documentId: string, studentId: string, teacher
     const file = validateAssignmentFile(payload?.file)
     if (!file) throw new Error('Invalid stored paper')
     // Manual identity corrections always receive a fresh grade.
-    if (lease === undefined) { doc.ai_score = null; doc.ai_feedback = null }
+    if (lease === undefined) { doc.ai_score = null; doc.ai_feedback = null; doc.grading_audit = null }
     const id = newId()
-    await db.run(`INSERT INTO assignment_submissions (id, assignment_id, student_id, content, status, ai_score, ai_feedback, grading_method, released) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`, [id, a.id, studentId, '', doc.ai_score == null ? 'pending' : 'graded', doc.ai_score, doc.ai_feedback, doc.ai_score == null ? null : 'ai'])
+    await db.run(`INSERT INTO assignment_submissions (id, assignment_id, student_id, content, status, ai_score, ai_feedback, grading_method, grading_audit, released) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`, [id, a.id, studentId, '', doc.ai_score == null ? 'pending' : 'graded', doc.ai_score, doc.ai_feedback, doc.ai_score == null ? null : 'ai', doc.grading_audit])
     const f = file
     await db.run('INSERT INTO assignment_files (submission_id, filename, mime_type, size_bytes, file_data) VALUES (?, ?, ?, ?, ?)', [id, f.filename, f.mime_type, f.size_bytes, f.file_data])
     await db.run("UPDATE bulk_grading_documents SET status = 'graded', error_message = NULL, student_name = ?, graded_at = ? WHERE id = ?", [studentId, Math.floor(Date.now()/1000), documentId])
@@ -69,8 +69,8 @@ export async function processMassGrading() {
       const name = typeof identity.name === 'string' ? identity.name : ''
       const matches = name ? roster.filter(s => normalize(`${s.nombre} ${s.apellido}`) === normalize(name)) : []
       if (parsed.lowConfidence || identity.confident !== true || matches.length !== 1) throw new Error('Name uncertain or ambiguous. Match this paper to an unassigned student manually.')
-      const grade = await gradeSubmissionWithAI({ assignmentType:'upload', instructions:a.instructions, questions:[], rubric:a.rubric, maxScore:a.max_score, subject:a.subject, studentName:name, submissionContent:parsed.text })
-      const saved = await db.query(`UPDATE bulk_grading_documents SET ai_score = ?, ai_feedback = ? WHERE id = ? AND status = 'grading' AND graded_at = ? RETURNING id`).get(grade.score, grade.feedback, item.id, lease)
+      const grade = await gradeSubmissionWithAI({ rubricPlan: a.rubric_plan, assignmentType:'upload', instructions:a.instructions, questions:[], rubric:a.rubric, maxScore:a.max_score, subject:a.subject, studentName:name, submissionContent:parsed.text })
+      const saved = await db.query(`UPDATE bulk_grading_documents SET ai_score = ?, ai_feedback = ?, grading_audit = ? WHERE id = ? AND status = 'grading' AND graded_at = ? RETURNING id`).get(grade.score, grade.feedback, grade.rubricAudit ?? null, item.id, lease)
       if (saved) await attachPaper(item.id, matches[0].id, session.teacher_id, lease)
     } catch (error) {
       console.error('[mass-grading] processing failed', error instanceof Error ? error.name : 'Unknown error')

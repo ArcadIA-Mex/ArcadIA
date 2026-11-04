@@ -659,7 +659,7 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
   let released = false
 
   const assignment = (await db.query(`
-    SELECT instructions, assignment_type, max_score, subject, questions, rubric
+    SELECT instructions, assignment_type, max_score, subject, questions, rubric, rubric_plan
     FROM published_assignments WHERE id = ?
   `).get(assignmentId)) as any
 
@@ -670,6 +670,7 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
     }
 
     const gradeResult = await gradeSubmissionWithAI({
+      rubricPlan: assignment.rubric_plan,
       assignmentType: assignment.assignment_type ?? 'comprehension',
       instructions: assignment.instructions ?? '',
       questions,
@@ -693,7 +694,7 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
     await db.run(`
       UPDATE assignment_submissions
       SET ai_score = ?, ai_feedback = ?, grading_method = 'ai', status = 'graded',
-          released = ?, score = ?, feedback = ?, question_breakdown = ?,
+          released = ?, score = ?, feedback = ?, question_breakdown = ?, grading_audit = ?,
           grading_attempts = grading_attempts + 1, grading_error = NULL,
           graded_at = ${db.now}
       WHERE id = ?
@@ -703,6 +704,7 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
       released ? aiScore : null,
       released ? aiFeedback : null,
       breakdownJson,
+      gradeResult.rubricAudit ?? null,
       id,
     ])
   } catch (err) {

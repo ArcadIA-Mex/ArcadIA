@@ -25,7 +25,7 @@ export async function processPendingFileGrades() {
           OR grading_started_at < ${db.now} - 300) RETURNING id`).get(token, candidate.id)
     if (!claimed) continue
     try {
-      const row = await db.query(`SELECT a.instructions, a.rubric, a.subject, a.max_score,
+      const row = await db.query(`SELECT a.instructions, a.rubric, a.rubric_plan, a.subject, a.max_score,
         f.file_data, f.filename, f.mime_type FROM assignment_submissions s
         JOIN published_assignments a ON a.id = s.assignment_id
         JOIN assignment_files f ON f.submission_id = s.id WHERE s.id = ?`).get(candidate.id)
@@ -34,13 +34,13 @@ export async function processPendingFileGrades() {
       if (!document.success || !document.text.trim()) throw new Error(document.error || 'No readable text in submission')
       // Never silently grade only the beginning of a long submission.
       if (document.text.length > 60000) throw new Error('Submission is too long for automatic grading; teacher review required')
-      const grade = await gradeSubmissionWithAI({assignmentType:'upload', instructions:row.instructions,
+      const grade = await gradeSubmissionWithAI({rubricPlan: row.rubric_plan, assignmentType:'upload', instructions:row.instructions,
         questions:[], rubric:row.rubric, maxScore:row.max_score, subject:row.subject,
         studentName:'Estudiante', submissionContent:document.text})
-      await db.run(`UPDATE assignment_submissions SET ai_score = ?, ai_feedback = ?, grading_method = 'ai',
+      await db.run(`UPDATE assignment_submissions SET ai_score = ?, ai_feedback = ?, grading_audit = ?, grading_method = 'ai',
         status = 'graded', grading_error = NULL, grading_token = NULL, graded_at = ${db.now}
         WHERE id = ? AND grading_token = ? AND released = 0 AND status = 'pending'`,
-        [grade.score, grade.feedback, candidate.id, token])
+        [grade.score, grade.feedback, grade.rubricAudit ?? null, candidate.id, token])
     } catch {
       await db.run(`UPDATE assignment_submissions SET grading_error = ?, grading_token = NULL
         WHERE id = ? AND grading_token = ? AND released = 0`,

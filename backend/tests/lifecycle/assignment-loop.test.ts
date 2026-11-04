@@ -151,8 +151,8 @@ describe('assignment lifecycle', () => {
     const assignmentId = await publishAssignment()
     await submitAs(await asStudent1(), assignmentId)
 
-    // The rubric is injected into the user message, inside the RÚBRICA block.
-    const gradingCall = calls.find((c) => c.userMessage.includes('RÚBRICA DEL MAESTRO'))
+    // The rubric is injected into the user message, inside the teacher_context JSON field.
+    const gradingCall = calls.find((c) => c.userMessage.includes('teacher_context'))
     expect(gradingCall).toBeDefined()
     expect(gradingCall!.userMessage).toContain(RUBRIC)
     // And the generic default it used to substitute is gone.
@@ -183,7 +183,7 @@ describe('assignment lifecycle', () => {
       authed(await asStudent1(), { method: 'POST', body: { content: 'Mi análisis del texto.' } }),
     )
 
-    const gradingCall = calls.find((c) => c.userMessage.includes('RÚBRICA DEL MAESTRO'))
+    const gradingCall = calls.find((c) => c.userMessage.includes('teacher_context'))
     expect(gradingCall!.userMessage).toContain('Sé justo')
   })
 

@@ -1,3 +1,4 @@
+import { RubricInterpreter, type RubricPlan } from './RubricInterpreter';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -48,6 +49,7 @@ export function NewAssignmentPage() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [rubric, setRubric] = useState('');
+  const [rubricPlan, setRubricPlan] = useState<RubricPlan | null>(null);
   const [rubricFilename, setRubricFilename] = useState('');
   const [step, setStep] = useState(1);
   const [title, setTitle] = useState('');
@@ -99,6 +101,7 @@ export function NewAssignmentPage() {
       teacher.createAssignment({
         classId: d.classId,
         rubric: rubric.trim() || undefined,
+        rubricPlan: rubric.trim() ? rubricPlan : undefined,
         unitId: d.unitId ?? undefined,
         fuentes: d.fuentes,
         title: d.title.trim() || undefined,
@@ -132,6 +135,7 @@ export function NewAssignmentPage() {
 
   function validateContent(includeSettings = false) {
     if (!draft) return false;
+    if (includeSettings && rubric.trim() && (!rubricPlan || rubricPlan.source !== rubric.trim() || rubricPlan.maxScore !== Number(draft.maxScore))) return setFormError(locale === 'es' ? 'Confirma la interpretación de la rúbrica.' : 'Confirm the rubric interpretation.');
     const valid = draft.questions.filter((q) => q.text.trim());
     const max = Number(draft.maxScore);
     if (!draft.instructions.trim()) return setFormError(t('assign.instructionsRequired'));
@@ -299,6 +303,7 @@ export function NewAssignmentPage() {
               {rubricFilename && <Muted>{rubricFilename}</Muted>}
               {draft.type === 'qa' && <Button variant="secondary" disabled={busy || draft.questions.length === 0} onClick={() => setRubric(draft.questions.map((question, index) => t('screens.wizard.rubricLine', {n:index + 1, text:question.text, points:question.points})).join('\n'))}>{t('screens.wizard.rubricFromQuestions')}</Button>}
               <TextArea label={t('screens.wizard.rubricLabel')} rows={6} maxLength={30000} value={rubric} onChange={event => setRubric(event.target.value)} />
+              <RubricInterpreter source={rubric} maxScore={Number(draft.maxScore)} value={rubricPlan} onConfirm={setRubricPlan} disabled={busy} />
             </section>
             <div className={w.delivery}>
               <h3>{es ? 'Configuración de la entrega' : 'Submission settings'}</h3>

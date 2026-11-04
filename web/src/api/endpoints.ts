@@ -570,6 +570,7 @@ export interface ClassNote {
 }
 
 export interface CreateAssignmentData {
+  rubricPlan?: import('./rubric').RubricPlan | null;
   unitId?: string;
   fuentes?: QuestionSource[];
   classId: string;
@@ -625,6 +626,7 @@ export interface AssignmentSubmissionsResponse {
     questions: AssignmentQuestion[];
     max_score: number;
     rubric: string | null;
+    rubric_plan?: string | null;
     due_at: number | null;
   };
   students: Array<{ id: string; nombre: string; apellido: string }>;

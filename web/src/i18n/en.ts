@@ -4,6 +4,7 @@ import { screensEn } from './messages/screens';
 // Existing application messages retained for the migrated teacher workflows.
 export const en = {
   "monitorResponseInvalid": "Could not load activity. Try again later. If the problem persists, contact your administrator.",
+  "rubricPlanRequired": "Review and confirm the rubric interpretation. Resolve any questions and check that points match the total.",
   "monitorPageCount": "{count} questions on this page",
   "monitorRefresh": "Refresh activity",
   "teacherUiStudentInsights": "Student insights",
