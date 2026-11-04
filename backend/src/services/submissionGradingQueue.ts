@@ -49,21 +49,23 @@ export async function processPendingFileGrades() {
   }
 }
 
+// Each queue has its own overlap guard: slow grading must not block matching.
 export function startSubmissionGradingWorker() {
-  let running = false
-  const tick = async () => {
-    if (running) return
-    running = true
-    try {
-      try { await processMassGrading() }
-      catch (error) { console.error('[mass-grading] worker failed', error instanceof Error ? error.name : 'Unknown error') }
-      await processPendingFileGrades()
+  function startLoop(work: () => Promise<void>, label: string) {
+    let running = false
+    const tick = async () => {
+      if (running) return
+      running = true
+      try { await work() }
+      catch (error) { console.error(`[${label}] worker failed`, error instanceof Error ? error.name : 'Unknown error') }
+      finally { running = false }
     }
-    catch (error) { console.error('[submission-grading] worker failed', error instanceof Error ? error.name : 'Unknown error') }
-    finally { running = false }
+    void tick()
+    const timer = setInterval(() => void tick(), 5000)
+    timer.unref()
+    return () => clearInterval(timer)
   }
-  void tick()
-  const timer = setInterval(() => void tick(), 5000)
-  timer.unref()
-  return () => clearInterval(timer)
+  const stopMatching = startLoop(processMassGrading, 'mass-grading')
+  const stopGrading = startLoop(processPendingFileGrades, 'submission-grading')
+  return () => { stopMatching(); stopGrading() }
 }

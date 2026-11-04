@@ -5,7 +5,7 @@ import { resetAll, IDS } from '../helpers/fixtures'
 import { asTeacher1, asTeacher2, authed } from '../helpers/auth'
 import { setAIHandler } from '../../src/services/openai'
 import { processMassGrading } from '../../src/services/massGrading'
-import { processPendingFileGrades } from '../../src/services/submissionGradingQueue'
+import { processPendingFileGrades, startSubmissionGradingWorker } from '../../src/services/submissionGradingQueue'
 beforeEach(resetAll)
 const file={filename:'paper.png',file_data:Buffer.from([137,80,78,71,13,10,26,10,0]).toString('base64')}
 async function setup() {
@@ -144,3 +144,41 @@ test('retry isolates teachers and requeues failed matching without changing assi
   expect(db.query('SELECT status FROM bulk_grading_documents WHERE id = ?').get('paper-identifier-assigned')).toMatchObject({status:'graded'})
   expect(await (await retry(token)).json()).toEqual({queued:0})
 })
+
+
+test('matching progresses while a grading job is still waiting on AI', async () => {
+  const { upload } = await setup()
+  let release!: () => void
+  const gradingWait = new Promise<void>(resolve => { release = resolve })
+  let gradingStarted = false
+  let gradingFinished = false
+  setAIHandler(async opts => {
+    if (opts.image) return {text:'Nombre: Ana Prueba\nA sufficiently long response.\nConfianza: ALTA',tokensUsed:1,fromCache:false}
+    if (opts.systemPrompt.startsWith('Read only')) return {text:JSON.stringify({name:'Ana Prueba',confident:true}),tokensUsed:1,fromCache:false}
+    gradingStarted = true
+    await gradingWait
+    gradingFinished = true
+    return {text:JSON.stringify({score:85,feedback:'Good'}),tokensUsed:1,fromCache:false}
+  })
+  await upload('paper-identifier-initial')
+  await processMassGrading()
+  const stop = startSubmissionGradingWorker()
+  try {
+    for (let n=0; n<100 && !gradingStarted; n++) await Bun.sleep(10)
+    expect(gradingStarted).toBe(true)
+    await upload('paper-identifier-next')
+    // A duplicate identity ends in manual review, but must leave the pending queue.
+    for (let n=0; n<650; n++) {
+      if ((db.query('SELECT status FROM bulk_grading_documents WHERE id = ?').get('paper-identifier-next') as any).status === 'error') break
+      await Bun.sleep(10)
+    }
+    expect(gradingFinished).toBe(false)
+    expect(db.query('SELECT status FROM bulk_grading_documents WHERE id = ?').get('paper-identifier-next')).toMatchObject({status:'error'})
+  } finally {
+    stop()
+    release()
+    await Bun.sleep(30)
+  }
+}, 10000)
+
+
