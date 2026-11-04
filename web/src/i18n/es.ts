@@ -4,6 +4,7 @@ import { screensEs } from './messages/screens';
 // Existing application messages retained for the migrated teacher workflows.
 export const es = {
   "monitorResponseInvalid": "No se pudo cargar la actividad. Inténtalo de nuevo más tarde. Si el problema continúa, contacta al administrador.",
+  "rubricInterpretationFailed": "No se pudo interpretar la rúbrica. Inténtalo de nuevo; si el problema continúa, simplifica el texto o contacta a soporte.",
   "rubricPlanRequired": "Revisa y confirma la interpretación de la rúbrica. Resuelve las dudas y verifica que los puntos coincidan con el total.",
   "monitorPageCount": "{count} preguntas en esta página",
   "monitorRefresh": "Actualizar actividad",

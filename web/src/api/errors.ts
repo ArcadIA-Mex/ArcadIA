@@ -38,6 +38,7 @@ export class NetworkError extends Error {
 }
 
 const errorTranslations: Record<string, MessageKey> = {
+  rubric_interpretation_failed: 'rubricInterpretationFailed',
   rubric_plan_invalid: 'rubricPlanRequired',
   monitor_response_invalid: 'monitorResponseInvalid',
   mass_grading_request_failed: 'teacherUiMassGradingRequestFailed',

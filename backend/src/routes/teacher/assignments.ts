@@ -25,7 +25,10 @@ assignmentsRoutes.post('/assignments/rubric/interpret', bodyLimit({ maxSize: 100
     return c.json({ error: 'Invalid rubric', errorCode: 'rubric_plan_invalid' }, 400)
   }
   try { return c.json(await interpretRubric(body.source.trim(), body.maxScore)) }
-  catch { return c.json({ error: 'Could not interpret rubric', errorCode: 'rubric_plan_invalid' }, 422) }
+  catch (error) {
+    console.error('[rubric-interpretation] failed', error instanceof Error ? error.message : 'Unknown error')
+    return c.json({ error: 'Could not interpret rubric', errorCode: 'rubric_interpretation_failed' }, 422)
+  }
 })
 
 assignmentsRoutes.put('/assignments/:id/rubric-plan', atomicRoute(async c => {
