@@ -101,11 +101,12 @@ export async function processMassGrading() {
       if (!identity || typeof identity !== 'object' || !('name' in identity) || !('confident' in identity)) throw new Error('Invalid identity response')
       const name = typeof identity.name === 'string' ? identity.name : ''
       const match = matchStudentName(name, roster)
+      console.info('[mass-grading] identity decision', {documentId:item.id,ocrLowConfidence:parsed.lowConfidence,identityConfident:identity.confident === true,hasName:!!name,hasRosterMatch:!!match})
       if (parsed.lowConfidence || identity.confident !== true || !match) throw new Error('Name uncertain or ambiguous. Match this paper to an unassigned student manually.')
       phase = 'attaching'
       await attachPaper(item.id, match.id, session.teacher_id, lease)
     } catch (error) {
-      console.error('[mass-grading] processing failed', phase, error instanceof Error ? error.name : 'Unknown error')
+      console.error('[mass-grading] processing failed', {documentId:item.id,phase}, error instanceof Error ? error.name : 'Unknown error')
       await db.run("UPDATE bulk_grading_documents SET status = 'error', error_message = ? WHERE id = ? AND status = 'grading' AND graded_at = ?", ['mass_processing_failed', item.id, lease])
     }
   }

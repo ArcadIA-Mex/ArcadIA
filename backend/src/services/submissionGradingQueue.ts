@@ -24,24 +24,32 @@ export async function processPendingFileGrades() {
         AND (grading_started_at IS NULL OR (grading_token IS NULL AND grading_started_at < ${db.now} - 60)
           OR grading_started_at < ${db.now} - 300) RETURNING id`).get(token, candidate.id)
     if (!claimed) continue
+    let phase = 'loading'
+    console.info('[submission-grading] started', {submissionId:candidate.id})
     try {
       const row = await db.query(`SELECT a.instructions, a.rubric, a.rubric_plan, a.subject, a.max_score,
         f.file_data, f.filename, f.mime_type FROM assignment_submissions s
         JOIN published_assignments a ON a.id = s.assignment_id
         JOIN assignment_files f ON f.submission_id = s.id WHERE s.id = ?`).get(candidate.id)
       if (!row) continue
+      phase = 'extraction'
       const document = await extractTextFromDocument(row.file_data, row.mime_type, row.filename)
       if (!document.success || !document.text.trim()) throw new Error(document.error || 'No readable text in submission')
       // Never silently grade only the beginning of a long submission.
       if (document.text.length > 60000) throw new Error('Submission is too long for automatic grading; teacher review required')
+      console.info('[submission-grading] extracted', {submissionId:candidate.id,characters:document.text.length,lowConfidence:document.lowConfidence})
+      phase = 'evaluation'
       const grade = await gradeSubmissionWithAI({rubricPlan: row.rubric_plan, assignmentType:'upload', instructions:row.instructions,
         questions:[], rubric:row.rubric, maxScore:row.max_score, subject:row.subject,
         studentName:'Estudiante', submissionContent:document.text})
+      phase = 'saving'
       await db.run(`UPDATE assignment_submissions SET ai_score = ?, ai_feedback = ?, grading_audit = ?, grading_method = 'ai',
         status = 'graded', grading_error = NULL, grading_token = NULL, graded_at = ${db.now}
         WHERE id = ? AND grading_token = ? AND released = 0 AND status = 'pending'`,
         [grade.score, grade.feedback, grade.rubricAudit ?? null, candidate.id, token])
-    } catch {
+      console.info('[submission-grading] completed', {submissionId:candidate.id})
+    } catch (error) {
+      console.error('[submission-grading] failed', {submissionId:candidate.id,phase,errorType:error instanceof Error ? error.name : 'Unknown'})
       await db.run(`UPDATE assignment_submissions SET grading_error = ?, grading_token = NULL
         WHERE id = ? AND grading_token = ? AND released = 0`,
         ['Automatic grading could not read or evaluate this file. Retry grading or review it manually.', candidate.id, token])

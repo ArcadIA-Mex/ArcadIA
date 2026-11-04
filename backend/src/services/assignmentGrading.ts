@@ -214,7 +214,12 @@ export async function gradeSubmissionWithAI(opts: {
 }): Promise<AIGradeResult> {
   if (opts.assignmentType === 'upload' && !opts.rubric.trim()) throw new Error('File submissions require a teacher rubric')
   if (opts.rubricPlan) {
-    const plan = validateRubricPlan(JSON.parse(opts.rubricPlan), opts.rubric.trim(), opts.maxScore)
+    let plan
+    try { plan = validateRubricPlan(JSON.parse(opts.rubricPlan), opts.rubric.trim(), opts.maxScore) }
+    catch (error) {
+      console.error('[rubric-grading] plan-validation failed', {reason:error instanceof SyntaxError ? 'Invalid stored JSON' : error instanceof Error ? error.message : 'Unknown'})
+      throw error
+    }
     return gradeWithPlan(plan, opts.submissionContent, JSON.stringify({ instructions: opts.instructions, questions: opts.questions }))
   }
   const submission = parseSubmissionContent(opts.submissionContent, opts.assignmentType)
