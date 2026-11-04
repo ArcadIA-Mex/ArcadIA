@@ -2,7 +2,7 @@
 .label { font-size: var(--text-h6); font-weight: var(--font-weight-medium); line-height: var(--line-height-h6); }
 .control {
   display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-height);
-  padding: var(--control-padding-y, var(--space-3)) var(--space-4); background: var(--color-select-background);
+  padding: var(--control-padding-y, var(--space-3)) var(--space-4); background: var(--color-surface);
   border: 1.5px solid var(--color-border-control); border-radius: var(--radius-input);
 }
 .control:focus-within { outline: var(--focus-outline); outline-offset: var(--focus-offset); }

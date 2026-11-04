@@ -10,6 +10,7 @@ import { useAuth } from '@/auth';
 import { assignmentQuestionsToPdf, openExamPrintWindow, todayMX } from '@/lib/exportPdf';
 import { Button, Checkbox, EmptyState, FormError, Muted, QueryState, Select, TextArea, TextField, useToast } from '@/ui';
 import { TeacherFrame } from '@/features/teacher/TeacherFrame';
+import { FileDrop } from '@/features/files/FileDrop';
 import styles from './assignments.module.css';
 import w from './assignmentWizard.module.css';
 import type { SelectedUnit } from './CurriculumPicker';
@@ -283,7 +284,16 @@ export function NewAssignmentPage() {
             <section className={w.rubric}>
               <h3>{t('screens.wizard.rubricTitle')}</h3>
               <Muted>{t('screens.wizard.rubricText')}</Muted>
-              <label className={w.rubricUpload}>{es ? 'Subir rúbrica' : 'Upload rubric'}<input type="file" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg" disabled={busy} onChange={event => {const file = event.target.files?.[0]; if (file) uploadRubric.mutate(file); event.target.value = '';}} /></label>
+              <FileDrop
+                label={es ? 'Elige una rúbrica o arrástrala aquí.' : 'Choose a rubric or drag it here.'}
+                hint="PDF, DOCX, TXT, PNG, JPEG · 10 MB"
+                accept=".pdf,.docx,.txt,.png,.jpg,.jpeg"
+                maxBytes={10 * 1024 * 1024}
+                maxFiles={1}
+                disabled={busy}
+                onFiles={files => { if (files[0]) { setFormError(null); uploadRubric.mutate(files[0]); } }}
+                onReject={setFormError}
+              />
               {uploadRubric.isPending && <p role="status">{es ? 'Leyendo rúbrica…' : 'Reading rubric…'}</p>}
               {uploadRubric.error && <FormError>{messageForError(uploadRubric.error, t('errors.generic'))}</FormError>}
               {rubricFilename && <Muted>{rubricFilename}</Muted>}

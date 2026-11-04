@@ -235,7 +235,7 @@ it('spells out answer keys and sends the teacher rubric with the assignment', as
   expect(await screen.findByText('Correct answer: B')).toBeInTheDocument();
   expect(screen.getByText('Correct answer missing')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button',{name:'Continue'}));
-  await userEvent.click(screen.getByRole('button',{name:'Start from the questions'}));
+  await userEvent.click(screen.getByRole('button',{name:'Generate from questions'}));
   expect(screen.getByLabelText('Criteria')).toHaveValue('Question 1: Pick one. (10)\nQuestion 2: Fill it in. (10)');
   await userEvent.click(screen.getByRole('button',{name:'Publish assignment'}));
   await waitFor(()=>expect(fetchMock.mock.calls.some(([input,init])=>path(input).endsWith('/teacher/assignments')&&init?.method==='POST')).toBe(true));
