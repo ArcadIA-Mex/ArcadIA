@@ -4,7 +4,7 @@ import { db } from '../../src/db/client'
 import { resetAll, IDS } from '../helpers/fixtures'
 import { asTeacher1, asTeacher2, authed } from '../helpers/auth'
 import { setAIHandler } from '../../src/services/openai'
-import { processMassGrading } from '../../src/services/massGrading'
+import { processMassGrading, matchStudentName } from '../../src/services/massGrading'
 import { processPendingFileGrades, startSubmissionGradingWorker } from '../../src/services/submissionGradingQueue'
 beforeEach(resetAll)
 const file={filename:'paper.png',file_data:Buffer.from([137,80,78,71,13,10,26,10,0]).toString('base64')}
@@ -114,7 +114,7 @@ test('grading failures do not undo a confident match or leave the student unassi
   expect(submission.released).toBe(0)
 })
 
-for (const name of [null, 'Ana Pruebo']) {
+for (const name of [null, 'Unreadable Name']) {
   test(`missing or misspelled identity requires review: ${name}`, async () => {
     const { id, upload } = await setup()
     setAIHandler(async opts => ({ text: opts.image
@@ -182,3 +182,25 @@ test('matching progresses while a grading job is still waiting on AI', async () 
 }, 10000)
 
 
+test('minor handwriting errors match only a clearly separated roster identity', () => {
+  const regina = {id:'regina', nombre:'Regina', apellido:'Delgado Ruiz'}
+  const other = {id:'other', nombre:'Leonardo', apellido:'Herrera Silva'}
+  expect(matchStudentName('Reginna Delgado Ruiz', [regina, other])).toEqual(regina)
+  expect(matchStudentName('Reginna', [regina, other])).toEqual(regina)
+  expect(matchStudentName('Régina Delgado Ruiz', [regina, other])).toEqual(regina)
+  expect(matchStudentName('', [regina])).toBeNull()
+  expect(matchStudentName('Unknown Student', [regina])).toBeNull()
+  expect(matchStudentName('Reginna', [regina, {...other, nombre:'Regina'}])).toBeNull()
+  expect(matchStudentName('Reginna', [regina, {...other, nombre:'Regine'}])).toBeNull()
+  expect(matchStudentName('Regina Delgado Ruiz', [regina, {...regina,id:'duplicate'}])).toBeNull()
+})
+
+test('a misspelled full name creates the correct student submission', async () => {
+  const {id, upload} = await setup()
+  setAIHandler(async opts => ({text:opts.image
+    ? 'Nombre: Ana Pruebo\nA sufficiently long response.\nConfianza: ALTA'
+    : JSON.stringify({name:'Ana Pruebo',confident:true}),tokensUsed:1,fromCache:false}))
+  await upload('paper-identifier-typo')
+  await processMassGrading()
+  expect(db.query('SELECT student_id FROM assignment_submissions WHERE assignment_id = ?').get(id)).toMatchObject({student_id:IDS.student1})
+})

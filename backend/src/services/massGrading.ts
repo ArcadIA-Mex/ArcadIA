@@ -19,6 +19,38 @@ export async function massRoster(a: AssignmentRoster) {
 }
 const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z\s]/g, '').replace(/\s+/g, ' ').trim()
 
+// Compare the whole roster, including already matched students, so a duplicate
+// paper cannot be redirected to the next closest available student.
+export function matchStudentName(name: string, roster: Student[]): Student | null {
+  const normalized = normalize(name)
+  if (!normalized || normalized.length > 200) return null
+  const exact = roster.filter(s => normalize(`${s.nombre} ${s.apellido}`) === normalized)
+  if (exact.length) return exact.length === 1 ? exact[0] : null
+  const words = normalized.split(' ')
+  // A lone given name is usable only when it is long enough and unambiguous.
+  if (words.length === 1 && normalized.length < 5) return null
+  const ranked = roster.map(student => {
+    const target = normalize(words.length === 1 ? student.nombre.split(' ')[0] : `${student.nombre} ${student.apellido}`)
+    const distance = target.split(' ').length === words.length ? nameDistance(normalized, target) : Infinity
+    return { student, distance }
+  }).sort((a, b) => a.distance - b.distance)
+  const best = ranked[0]
+  const limit = words.length === 1 ? 1 : Math.min(2, Math.floor(normalized.length * 0.15))
+  if (!best || best.distance > limit || (ranked[1] && ranked[1].distance - best.distance < 2)) return null
+  return best.student
+}
+
+// Levenshtein distance handles omitted, repeated, or misread handwriting letters.
+function nameDistance(a: string, b: string): number {
+  let previous = Array.from({length:b.length + 1}, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const current = [i]
+    for (let j = 1; j <= b.length; j++) current[j] = Math.min(current[j-1] + 1, previous[j] + 1, previous[j-1] + (a[i-1] === b[j-1] ? 0 : 1))
+    previous = current
+  }
+  return previous[b.length]
+}
+
 // Student identity and submission identity remain separate. A unique submission per
 // assignment prevents duplicate papers from overwriting an existing student's work.
 export async function attachPaper(documentId: string, studentId: string, teacherId: string, lease?: number) {
@@ -68,10 +100,10 @@ export async function processMassGrading() {
       const identity: unknown = JSON.parse(result.text.replace(/^```(?:json)?\s*|\s*```$/g, ''))
       if (!identity || typeof identity !== 'object' || !('name' in identity) || !('confident' in identity)) throw new Error('Invalid identity response')
       const name = typeof identity.name === 'string' ? identity.name : ''
-      const matches = name ? roster.filter(s => normalize(`${s.nombre} ${s.apellido}`) === normalize(name)) : []
-      if (parsed.lowConfidence || identity.confident !== true || matches.length !== 1) throw new Error('Name uncertain or ambiguous. Match this paper to an unassigned student manually.')
+      const match = matchStudentName(name, roster)
+      if (parsed.lowConfidence || identity.confident !== true || !match) throw new Error('Name uncertain or ambiguous. Match this paper to an unassigned student manually.')
       phase = 'attaching'
-      await attachPaper(item.id, matches[0].id, session.teacher_id, lease)
+      await attachPaper(item.id, match.id, session.teacher_id, lease)
     } catch (error) {
       console.error('[mass-grading] processing failed', phase, error instanceof Error ? error.name : 'Unknown error')
       await db.run("UPDATE bulk_grading_documents SET status = 'error', error_message = ? WHERE id = ? AND status = 'grading' AND graded_at = ?", ['mass_processing_failed', item.id, lease])
