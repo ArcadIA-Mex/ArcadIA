@@ -38,6 +38,7 @@ export interface AICallOptions {
   model?: string
   /** When set, the user message is sent as a multimodal content block (vision models). */
   image?: { base64: string; mediaType: string }
+  pdf?: { base64: string; filename: string }
 }
 
 export interface AIResult {
@@ -139,7 +140,9 @@ export async function callAI(opts: AICallOptions): Promise<AIResult> {
   await acquireAISlot()
   try {
     // When an image is provided, build a multimodal content block; otherwise plain text.
-    const userContent = opts.image
+    const userContent = opts.pdf
+      ? [{ type: 'text', text: opts.userMessage }, { type: 'file', file: { filename: opts.pdf.filename, file_data: `data:application/pdf;base64,${opts.pdf.base64}` } }]
+      : opts.image
       ? [
           { type: 'text', text: opts.userMessage },
           {
@@ -150,6 +153,7 @@ export async function callAI(opts: AICallOptions): Promise<AIResult> {
       : opts.userMessage
 
     const response = await postChatCompletion(key, {
+      ...(opts.pdf ? { plugins: [{ id: 'file-parser', pdf: { engine: 'mistral-ocr' } }] } : {}),
       model: opts.model ?? 'openai/gpt-4o-mini',
       max_tokens: opts.maxTokens ?? 600,
       temperature: opts.temperature ?? 0.3,
