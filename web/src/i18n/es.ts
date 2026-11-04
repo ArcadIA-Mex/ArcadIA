@@ -73,7 +73,7 @@ export const es = {
   "teacherUiMassGradingEveryStudentAssigned": "Todos los estudiantes tienen un trabajo asignado.",
   "teacherUiMassGradingAssigned": "Asignado — revisar calificación",
   "teacherUiMassGradingNeedsReview": "Requiere revisión docente",
-  "teacherUiMassGradingReadingAndGrading": "Leyendo y calificando…",
+  "teacherUiMassGradingReadingAndGrading": "Leyendo y asignando…",
   "teacherUiMassGradingQueued": "En cola",
   "teacherUiMassGradingMatchStudent": "Asignar a un estudiante",
   "teacherUiMassGradingChooseUnassignedStudent": "Elige un estudiante sin trabajo asignado",

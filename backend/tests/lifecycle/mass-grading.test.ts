@@ -30,7 +30,7 @@ test('confident names become private drafts; uncertain names require manual matc
  const {token,id,upload}=await setup()
  let confident=true
  setAIHandler(async opts=>({tokensUsed:1,fromCache:false,text:opts.image?'Nombre: Ana Prueba\nA sufficiently long response.\nConfianza: ALTA':opts.systemPrompt.startsWith('Read only')?JSON.stringify({name:'Ana Prueba',confident}):JSON.stringify({score:85,feedback:'Good reasoning'})}))
- await upload('paper-identifier-1');await processMassGrading()
+ await upload('paper-identifier-1');await processMassGrading();await processPendingFileGrades()
  const sub=db.query('SELECT * FROM assignment_submissions WHERE assignment_id = ?').get(id) as any
  expect(sub.student_id).toBe(IDS.student1);expect(sub.ai_score).toBe(85);expect(sub.released).toBe(0)
  confident=false
@@ -68,6 +68,7 @@ test('manual reassignment discards a previous identity grade and queues a fresh 
   await processMassGrading()
   await upload('paper-identifier-second')
   await processMassGrading()
+  db.run("UPDATE bulk_grading_documents SET ai_score = 85, ai_feedback = 'Legacy feedback for Ana' WHERE id = ?", ['paper-identifier-second'])
   const response = await app.request('/api/teacher/mass-grading/papers/paper-identifier-second/match', authed(token, {
     method: 'POST', body: { studentId: IDS.student2 },
   }))
@@ -89,3 +90,41 @@ test('unexpected matching failures reach the server error handler', async () => 
   const body = await response.json() as { error: string }
   expect(body.error).toBe('Error interno del servidor')
 })
+
+test('grading failures do not undo a confident match or leave the student unassigned', async () => {
+  const { token, id, upload } = await setup()
+  let gradingCalls = 0
+  setAIHandler(async opts => {
+    if (opts.image) return { text: 'Nombre: Ana Prueba\nA sufficiently long response.\nConfianza: ALTA', tokensUsed: 1, fromCache: false }
+    if (opts.systemPrompt.startsWith('Read only')) return { text: JSON.stringify({name:'Ana Prueba',confident:true}), tokensUsed:1, fromCache:false }
+    gradingCalls++
+    throw new Error('Rubric grading unavailable')
+  })
+  await upload('paper-identifier-grade-fails')
+  await processMassGrading()
+  expect(gradingCalls).toBe(0)
+  await processPendingFileGrades()
+  expect(gradingCalls).toBe(1)
+  const progress = await (await app.request(`/api/teacher/mass-grading/${id}`, authed(token))).json() as any
+  expect(progress.documents[0]).toMatchObject({status:'graded',student_name:IDS.student1,error_message:null})
+  expect(progress.unassigned.some((student: any) => student.id === IDS.student1)).toBe(false)
+  const submission = db.query('SELECT status, grading_error, released FROM assignment_submissions WHERE assignment_id = ?').get(id) as any
+  expect(submission.status).toBe('pending')
+  expect(submission.grading_error).toBeTruthy()
+  expect(submission.released).toBe(0)
+})
+
+for (const name of [null, 'Ana Pruebo']) {
+  test(`missing or misspelled identity requires review: ${name}`, async () => {
+    const { id, upload } = await setup()
+    setAIHandler(async opts => ({ text: opts.image
+      ? 'A sufficiently long response.\nConfianza: ALTA'
+      : JSON.stringify({name, confident: name !== null}), tokensUsed:1, fromCache:false }))
+    await upload('paper-identifier-review')
+    await processMassGrading()
+    const paper = db.query('SELECT status, student_name FROM bulk_grading_documents WHERE id = ?').get('paper-identifier-review') as any
+    expect(paper.status).toBe('error')
+    expect(paper.student_name).toBeNull()
+    expect(db.query('SELECT id FROM assignment_submissions WHERE assignment_id = ?').all(id)).toHaveLength(0)
+  })
+}
