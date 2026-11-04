@@ -354,3 +354,23 @@ it('shows submissions to review and inactive students on the dashboard', async (
   expect(await within(panel).findByRole('link',{name:/Luis Paz.*Never used ArcadIA/})).toHaveAttribute('href','/docente/alumnos/s1');
   expect(within(panel).queryByText(/Eva Sol/)).not.toBeInTheDocument();
 });
+
+it('returns from an upload assignment to its saved student matching progress', async () => {
+  const base = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (input, init) => {
+    const url = path(input);
+    if (url.endsWith('/assignments/a1/submissions')) return json({
+      assignment: { id: 'a1', title: 'Uploaded papers', subject: 'Science', instructions: 'Review papers.', assignment_type: 'upload', rubric: 'Accuracy', rubric_plan: null, max_score: 100, questions: [] },
+      students: [], submissions: [],
+    });
+    if (url.endsWith('/mass-grading/a1')) return json({ documents: [], unassigned: [] });
+    return base(input, init);
+  });
+  show('/docente/tareas/a1?from=assessments');
+  const resume = await screen.findByRole('link', { name: 'Grade with AI' });
+  expect(resume).toHaveAttribute('href', '/docente/calificar/subir?assignment=a1');
+  await userEvent.click(resume);
+  expect(await screen.findByRole('heading', { name: 'Upload progress' })).toBeInTheDocument();
+  await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => path(input).endsWith('/mass-grading/a1'))).toBe(true));
+  expect(fetchMock.mock.calls.some(([input, init]) => path(input).endsWith('/ai-grade') && init?.method === 'POST')).toBe(false);
+});

@@ -9,7 +9,7 @@ import { messageForError, teacher } from '@/api';
 import type { AssignmentSubmissionsResponse } from '@/api';
 import { useI18n } from '@/i18n';
 import { parseAnswers } from '@/lib/submission';
-import { Badge, Button, Card, CardHeader, EmptyState, FormError, Muted, QueryState, RichText, Stack, Table, TextArea, TextField, useConfirm, useToast } from '@/ui';
+import { Badge, Button, Card, CardHeader, EmptyState, FormError, Muted, QueryState, RichText, Stack, Table, TextArea, TextField, useConfirm, useToast, buttonClass } from '@/ui';
 import type { Column } from '@/ui';
 import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 
@@ -87,7 +87,7 @@ export function ReviewPage() {
           <CardHeader title={t('teacherUiInstructions')} />
           <RichText text={d.assignment.instructions} />
         </Card>
-        <Regrade key={`${id}:${d.assignment.rubric_plan}`} id={id} rubric={d.assignment.rubric} savedPlan={d.assignment.rubric_plan} max={d.assignment.max_score} />
+        <Regrade key={`${id}:${d.assignment.rubric_plan}`} id={id} upload={d.assignment.assignment_type === 'upload'} rubric={d.assignment.rubric} savedPlan={d.assignment.rubric_plan} max={d.assignment.max_score} />
         {selectedStudentId ? <>
           <p><Link to={`?${fromAssessments ? 'from=assessments' : ''}`}>{t('teacherUiBackToRoster')}</Link></p>
           {!selected ? <EmptyState title={t('teacherUiStudentNotFound')} /> : selectedSubmission
@@ -109,7 +109,7 @@ function studentStage(student: RosterStudent, dueAt: number | null): 'unsubmitte
   return student.submission.released ? 'returned' : 'pending';
 }
 
-function Regrade({ id, rubric, max, savedPlan }: { id: string; rubric: string | null; max: number; savedPlan?: string | null }) {
+function Regrade({ id, rubric, max, savedPlan, upload }: { id: string; rubric: string | null; max: number; savedPlan?: string | null; upload: boolean }) {
   const [source, setSource] = useState(rubric ?? '');
   const [plan, setPlan] = useState<RubricPlan | null>(() => { try { return savedPlan ? JSON.parse(savedPlan) : null; } catch { return null; } });
   const { t } = useI18n();
@@ -127,7 +127,8 @@ function Regrade({ id, rubric, max, savedPlan }: { id: string; rubric: string | 
       await put(`/api/teacher/assignments/${encodeURIComponent(id)}/rubric-plan`, next);
       setPlan(next);
     }} />
-    <Button variant="secondary" loading={grade.isPending} disabled={!plan || plan.source !== source.trim()} onClick={() => grade.mutate()}>{t('review.aiGrade')}</Button>
+    {upload ? <Link className={buttonClass('secondary')} to={`/docente/calificar/subir?assignment=${encodeURIComponent(id)}`}>{t('review.aiGrade')}</Link>
+      : <Button variant="secondary" loading={grade.isPending} disabled={!plan || plan.source !== source.trim()} onClick={() => grade.mutate()}>{t('review.aiGrade')}</Button>}
   </Stack> : null;
 }
 
