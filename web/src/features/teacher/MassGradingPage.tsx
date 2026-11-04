@@ -1,5 +1,6 @@
 import { RubricInterpreter, type RubricPlan } from '@/features/assignments/RubricInterpreter';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { X } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { teacher, messageForError } from '@/api';
@@ -24,7 +25,7 @@ const readFile = (file:File, readError:string) => new Promise<string>((resolve,r
 });
 
 export function MassGradingPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const queryClient = useQueryClient();
   const [params,setParams] = useSearchParams();
   const assignmentId = params.get('assignment');
@@ -117,7 +118,10 @@ export function MassGradingPage() {
           accept=".pdf,.docx,.txt,.png,.jpg,.jpeg" maxBytes={10*1024*1024} maxFiles={1}
           disabled={busy || readingRubric} onFiles={files=>{if(files[0])void importRubric(files[0]);}} onReject={setError}/>
         {readingRubric && <p role="status">{t('teacherUiMassGradingReadingRubric')}</p>}
-        {rubricFilename && <Muted>{rubricFilename}</Muted>}
+        {rubricFilename && <div className={styles.uploadedRubric}>
+          <Muted>{rubricFilename}</Muted>
+          <button type="button" className={styles.removeRubric} aria-label={locale === 'es' ? 'Quitar rúbrica' : 'Remove rubric'} title={locale === 'es' ? 'Quitar rúbrica' : 'Remove rubric'} disabled={busy || readingRubric} onClick={() => { setRubric(''); setRubricFilename(''); setRubricPlan(null); setError(''); }}><X size={15} aria-hidden="true" /></button>
+        </div>}
         <TextArea label={t('teacherUiMassGradingCriteria')} rows={6} required maxLength={30000} value={rubric} onChange={e=>setRubric(e.target.value)} disabled={busy || readingRubric}/>
         <RubricInterpreter source={rubric} maxScore={100} value={rubricPlan} onConfirm={setRubricPlan} disabled={busy || readingRubric} />
       </div>

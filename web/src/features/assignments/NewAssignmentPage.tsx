@@ -2,7 +2,7 @@ import { RubricInterpreter, type RubricPlan } from './RubricInterpreter';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, FolderOpen, Pencil, Plus, Printer, Sparkles } from 'lucide-react';
+import { Check, FolderOpen, Pencil, Plus, Printer, Sparkles, X } from 'lucide-react';
 import type { AssignmentType, GeneratedQuestion, GenerateAssignmentData, QuestionSource, QuestionType } from '@/api';
 import { messageForError, teacher } from '@/api';
 import { gradeKey, useI18n } from '@/i18n';
@@ -300,7 +300,10 @@ export function NewAssignmentPage() {
               />
               {uploadRubric.isPending && <p role="status">{es ? 'Leyendo rúbrica…' : 'Reading rubric…'}</p>}
               {uploadRubric.error && <FormError>{messageForError(uploadRubric.error, t('errors.generic'))}</FormError>}
-              {rubricFilename && <Muted>{rubricFilename}</Muted>}
+              {rubricFilename && <div className={styles.uploadedRubric}>
+                <Muted>{rubricFilename}</Muted>
+                <button type="button" className={styles.removeRubric} aria-label={es ? 'Quitar rúbrica' : 'Remove rubric'} title={es ? 'Quitar rúbrica' : 'Remove rubric'} disabled={busy} onClick={() => { setRubric(''); setRubricFilename(''); setRubricPlan(null); setFormError(null); }}><X size={15} aria-hidden="true" /></button>
+              </div>}
               {draft.type === 'qa' && <Button variant="secondary" disabled={busy || draft.questions.length === 0} onClick={() => setRubric(draft.questions.map((question, index) => t('screens.wizard.rubricLine', {n:index + 1, text:question.text, points:question.points})).join('\n'))}>{t('screens.wizard.rubricFromQuestions')}</Button>}
               <TextArea label={t('screens.wizard.rubricLabel')} rows={6} maxLength={30000} value={rubric} onChange={event => setRubric(event.target.value)} />
               <RubricInterpreter source={rubric} maxScore={Number(draft.maxScore)} value={rubricPlan} onConfirm={setRubricPlan} disabled={busy} />
