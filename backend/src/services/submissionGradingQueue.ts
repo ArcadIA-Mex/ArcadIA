@@ -1,3 +1,4 @@
+import { processMassGrading } from './massGrading'
 import { db } from '../db/runtime'
 import { newId } from '../utils/id'
 import { extractTextFromDocument } from './documentParser'
@@ -53,7 +54,11 @@ export function startSubmissionGradingWorker() {
   const tick = async () => {
     if (running) return
     running = true
-    try { await processPendingFileGrades() }
+    try {
+      try { await processMassGrading() }
+      catch (error) { console.error('[mass-grading] worker failed', error instanceof Error ? error.name : 'Unknown error') }
+      await processPendingFileGrades()
+    }
     catch (error) { console.error('[submission-grading] worker failed', error instanceof Error ? error.name : 'Unknown error') }
     finally { running = false }
   }

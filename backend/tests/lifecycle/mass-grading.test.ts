@@ -1,0 +1,91 @@
+import { beforeEach, expect, test } from 'bun:test'
+import { app } from '../../src/index'
+import { db } from '../../src/db/client'
+import { resetAll, IDS } from '../helpers/fixtures'
+import { asTeacher1, asTeacher2, authed } from '../helpers/auth'
+import { setAIHandler } from '../../src/services/openai'
+import { processMassGrading } from '../../src/services/massGrading'
+import { processPendingFileGrades } from '../../src/services/submissionGradingQueue'
+beforeEach(resetAll)
+const file={filename:'paper.png',file_data:Buffer.from([137,80,78,71,13,10,26,10,0]).toString('base64')}
+async function setup() {
+ const token=await asTeacher1()
+ const response=await app.request('/api/teacher/assignments',authed(token,{method:'POST',body:{classId:IDS.class1,title:'Batch',instructions:'Review',assignmentType:'upload',rubric:'Reward reasoning',maxScore:100}}))
+ expect(response.status).toBe(201)
+ const id=(await response.json() as any).id
+ return {token,id,upload:(paperId:string)=>app.request(`/api/teacher/mass-grading/${id}/files`,authed(token,{method:'POST',body:{id:paperId,file}}))}
+}
+test('uploads are idempotent, isolated by teacher and capped at 45',async()=>{
+ const {token,id,upload}=await setup()
+ for(let n=0;n<45;n++)expect((await upload(`paper-identifier-${n}`)).status).toBe(201)
+ expect((await upload('paper-identifier-0')).status).toBe(200)
+ expect((await upload('paper-identifier-overflow')).status).toBe(400)
+ expect((await app.request(`/api/teacher/mass-grading/${id}`,authed(await asTeacher2()))).status).toBe(404)
+ const progress=await (await app.request(`/api/teacher/mass-grading/${id}`,authed(token))).json() as any
+ expect(progress.documents).toHaveLength(45)
+ expect(progress.unassigned).toHaveLength(2)
+ expect(JSON.stringify(progress)).not.toContain('file_data')
+})
+test('confident names become private drafts; uncertain names require manual matching',async()=>{
+ const {token,id,upload}=await setup()
+ let confident=true
+ setAIHandler(async opts=>({tokensUsed:1,fromCache:false,text:opts.image?'Nombre: Ana Prueba\nA sufficiently long response.\nConfianza: ALTA':opts.systemPrompt.startsWith('Read only')?JSON.stringify({name:'Ana Prueba',confident}):JSON.stringify({score:85,feedback:'Good reasoning'})}))
+ await upload('paper-identifier-1');await processMassGrading()
+ const sub=db.query('SELECT * FROM assignment_submissions WHERE assignment_id = ?').get(id) as any
+ expect(sub.student_id).toBe(IDS.student1);expect(sub.ai_score).toBe(85);expect(sub.released).toBe(0)
+ confident=false
+ await upload('paper-identifier-2');await processMassGrading()
+ expect((db.query('SELECT status FROM bulk_grading_documents WHERE id = ?').get('paper-identifier-2') as any).status).toBe('error')
+ const match=(studentId:string)=>app.request('/api/teacher/mass-grading/papers/paper-identifier-2/match',authed(token,{method:'POST',body:{studentId}}))
+ expect((await match(IDS.student3)).status).toBe(409)
+ expect((await match(IDS.student1)).status).toBe(409)
+ expect((await match(IDS.student2)).status).toBe(200)
+ await processPendingFileGrades()
+ const second=db.query('SELECT * FROM assignment_submissions WHERE assignment_id = ? AND student_id = ?').get(id,IDS.student2) as any
+ expect(second.ai_score).toBe(85);expect(second.released).toBe(0)
+ expect((await match(IDS.student2)).status).toBe(409)
+})
+test('duplicate names never overwrite work and batch assignments can be deleted',async()=>{
+ const {token,id,upload}=await setup()
+ setAIHandler(async opts=>({tokensUsed:1,fromCache:false,text:opts.image?'Nombre: Ana Prueba\nA sufficiently long response.\nConfianza: ALTA':opts.systemPrompt.startsWith('Read only')?JSON.stringify({name:'Ana Prueba',confident:true}):JSON.stringify({score:85,feedback:'Good reasoning'})}))
+ await upload('paper-identifier-1');await processMassGrading()
+ await upload('paper-identifier-2');await processMassGrading()
+ expect((db.query('SELECT COUNT(*) AS n FROM assignment_submissions WHERE assignment_id = ?').get(id) as any).n).toBe(1)
+ expect((db.query('SELECT status FROM bulk_grading_documents WHERE id = ?').get('paper-identifier-2') as any).status).toBe('error')
+ expect((await app.request('/api/teacher/mass-grading/papers/paper-identifier-2/file',authed(await asTeacher2()))).status).toBe(404)
+ expect((await app.request(`/api/teacher/assignments/${id}`,authed(token,{method:'DELETE'}))).status).toBe(200)
+ expect(db.query('SELECT id FROM bulk_grading_documents').all()).toHaveLength(0)
+})
+
+test('manual reassignment discards a previous identity grade and queues a fresh draft', async () => {
+  const { token, id, upload } = await setup()
+  setAIHandler(async opts => ({ tokensUsed: 1, fromCache: false, text: opts.image
+    ? 'Nombre: Ana Prueba\nA sufficiently long response.\nConfianza: ALTA'
+    : opts.systemPrompt.startsWith('Read only')
+      ? JSON.stringify({ name: 'Ana Prueba', confident: true })
+      : JSON.stringify({ score: 85, feedback: 'Feedback for Ana' }) }))
+  await upload('paper-identifier-first')
+  await processMassGrading()
+  await upload('paper-identifier-second')
+  await processMassGrading()
+  const response = await app.request('/api/teacher/mass-grading/papers/paper-identifier-second/match', authed(token, {
+    method: 'POST', body: { studentId: IDS.student2 },
+  }))
+  expect(response.status).toBe(200)
+  const submission = db.query('SELECT status, ai_score, ai_feedback FROM assignment_submissions WHERE assignment_id = ? AND student_id = ?').get(id, IDS.student2) as any
+  expect(submission.status).toBe('pending')
+  expect(submission.ai_score).toBeNull()
+  expect(submission.ai_feedback).toBeNull()
+})
+
+test('unexpected matching failures reach the server error handler', async () => {
+  const { token, upload } = await setup()
+  await upload('paper-identifier-corrupt')
+  db.run("UPDATE bulk_grading_documents SET status = 'error', content_text = ? WHERE id = ?", ['invalid-json', 'paper-identifier-corrupt'])
+  const response = await app.request('/api/teacher/mass-grading/papers/paper-identifier-corrupt/match', authed(token, {
+    method: 'POST', body: { studentId: IDS.student1 },
+  }))
+  expect(response.status).toBe(500)
+  const body = await response.json() as { error: string }
+  expect(body.error).toBe('Error interno del servidor')
+})

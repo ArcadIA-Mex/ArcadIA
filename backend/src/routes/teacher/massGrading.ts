@@ -1,0 +1,59 @@
+import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
+import type { AppEnv } from '../../middleware/auth'
+import { db, lockPublication } from '../../db/runtime'
+import { atomicRoute } from '../../db/atomicRoute'
+import { newId } from '../../utils/id'
+import { validateAssignmentFile } from '../../services/assignmentFiles'
+import { attachPaper, massRoster, PaperMatchConflict } from '../../services/massGrading'
+
+export const massGradingRoutes = new Hono<AppEnv>()
+massGradingRoutes.post('/mass-grading/:assignmentId/files', bodyLimit({ maxSize:15*1024*1024 }), atomicRoute(async c => {
+  const teacher = c.get('user').sub
+  await lockPublication(`mass:${teacher}`)
+  const a = await db.query('SELECT * FROM published_assignments WHERE id = ? AND teacher_id = ?').get(c.req.param('assignmentId'), teacher)
+  if (!a || a.assignment_type !== 'upload' || !a.rubric) return c.json({error:'Mass grading request failed', errorCode:'mass_grading_request_failed'},400)
+  const body = await c.req.json().catch(() => null)
+  const file = validateAssignmentFile(body?.file)
+  if (!file || !['application/pdf','image/png','image/jpeg'].includes(file.mime_type)) return c.json({error:'Mass grading request failed', errorCode:'mass_grading_request_failed'},400)
+  let session = await db.query('SELECT id FROM bulk_grading_sessions WHERE assignment_id = ? AND teacher_id = ?').get(a.id,teacher)
+  if (!session) {
+    session = {id:newId()}
+    await db.run('INSERT INTO bulk_grading_sessions (id, teacher_id, assignment_id, title, rubric, max_score) VALUES (?, ?, ?, ?, ?, ?)',[session.id,teacher,a.id,a.title,a.rubric,a.max_score])
+  }
+  // Client-generated IDs make retries idempotent even if the first response is lost.
+  if (typeof body.id !== 'string' || !/^[a-zA-Z0-9-]{16,80}$/.test(body.id)) return c.json({error:'Mass grading request failed', errorCode:'mass_grading_request_failed'},400)
+  const existing = await db.query('SELECT id, session_id FROM bulk_grading_documents WHERE id = ?').get(body.id)
+  if (existing) return existing.session_id === session.id ? c.json({id:existing.id}) : c.json({error:'Mass grading request failed', errorCode:'mass_grading_request_failed'},409)
+  const count = await db.query('SELECT COUNT(*) AS n FROM bulk_grading_documents WHERE session_id = ?').get(session.id)
+  if (Number(count.n) >= 45) return c.json({error:'Mass grading request failed', errorCode:'mass_grading_request_failed'},400)
+  await db.run('INSERT INTO bulk_grading_documents (id, session_id, filename, content_text) VALUES (?, ?, ?, ?)',[body.id,session.id,file.filename,JSON.stringify({file})])
+  return c.json({id:body.id},201)
+}))
+massGradingRoutes.get('/mass-grading/:assignmentId', async c => {
+  const a = await db.query('SELECT * FROM published_assignments WHERE id = ? AND teacher_id = ?').get(c.req.param('assignmentId'),c.get('user').sub)
+  if (!a) return c.json({error:'Mass grading request failed', errorCode:'mass_grading_request_failed'},404)
+  const documents = await db.query(`SELECT d.id, d.filename, d.status, d.error_message, d.student_name, u.nombre || ' ' || u.apellido AS assigned_name FROM bulk_grading_documents d JOIN bulk_grading_sessions b ON b.id = d.session_id LEFT JOIN users u ON u.id = d.student_name WHERE b.assignment_id = ? AND b.teacher_id = ? ORDER BY d.created_at`).all(a.id,c.get('user').sub)
+  const submissions = await db.query('SELECT student_id FROM assignment_submissions WHERE assignment_id = ?').all(a.id)
+  const assignedStudents = new Set(submissions.map(row => row.student_id))
+  return c.json({documents, unassigned:(await massRoster(a)).filter(student => !assignedStudents.has(student.id))})
+})
+massGradingRoutes.get('/mass-grading/papers/:id/file', async c => {
+  const row = await db.query('SELECT d.content_text FROM bulk_grading_documents d JOIN bulk_grading_sessions b ON b.id = d.session_id WHERE d.id = ? AND b.teacher_id = ?').get(c.req.param('id'),c.get('user').sub)
+  if (!row) return c.json({error:'Mass grading request failed', errorCode:'mass_grading_request_failed'},404)
+  c.header('Cache-Control','no-store')
+  return c.json(JSON.parse(row.content_text).file)
+})
+massGradingRoutes.post('/mass-grading/papers/:id/match', async c => {
+  const body = await c.req.json().catch(()=>null)
+  if (typeof body?.studentId !== 'string') return c.json({error:'Mass grading request failed', errorCode:'mass_grading_request_failed'},400)
+  try {
+    await attachPaper(c.req.param('id'), body.studentId, c.get('user').sub)
+    return c.json({ok:true})
+  } catch (error) {
+    if (error instanceof PaperMatchConflict) {
+      return c.json({error:'Could not match paper', errorCode:'mass_grading_match_failed'},409)
+    }
+    throw error
+  }
+})

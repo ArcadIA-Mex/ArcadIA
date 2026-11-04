@@ -376,7 +376,7 @@ assignmentsRoutes.post('/assignments', atomicRoute(async (c) => {
   const user = c.get('user')
   await lockPublication(`publications:${user.sub}`)
   const body = await c.req.json().catch(() => null)
-  if (!body?.classId || typeof body?.instructions !== 'string' || !body.instructions.trim()) {
+  if (!body?.classId || typeof body?.instructions !== 'string' || (body.assignmentType !== 'upload' && !body.instructions.trim())) {
     return c.json({ error: 'Clase e instrucciones son requeridos' }, 400)
   }
   const cls = (await getTeacherClass(user.sub, String(body.classId)))
@@ -492,6 +492,8 @@ assignmentsRoutes.delete('/assignments/:id', atomicRoute(async (c) => {
   `).get(assignmentId, user.sub)) as { id: string; grade: number; group_name: string; subject: string } | null
   if (!row) return c.json({ error: 'Tarea no encontrada' }, 404)
 
+  // Bulk documents belong to the assignment and must be removed before its FK target.
+  await db.run('DELETE FROM bulk_grading_sessions WHERE assignment_id = ?', [assignmentId])
   await db.run('DELETE FROM assignment_submissions WHERE assignment_id = ?', [assignmentId])
   await db.run('DELETE FROM published_assignments WHERE id = ?', [assignmentId])
   await renumberPublishedAssignments(user.sub, row.grade, row.group_name, row.subject)
