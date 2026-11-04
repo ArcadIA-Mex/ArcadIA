@@ -128,3 +128,19 @@ for (const name of [null, 'Ana Pruebo']) {
     expect(db.query('SELECT id FROM assignment_submissions WHERE assignment_id = ?').all(id)).toHaveLength(0)
   })
 }
+
+test('retry isolates teachers and requeues failed matching without changing assigned papers', async () => {
+  const { token, id, upload } = await setup()
+  await upload('paper-identifier-retry')
+  await upload('paper-identifier-assigned')
+  db.run("UPDATE bulk_grading_documents SET status = 'error', error_message = 'Temporary failure' WHERE id = ?", ['paper-identifier-retry'])
+  db.run("UPDATE bulk_grading_documents SET status = 'graded', student_name = ? WHERE id = ?", [IDS.student1, 'paper-identifier-assigned'])
+  const retry = (auth: string) => app.request(`/api/teacher/mass-grading/${id}/retry`, authed(auth, {method:'POST'}))
+  expect((await retry(await asTeacher2())).status).toBe(404)
+  const response = await retry(token)
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({queued:1})
+  expect(db.query('SELECT status, error_message FROM bulk_grading_documents WHERE id = ?').get('paper-identifier-retry')).toMatchObject({status:'pending',error_message:null})
+  expect(db.query('SELECT status FROM bulk_grading_documents WHERE id = ?').get('paper-identifier-assigned')).toMatchObject({status:'graded'})
+  expect(await (await retry(token)).json()).toEqual({queued:0})
+})

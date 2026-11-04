@@ -42,9 +42,19 @@ export function MassGradingPage() {
   const [instructions,setInstructions]=useState('');
   const [uploads,setUploads]=useState<Upload[]>([]);
   const [busy,setBusy]=useState(false);
+  const [retrying, setRetrying] = useState(false);
   const guard=useRef(false);
   const [error,setError]=useState('');
   const progress=useQuery({queryKey:['teacher','mass-grading',assignmentId],queryFn:()=>get<Progress>(`/api/teacher/mass-grading/${encodeURIComponent(assignmentId!)}`),enabled:!!assignmentId,refetchInterval:query=>busy||query.state.data?.documents.some(d=>d.status==='pending'||d.status==='grading')?5000:false});
+  async function retryMatching() {
+    if (!assignmentId || retrying) return;
+    setRetrying(true); setError('');
+    try {
+      await post(`/api/teacher/mass-grading/${encodeURIComponent(assignmentId)}/retry`, {});
+      await progress.refetch();
+    } catch (error) { setError(messageForError(error, t('errors.generic'))); }
+    finally { setRetrying(false); }
+  }
   function addFiles(files:FileList|File[]) {
     const incoming=Array.from(files);
     if (uploads.length+incoming.length+(progress.data?.documents.filter(d=>!uploads.some(u=>u.id===d.id)).length??0)>45) {setError(t('teacherUiMassGradingMaxPapers'));return;}
@@ -101,7 +111,7 @@ export function MassGradingPage() {
         <h2 ref={heading} tabIndex={-1}>{assignmentId ? t('teacherUiMassGradingProgress') : step === 1 ? t('teacherUiMassGradingBasicSetup') : step === 2 ? t('teacherUiMassGradingContent') : t('teacherUiMassGradingReviewUpload')}</h2>
         <p>{assignmentId ? t('teacherUiMassGradingProgressDescription') : step === 1 ? t('teacherUiMassGradingBasicDescription') : step === 2 ? t('teacherUiMassGradingContentDescription') : t('teacherUiMassGradingReviewDescription')}</p>
         </div>
-        {assignmentId && <Button className={styles.uploadAction} loading={busy} disabled={!uploads.some(item => !item.done)} onClick={() => void upload()}>{t('teacherUiMassGradingRetryUpload')}</Button>}
+        {assignmentId && uploads.some(item => !item.done) && <Button className={styles.uploadAction} loading={busy} disabled={!uploads.some(item => !item.done)} onClick={() => void upload()}>{t('massUploadPending')}</Button>}
       </header>
       {!assignmentId && step === 1 && <div className={w.editor}>
         <TextField label={t('teacherUiMassGradingAssignmentTitle')} maxLength={200} required value={title} onChange={e=>setTitle(e.target.value)} disabled={busy}/>
@@ -142,7 +152,7 @@ export function MassGradingPage() {
       {assignmentId&&<><aside className={styles.notice}><p>{t('teacherUiMassGradingBackgroundNote')}</p>
         <Link className={buttonClass('secondary')} to={`/docente/tareas/${encodeURIComponent(assignmentId)}?from=assessments`}>{t('teacherUiMassGradingReviewAssignments')}</Link></aside>
         <QueryState query={progress}>{data=><>
-          <h2 className={styles.sectionTitle}>{t('teacherUiMassGradingProcessing', { assigned: data.documents.filter(d=>d.status==='graded').length, total: data.documents.length })}</h2>
+<div className={styles.progressHeader}>          <h2 className={styles.sectionTitle}>{t('teacherUiMassGradingProcessing', { assigned: data.documents.filter(d=>d.status==='graded').length, total: data.documents.length })}</h2>{data.documents.some(paper => paper.status === 'error') && <Button variant="secondary" loading={retrying} onClick={() => void retryMatching()}>{t('massRetryMatching')}</Button>}</div>
           <PaginatedSection key={assignmentId} items={data.documents} label={t('teacherUiMassGradingPaperList')}>
             {visible => <div className={styles.paperList}>{visible.map(p => <PaperRow key={p.id} paper={p} students={data.unassigned} refresh={() => void progress.refetch()}/>)}</div>}
           </PaginatedSection>

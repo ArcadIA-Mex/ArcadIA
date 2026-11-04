@@ -57,3 +57,14 @@ massGradingRoutes.post('/mass-grading/papers/:id/match', async c => {
     throw error
   }
 })
+
+massGradingRoutes.post('/mass-grading/:assignmentId/retry', atomicRoute(async c => {
+  const teacherId = c.get('user').sub
+  await lockPublication(`mass:${teacherId}`)
+  const assignment = await db.query('SELECT id FROM published_assignments WHERE id = ? AND teacher_id = ?').get(c.req.param('assignmentId'), teacherId)
+  if (!assignment) return c.json({error:'Assignment not found'},404)
+  const rows = await db.query(`UPDATE bulk_grading_documents SET status = 'pending', error_message = NULL, graded_at = NULL
+    WHERE status = 'error' AND student_name IS NULL AND session_id IN
+      (SELECT id FROM bulk_grading_sessions WHERE assignment_id = ? AND teacher_id = ?) RETURNING id`).all(assignment.id, teacherId)
+  return c.json({ queued: rows.length })
+}))
