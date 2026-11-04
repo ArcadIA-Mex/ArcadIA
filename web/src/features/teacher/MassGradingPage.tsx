@@ -9,8 +9,7 @@ import { get, post } from '@/api/client';
 import { Badge, Button, Card, FormError, Muted, QueryState, Select, Stack, TextArea, TextField, buttonClass } from '@/ui';
 import { TeacherFrame } from './TeacherFrame';
 import { FileDrop } from '@/features/files/FileDrop';
-import { FileDownload } from '@/features/work/FileDownload';
-import type { SubmissionFile } from '@/api';
+import { SubmissionPreview } from '@/features/work/SubmissionPreview';
 import styles from './massGrading.module.css';
 import w from '@/features/assignments/assignmentWizard.module.css';
 
@@ -179,6 +178,7 @@ function PaperRow({paper,students,refresh}:{paper:Paper;students:Progress['unass
   const [studentId, setStudentId] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   async function matchStudent() {
     setBusy(true);
@@ -195,7 +195,9 @@ function PaperRow({paper,students,refresh}:{paper:Paper;students:Progress['unass
 
   return <Card className={styles.paperCard}><Stack gap={3}><strong>{paper.filename}</strong>{paper.assigned_name&&<span>{paper.assigned_name}</span>}<Badge tone={paper.status === 'error' ? 'warning' : paper.status === 'graded' ? 'success' : 'info'}>{paper.status==='graded'?t('teacherUiMassGradingAssigned'):paper.status==='error'?t('teacherUiMassGradingNeedsReview'):paper.status==='grading'?t('teacherUiMassGradingReadingAndGrading'):t('teacherUiMassGradingQueued')}</Badge>
     {paper.error_message&&<p>{t('teacherUiMassGradingProcessingError')}</p>}
-    {paper.status==='error'&&<><FileDownload filename={paper.filename} load={()=>get<SubmissionFile>(`/api/teacher/mass-grading/papers/${paper.id}/file`)}/>
+    <Button variant="secondary" aria-expanded={previewOpen} onClick={() => setPreviewOpen(!previewOpen)}>{t(previewOpen ? 'massHidePaper' : 'massViewPaper')}</Button>
+    {previewOpen && <SubmissionPreview id={paper.id} filename={paper.filename} matchingPaper />}
+    {paper.status==='error'&&<>
       <Select label={t('teacherUiMassGradingMatchStudent')} value={studentId} onChange={e=>setStudentId(e.target.value)} options={[{value:'',label:t('teacherUiMassGradingChooseUnassignedStudent')},...students.map(s=>({value:s.id,label:`${s.nombre} ${s.apellido}`}))]}/>
       <Button disabled={!studentId} loading={busy} onClick={() => void matchStudent()}>{t('teacherUiMassGradingAssignQueue')}</Button>
       <FormError>{error}</FormError></>}

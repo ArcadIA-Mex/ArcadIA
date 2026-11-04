@@ -6,6 +6,8 @@ export const en = {
   "monitorResponseInvalid": "Could not load activity. Try again later. If the problem persists, contact your administrator.",
   "rubricInterpretationFailed": "The rubric could not be interpreted. Try again; if it continues, simplify the rubric text or contact support.",
   "rubricPlanRequired": "Review and confirm the rubric interpretation. Resolve any questions and check that points match the total.",
+  "massViewPaper": "View paper",
+  "massHidePaper": "Hide paper",
   "massManageMatching": "Match students and manage uploads",
   "massRetryMatching": "Retry failed matching",
   "massUploadPending": "Upload selected files",

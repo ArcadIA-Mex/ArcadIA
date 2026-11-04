@@ -6,6 +6,8 @@ export const es = {
   "monitorResponseInvalid": "No se pudo cargar la actividad. Inténtalo de nuevo más tarde. Si el problema continúa, contacta al administrador.",
   "rubricInterpretationFailed": "No se pudo interpretar la rúbrica. Inténtalo de nuevo; si el problema continúa, simplifica el texto o contacta a soporte.",
   "rubricPlanRequired": "Revisa y confirma la interpretación de la rúbrica. Resuelve las dudas y verifica que los puntos coincidan con el total.",
+  "massViewPaper": "Ver trabajo",
+  "massHidePaper": "Ocultar trabajo",
   "massManageMatching": "Asignar estudiantes y gestionar archivos",
   "massRetryMatching": "Reintentar asignaciones fallidas",
   "massUploadPending": "Subir archivos seleccionados",
