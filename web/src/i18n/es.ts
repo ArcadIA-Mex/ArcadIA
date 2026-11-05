@@ -406,6 +406,12 @@ export const es = {
     "contentNote": "Un libro sin fragmentos no puede usarse en los agentes ni para generar tareas."
   },
   "tclass": {
+    "tabsLabel": "Vistas de clases",
+    "tabClasses": "Clases",
+    "tabAssignments": "Tareas",
+    "mySchedule": "Mi horario",
+    "noClassesDay": "Sin clases este día.",
+    "daysShort": { "1": "Lun", "2": "Mar", "3": "Mié", "4": "Jue", "5": "Vie" },
     "title": "Mis clases",
     "subtitle": "Tus grupos y lo que están preguntando a los agentes.",
     "card": "{students} estudiantes",
