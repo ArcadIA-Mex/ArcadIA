@@ -85,3 +85,12 @@ massGradingRoutes.post('/mass-grading/:assignmentId/retry-grading', atomicRoute(
   console.info('[submission-grading] retry queued', {assignmentId:assignment.id, requestedSubmissionId:body.submissionId ?? null, count:rows.length, queuedSubmissionIds:rows.map(row => row.id)})
   return c.json({queued:rows.length})
 }))
+
+massGradingRoutes.post('/mass-grading/:assignmentId/papers/:submissionId/regrade', async c => {
+  const row = await db.query(`UPDATE assignment_submissions SET status = 'pending', grading_attempts = 0,
+    grading_started_at = NULL, grading_error = NULL, ai_score = NULL, ai_feedback = NULL, grading_audit = NULL
+    WHERE id = ? AND released = 0 AND status = 'graded' AND ai_score IS NOT NULL AND grading_token IS NULL
+    AND assignment_id IN (SELECT id FROM published_assignments WHERE id = ? AND teacher_id = ? AND assignment_type = 'upload' AND rubric IS NOT NULL)
+    RETURNING id`).get(c.req.param('submissionId'), c.req.param('assignmentId'), c.get('user').sub)
+  return row ? c.json({queued:1}) : c.json({error:'Draft unavailable'},409)
+})

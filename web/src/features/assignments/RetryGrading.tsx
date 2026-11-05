@@ -10,7 +10,7 @@ export function RetryGrading({ assignmentId, submissionId }: { assignmentId: str
   const { locale, t } = useI18n();
   const qc = useQueryClient();
   const retry = useMutation({
-    mutationFn: () => post<{ queued: number }>(`/api/teacher/mass-grading/${encodeURIComponent(assignmentId)}/retry-grading`, { submissionId }),
+    mutationFn: (regrade: boolean) => post<{ queued: number }>(`/api/teacher/mass-grading/${encodeURIComponent(assignmentId)}/${regrade ? `papers/${encodeURIComponent(submissionId!)}/regrade` : 'retry-grading'}`, { submissionId }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['teacher'] }); },
   });
   const progress = useQuery({
@@ -25,9 +25,11 @@ export function RetryGrading({ assignmentId, submissionId }: { assignmentId: str
   const queued = pending.filter(s => !s.grading_token && (s.grading_attempts ?? 0) < 3).length;
   const failed = pending.length - active - queued;
   const es = locale === 'es';
+  const canRegrade = !!submissionId && papers.some(s => s.status === 'graded' && s.ai_score != null);
+  if (!pending.length && !canRegrade && !progress.error) return null;
   return <div className={styles.retryPanel}>
     {progress.data && <span role="status">{es ? 'En cola' : 'Queued'}: {queued} · {es ? 'Calificando' : 'Grading'}: {active} · {es ? 'Evaluados' : 'Graded'}: {papers.length - pending.length} · {es ? 'Fallidos' : 'Failed'}: {failed}</span>}
-    <Button variant="secondary" size="sm" disabled={!failed} loading={retry.isPending} onClick={() => retry.mutate()}>{es ? 'Reintentar calificación fallida' : 'Retry failed grading'}</Button>
+    <Button variant="secondary" size="sm" disabled={!failed && !canRegrade} loading={retry.isPending} onClick={() => retry.mutate(canRegrade)}>{canRegrade ? (es ? 'Volver a calificar' : 'Request regrade') : es ? 'Reintentar calificación fallida' : 'Retry failed grading'}</Button>
     {progress.error && <FormError>{messageForError(progress.error, t('errors.generic'))}</FormError>}
     {retry.error && <FormError>{messageForError(retry.error, t('errors.generic'))}</FormError>}
   </div>;
