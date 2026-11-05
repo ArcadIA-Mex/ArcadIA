@@ -1,3 +1,4 @@
+import { GenerateUploadRubric } from '@/features/assignments/GenerateUploadRubric';
 import { RetryGrading } from './RetryGrading';
 import { FileDrop } from '@/features/files/FileDrop';
 import { RubricInterpreter, type RubricPlan } from './RubricInterpreter';
@@ -107,7 +108,7 @@ export function ReviewPage() {
           <CardHeader title={t('teacherUiInstructions')} />
           <RichText text={d.assignment.instructions} />
         </Card>
-        <Regrade key={`${id}:${d.assignment.rubric_plan}`} id={id} upload={d.assignment.assignment_type === 'upload'} rubric={d.assignment.rubric} savedPlan={d.assignment.rubric_plan} max={d.assignment.max_score} />
+        <Regrade key={`${id}:${d.assignment.rubric_plan}`} id={id} instructions={d.assignment.instructions} upload={d.assignment.assignment_type === 'upload'} rubric={d.assignment.rubric} savedPlan={d.assignment.rubric_plan} max={d.assignment.max_score} />
         {selectedStudentId ? <>
           <p><Link to={`?${fromAssessments ? 'from=assessments' : ''}`}>{t('teacherUiBackToRoster')}</Link></p>
           {!selected ? <EmptyState title={t('teacherUiStudentNotFound')} /> : selectedSubmission
@@ -149,10 +150,10 @@ function studentStage(student: RosterStudent, dueAt: number | null, autoGrading:
   return student.submission.released ? 'returned' : 'pending';
 }
 
-function Regrade({ id, rubric, max, savedPlan, upload }: { id: string; rubric: string | null; max: number; savedPlan?: string | null; upload: boolean }) {
+function Regrade({ id, rubric, max, savedPlan, upload, instructions }: { id: string; rubric: string | null; max: number; savedPlan?: string | null; upload: boolean; instructions:string }) {
   const [source, setSource] = useState(rubric ?? '');
   const [plan, setPlan] = useState<RubricPlan | null>(() => { try { return savedPlan ? JSON.parse(savedPlan) : null; } catch { return null; } });
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(upload && !rubric?.trim());
   const [expanded, setExpanded] = useState(false);
   const [reading, setReading] = useState(false);
   const [error, setError] = useState('');
@@ -191,9 +192,10 @@ function Regrade({ id, rubric, max, savedPlan, upload }: { id: string; rubric: s
         <FileDrop label={t('teacherUiMassGradingChooseRubric')} hint={t('teacherUiMassGradingRubricFileHint')} accept=".pdf,.docx,.txt,.png,.jpg,.jpeg" maxBytes={10*1024*1024} maxFiles={1} disabled={reading || grade.isPending} onFiles={files => { if (files[0]) void importRubric(files[0]); }} onReject={setError}/>
         {reading && <p role="status">{t('teacherUiMassGradingReadingRubric')}</p>}
         <TextArea label={t('teacherUiMassGradingCriteria')} value={source} maxLength={30000} disabled={reading} onChange={event => setSource(event.target.value)} />
+        {upload && !source.trim() && <GenerateUploadRubric instructions={instructions} maxScore={max} onDraft={setSource}/>}
         <RubricInterpreter source={source} maxScore={max} value={plan} disabled={reading || grade.isPending} onConfirm={async next => {
           await put(`/api/teacher/assignments/${encodeURIComponent(id)}/rubric-plan`, next);
-          setPlan(next); setEditing(false);
+          setPlan(next); setEditing(false); void qc.invalidateQueries({queryKey:['teacher']});
         }} />
         <FormError>{error}</FormError>
       </Stack> : plan ? <>
@@ -206,7 +208,7 @@ function Regrade({ id, rubric, max, savedPlan, upload }: { id: string; rubric: s
       </> : <><p className={styles.rubricPreview}>{rubric}</p><Muted>{es ? 'Edita la rúbrica para interpretar y confirmar sus criterios.' : 'Edit the rubric to interpret and confirm its criteria.'}</Muted></>}
     </Card>
     {upload && <RetryGrading assignmentId={id} />}
-    {upload ? <Link className={buttonClass('secondary')} to={`/docente/calificar/subir?assignment=${encodeURIComponent(id)}`}>{t('massManageMatching')}</Link>
+    {upload ? (plan || rubric?.trim()) && <Link className={buttonClass('primary')} to={`/docente/calificar/subir?assignment=${encodeURIComponent(id)}`}>{t('massManageMatching')}</Link>
       : <Button variant="secondary" loading={grade.isPending} disabled={!plan || editing} onClick={() => grade.mutate()}>{t('review.aiGrade')}</Button>}
   </Stack>;
 }

@@ -1,3 +1,4 @@
+import { GenerateUploadRubric } from '@/features/assignments/GenerateUploadRubric';
 import { RetryGrading } from '@/features/assignments/RetryGrading';
 import { RubricInterpreter, type RubricPlan } from '@/features/assignments/RubricInterpreter';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -15,7 +16,7 @@ import styles from './massGrading.module.css';
 import w from '@/features/assignments/assignmentWizard.module.css';
 
 type Paper = { id:string; filename:string; status:string; error_message:string|null; student_name:string|null; assigned_name?:string };
-type Progress = { documents:Paper[]; unassigned:{id:string; nombre:string; apellido:string}[] };
+type Progress = { canUpload:boolean; documents:Paper[]; unassigned:{id:string; nombre:string; apellido:string}[] };
 type Upload = { id:string; file:File; error?:string; done?:boolean };
 const readFile = (file:File, readError:string) => new Promise<string>((resolve,reject)=>{
   const reader = new FileReader();
@@ -118,12 +119,12 @@ export function MassGradingPage() {
         <h2 ref={heading} tabIndex={-1}>{assignmentId ? t('teacherUiMassGradingProgress') : step === 1 ? t('teacherUiMassGradingBasicSetup') : step === 2 ? t('teacherUiMassGradingContent') : t('teacherUiMassGradingReviewUpload')}</h2>
         <p>{assignmentId ? t('teacherUiMassGradingProgressDescription') : step === 1 ? t('teacherUiMassGradingBasicDescription') : step === 2 ? t('teacherUiMassGradingContentDescription') : t('teacherUiMassGradingReviewDescription')}</p>
         </div>
-        {assignmentId && uploads.some(item => !item.done) && <Button className={styles.uploadAction} loading={busy} disabled={!uploads.some(item => !item.done)} onClick={() => void upload()}>{t('massUploadPending')}</Button>}
+        {assignmentId && progress.data?.canUpload && uploads.some(item => !item.done) && <Button className={styles.uploadAction} loading={busy} disabled={!uploads.some(item => !item.done)} onClick={() => void upload()}>{t('massUploadPending')}</Button>}
       </header>
       {!assignmentId && step === 1 && <div className={w.editor}>
         <TextField label={t('teacherUiMassGradingAssignmentTitle')} maxLength={200} required value={title} onChange={e=>setTitle(e.target.value)} disabled={busy}/>
         <QueryState query={classes}>{rows=><Select label={t('teacherUiClass')} value={classId} onChange={e=>setClassId(e.target.value)} options={[{value:'',label:t('teacherUiMassGradingChooseClass')},...rows.map(c=>({value:c.id,label:`${c.subject} · ${c.grade} · ${c.group_name}`}))]} disabled={busy}/>}</QueryState>
-        <TextArea label={t('teacherUiMassGradingInstructionsOptional')} maxLength={10000} value={instructions} onChange={e=>setInstructions(e.target.value)} disabled={busy}/>
+        <TextArea label={t('teacherUiMassGradingInstructionsOptional')} placeholder={t('massInstructionsPlaceholder')} maxLength={10000} value={instructions} onChange={e=>setInstructions(e.target.value)} disabled={busy}/>
       </div>}
       {!assignmentId && step === 3 && <>
         <section className={w.overview}><div><h3>{title}</h3><p>{classes.data?.find(c=>c.id===classId)?.subject}</p><p>{t('teacherUiMassGradingPaperPoints', { count: uploads.length })}</p></div></section>
@@ -134,6 +135,7 @@ export function MassGradingPage() {
         <FileDrop label={t('teacherUiMassGradingChooseRubric')} hint={t('teacherUiMassGradingRubricFileHint')}
           accept=".pdf,.docx,.txt,.png,.jpg,.jpeg" maxBytes={10*1024*1024} maxFiles={1}
           disabled={busy || readingRubric} onFiles={files=>{if(files[0])void importRubric(files[0]);}} onReject={setError}/>
+        {!rubric.trim() && <GenerateUploadRubric manual disabled={busy || readingRubric} instructions={instructions} maxScore={100} onDraft={setRubric}/>}
         {readingRubric && <p role="status">{t('teacherUiMassGradingReadingRubric')}</p>}
         {rubricFilename && <div className={styles.uploadedRubric}>
           <Muted>{rubricFilename}</Muted>
@@ -143,7 +145,8 @@ export function MassGradingPage() {
         <RubricInterpreter source={rubric} maxScore={100} value={rubricPlan} onInterpret={() => setRubricPlan(null)} onConfirm={setRubricPlan} disabled={busy || readingRubric} />
       </div>
       </>}
-      {(assignmentId || step === 2) && <>
+      {assignmentId && progress.data?.canUpload === false && <Link className={buttonClass('primary')} to={`/docente/tareas/${encodeURIComponent(assignmentId)}`}>{locale === 'es' ? 'Configurar rúbrica' : 'Set up grading rubric'}</Link>}
+      {((assignmentId && progress.data?.canUpload) || (!assignmentId && step === 2)) && <>
       <div className={styles.dropZone}><FileDrop label={t('teacherUiMassGradingChooseFiles')} hint={t('teacherUiMassGradingFileHint')}
         accept=".pdf,.png,.jpg,.jpeg" maxBytes={10*1024*1024} multiple disabled={busy} onFiles={addFiles} onReject={setError}/></div>
       {!!uploads.length&&<PaginatedSection items={uploads} label={t('teacherUiMassGradingUploadList')}>{visible => <ul className={styles.files}>{visible.map(u=><li key={u.id}><span>{u.file.name}</span><span>{u.done?t('teacherUiMassGradingUploaded'):u.error??t('teacherUiMassGradingReady')}</span>{!busy&&!u.done&&<button type="button" className={styles.removeRubric} aria-label={`${t('teacherUiMassGradingRemove')} ${u.file.name}`} title={t('teacherUiMassGradingRemove')} onClick={()=>setUploads(old=>old.filter(x=>x.id!==u.id))}><X size={15} aria-hidden="true" /></button>}</li>)}</ul>}</PaginatedSection>}

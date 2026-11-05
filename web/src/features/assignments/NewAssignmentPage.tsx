@@ -1,3 +1,4 @@
+import { GenerateUploadRubric } from '@/features/assignments/GenerateUploadRubric';
 import { RubricInterpreter, type RubricPlan } from './RubricInterpreter';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -135,10 +136,10 @@ export function NewAssignmentPage() {
 
   function validateContent(includeSettings = false) {
     if (!draft) return false;
-    if (includeSettings && rubric.trim() && (!rubricPlan || rubricPlan.source !== rubric.trim() || rubricPlan.maxScore !== Number(draft.maxScore))) return setFormError(locale === 'es' ? 'Confirma la interpretación de la rúbrica.' : 'Confirm the rubric interpretation.');
+    if (includeSettings && (draft.type === 'upload' || rubric.trim()) && (!rubricPlan || rubricPlan.source !== rubric.trim() || rubricPlan.maxScore !== Number(draft.maxScore))) return setFormError(locale === 'es' ? 'Confirma la interpretación de la rúbrica.' : 'Confirm the rubric interpretation.');
     const valid = draft.questions.filter((q) => q.text.trim());
     const max = Number(draft.maxScore);
-    if (!draft.instructions.trim()) return setFormError(t('assign.instructionsRequired'));
+    if (draft.type !== 'upload' && !draft.instructions.trim()) return setFormError(t('assign.instructionsRequired'));
     if (draft.type === 'qa' && (valid.length === 0 || valid.length !== draft.questions.length)) return setFormError(t('assign.questionsRequired'));
     if (includeSettings && (!Number.isFinite(max) || max < 1 || max > 100)) return setFormError(t('assign.scoreInvalid'));
     if (draft.type === 'qa' && valid.some((q) => q.type === 'mcq' && (!q.answer || (q.options ?? []).length < 2 || !(q.options ?? []).includes(q.answer) || (q.options ?? []).some((o) => !o.trim())))) {
@@ -306,7 +307,8 @@ export function NewAssignmentPage() {
               </div>}
               {draft.type === 'qa' && <Button variant="secondary" disabled={busy || draft.questions.length === 0} onClick={() => setRubric(draft.questions.map((question, index) => t('screens.wizard.rubricLine', {n:index + 1, text:question.text, points:question.points})).join('\n'))}>{t('screens.wizard.rubricFromQuestions')}</Button>}
               <TextArea label={t('screens.wizard.rubricLabel')} rows={6} maxLength={30000} value={rubric} onChange={event => setRubric(event.target.value)} />
-              <RubricInterpreter source={rubric} maxScore={Number(draft.maxScore)} value={rubricPlan} onInterpret={() => setRubricPlan(null)} onConfirm={setRubricPlan} disabled={busy} />
+              {draft.type === 'upload' && !rubric.trim() && <GenerateUploadRubric instructions={draft.instructions} maxScore={Number(draft.maxScore)} onDraft={setRubric}/>}
+        <RubricInterpreter source={rubric} maxScore={Number(draft.maxScore)} value={rubricPlan} onInterpret={() => setRubricPlan(null)} onConfirm={setRubricPlan} disabled={busy} />
             </section>
             <div className={w.delivery}>
               <h3>{es ? 'Configuración de la entrega' : 'Submission settings'}</h3>

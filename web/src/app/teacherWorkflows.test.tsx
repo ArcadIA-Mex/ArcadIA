@@ -145,7 +145,15 @@ it('filters assessments by subject, grade, and group and updates the review summ
 
 it('publishes a description-only file assignment without generating questions', async () => {
   const base=fetchMock.getMockImplementation()!;
-  fetchMock.mockImplementation(async (input,init)=> path(input).endsWith('/teacher/assignments') && init?.method==='POST' ? json({id:'new-file'}) : base(input,init));
+  fetchMock.mockImplementation(async (input,init)=> {
+    const url=path(input);
+    if(url.endsWith('/rubric/generate')) return json({source:'Project accuracy.'});
+    if(url.endsWith('/rubric/interpret')) {
+      const {source,maxScore} = JSON.parse(String(init?.body));
+      return json({version:1,source,maxScore,mode:'holistic',criteria:[],rules:[],questions:[]});
+    }
+    return url.endsWith('/teacher/assignments') && init?.method==='POST' ? json({id:'new-file'}) : base(input,init);
+  });
   show('/docente/tareas/nueva');
   await userEvent.type(await screen.findByLabelText('Title'), 'File project');
   await userEvent.click(screen.getByRole('button',{name:'Continue'}));
@@ -157,6 +165,9 @@ it('publishes a description-only file assignment without generating questions', 
   await userEvent.type(screen.getByLabelText('Instructions for students'), 'Submit your project as a document.');
   expect(screen.queryByRole('button',{name:/^Publish/})).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('button',{name:'Continue'}));
+  await waitFor(()=>expect(screen.getByLabelText('Criteria')).toHaveValue('Project accuracy.'));
+  await userEvent.click(screen.getByRole('button',{name:'Interpret rubric'}));
+  await userEvent.click(await screen.findByRole('button',{name:'Confirm interpretation'}));
   await userEvent.click(screen.getByRole('button',{name:/^Publish/}));
   await waitFor(()=>expect(routers[0]?.state.location.pathname).toBe('/docente/tareas/new-file'));
   const call=fetchMock.mock.calls.find(([input,init])=>path(input).endsWith('/teacher/assignments')&&init?.method==='POST');
@@ -243,6 +254,7 @@ it('spells out answer keys and sends the teacher rubric with the assignment', as
   expect(screen.getByLabelText('Criteria')).toHaveValue('Question 1: Pick one. (10)\nQuestion 2: Fill it in. (10)');
   await userEvent.click(screen.getByRole('button',{name:'Interpret rubric'}));
   await userEvent.click(await screen.findByRole('button',{name:'Confirm interpretation'}));
+  expect(screen.getByRole('button',{name:'Interpret rubric'})).toBeDisabled();
   await userEvent.click(screen.getByRole('button',{name:'Publish assignment'}));
   await waitFor(()=>expect(fetchMock.mock.calls.some(([input,init])=>path(input).endsWith('/teacher/assignments')&&init?.method==='POST')).toBe(true));
   const call=fetchMock.mock.calls.find(([input,init])=>path(input).endsWith('/teacher/assignments')&&init?.method==='POST');

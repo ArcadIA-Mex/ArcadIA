@@ -11,6 +11,7 @@ export const en = {
   "massUndoMatch": "Remove assignment and return paper to matching",
   "massCorrectMatch": "Correct student match",
   "reviewStatus.manualDraft": "Manual draft",
+  "massInstructionsPlaceholder": "Required to generate a rubric. Describe what students should do.",
   "massManageMatching": "Match students and manage uploads",
   "massRetryMatching": "Retry failed matching",
   "massUploadPending": "Upload selected files",

@@ -36,7 +36,7 @@ massGradingRoutes.get('/mass-grading/:assignmentId', async c => {
   const documents = await db.query(`SELECT d.id, d.filename, d.status, d.error_message, d.student_name, u.nombre || ' ' || u.apellido AS assigned_name FROM bulk_grading_documents d JOIN bulk_grading_sessions b ON b.id = d.session_id LEFT JOIN users u ON u.id = d.student_name WHERE b.assignment_id = ? AND b.teacher_id = ? ORDER BY d.created_at`).all(a.id,c.get('user').sub)
   const submissions = await db.query('SELECT student_id FROM assignment_submissions WHERE assignment_id = ?').all(a.id)
   const assignedStudents = new Set(submissions.map(row => row.student_id))
-  return c.json({documents, unassigned:(await massRoster(a)).filter(student => !assignedStudents.has(student.id))})
+  return c.json({canUpload:a.assignment_type === 'upload' && !!a.rubric?.trim(), documents, unassigned:(await massRoster(a)).filter(student => !assignedStudents.has(student.id))})
 })
 massGradingRoutes.get('/mass-grading/papers/:id/file', async c => {
   const row = await db.query('SELECT d.content_text FROM bulk_grading_documents d JOIN bulk_grading_sessions b ON b.id = d.session_id WHERE d.id = ? AND b.teacher_id = ?').get(c.req.param('id'),c.get('user').sub)
@@ -95,6 +95,7 @@ massGradingRoutes.post('/mass-grading/:assignmentId/papers/:submissionId/regrade
   return row ? c.json({queued:1}) : c.json({error:'Draft unavailable'},409)
 })
 
+
 massGradingRoutes.post('/mass-grading/papers/:id/unmatch', async c => {
   try {
     await undoPaperMatch(c.req.param('id'), c.get('user').sub)
@@ -104,6 +105,7 @@ massGradingRoutes.post('/mass-grading/papers/:id/unmatch', async c => {
     throw error
   }
 })
+
 
 massGradingRoutes.get('/mass-grading/:assignmentId/grade-status', async c => {
   const a = await db.query('SELECT id, assignment_type, rubric FROM published_assignments WHERE id = ? AND teacher_id = ?').get(c.req.param('assignmentId'),c.get('user').sub)

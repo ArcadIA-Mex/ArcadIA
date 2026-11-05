@@ -11,6 +11,7 @@ export const es = {
   "massUndoMatch": "Desasignar y devolver el trabajo a revisión",
   "massCorrectMatch": "Corregir estudiante asignado",
   "reviewStatus.manualDraft": "Borrador del docente",
+  "massInstructionsPlaceholder": "Para generar una rúbrica, debes indicar qué deben hacer los estudiantes.",
   "massManageMatching": "Asignar estudiantes y gestionar archivos",
   "massRetryMatching": "Reintentar asignaciones fallidas",
   "massUploadPending": "Subir archivos seleccionados",

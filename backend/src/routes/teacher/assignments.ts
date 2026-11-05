@@ -32,6 +32,29 @@ assignmentsRoutes.post('/assignments/rubric/interpret', bodyLimit({ maxSize: 100
   }
 })
 
+function validRubricInstructions(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 10000) return false
+  const words = value.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+  return /\p{L}/u.test(value) && new Set(words).size >= 2
+}
+
+async function generateRubricSource(instructions:string, maxScore:number) {
+  const result = await callAI({
+    systemPrompt:'Draft a concise grading rubric for the teacher based on the assignment instructions. Use the language of the instructions. Give each criterion a point maximum and concrete expectations. The points must add up to maxScore. Return only the rubric text.',
+    userMessage:JSON.stringify({instructions:instructions.trim(),maxScore}), temperature:0, maxTokens:2000,
+  })
+  return result.text.trim()
+}
+
+assignmentsRoutes.post('/assignments/rubric/generate', bodyLimit({maxSize:64_000}), async c => {
+  const body = await c.req.json().catch(() => null)
+  if (!validRubricInstructions(body?.instructions) ||
+      !Number.isInteger(body.maxScore) || body.maxScore < 1 || body.maxScore > 100) return c.json({error:'Assignment instructions and a valid maximum score are required'},400)
+  const source = await generateRubricSource(body.instructions, body.maxScore)
+  if (!source || source.length > 30000) return c.json({error:'Could not generate rubric'},422)
+  return c.json({source})
+})
+
 assignmentsRoutes.put('/assignments/:id/rubric-plan', bodyLimit({maxSize:MAX_PLAN_BYTES, onError:c => c.json({error:'Rubric plan is too large'},413)}), atomicRoute(async c => {
   const assignment = await db.query('SELECT rubric_plan, rubric, max_score FROM published_assignments WHERE id = ? AND teacher_id = ?').get(c.req.param('id'), c.get('user').sub)
   if (!assignment) return c.json({ error: 'Assignment not found' }, 404)
@@ -409,120 +432,130 @@ que un arreglo vacío.`,
 })
 
 // Create assignment (comprehension = free text, qa = structured questions)
-assignmentsRoutes.post('/assignments', atomicRoute(async (c) => {
+assignmentsRoutes.post('/assignments', bodyLimit({maxSize:MAX_PLAN_BYTES + 128_000}), async c => {
   const user = c.get('user')
-  await lockPublication(`publications:${user.sub}`)
   const body = await c.req.json().catch(() => null)
-  if (!body?.classId || typeof body?.instructions !== 'string' || (body.assignmentType !== 'upload' && !body.instructions.trim())) {
-    return c.json({ error: 'Clase e instrucciones son requeridos' }, 400)
-  }
-  const cls = (await getTeacherClass(user.sub, String(body.classId)))
-  if (!cls) return c.json({ error: 'Clase no encontrada' }, 404)
-
-  const assignmentType: AssignmentType =
-    body.assignmentType === 'upload' ? 'upload'
-    : body.assignmentType === 'qa' ? 'qa'
-    : body.assignmentType === 'comprehension' ? 'comprehension'
-    : defaultAssignmentType(cls.subject)
-
-  let questionsJson: string | null = null
-  if (assignmentType === 'qa') {
-    // Keep `points`. The generator produces them and the grading prompt renders
-    // "[N pts]" per question, but they used to be dropped here — so the grader
-    // was told every question was worth the default regardless of difficulty.
-    // `fuentes` rides along too. This mapping rebuilds each object from scratch,
-    // so any field not named here is silently dropped — which is exactly how
-    // `points` was lost before. Sources must survive publish or the teacher's
-    // verification disappears the moment the assignment is saved.
-    const questions = Array.isArray(body.questions)
-      ? body.questions
-          .map((q: unknown) => {
-            const raw = q as any
-            const points = Number(raw?.points)
-            const fuentes = Array.isArray(raw?.fuentes)
-              ? raw.fuentes
-                  .map((f: any) => ({
-                    chunkId: String(f?.chunkId ?? ''),
-                    libro: String(f?.libro ?? ''),
-                    materia: String(f?.materia ?? ''),
-                    pagina: f?.pagina == null ? null : Number(f.pagina),
-                  }))
-                  .filter((f: { libro: string }) => f.libro)
-              : []
-            // The teacher may have hand-edited a generated question (e.g.
-            // retyped an option without updating "answer"). Unlike at
-            // generation time — where a malformed mcq is dropped because it
-            // came from an untrusted model — here the question is something
-            // the teacher reviewed and approved, so a broken mcq/true_false
-            // shape downgrades to a plain open question instead of vanishing
-            // from the assignment the teacher thought they were publishing.
-            const typed = validateTypedQuestion(raw) ?? { type: 'open' as const }
-            return {
-              type: typed.type,
-              text: String(raw?.text ?? raw ?? '').trim(),
-              points: Number.isFinite(points) && points > 0 ? points : 5,
-              ...(typed.options ? { options: typed.options } : {}),
-              ...(typed.answer !== undefined ? { answer: typed.answer } : {}),
-              ...(fuentes.length > 0 ? { fuentes } : {}),
-            }
-          })
-          .filter((q: { text: string }) => q.text)
-      : []
-    if (questions.length === 0) {
-      return c.json({ error: 'Agrega al menos una pregunta para tareas de preguntas y respuestas' }, 400)
+  if (body?.assignmentType === 'upload' && !String(body.rubric ?? '').trim()) {
+    if (!validRubricInstructions(body.instructions)) {
+      return c.json({error:'Add instructions or set up a grading rubric first.'},400)
     }
-    questionsJson = JSON.stringify(questions)
+    if (!await getTeacherClass(user.sub, String(body.classId))) return c.json({error:'Clase no encontrada'},404)
+    body.rubric = await generateRubricSource(body.instructions, Math.min(100,Math.max(1,Number(body.maxScore)||100)))
+    if (!body.rubric) return c.json({error:'Could not generate rubric'},422)
   }
+  return atomicRoute(async c => {
+    await lockPublication(`publications:${user.sub}`)
+    if (!body?.classId || typeof body?.instructions !== 'string' || (body.assignmentType !== 'upload' && !body.instructions.trim())) {
+      return c.json({ error: 'Clase e instrucciones son requeridos' }, 400)
+    }
+    const cls = (await getTeacherClass(user.sub, String(body.classId)))
+    if (!cls) return c.json({ error: 'Clase no encontrada' }, 404)
 
-  const maxScore = Math.min(100, Math.max(1, Number(body.maxScore) || 100))
-  // Persisted at creation so auto-grading on submit can honour it. Previously
-  // it could only be set later, via the ai-grade endpoint.
-  const rubric = body?.rubric ? String(body.rubric).trim() : null
-  if (rubric && rubric.length > 30000) return c.json({ error: 'La rúbrica es demasiado larga' }, 400)
-  let rubricPlan: string | null = null
-  if (body.rubricPlan !== undefined && body.rubricPlan !== null) {
-    try { rubricPlan = JSON.stringify(validateRubricPlan(body.rubricPlan, rubric ?? '', maxScore)) }
-    catch { return c.json({ error: 'Invalid rubric', errorCode: 'rubric_plan_invalid' }, 400) }
-  }
-  const autoRelease = 0
-  const sourcesJson = Array.isArray(body?.fuentes) && body.fuentes.length > 0
-    ? JSON.stringify(body.fuentes)
-    : null
-  const unitId = body?.unitId ? String(body.unitId) : null
+    const assignmentType: AssignmentType =
+      body.assignmentType === 'upload' ? 'upload'
+      : body.assignmentType === 'qa' ? 'qa'
+      : body.assignmentType === 'comprehension' ? 'comprehension'
+      : defaultAssignmentType(cls.subject)
 
-  await renumberPublishedAssignments(user.sub, cls.grade, cls.group_name, cls.subject)
-  const numRow = (await db.query(`
-    SELECT COALESCE(MAX(assignment_number), 0) as n FROM published_assignments
-    WHERE teacher_id = ? AND grade = ? AND group_name = ? AND subject = ?
-  `).get(user.sub, cls.grade, cls.group_name, cls.subject)) as { n: number }
-  const assignmentNumber = (numRow?.n ?? 0) + 1
-  const numberedTitle = assignmentType === 'qa'
-    ? `Preguntas y respuestas ${assignmentNumber}`
-    : `Text Analysis ${assignmentNumber}`
-  // The teacher's own title is the title; renumbering only rewrites generated ones.
-  const customTitle = body?.title ? String(body.title).trim().slice(0, 200) : ''
-  const title = customTitle || numberedTitle
-  const instructions = String(body.instructions).trim()
+    let questionsJson: string | null = null
+    if (assignmentType === 'qa') {
+      // Keep `points`. The generator produces them and the grading prompt renders
+      // "[N pts]" per question, but they used to be dropped here — so the grader
+      // was told every question was worth the default regardless of difficulty.
+      // `fuentes` rides along too. This mapping rebuilds each object from scratch,
+      // so any field not named here is silently dropped — which is exactly how
+      // `points` was lost before. Sources must survive publish or the teacher's
+      // verification disappears the moment the assignment is saved.
+      const questions = Array.isArray(body.questions)
+        ? body.questions
+            .map((q: unknown) => {
+              const raw = q as any
+              const points = Number(raw?.points)
+              const fuentes = Array.isArray(raw?.fuentes)
+                ? raw.fuentes
+                    .map((f: any) => ({
+                      chunkId: String(f?.chunkId ?? ''),
+                      libro: String(f?.libro ?? ''),
+                      materia: String(f?.materia ?? ''),
+                      pagina: f?.pagina == null ? null : Number(f.pagina),
+                    }))
+                    .filter((f: { libro: string }) => f.libro)
+                : []
+              // The teacher may have hand-edited a generated question (e.g.
+              // retyped an option without updating "answer"). Unlike at
+              // generation time — where a malformed mcq is dropped because it
+              // came from an untrusted model — here the question is something
+              // the teacher reviewed and approved, so a broken mcq/true_false
+              // shape downgrades to a plain open question instead of vanishing
+              // from the assignment the teacher thought they were publishing.
+              const typed = validateTypedQuestion(raw) ?? { type: 'open' as const }
+              return {
+                type: typed.type,
+                text: String(raw?.text ?? raw ?? '').trim(),
+                points: Number.isFinite(points) && points > 0 ? points : 5,
+                ...(typed.options ? { options: typed.options } : {}),
+                ...(typed.answer !== undefined ? { answer: typed.answer } : {}),
+                ...(fuentes.length > 0 ? { fuentes } : {}),
+              }
+            })
+            .filter((q: { text: string }) => q.text)
+        : []
+      if (questions.length === 0) {
+        return c.json({ error: 'Agrega al menos una pregunta para tareas de preguntas y respuestas' }, 400)
+      }
+      questionsJson = JSON.stringify(questions)
+    }
 
-  const id = newId()
-  await db.run(`
-    INSERT INTO published_assignments (
-      id, teacher_id, school_id, class_id, grade, group_name, subject,
-      title, instructions, due_at, assignment_type, questions, max_score, assignment_number,
-      rubric, auto_release, sources, unit_id, rubric_plan
-    )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `, [id, user.sub, cls.school_id, cls.id, cls.grade, cls.group_name, cls.subject,
-      assignmentType === 'upload' ? customTitle || `Tarea ${assignmentNumber}` : title, instructions,
-      body.dueAt ?? null, assignmentType, questionsJson, maxScore, assignmentNumber,
-      rubric, autoRelease, sourcesJson, unitId, rubricPlan])
-  return c.json({
-    id, assignment_number: assignmentNumber,
-    grade: cls.grade, group_name: cls.group_name, subject: cls.subject,
-    assignment_type: assignmentType,
-    auto_release: false,
-  }, 201)
-}))
+    const maxScore = Math.min(100, Math.max(1, Number(body.maxScore) || 100))
+    // Persisted at creation so auto-grading on submit can honour it. Previously
+    // it could only be set later, via the ai-grade endpoint.
+    const rubric = body?.rubric ? String(body.rubric).trim() : null
+    if (rubric && rubric.length > 30000) return c.json({ error: 'La rúbrica es demasiado larga' }, 400)
+    let rubricPlan: string | null = null
+    if (body.rubricPlan !== undefined && body.rubricPlan !== null) {
+      try { rubricPlan = JSON.stringify(validateRubricPlan(body.rubricPlan, rubric ?? '', maxScore)) }
+      catch { return c.json({ error: 'Invalid rubric', errorCode: 'rubric_plan_invalid' }, 400) }
+    }
+    const autoRelease = 0
+    const sourcesJson = Array.isArray(body?.fuentes) && body.fuentes.length > 0
+      ? JSON.stringify(body.fuentes)
+      : null
+    const unitId = body?.unitId ? String(body.unitId) : null
+
+    await renumberPublishedAssignments(user.sub, cls.grade, cls.group_name, cls.subject)
+    const numRow = (await db.query(`
+      SELECT COALESCE(MAX(assignment_number), 0) as n FROM published_assignments
+      WHERE teacher_id = ? AND grade = ? AND group_name = ? AND subject = ?
+    `).get(user.sub, cls.grade, cls.group_name, cls.subject)) as { n: number }
+    const assignmentNumber = (numRow?.n ?? 0) + 1
+    const numberedTitle = assignmentType === 'qa'
+      ? `Preguntas y respuestas ${assignmentNumber}`
+      : `Text Analysis ${assignmentNumber}`
+    // The teacher's own title is the title; renumbering only rewrites generated ones.
+    const customTitle = body?.title ? String(body.title).trim().slice(0, 200) : ''
+    const title = customTitle || numberedTitle
+    const instructions = String(body.instructions).trim()
+
+    const id = newId()
+    await db.run(`
+      INSERT INTO published_assignments (
+        id, teacher_id, school_id, class_id, grade, group_name, subject,
+        title, instructions, due_at, assignment_type, questions, max_score, assignment_number,
+        rubric, auto_release, sources, unit_id, rubric_plan
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `, [id, user.sub, cls.school_id, cls.id, cls.grade, cls.group_name, cls.subject,
+        assignmentType === 'upload' ? customTitle || `Tarea ${assignmentNumber}` : title, instructions,
+        body.dueAt ?? null, assignmentType, questionsJson, maxScore, assignmentNumber,
+        rubric, autoRelease, sourcesJson, unitId, rubricPlan])
+    return c.json({
+      id, assignment_number: assignmentNumber,
+      grade: cls.grade, group_name: cls.group_name, subject: cls.subject,
+      assignment_type: assignmentType,
+      auto_release: false,
+    }, 201)
+  })(c)
+})
 
 assignmentsRoutes.delete('/assignments/:id', atomicRoute(async (c) => {
   const user = c.get('user')
