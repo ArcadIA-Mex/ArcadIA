@@ -881,3 +881,16 @@ assignmentsRoutes.get('/assignments/:id/csv', async (c) => {
 // ── Pedagogy endpoints ──────────────────────────────────────────────────────
 
 assignmentsRoutes.get('/submissions/:id/file', c => downloadAssignmentFile(c, 'docente'))
+
+assignmentsRoutes.post('/assignments/:id/release-selected', async c => {
+  const ids = (await c.req.json().catch(() => null))?.submissionIds
+  if (!Array.isArray(ids) || !ids.length || ids.length > 1000 || !ids.every(id => typeof id === 'string')) {
+    return c.json({error:'Invalid submission selection'},400)
+  }
+  const rows = await db.query(`UPDATE assignment_submissions
+    SET score = ai_score + COALESCE(extra_credit, 0), feedback = ai_feedback, released = 1
+    WHERE id IN (${ids.map(() => '?').join(',')}) AND released = 0 AND status = 'graded' AND ai_score IS NOT NULL
+    AND assignment_id IN (SELECT id FROM published_assignments WHERE id = ? AND teacher_id = ?)
+    RETURNING id`).all(...ids,c.req.param('id'),c.get('user').sub)
+  return c.json({published:rows.length})
+})

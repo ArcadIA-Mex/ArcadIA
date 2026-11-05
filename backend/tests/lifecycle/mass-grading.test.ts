@@ -226,3 +226,18 @@ test('grading retry is teacher-scoped and leaves active or published work untouc
   expect(await (await retry(token)).json()).toEqual({queued:1})
   expect(db.query('SELECT grading_attempts, grading_error FROM assignment_submissions WHERE id = ?').get(sub.id)).toMatchObject({grading_attempts:0,grading_error:null})
 })
+
+test('teachers can regrade an individual draft and release only selected ready grades', async () => {
+  const {token,id} = await setup()
+  for (const [paper,student] of [['draft-a',IDS.student1],['draft-b',IDS.student2]]) {
+    db.run("INSERT INTO assignment_submissions (id,assignment_id,student_id,content,status,ai_score,ai_feedback) VALUES (?,?,?,'','graded',82.5,'Reviewed')",[paper,id,student])
+  }
+  const release = (auth:string, ids:string[]) => app.request(`/api/teacher/assignments/${id}/release-selected`,authed(auth,{method:'POST',body:{submissionIds:ids}}))
+  const regrade = (paper:string) => app.request(`/api/teacher/mass-grading/${id}/papers/${paper}/regrade`,authed(token,{method:'POST',body:{}}))
+  expect(await (await release(await asTeacher2(),['draft-a'])).json()).toEqual({published:0})
+  expect(await (await release(token,['draft-a'])).json()).toEqual({published:1})
+  expect(db.query('SELECT score, released FROM assignment_submissions WHERE id = ?').get('draft-a')).toMatchObject({score:82.5,released:1})
+  expect((await regrade('draft-a')).status).toBe(409)
+  expect((await regrade('draft-b')).status).toBe(200)
+  expect(await (await release(token,['draft-b'])).json()).toEqual({published:0})
+})
