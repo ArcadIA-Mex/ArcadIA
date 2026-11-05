@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
-import { scoreRubricResponse, validateRubricPlan, type RubricPlan } from '../../src/services/rubricPipeline'
+import { setAIHandler } from '../../src/services/openai'
+import { gradeWithPlan, scoreRubricResponse, validateRubricPlan, type RubricPlan } from '../../src/services/rubricPipeline'
 const plan: RubricPlan = { version: 1, source: 'Accuracy 75. Writing 25.', maxScore: 100, mode: 'points', criteria: [
   { id: 'accuracy', label: 'Accuracy', source: 'Accuracy 75.', maxPoints: 75, levels: [] },
   { id: 'writing', label: 'Writing', source: 'Writing 25.', maxPoints: 25, levels: [] },
@@ -42,4 +43,22 @@ test('applies explicit penalties before caps and bounds the calculated total', (
   ] }
   const rules = withRules.rules.map(rule => ({ id: rule.id, applies: true, explanation: 'Missing requirement', evidence: [] }))
   expect(scoreRubricResponse(validateRubricPlan(withRules, withRules.source, 100), {...result, rules}, 'equilibrium means fairness').score).toBe(20)
+})
+
+
+test('repairs an excessive criterion score and stores the cited passage in the audit', async () => {
+  const corrections: Array<string | undefined> = []
+  setAIHandler(async options => {
+    const request = JSON.parse(options.userMessage)
+    corrections.push(request.teacher_context.correction)
+    const criteria = result.criteria.map(row => ({...row, evidence:[1]}))
+    if (corrections.length === 1) criteria[0].score = 100
+    return {text:JSON.stringify({...result, criteria}),tokensUsed:1,fromCache:false}
+  })
+  try {
+    const grade = await gradeWithPlan(plan, 'equilibrium means fairness', 'Evaluate the definition')
+    expect(corrections).toEqual([undefined,'Criterion accuracy needs a numeric score from 0 to 75'])
+    expect(grade.score).toBe(30)
+    expect(JSON.parse(grade.rubricAudit).response.criteria[0].evidence).toEqual(['equilibrium means fairness'])
+  } finally { setAIHandler(null) }
 })
