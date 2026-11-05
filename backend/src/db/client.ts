@@ -409,11 +409,14 @@ export function initDB() {
   db.run(`CREATE INDEX IF NOT EXISTS idx_published_quizzes_class ON published_quizzes(school_id, grade, group_name, subject)`)
   db.run(`CREATE INDEX IF NOT EXISTS idx_published_assignments_class ON published_assignments(school_id, grade, group_name, subject)`)
 
+  let addedDraftVersion = false
   for (const col of [
     `ALTER TABLE published_assignments ADD COLUMN assignment_type TEXT NOT NULL DEFAULT 'comprehension'`,
     `ALTER TABLE published_assignments ADD COLUMN questions TEXT`,
     `ALTER TABLE published_assignments ADD COLUMN max_score INTEGER NOT NULL DEFAULT 100`,
     `ALTER TABLE published_assignments ADD COLUMN rubric TEXT`,
+    `ALTER TABLE published_assignments ADD COLUMN rubric_version INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE assignment_submissions ADD COLUMN draft_version INTEGER NOT NULL DEFAULT 0`,
     `ALTER TABLE published_assignments ADD COLUMN rubric_plan TEXT`,
     `ALTER TABLE assignment_submissions ADD COLUMN ai_score INTEGER`,
     `ALTER TABLE assignment_submissions ADD COLUMN grading_audit TEXT`,
@@ -437,7 +440,20 @@ export function initDB() {
     `ALTER TABLE assignment_submissions ADD COLUMN grading_started_at INTEGER`,
     `ALTER TABLE assignment_submissions ADD COLUMN grading_token TEXT`,
     `ALTER TABLE users ADD COLUMN google_subject TEXT`,
-  ]) { try { db.run(col) } catch {} }
+  ]) {
+    try {
+      db.run(col)
+      if (col.includes('ADD COLUMN draft_version')) addedDraftVersion = true
+    } catch { /* column already exists */ }
+  }
+  if (addedDraftVersion) db.run(`UPDATE assignment_submissions SET ai_score = NULL, ai_feedback = NULL, grading_audit = NULL,
+  question_breakdown = NULL, status = 'pending', grading_attempts = 0, grading_started_at = NULL,
+  grading_token = NULL, grading_error = 'Rubric changed. Regrading required.'
+WHERE released = 0 AND ai_score IS NOT NULL AND EXISTS (
+  SELECT 1 FROM published_assignments a WHERE a.id = assignment_submissions.assignment_id AND a.rubric_plan IS NOT NULL
+    AND substr(COALESCE(assignment_submissions.grading_audit,''),1,length(a.rubric_plan)+8) <> '{"plan":' || a.rubric_plan
+)`)
+
 
   repairInvisibleGrades()
 

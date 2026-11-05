@@ -111,7 +111,7 @@ export const teacher = {
     post<AIGradeAssignmentResult>(`/api/teacher/assignments/${assignmentId}/ai-grade`, { rubric, maxScore }),
   assignmentCsv: (id: string) =>
     get<{ csv: string; filename: string }>(`/api/teacher/assignments/${id}/csv`),
-  confirmSubmission: (id: string, data: { score: number; feedback: string; extraCredit?: number }) =>
+  confirmSubmission: (id: string, data: { score: number; feedback: string; extraCredit?: number; rubricVersion?: number }) =>
     post<{ ok: boolean; score: number; released: boolean }>(`/api/teacher/assignments/submissions/${id}/confirm`, data),
   deletePublishedAssignment: (id: string) => del(`/api/teacher/assignments/${id}`),
 
@@ -627,6 +627,7 @@ export interface AssignmentSubmissionsResponse {
     max_score: number;
     rubric: string | null;
     rubric_plan?: string | null;
+    rubric_version?: number;
     due_at: number | null;
   };
   students: Array<{ id: string; nombre: string; apellido: string }>;

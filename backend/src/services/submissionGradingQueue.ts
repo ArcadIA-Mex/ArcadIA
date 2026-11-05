@@ -32,7 +32,7 @@ export async function processPendingFileGrades() {
     let phase = 'loading'
     console.info('[submission-grading] started', trace)
     try {
-      const row = await db.query(`SELECT a.instructions, a.rubric, a.rubric_plan, a.subject, a.max_score,
+      const row = await db.query(`SELECT a.instructions, a.rubric, a.rubric_plan, a.rubric_version, a.subject, a.max_score,
         f.file_data, f.filename, f.mime_type FROM assignment_submissions s
         JOIN published_assignments a ON a.id = s.assignment_id
         JOIN assignment_files f ON f.submission_id = s.id WHERE s.id = ?`).get(candidate.id)
@@ -54,10 +54,10 @@ export async function processPendingFileGrades() {
         questions:[], rubric:row.rubric, maxScore:row.max_score, subject:row.subject,
         studentName:'Estudiante', submissionContent:document.text})
       phase = 'saving'
-      const saved = await db.query(`UPDATE assignment_submissions SET ai_score = ?, ai_feedback = ?, grading_audit = ?, grading_method = 'ai',
+      const saved = await db.query(`UPDATE assignment_submissions SET ai_score = ?, ai_feedback = ?, grading_audit = ?, grading_method = 'ai', draft_version = ?,
         status = 'graded', grading_error = NULL, grading_token = NULL, graded_at = ${db.now}
-        WHERE id = ? AND grading_token = ? AND released = 0 AND status = 'pending' RETURNING id`).get(
-        grade.score, grade.feedback, grade.rubricAudit ?? null, candidate.id, token)
+        WHERE id = ? AND grading_token = ? AND released = 0 AND status = 'pending' AND (SELECT rubric_version FROM published_assignments WHERE id = assignment_submissions.assignment_id) = ? RETURNING id`).get(
+        grade.score, grade.feedback, grade.rubricAudit ?? null, row.rubric_version, candidate.id, token, row.rubric_version)
       console.info(saved ? '[submission-grading] completed' : '[submission-grading] claim superseded', {...trace, elapsedMs:Date.now()-started})
     } catch (error) {
       console.error('[submission-grading] failed', {...trace, phase, elapsedMs:Date.now()-started, errorType:error instanceof Error ? error.name : 'Unknown'})

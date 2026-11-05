@@ -18,6 +18,12 @@ test('saves a confirmed interpretation and protects updates by ownership', async
   expect((await update(await asTeacher2(), plan)).status).toBe(404)
   expect((await update(token, {...plan, questions: ['Unresolved']})).status).toBe(400)
   expect((await update(token, plan)).status).toBe(200)
+  db.run("INSERT INTO assignment_submissions (id,assignment_id,student_id,content,status,ai_score,grading_method) VALUES ('old-draft',?,?,'','graded',90,'ai')",[id,IDS.student1])
+  const revised = {...plan, criteria:[{...plan.criteria[0],label:'Revised accuracy'}]}
+  expect((await update(token,revised)).status).toBe(200)
+  expect(db.query("SELECT ai_score,status FROM assignment_submissions WHERE id='old-draft'").get()).toMatchObject({ai_score:null,status:'pending'})
+  const release = await app.request(`/api/teacher/assignments/${id}/release-selected`,authed(token,{method:'POST',body:{submissionIds:['old-draft']}}))
+  expect(await release.json()).toMatchObject({published:0})
 })
 test('retries invalid evidence and uses the backend total', async () => {
   let calls = 0

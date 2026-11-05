@@ -33,13 +33,19 @@ assignmentsRoutes.post('/assignments/rubric/interpret', bodyLimit({ maxSize: 100
 })
 
 assignmentsRoutes.put('/assignments/:id/rubric-plan', atomicRoute(async c => {
-  const assignment = await db.query('SELECT rubric, max_score FROM published_assignments WHERE id = ? AND teacher_id = ?').get(c.req.param('id'), c.get('user').sub)
+  const assignment = await db.query('SELECT rubric_plan, rubric, max_score FROM published_assignments WHERE id = ? AND teacher_id = ?').get(c.req.param('id'), c.get('user').sub)
   if (!assignment) return c.json({ error: 'Assignment not found' }, 404)
   const body = await c.req.json().catch(() => null)
   try {
     if (typeof body?.source !== 'string' || !body.source.trim() || body.source.length > 30000) throw new Error('Invalid rubric')
     const plan = validateRubricPlan(body, body.source.trim(), Number(assignment.max_score))
-    await db.run('UPDATE published_assignments SET rubric_plan = ?, rubric = ? WHERE id = ?', [JSON.stringify(plan), plan.source, c.req.param('id')])
+    const serialized = JSON.stringify(plan)
+    if (serialized === assignment.rubric_plan) return c.json({ok:true})
+    await db.run('UPDATE published_assignments SET rubric_plan = ?, rubric = ?, rubric_version = rubric_version + 1 WHERE id = ?', [serialized, plan.source, c.req.param('id')])
+    await db.run(`UPDATE assignment_submissions SET grading_token = NULL, grading_started_at = NULL, grading_attempts = 0,
+      ai_score = NULL, ai_feedback = NULL, grading_audit = NULL, question_breakdown = NULL, status = 'pending',
+      grading_error = 'Rubric changed. Regrading required.'
+      WHERE assignment_id = ? AND released = 0 AND (grading_method = 'ai' OR status = 'pending')`, [c.req.param('id')])
     return c.json({ ok: true })
   } catch { return c.json({ error: 'Invalid rubric', errorCode: 'rubric_plan_invalid' }, 400) }
 }))
@@ -554,7 +560,7 @@ assignmentsRoutes.get('/assignments/:id/submissions', async (c) => {
   const user = c.get('user')
   const assignmentId = c.req.param('id')
   const assignment = (await db.query(`
-    SELECT id, title, subject, grade, group_name, instructions, assignment_type, questions, max_score, rubric, rubric_plan, assignment_number, due_at
+    SELECT id, title, subject, grade, group_name, instructions, assignment_type, questions, max_score, rubric, rubric_plan, rubric_version, assignment_number, due_at
     FROM published_assignments
     WHERE id = ? AND teacher_id = ?
   `).get(assignmentId, user.sub)) as any
@@ -597,7 +603,7 @@ assignmentsRoutes.post('/assignments/:id/ai-grade', async (c) => {
   const assignmentId = c.req.param('id')
 
   const assignment = (await db.query(`
-    SELECT id, title, subject, instructions, assignment_type, questions, max_score, rubric, rubric_plan
+    SELECT id, title, subject, instructions, assignment_type, questions, max_score, rubric, rubric_plan, rubric_version
     FROM published_assignments WHERE id = ? AND teacher_id = ?
   `).get(assignmentId, user.sub)) as any
   if (!assignment) return c.json({ error: 'Tarea no encontrada' }, 404)
@@ -642,23 +648,25 @@ assignmentsRoutes.post('/assignments/:id/ai-grade', async (c) => {
         studentName: 'Estudiante',
       })
       const breakdownJson = graded.questionBreakdown ? JSON.stringify(graded.questionBreakdown) : null
-      await db.run(`
+      const saved = await db.query(`
         UPDATE assignment_submissions
         SET ai_score = ?, ai_feedback = ?, grading_method = 'ai', status = 'graded',
-            question_breakdown = ?, grading_audit = ?, grading_error = NULL, grading_attempts = grading_attempts + 1
-        WHERE id = ?
-      `, [graded.score, graded.feedback, breakdownJson, graded.rubricAudit ?? null, sub.id])
+            question_breakdown = ?, grading_audit = ?, graded_at = ${db.now}, draft_version = ?, grading_error = NULL, grading_attempts = grading_attempts + 1
+        WHERE id = ? AND released = 0 AND (SELECT rubric_version FROM published_assignments WHERE id = assignment_submissions.assignment_id) = ? RETURNING id
+      `).get(graded.score, graded.feedback, breakdownJson, graded.rubricAudit ?? null, assignment.rubric_version, sub.id, assignment.rubric_version)
+      if (!saved) continue
       results.push({ submissionId: sub.id, ai_score: graded.score, ai_feedback: graded.feedback })
     } catch (err) {
       // One bad submission must not abort the batch.
       const message = err instanceof Error ? err.message : String(err)
       console.error(`[teacher/ai-grade] submission=${sub.id} failed:`, err)
-      await db.run(
+      const recorded = await db.query(
         `UPDATE assignment_submissions
          SET grading_error = ?, grading_attempts = grading_attempts + 1
-         WHERE id = ?`,
-        [message, sub.id],
+         WHERE id = ? AND released = 0 AND (SELECT rubric_version FROM published_assignments WHERE id = assignment_submissions.assignment_id) = ? RETURNING id`).get(
+        message, sub.id, assignment.rubric_version,
       )
+      if (!recorded) continue
       failures.push({ submissionId: sub.id, error: message })
     }
   }
@@ -691,11 +699,12 @@ assignmentsRoutes.post('/assignments/submissions/:id/confirm', async (c) => {
   score = Math.round((score + extraCredit) * 100) / 100
   feedback = feedback ? String(feedback).trim() : null
 
-  await db.run(`
+  const saved = await db.query(`
     UPDATE assignment_submissions
     SET score = ?, extra_credit = ?, feedback = ?, status = 'graded', graded_at = ${db.now}, released = 1, grading_token = NULL
-    WHERE id = ?
-  `, [score, extraCredit, feedback, submissionId])
+    WHERE id = ? AND (SELECT rubric_version FROM published_assignments WHERE id = assignment_submissions.assignment_id) = ? RETURNING id
+  `).get(score, extraCredit, feedback, submissionId, body?.rubricVersion ?? 0)
+  if (!saved) return c.json({error:'Rubric changed. Reload before publishing.'},409)
   return c.json({ ok: true, score, feedback, released: true })
 })
 
@@ -745,10 +754,10 @@ assignmentsRoutes.post('/assignments/:id/publish-all', async (c) => {
   const overrides: Record<string, { score?: number; feedback?: string }> = body?.overrides ?? {}
 
   const candidates = (await db.query(`
-    SELECT id, ai_score, ai_feedback, score, feedback, extra_credit
+    SELECT id, draft_version, ai_score, ai_feedback, score, feedback, extra_credit
     FROM assignment_submissions
     WHERE assignment_id = ? AND released = 0
-      AND (ai_score IS NOT NULL OR (status = 'graded' AND score IS NOT NULL))
+      AND (ai_score IS NULL OR draft_version = (SELECT rubric_version FROM published_assignments WHERE id = assignment_submissions.assignment_id)) AND (ai_score IS NOT NULL OR (status = 'graded' AND score IS NOT NULL))
   `).all(assignmentId)) as any[]
 
   let published = 0
@@ -883,14 +892,19 @@ assignmentsRoutes.get('/assignments/:id/csv', async (c) => {
 assignmentsRoutes.get('/submissions/:id/file', c => downloadAssignmentFile(c, 'docente'))
 
 assignmentsRoutes.post('/assignments/:id/release-selected', async c => {
-  const ids = (await c.req.json().catch(() => null))?.submissionIds
+  const body = await c.req.json().catch(() => null)
+  const ids = body?.submissionIds
   if (!Array.isArray(ids) || !ids.length || ids.length > 1000 || !ids.every(id => typeof id === 'string')) {
     return c.json({error:'Invalid submission selection'},400)
   }
   const rows = await db.query(`UPDATE assignment_submissions
-    SET score = ai_score + COALESCE(extra_credit, 0), feedback = ai_feedback, released = 1
-    WHERE id IN (${ids.map(() => '?').join(',')}) AND released = 0 AND status = 'graded' AND ai_score IS NOT NULL
-    AND assignment_id IN (SELECT id FROM published_assignments WHERE id = ? AND teacher_id = ?)
-    RETURNING id`).all(...ids,c.req.param('id'),c.get('user').sub)
+    SET score = CASE WHEN grading_method = 'manual' THEN score
+                     ELSE ROUND(CAST(ai_score + COALESCE(extra_credit, 0) AS NUMERIC), 2) END,
+        feedback = CASE WHEN grading_method = 'manual' THEN feedback ELSE ai_feedback END,
+        graded_at = ${db.now}, grading_token = NULL, released = 1
+    WHERE id IN (${ids.map(() => '?').join(',')}) AND released = 0 AND status = 'graded'
+    AND ((grading_method = 'manual' AND score IS NOT NULL) OR (ai_score IS NOT NULL AND draft_version = ?))
+    AND assignment_id IN (SELECT id FROM published_assignments WHERE id = ? AND teacher_id = ? AND rubric_version = ?)
+    RETURNING id`).all(...ids,body.rubricVersion ?? 0,c.req.param('id'),c.get('user').sub,body.rubricVersion ?? 0)
   return c.json({published:rows.length})
 })
