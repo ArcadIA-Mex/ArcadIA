@@ -1,7 +1,8 @@
+import { useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { post } from '@/api/client';
+import { get, post } from '@/api/client';
 import styles from './review.module.css';
-import { teacher, messageForError } from '@/api';
+import { messageForError } from '@/api';
 import { useI18n } from '@/i18n';
 import { Button, FormError } from '@/ui';
 
@@ -14,18 +15,27 @@ export function RetryGrading({ assignmentId, submissionId }: { assignmentId: str
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['teacher'] }); },
   });
   const progress = useQuery({
-    queryKey: ['teacher', 'assignment-submissions', assignmentId],
-    queryFn: () => teacher.assignmentSubmissions(assignmentId),
-    refetchInterval: query => query.state.data?.submissions.some(s =>
-      !s.released && s.status === 'pending' && (s.grading_token || (s.grading_attempts ?? 0) < 3)) ? 5000 : false,
+    queryKey: ['teacher', 'grade-status', assignmentId],
+    queryFn: () => get<{matchingActive:boolean; submissions: Array<{id:string; released:number; status:string; active:number; grading_attempts:number; has_draft:number; graded_at:number | null}>}>(`/api/teacher/mass-grading/${encodeURIComponent(assignmentId)}/grade-status`),
+    refetchInterval: query => query.state.data?.matchingActive || query.state.data?.submissions.some(s =>
+      !s.released && s.status === 'pending' && (s.active || (s.grading_attempts ?? 0) < 3)) ? 5000 : false,
   });
+  const previous = useRef<string | undefined>(undefined);
+  const snapshot = progress.data && JSON.stringify(progress.data.submissions);
+  useEffect(() => {
+    if (snapshot === undefined) return;
+    if (previous.current !== undefined && previous.current !== snapshot) {
+      void qc.invalidateQueries({queryKey:['teacher','assignment-submissions',assignmentId]});
+    }
+    previous.current = snapshot;
+  }, [snapshot, qc, assignmentId]);
   const papers = progress.data?.submissions.filter(s => !s.released && (!submissionId || s.id === submissionId)) ?? [];
   const pending = papers.filter(s => s.status === 'pending');
-  const active = pending.filter(s => s.grading_token).length;
-  const queued = pending.filter(s => !s.grading_token && (s.grading_attempts ?? 0) < 3).length;
+  const active = pending.filter(s => s.active).length;
+  const queued = pending.filter(s => !s.active && (s.grading_attempts ?? 0) < 3).length;
   const failed = pending.length - active - queued;
   const es = locale === 'es';
-  const canRegrade = !!submissionId && papers.some(s => s.status === 'graded' && s.ai_score != null);
+  const canRegrade = !!submissionId && papers.some(s => s.status === 'graded' && s.has_draft);
   if (!pending.length && !canRegrade && !progress.error) return null;
   return <div className={styles.retryPanel}>
     {progress.data && <span role="status">{es ? 'En cola' : 'Queued'}: {queued} · {es ? 'Calificando' : 'Grading'}: {active} · {es ? 'Evaluados' : 'Graded'}: {papers.length - pending.length} · {es ? 'Fallidos' : 'Failed'}: {failed}</span>}

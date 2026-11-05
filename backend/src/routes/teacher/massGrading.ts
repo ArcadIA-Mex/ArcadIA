@@ -104,3 +104,17 @@ massGradingRoutes.post('/mass-grading/papers/:id/unmatch', async c => {
     throw error
   }
 })
+
+massGradingRoutes.get('/mass-grading/:assignmentId/grade-status', async c => {
+  const a = await db.query('SELECT id, assignment_type, rubric FROM published_assignments WHERE id = ? AND teacher_id = ?').get(c.req.param('assignmentId'),c.get('user').sub)
+  if (!a) return c.json({error:'Assignment not found'},404)
+  if (a.assignment_type !== 'upload' || !a.rubric?.trim()) return c.json({submissions:[]})
+  const submissions = await db.query(`SELECT s.id, s.status, s.released, s.grading_attempts,
+    CASE WHEN s.grading_token IS NULL THEN 0 ELSE 1 END AS active,
+    CASE WHEN s.ai_score IS NULL THEN 0 ELSE 1 END AS has_draft, s.graded_at
+    FROM assignment_submissions s JOIN assignment_files f ON f.submission_id = s.id
+    WHERE s.assignment_id = ? ORDER BY s.id`).all(a.id)
+  const matching = await db.query(`SELECT d.id FROM bulk_grading_documents d JOIN bulk_grading_sessions b ON b.id = d.session_id
+    WHERE b.assignment_id = ? AND d.status IN ('pending','grading') LIMIT 1`).get(a.id)
+  return c.json({submissions,matchingActive:!!matching})
+})

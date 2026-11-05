@@ -42,13 +42,6 @@ export function ReviewPage() {
   const detail = useQuery({
     queryKey: ['teacher', 'assignment-submissions', id],
     queryFn: () => teacher.assignmentSubmissions(id),
-    refetchInterval: query => {
-      const data = query.state.data;
-      const gradingInProgress = data?.assignment.rubric && data.submissions.some(s => !s.released && s.status === 'pending' && (!!s.grading_token || (s.grading_attempts ?? 0) < 3));
-      // A teacher may leave an empty student detail open while the student uploads their file.
-      const selectedSubmissionMissing = selectedStudentId !== null && data && !data.submissions.some(s => s.student_id === selectedStudentId);
-      return gradingInProgress || selectedSubmissionMissing ? 5000 : false;
-    },
   });
   const dueAt = detail.data?.assignment.due_at ?? null;
   const [, setDeadlineTick] = useState(0);

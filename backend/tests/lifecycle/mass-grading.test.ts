@@ -248,6 +248,16 @@ test('teachers can regrade an individual draft and release only selected ready g
   expect(await (await release(token,['draft-b'])).json()).toEqual({published:0})
 })
 
+test('expired final claim becomes explicitly failed and retryable', async () => {
+  const {id,token} = await setup()
+  db.run(`INSERT INTO assignment_submissions (id,assignment_id,student_id,content,status,grading_attempts,grading_token,grading_started_at)
+    VALUES ('expired-paper',?,?,'','pending',3,'dead',1)`,[id,IDS.student1])
+  await processPendingFileGrades()
+  expect(db.query('SELECT grading_token,grading_error FROM assignment_submissions WHERE id = ?').get('expired-paper')).toMatchObject({grading_token:null,grading_error:expect.any(String)})
+  const response = await app.request(`/api/teacher/mass-grading/${id}/retry-grading`,authed(token,{method:'POST',body:{}}))
+  expect(await response.json()).toEqual({queued:1})
+})
+
 test('uncertain OCR on a manually matched image requires teacher review', async () => {
   const {id,token,upload} = await setup()
   setAIHandler(async opts => {
@@ -264,16 +274,6 @@ test('uncertain OCR on a manually matched image requires teacher review', async 
   })
 })
 
-test('expired final claim becomes explicitly failed and retryable', async () => {
-  const {id,token} = await setup()
-  db.run(`INSERT INTO assignment_submissions (id,assignment_id,student_id,content,status,grading_attempts,grading_token,grading_started_at)
-    VALUES ('expired-paper',?,?,'','pending',3,'dead',1)`,[id,IDS.student1])
-  await processPendingFileGrades()
-  expect(db.query('SELECT grading_token,grading_error FROM assignment_submissions WHERE id = ?').get('expired-paper')).toMatchObject({grading_token:null,grading_error:expect.any(String)})
-  const response = await app.request(`/api/teacher/mass-grading/${id}/retry-grading`,authed(token,{method:'POST',body:{}}))
-  expect(await response.json()).toEqual({queued:1})
-})
-
 test('selected release preserves the manual score and feedback',async () => {
   const {id,token} = await setup()
   db.run(`INSERT INTO assignment_submissions (id,assignment_id,student_id,content,status,grading_method,score,feedback)
@@ -283,4 +283,20 @@ test('selected release preserves the manual score and feedback',async () => {
   expect(db.query("SELECT grading_method,score,feedback,released FROM assignment_submissions WHERE id='manual-draft'").get()).toMatchObject({
     grading_method:'manual',score:84.5,feedback:'Teacher feedback',released:1,
   })
+})
+
+test('grade status follows matching into grading and excludes ineligible submissions',async () => {
+  const {id,token,upload} = await setup()
+  const status = async () => (await app.request(`/api/teacher/mass-grading/${id}/grade-status`,authed(token))).json() as Promise<any>
+  await upload('status-paper-identifier')
+  expect(await status()).toMatchObject({matchingActive:true,submissions:[]})
+  setAIHandler(async opts => ({text:opts.image ? 'Nombre: Ana Prueba\nA sufficiently long response.\nConfianza: ALTA' : JSON.stringify({name:'Ana Prueba',confident:true}),tokensUsed:1,fromCache:false}))
+  await processMassGrading()
+  const progress = await status()
+  expect(progress.matchingActive).toBe(false)
+  expect(progress.submissions).toHaveLength(1)
+  expect(progress.submissions[0]).toMatchObject({status:'pending',active:0})
+  expect(progress.submissions[0]).not.toHaveProperty('content')
+  db.run("UPDATE published_assignments SET rubric = '' WHERE id = ?",[id])
+  expect((await status()).submissions).toEqual([])
 })

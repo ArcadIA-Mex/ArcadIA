@@ -46,6 +46,13 @@ export function MassGradingPage() {
   const guard=useRef(false);
   const [error,setError]=useState('');
   const progress=useQuery({queryKey:['teacher','mass-grading',assignmentId],queryFn:()=>get<Progress>(`/api/teacher/mass-grading/${encodeURIComponent(assignmentId!)}`),enabled:!!assignmentId,refetchInterval:query=>busy||query.state.data?.documents.some(d=>d.status==='pending'||d.status==='grading')?5000:false});
+  const matched = progress.data?.documents.filter(p => p.status === 'graded').map(p => [p.id,p.student_name].join(':')).sort().join(',');
+  useEffect(() => {
+    if (assignmentId && matched !== undefined) {
+      void queryClient.invalidateQueries({queryKey:['teacher','grade-status',assignmentId]});
+      void queryClient.invalidateQueries({queryKey:['teacher','assignment-submissions',assignmentId]});
+    }
+  }, [assignmentId, matched, queryClient]);
   async function retryMatching() {
     if (!assignmentId || retrying) return;
     setRetrying(true); setError('');
