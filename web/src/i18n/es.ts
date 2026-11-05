@@ -10,6 +10,7 @@ export const es = {
   "massHidePaper": "Ocultar trabajo",
   "massUndoMatch": "Desasignar y devolver el trabajo a revisión",
   "massCorrectMatch": "Corregir estudiante asignado",
+  "reviewStatus.manualDraft": "Borrador del docente",
   "massManageMatching": "Asignar estudiantes y gestionar archivos",
   "massRetryMatching": "Reintentar asignaciones fallidas",
   "massUploadPending": "Subir archivos seleccionados",

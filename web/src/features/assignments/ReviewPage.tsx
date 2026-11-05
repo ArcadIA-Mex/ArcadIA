@@ -89,7 +89,7 @@ export function ReviewPage() {
         submission,
       }));
       const students = [...roster.values()].sort((a, b) => a.apellido.localeCompare(b.apellido) || a.nombre.localeCompare(b.nombre));
-      const eligible = students.flatMap(({submission:s}) => s && !s.released && s.status === 'graded' && s.ai_score != null ? [s.id] : []);
+      const eligible = students.flatMap(({submission:s}) => s && !s.released && s.status === 'graded' && (s.ai_score != null || (s.grading_method === 'manual' && s.score != null)) ? [s.id] : []);
       const chosen = eligible.filter(id => selection.includes(id));
       const pageCount = Math.ceil(students.length / 10);
       const current = Math.min(page, Math.max(0, pageCount - 1));
@@ -102,8 +102,9 @@ export function ReviewPage() {
           return <Badge tone={stage === 'returned' ? 'success' : stage === 'pending' || stage === 'late_submission' ? 'warning' : 'info'}>{t(`teacherUiStage_${stage}`)}</Badge>;
         } },
         { key: 'score', header: t('teacherUiScore'), numeric: true, render: ({ submission }) => {
-          const score = submission?.released ? submission.score : submission?.ai_score;
-          return score == null ? '—' : `${submission?.released ? '' : 'AI · '}${score} / ${d.assignment.max_score}`;
+          const proposed = submission && !submission.released && submission.grading_method !== 'manual';
+          const score = proposed ? submission.ai_score : submission?.score;
+          return score == null ? '—' : `${proposed ? 'AI · ' : ''}${score} / ${d.assignment.max_score}`;
         } },
       ];
       const selected = students.find(student => student.id === selectedStudentId);
@@ -141,7 +142,7 @@ function studentStage(student: RosterStudent, dueAt: number | null, autoGrading:
   if (!student.submission) return dueAt !== null && dueAt * 1000 < Date.now() ? 'late' : 'unsubmitted';
   const s = student.submission;
   if (autoGrading && !s.released) {
-    if (s.status === 'graded' && s.ai_score != null) return 'pending';
+    if (s.status === 'graded' && (s.ai_score != null || (s.grading_method === 'manual' && s.score != null))) return 'pending';
     if (s.grading_token) return 'grading';
     if (s.grading_error && (s.grading_attempts ?? 0) >= 3) return 'failed';
     return 'queued';
@@ -235,7 +236,7 @@ function SubmissionCard({ assignment, submission: s }: { assignment: AssignmentS
     if (await confirm({ title: t('mvp.release'), message: t('mvp.releaseBody'), confirmLabel: t('mvp.release') })) release.mutate();
   }
   return <Card aria-label={t('review.panelTitle', { name: `${s.nombre} ${s.apellido}` })}><Stack gap={3}>
-    <CardHeader title={`${s.nombre} ${s.apellido}`} action={<Badge tone={s.released ? 'success' : 'info'}>{t(s.released ? 'reviewStatus.released' : s.ai_score !== null ? 'reviewStatus.draft' : 'reviewStatus.ungraded')}</Badge>} />
+    <CardHeader title={`${s.nombre} ${s.apellido}`} action={<Badge tone={s.released ? 'success' : 'info'}>{t(s.released ? 'reviewStatus.released' : s.grading_method === 'manual' && s.score != null ? 'reviewStatus.manualDraft' : s.ai_score !== null ? 'reviewStatus.draft' : 'reviewStatus.ungraded')}</Badge>} />
     <div className={styles.workspace}><div className={styles.work}>
     <SubmissionWork assignment={assignment} submission={s} />
     </div><aside className={styles.review}>

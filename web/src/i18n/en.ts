@@ -10,6 +10,7 @@ export const en = {
   "massHidePaper": "Hide paper",
   "massUndoMatch": "Remove assignment and return paper to matching",
   "massCorrectMatch": "Correct student match",
+  "reviewStatus.manualDraft": "Manual draft",
   "massManageMatching": "Match students and manage uploads",
   "massRetryMatching": "Retry failed matching",
   "massUploadPending": "Upload selected files",

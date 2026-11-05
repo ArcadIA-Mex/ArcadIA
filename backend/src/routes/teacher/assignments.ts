@@ -33,7 +33,7 @@ assignmentsRoutes.post('/assignments/rubric/interpret', bodyLimit({ maxSize: 100
 })
 
 assignmentsRoutes.put('/assignments/:id/rubric-plan', atomicRoute(async c => {
-  const assignment = await db.query('SELECT rubric_plan, rubric, max_score FROM published_assignments WHERE id = ? AND teacher_id = ?').get(c.req.param('id'), c.get('user').sub)
+  const assignment = await db.query('SELECT rubric, max_score FROM published_assignments WHERE id = ? AND teacher_id = ?').get(c.req.param('id'), c.get('user').sub)
   if (!assignment) return c.json({ error: 'Assignment not found' }, 404)
   const body = await c.req.json().catch(() => null)
   try {
@@ -765,16 +765,16 @@ assignmentsRoutes.post('/assignments/:id/publish-all', async (c) => {
     const ov = overrides[sub.id]
     const rawScore = ov?.score !== undefined
       ? Number(ov.score)
-      : (sub.ai_score ?? sub.score) + (sub.extra_credit ?? 0)
-    const score = Math.round(Number(rawScore))
-    if (Number.isNaN(score) || score < 0 || score > maxScore) continue
+      : sub.ai_score == null ? sub.score : sub.ai_score + (sub.extra_credit ?? 0)
+    const score = Math.round(Number(rawScore) * 100) / 100
+    if (Number.isNaN(score) || score < 0 || score > maxScore + (sub.extra_credit ?? 0)) continue
     const feedback = ov?.feedback ?? sub.ai_feedback ?? sub.feedback ?? null
-    await db.run(`
+    const saved = await db.query(`
       UPDATE assignment_submissions
-      SET score = ?, feedback = ?, status = 'graded', graded_at = ${db.now}, released = 1, grading_method = 'ai'
-      WHERE id = ? AND released = 0
-    `, [score, feedback, sub.id])
-    published++
+      SET score = ?, feedback = ?, status = 'graded', graded_at = ${db.now}, released = 1, grading_token = NULL, grading_method = COALESCE(grading_method, 'ai')
+      WHERE id = ? AND released = 0 AND status = 'graded' AND (ai_score IS NULL OR (draft_version = ? AND draft_version = (SELECT rubric_version FROM published_assignments WHERE id = assignment_submissions.assignment_id)))
+    RETURNING id`).get(score, feedback, sub.id, sub.draft_version)
+    if (saved) published++
   }
 
   return c.json({ ok: true, published })

@@ -242,7 +242,9 @@ test('teachers can regrade an individual draft and release only selected ready g
   expect(await (await release(token,['draft-a'])).json()).toEqual({published:1})
   expect(db.query('SELECT score, released FROM assignment_submissions WHERE id = ?').get('draft-a')).toMatchObject({score:82.5,released:1})
   expect((await regrade('draft-a')).status).toBe(409)
+  db.run("UPDATE assignment_submissions SET grading_audit = 'original evidence' WHERE id = 'draft-b'")
   expect((await regrade('draft-b')).status).toBe(200)
+  expect(db.query("SELECT ai_score,ai_feedback,grading_audit FROM assignment_submissions WHERE id='draft-b'").get()).toMatchObject({ai_score:82.5,ai_feedback:'Reviewed',grading_audit:'original evidence'})
   expect(await (await release(token,['draft-b'])).json()).toEqual({published:0})
 })
 
@@ -270,4 +272,15 @@ test('expired final claim becomes explicitly failed and retryable', async () => 
   expect(db.query('SELECT grading_token,grading_error FROM assignment_submissions WHERE id = ?').get('expired-paper')).toMatchObject({grading_token:null,grading_error:expect.any(String)})
   const response = await app.request(`/api/teacher/mass-grading/${id}/retry-grading`,authed(token,{method:'POST',body:{}}))
   expect(await response.json()).toEqual({queued:1})
+})
+
+test('selected release preserves the manual score and feedback',async () => {
+  const {id,token} = await setup()
+  db.run(`INSERT INTO assignment_submissions (id,assignment_id,student_id,content,status,grading_method,score,feedback)
+    VALUES ('manual-draft',?,?,'','graded','manual',84.5,'Teacher feedback')`,[id,IDS.student1])
+  const response = await app.request(`/api/teacher/assignments/${id}/release-selected`,authed(token,{method:'POST',body:{submissionIds:['manual-draft']}}))
+  expect(await response.json()).toEqual({published:1})
+  expect(db.query("SELECT grading_method,score,feedback,released FROM assignment_submissions WHERE id='manual-draft'").get()).toMatchObject({
+    grading_method:'manual',score:84.5,feedback:'Teacher feedback',released:1,
+  })
 })
