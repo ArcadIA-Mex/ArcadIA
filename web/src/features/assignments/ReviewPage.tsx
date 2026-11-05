@@ -87,7 +87,7 @@ export function ReviewPage() {
       const pageCount = Math.ceil(students.length / 10);
       const current = Math.min(page, Math.max(0, pageCount - 1));
       const columns: Column<(typeof students)[number]>[] = [
-        { key: 'select', header: es ? 'Seleccionar' : 'Select', render: ({submission:s,nombre,apellido}) => s && eligible.includes(s.id) ? <input type="checkbox" aria-label={`${es ? 'Seleccionar' : 'Select'} ${nombre} ${apellido}`} checked={selection.includes(s.id)} onChange={e => setSelection(e.target.checked ? [...selection,s.id] : selection.filter(id => id !== s.id))}/> : null },
+        { key: 'select', header: es ? 'Seleccionar' : 'Select', render: ({submission:s,nombre,apellido}) => s && eligible.includes(s.id) ? <input className={styles.gradeCheckbox} type="checkbox" aria-label={`${es ? 'Seleccionar' : 'Select'} ${nombre} ${apellido}`} checked={selection.includes(s.id)} onChange={e => setSelection(e.target.checked ? [...selection,s.id] : selection.filter(id => id !== s.id))}/> : null },
         { key: 'name', header: t('teacherUiStudent'), render: student => <Link to={`?${fromAssessments ? 'from=assessments&' : ''}student=${encodeURIComponent(student.id)}`}>{student.nombre} {student.apellido}</Link> },
         { key: 'stage', header: t('teacherUiStage'), render: student => {
           if (student.submission?.grading_error === 'Rubric changed. Regrading required.') return <Badge tone="warning">{es ? 'Requiere recalificación' : 'Needs regrading'}</Badge>;
@@ -113,15 +113,20 @@ export function ReviewPage() {
           {!selected ? <EmptyState title={t('teacherUiStudentNotFound')} /> : selectedSubmission
             ? <SubmissionCard key={`${d.assignment.rubric_version}:${selectedSubmission.id}:${selectedSubmission.released}:${selectedSubmission.score}:${selectedSubmission.ai_score}:${selectedSubmission.feedback}:${selectedSubmission.extra_credit}`} assignment={d.assignment} submission={selectedSubmission} />
             : <Card><CardHeader title={`${selected.nombre} ${selected.apellido}`} /><EmptyState title={t('teacherUiNoSubmission')} /></Card>}
-        </> : students.length ? <><Table caption={t('teacherUiRosterCaption')} columns={columns} rows={students.slice(current * 10, current * 10 + 10)} rowKey={student => student.id} emptyText={t('teacherUiNoStudents')} />
-          {pageCount > 1 && <nav className={styles.retryPanel}><Button variant="secondary" disabled={!current} onClick={() => setPage(current - 1)}>{t('teacherUiPrevious')}</Button><span>{current + 1} / {pageCount}</span><Button variant="secondary" disabled={current + 1 >= pageCount} onClick={() => setPage(current + 1)}>{t('teacherUiNext')}</Button></nav>}
+        </> : students.length ? <><div className={styles.roster} onClick={event => {
+            const target = event.target;
+            if (!(target instanceof Element) || target.closest('a, button, input, label')) return;
+            target.closest('tbody tr')?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click();
+          }}><Table caption={t('teacherUiRosterCaption')} columns={columns} rows={students.slice(current * 10, current * 10 + 10)} rowKey={student => student.id} emptyText={t('teacherUiNoStudents')} /></div>
           {eligible.length > 0 && <div className={styles.retryPanel}>
-            <label><input type="checkbox" checked={chosen.length === eligible.length} onChange={e => setSelection(e.target.checked ? eligible : [])}/> {es ? 'Seleccionar todos los borradores' : 'Select all drafts'}</label>
+            <label><input className={styles.gradeCheckbox} type="checkbox" checked={chosen.length === eligible.length} onChange={e => setSelection(e.target.checked ? eligible : [])}/> {es ? 'Seleccionar todos los borradores' : 'Select all drafts'}</label>
             <Button loading={publish.isPending} disabled={!chosen.length} onClick={async () => {
               const label = es ? 'Publicar calificaciones seleccionadas' : 'Release selected grades';
               if (await confirm({title:label, message:es ? `Publicar ${chosen.length} calificaciones para los estudiantes seleccionados.` : `Release ${chosen.length} grades to the selected students.`, confirmLabel:label})) publish.mutate({submissionIds:chosen, rubricVersion:d.assignment.rubric_version ?? 0});
             }}>{es ? 'Publicar calificaciones' : 'Release grades'} ({chosen.length})</Button>
-          </div>}</>
+          </div>}
+          {pageCount > 1 && <nav className={styles.retryPanel}><Button variant="secondary" disabled={!current} onClick={() => setPage(current - 1)}>{t('teacherUiPrevious')}</Button><span>{current + 1} / {pageCount}</span><Button variant="secondary" disabled={current + 1 >= pageCount} onClick={() => setPage(current + 1)}>{t('teacherUiNext')}</Button></nav>}
+        </>
           : <EmptyState title={t('teacherUiNoStudents')} />}
       </>;
     }}</QueryState>
