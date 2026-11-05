@@ -19,6 +19,10 @@ test('saves a confirmed interpretation and protects updates by ownership', async
   expect((await update(token, {...plan, questions: ['Unresolved']})).status).toBe(400)
   expect((await update(token, plan)).status).toBe(200)
   db.run("INSERT INTO assignment_submissions (id,assignment_id,student_id,content,status,ai_score,grading_method) VALUES ('old-draft',?,?,'','graded',90,'ai')",[id,IDS.student1])
+  expect((await update(token,{...plan,unused:'x'.repeat(260000)})).status).toBe(413)
+  const extra = {...plan,unused:'ignored',criteria:plan.criteria.map(c => ({...c,unused:'ignored'}))}
+  expect((await update(token,extra)).status).toBe(200)
+  expect(JSON.parse((db.query('SELECT rubric_plan FROM published_assignments WHERE id=?').get(id) as any).rubric_plan)).toEqual(plan)
   const revised = {...plan, criteria:[{...plan.criteria[0],label:'Revised accuracy'}]}
   expect((await update(token,revised)).status).toBe(200)
   expect(db.query("SELECT ai_score,status FROM assignment_submissions WHERE id='old-draft'").get()).toMatchObject({ai_score:null,status:'pending'})

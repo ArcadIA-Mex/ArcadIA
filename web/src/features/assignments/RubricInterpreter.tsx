@@ -6,9 +6,9 @@ import { Button, Card, FormError, Muted, Stack } from '@/ui';
 
 import type { RubricPlan } from '@/api/rubric';
 export type { RubricPlan } from '@/api/rubric';
-export function RubricInterpreter({ source, maxScore, value, onConfirm, disabled = false }: {
+export function RubricInterpreter({ source, maxScore, value, onInterpret, onConfirm, disabled = false }: {
   source: string; maxScore: number; value: RubricPlan | null;
-  onConfirm: (plan: RubricPlan) => void | Promise<void>; disabled?: boolean;
+  onInterpret?: () => void; onConfirm: (plan: RubricPlan) => void | Promise<void>; disabled?: boolean;
 }) {
   const { locale } = useI18n();
   const es = locale === 'es';
@@ -24,6 +24,9 @@ export function RubricInterpreter({ source, maxScore, value, onConfirm, disabled
   );
   const modeNames = es ? { points: 'Criterios con puntos', weighted: 'Criterios ponderados', levels: 'Niveles de desempeño', holistic: 'Evaluación global' } : { points: 'Point-based criteria', weighted: 'Weighted criteria', levels: 'Performance levels', holistic: 'Holistic assessment' };
   async function interpret() {
+    if (current || busy || disabled) return;
+    onInterpret?.();
+    setDraft(null);
     setBusy(true); setError('');
     try { setDraft(await post<RubricPlan>('/api/teacher/assignments/rubric/interpret', { source: source.trim(), maxScore })); }
     catch (error) { setError(messageForError(error, es ? 'No se pudo interpretar la rúbrica.' : 'Could not interpret rubric.')); }
@@ -40,7 +43,7 @@ export function RubricInterpreter({ source, maxScore, value, onConfirm, disabled
   return <Card><Stack gap={3}>
     <strong>{es ? 'Cómo se evaluará esta rúbrica' : 'How this rubric will be evaluated'}</strong>
     <Muted>{es ? 'Revisa los criterios, puntos y reglas antes de confirmar. Para corregirlos, edita la rúbrica original y vuelve a interpretarla.' : 'Review the criteria, points and rules before confirming. To correct them, edit the original rubric and interpret it again.'}</Muted>
-    <Button variant="secondary" disabled={disabled} loading={busy} onClick={() => void interpret()}>{es ? 'Interpretar rúbrica' : 'Interpret rubric'}</Button>
+    <Button variant="secondary" disabled={disabled || !!current} loading={busy} onClick={() => void interpret()}>{es ? 'Interpretar rúbrica' : 'Interpret rubric'}</Button>
     {confirmed && <p role="status">{es ? 'Interpretación confirmada.' : 'Interpretation confirmed.'}</p>}
     {current && <>
       <strong>{modeNames[current.mode]}</strong>

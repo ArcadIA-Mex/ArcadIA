@@ -133,7 +133,7 @@ export function MassGradingPage() {
           <button type="button" className={styles.removeRubric} aria-label={locale === 'es' ? 'Quitar rúbrica' : 'Remove rubric'} title={locale === 'es' ? 'Quitar rúbrica' : 'Remove rubric'} disabled={busy || readingRubric} onClick={() => { setRubric(''); setRubricFilename(''); setRubricPlan(null); setError(''); }}><X size={15} aria-hidden="true" /></button>
         </div>}
         <TextArea label={t('teacherUiMassGradingCriteria')} rows={6} required maxLength={30000} value={rubric} onChange={e=>setRubric(e.target.value)} disabled={busy || readingRubric}/>
-        <RubricInterpreter source={rubric} maxScore={100} value={rubricPlan} onConfirm={setRubricPlan} disabled={busy || readingRubric} />
+        <RubricInterpreter source={rubric} maxScore={100} value={rubricPlan} onInterpret={() => setRubricPlan(null)} onConfirm={setRubricPlan} disabled={busy || readingRubric} />
       </div>
       </>}
       {(assignmentId || step === 2) && <>

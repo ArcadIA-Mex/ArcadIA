@@ -1,4 +1,4 @@
-import { interpretRubric, validateRubricPlan } from '../../services/rubricPipeline'
+import { MAX_PLAN_BYTES, interpretRubric, validateRubricPlan } from '../../services/rubricPipeline'
 import { bodyLimit } from 'hono/body-limit'
 import { downloadAssignmentFile, validateAssignmentFile } from '../../services/assignmentFiles'
 import { atomicRoute } from '../../db/atomicRoute'
@@ -32,10 +32,13 @@ assignmentsRoutes.post('/assignments/rubric/interpret', bodyLimit({ maxSize: 100
   }
 })
 
-assignmentsRoutes.put('/assignments/:id/rubric-plan', atomicRoute(async c => {
-  const assignment = await db.query('SELECT rubric, max_score FROM published_assignments WHERE id = ? AND teacher_id = ?').get(c.req.param('id'), c.get('user').sub)
+assignmentsRoutes.put('/assignments/:id/rubric-plan', bodyLimit({maxSize:MAX_PLAN_BYTES, onError:c => c.json({error:'Rubric plan is too large'},413)}), atomicRoute(async c => {
+  const assignment = await db.query('SELECT rubric_plan, rubric, max_score FROM published_assignments WHERE id = ? AND teacher_id = ?').get(c.req.param('id'), c.get('user').sub)
   if (!assignment) return c.json({ error: 'Assignment not found' }, 404)
-  const body = await c.req.json().catch(() => null)
+  const body = await c.req.json().catch(error => {
+    if (error instanceof SyntaxError) return null
+    throw error
+  })
   try {
     if (typeof body?.source !== 'string' || !body.source.trim() || body.source.length > 30000) throw new Error('Invalid rubric')
     const plan = validateRubricPlan(body, body.source.trim(), Number(assignment.max_score))

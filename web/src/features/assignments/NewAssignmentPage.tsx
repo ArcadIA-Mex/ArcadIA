@@ -306,7 +306,7 @@ export function NewAssignmentPage() {
               </div>}
               {draft.type === 'qa' && <Button variant="secondary" disabled={busy || draft.questions.length === 0} onClick={() => setRubric(draft.questions.map((question, index) => t('screens.wizard.rubricLine', {n:index + 1, text:question.text, points:question.points})).join('\n'))}>{t('screens.wizard.rubricFromQuestions')}</Button>}
               <TextArea label={t('screens.wizard.rubricLabel')} rows={6} maxLength={30000} value={rubric} onChange={event => setRubric(event.target.value)} />
-              <RubricInterpreter source={rubric} maxScore={Number(draft.maxScore)} value={rubricPlan} onConfirm={setRubricPlan} disabled={busy} />
+              <RubricInterpreter source={rubric} maxScore={Number(draft.maxScore)} value={rubricPlan} onInterpret={() => setRubricPlan(null)} onConfirm={setRubricPlan} disabled={busy} />
             </section>
             <div className={w.delivery}>
               <h3>{es ? 'Configuración de la entrega' : 'Submission settings'}</h3>

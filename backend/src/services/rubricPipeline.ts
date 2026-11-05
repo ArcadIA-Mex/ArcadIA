@@ -15,6 +15,8 @@ const normalizeExcerpt = (value: string) => value.normalize('NFKC').replace(/\s+
 const excerptMatches = (source: string, excerpt: string) => source.includes(excerpt) || normalizeExcerpt(source).includes(normalizeExcerpt(excerpt))
 const text = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0 && value.length <= 30000
 
+export const MAX_PLAN_BYTES = 256_000
+
 export function validateRubricPlan(value: unknown, source: string, maxScore: number, confirmed = true): RubricPlan {
   if (!object(value)) throw new Error('Rubric plan must be a JSON object')
   if (value.version !== 1) throw new Error('Rubric plan version must be 1')
@@ -51,7 +53,17 @@ export function validateRubricPlan(value: unknown, source: string, maxScore: num
       || !text(rule.condition) || !['cap', 'penalty'].includes(rule.kind) || !finite(rule.points) || rule.points > maxScore) throw new Error('Invalid rubric scoring rule')
     ruleIds.add(rule.id)
   }
-  return value as unknown as RubricPlan
+  const plan: RubricPlan = {
+    version:1, source, maxScore, mode:value.mode,
+    criteria:value.criteria.map(c => ({
+      id:c.id, label:c.label, source:c.source, maxPoints:c.maxPoints,
+      levels:c.levels.map((l:RubricPlan['criteria'][number]['levels'][number]) => ({label:l.label, description:l.description, points:l.points})),
+    })),
+    rules:value.rules.map(r => ({id:r.id, source:r.source, condition:r.condition, kind:r.kind, points:r.points})),
+    questions:value.questions,
+  }
+  if (Buffer.byteLength(JSON.stringify(plan)) > MAX_PLAN_BYTES) throw new Error('Rubric plan is too large')
+  return plan
 }
 
 
