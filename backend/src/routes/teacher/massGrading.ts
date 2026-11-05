@@ -82,6 +82,6 @@ massGradingRoutes.post('/mass-grading/:assignmentId/retry-grading', atomicRoute(
     WHERE assignment_id = ? AND released = 0 AND status = 'pending'
       AND grading_error IS NOT NULL AND grading_token IS NULL
       AND id = COALESCE(?, id) RETURNING id`).all(assignment.id, body.submissionId ?? null)
-  console.info('[submission-grading] retry queued', {assignmentId:assignment.id,count:rows.length})
+  console.info('[submission-grading] retry queued', {assignmentId:assignment.id, requestedSubmissionId:body.submissionId ?? null, count:rows.length, queuedSubmissionIds:rows.map(row => row.id)})
   return c.json({queued:rows.length})
 }))

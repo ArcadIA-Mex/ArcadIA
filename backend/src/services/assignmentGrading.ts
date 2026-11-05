@@ -1,4 +1,4 @@
-import { gradeWithPlan, validateRubricPlan } from './rubricPipeline'
+import { type GradeTrace, gradeWithPlan, validateRubricPlan } from './rubricPipeline'
 import { callAI } from './openai'
 import { isDeterministicType, normalizeQuestionType, type QuestionType } from './questionTypes'
 
@@ -202,6 +202,7 @@ async function gradeWithRubric(opts: {
  * fill_blank questions go through the AI, and only for their own points.
  */
 export async function gradeSubmissionWithAI(opts: {
+  trace?: GradeTrace
   rubricPlan?: string | null
   assignmentType: AssignmentType
   instructions: string
@@ -217,10 +218,10 @@ export async function gradeSubmissionWithAI(opts: {
     let plan
     try { plan = validateRubricPlan(JSON.parse(opts.rubricPlan), opts.rubric.trim(), opts.maxScore) }
     catch (error) {
-      console.error('[rubric-grading] plan-validation failed', {reason:error instanceof SyntaxError ? 'Invalid stored JSON' : error instanceof Error ? error.message : 'Unknown'})
+      console.error('[rubric-grading] plan-validation failed', {...opts.trace, reason:error instanceof SyntaxError ? 'Invalid stored JSON' : error instanceof Error ? error.message : 'Unknown'})
       throw error
     }
-    return gradeWithPlan(plan, opts.submissionContent, JSON.stringify({ instructions: opts.instructions, questions: opts.questions }))
+    return gradeWithPlan(plan, opts.submissionContent, JSON.stringify({ instructions: opts.instructions, questions: opts.questions }), opts.trace)
   }
   const submission = parseSubmissionContent(opts.submissionContent, opts.assignmentType)
   const isQA = opts.assignmentType === 'qa' && opts.questions.length > 0
