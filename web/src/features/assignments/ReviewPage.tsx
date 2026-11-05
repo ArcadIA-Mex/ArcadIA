@@ -22,6 +22,7 @@ export function ReviewPage() {
   const { id = '' } = useParams();
   const { t, locale } = useI18n();
   const es = locale === 'es';
+  const [page, setPage] = useState(0);
   const [selection, setSelection] = useState<string[]>([]);
   const confirm = useConfirm();
   const qc = useQueryClient();
@@ -90,6 +91,8 @@ export function ReviewPage() {
       const students = [...roster.values()].sort((a, b) => a.apellido.localeCompare(b.apellido) || a.nombre.localeCompare(b.nombre));
       const eligible = students.flatMap(({submission:s}) => s && !s.released && s.status === 'graded' && s.ai_score != null ? [s.id] : []);
       const chosen = eligible.filter(id => selection.includes(id));
+      const pageCount = Math.ceil(students.length / 10);
+      const current = Math.min(page, Math.max(0, pageCount - 1));
       const columns: Column<(typeof students)[number]>[] = [
         { key: 'select', header: es ? 'Seleccionar' : 'Select', render: ({submission:s,nombre,apellido}) => s && eligible.includes(s.id) ? <input type="checkbox" aria-label={`${es ? 'Seleccionar' : 'Select'} ${nombre} ${apellido}`} checked={selection.includes(s.id)} onChange={e => setSelection(e.target.checked ? [...selection,s.id] : selection.filter(id => id !== s.id))}/> : null },
         { key: 'name', header: t('teacherUiStudent'), render: student => <Link to={`?${fromAssessments ? 'from=assessments&' : ''}student=${encodeURIComponent(student.id)}`}>{student.nombre} {student.apellido}</Link> },
@@ -115,7 +118,8 @@ export function ReviewPage() {
           {!selected ? <EmptyState title={t('teacherUiStudentNotFound')} /> : selectedSubmission
             ? <SubmissionCard key={`${selectedSubmission.id}:${selectedSubmission.released}:${selectedSubmission.score}:${selectedSubmission.ai_score}:${selectedSubmission.feedback}:${selectedSubmission.extra_credit}`} assignment={d.assignment} submission={selectedSubmission} />
             : <Card><CardHeader title={`${selected.nombre} ${selected.apellido}`} /><EmptyState title={t('teacherUiNoSubmission')} /></Card>}
-        </> : students.length ? <><Table caption={t('teacherUiRosterCaption')} columns={columns} rows={students} rowKey={student => student.id} emptyText={t('teacherUiNoStudents')} />
+        </> : students.length ? <><Table caption={t('teacherUiRosterCaption')} columns={columns} rows={students.slice(current * 10, current * 10 + 10)} rowKey={student => student.id} emptyText={t('teacherUiNoStudents')} />
+          {pageCount > 1 && <nav className={styles.retryPanel}><Button variant="secondary" disabled={!current} onClick={() => setPage(current - 1)}>{t('teacherUiPrevious')}</Button><span>{current + 1} / {pageCount}</span><Button variant="secondary" disabled={current + 1 >= pageCount} onClick={() => setPage(current + 1)}>{t('teacherUiNext')}</Button></nav>}
           {eligible.length > 0 && <div className={styles.retryPanel}>
             <label><input type="checkbox" checked={chosen.length === eligible.length} onChange={e => setSelection(e.target.checked ? eligible : [])}/> {es ? 'Seleccionar todos los borradores' : 'Select all drafts'}</label>
             <Button loading={publish.isPending} disabled={!chosen.length} onClick={async () => {
