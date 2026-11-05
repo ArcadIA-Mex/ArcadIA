@@ -95,6 +95,18 @@ try {
   await request('student','/api/student/agent','POST',{agent:'destaca',prompt:'Explica las fracciones',subject:SUBJECT_1})
   const stats=await request('student','/api/student/stats')
   assert.ok(stats)
+  const upload = await request('teacher', '/api/teacher/assignments', 'POST', {
+    classId: IDS.class1, title: 'Retry regression', instructions: 'Explain fractions',
+    assignmentType: 'upload', rubric: 'Reward reasoning', maxScore: 100,
+  }, 201)
+  await pg`INSERT INTO assignment_submissions (id, assignment_id, student_id, content, status, grading_error)
+    VALUES ('retry-one', ${upload.id}, ${IDS.student1}, '', 'pending', 'failed'),
+           ('retry-two', ${upload.id}, ${IDS.student2}, '', 'pending', 'failed')`
+  const retryPath = `/api/teacher/mass-grading/${upload.id}/retry-grading`
+  assert.equal((await request('teacher', retryPath, 'POST', { submissionId: 'retry-one' })).queued, 1)
+  assert.equal((await request('teacher', retryPath, 'POST', {})).queued, 1)
+  assert.equal((await request('teacher', retryPath, 'POST', {})).queued, 0)
+  await request('teacher', `/api/teacher/assignments/${upload.id}`, 'DELETE')
   const assignment=await request('teacher','/api/teacher/assignments','POST',{classId:IDS.class1,instructions:'Explain fractions',assignmentType:'comprehension',maxScore:20},201)
   await request('outsider',`/api/student/assignments/${assignment.id}`,'GET',undefined,404)
   await request('student',`/api/student/assignments/${assignment.id}/submit`,'POST',{content:'Una fracción representa partes de un todo.'},201)
