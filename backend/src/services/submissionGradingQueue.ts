@@ -7,6 +7,9 @@ import { gradeSubmissionWithAI } from './assignmentGrading'
 // The committed submission is the durable job. Claims survive server restarts,
 // expire after five minutes, and failed jobs retry at most three times.
 export async function processPendingFileGrades() {
+  await db.run(`UPDATE assignment_submissions SET grading_token = NULL, grading_error = 'Final grading attempt expired. Retry grading.'
+    WHERE grading_attempts >= 3 AND grading_token IS NOT NULL AND grading_started_at < ${db.now} - 300
+      AND released = 0 AND status = 'pending'`)
   const candidates = await db.query(`SELECT s.id FROM assignment_submissions s
     JOIN published_assignments a ON a.id = s.assignment_id
     JOIN assignment_files f ON f.submission_id = s.id

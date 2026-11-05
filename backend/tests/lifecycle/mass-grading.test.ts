@@ -261,3 +261,13 @@ test('uncertain OCR on a manually matched image requires teacher review', async 
     grading_error:expect.stringContaining('Uncertain transcription'),ai_score:null,grading_attempts:3,
   })
 })
+
+test('expired final claim becomes explicitly failed and retryable', async () => {
+  const {id,token} = await setup()
+  db.run(`INSERT INTO assignment_submissions (id,assignment_id,student_id,content,status,grading_attempts,grading_token,grading_started_at)
+    VALUES ('expired-paper',?,?,'','pending',3,'dead',1)`,[id,IDS.student1])
+  await processPendingFileGrades()
+  expect(db.query('SELECT grading_token,grading_error FROM assignment_submissions WHERE id = ?').get('expired-paper')).toMatchObject({grading_token:null,grading_error:expect.any(String)})
+  const response = await app.request(`/api/teacher/mass-grading/${id}/retry-grading`,authed(token,{method:'POST',body:{}}))
+  expect(await response.json()).toEqual({queued:1})
+})
