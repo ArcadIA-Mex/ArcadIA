@@ -78,7 +78,7 @@ describe('gradeSubmissionWithAI — mcq/true_false are deterministic', () => {
 })
 
 describe('gradeSubmissionWithAI — mixed types', () => {
-  test('AI is called only for the open/fill_blank subset, at their own point total', async () => {
+  test.each([false,true])('AI grades only open questions with confirmed plan = %s', async confirmed => {
     const calls = installRecordingAI(JSON.stringify({ score: 4, feedback: 'Buen razonamiento.' }))
 
     const questions: AssignmentQuestion[] = [
@@ -91,6 +91,7 @@ describe('gradeSubmissionWithAI — mixed types', () => {
       ...baseOpts,
       questions,
       maxScore: 20,
+      rubricPlan: confirmed ? JSON.stringify({version:1,source:baseOpts.rubric,maxScore:20,mode:'holistic',criteria:[],rules:[],questions:[]}) : null,
       submissionContent: JSON.stringify({
         answers: ['2', 'Porque la atmósfera dispersa la luz azul.', 'Ciudad de México'],
       }),
