@@ -88,7 +88,7 @@ function DaySchedule({ classes, dayShort }: { classes: ClassRow[]; dayShort: (da
       <h2 id="my-schedule-title" className={styles.scheduleTitle}><CalendarDays size={26} aria-hidden="true" />{t('tclass.mySchedule')}</h2>
       <div className={styles.dayTabs} role="group" aria-label={t('tclass.mySchedule')}>
         {WEEK.map((d) => (
-          <button key={d} type="button" aria-pressed={d === day} aria-label={t(`days.${d}` as 'days.1')} className={d === day ? styles.dayActive : styles.dayTab} onClick={() => setDay(d)}>
+          <button key={d} type="button" aria-pressed={d === day} className={d === day ? styles.dayActive : styles.dayTab} onClick={() => setDay(d)}>
             {dayShort(d)}
           </button>
         ))}
