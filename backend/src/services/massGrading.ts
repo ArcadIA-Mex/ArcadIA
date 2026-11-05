@@ -53,11 +53,30 @@ function nameDistance(a: string, b: string): number {
 
 // Student identity and submission identity remain separate. A unique submission per
 // assignment prevents duplicate papers from overwriting an existing student's work.
+async function removeAttachedDraft(assignmentId: string, studentId: string, fileData: string) {
+  const previous = await db.query(`DELETE FROM assignment_submissions WHERE assignment_id = ? AND student_id = ?
+    AND released = 0 AND id IN (SELECT submission_id FROM assignment_files WHERE file_data = ?) RETURNING id`).get(assignmentId, studentId, fileData)
+  if (!previous) throw new PaperMatchConflict('Only an unpublished attached paper can be reassigned')
+}
+
+export async function undoPaperMatch(documentId: string, teacherId: string) {
+  await withTransaction(async () => {
+    await lockPublication(`mass:${teacherId}`)
+    const doc = await db.query(`SELECT d.content_text, d.student_name, b.assignment_id FROM bulk_grading_documents d
+      JOIN bulk_grading_sessions b ON b.id = d.session_id WHERE d.id = ? AND b.teacher_id = ? AND d.status = 'graded'`).get(documentId, teacherId)
+    if (!doc) throw new PaperMatchConflict('Assigned paper unavailable')
+    const file = validateAssignmentFile(JSON.parse(doc.content_text)?.file)
+    if (!file) throw new Error('Invalid stored paper')
+    await removeAttachedDraft(doc.assignment_id, doc.student_name, file.file_data)
+    await db.run("UPDATE bulk_grading_documents SET status = 'error', student_name = NULL, graded_at = NULL WHERE id = ?", [documentId])
+  })
+}
+
 export async function attachPaper(documentId: string, studentId: string, teacherId: string, lease?: number) {
   return withTransaction(async () => {
     await lockPublication(`mass:${teacherId}`)
     const doc = await db.query(`SELECT d.*, b.assignment_id FROM bulk_grading_documents d JOIN bulk_grading_sessions b ON b.id = d.session_id WHERE d.id = ? AND b.teacher_id = ?`).get(documentId, teacherId)
-    if (!doc || (lease === undefined ? doc.status !== 'error' : doc.status !== 'grading' || Number(doc.graded_at) !== lease)) throw new PaperMatchConflict('Paper is unavailable or already assigned')
+    if (!doc || (lease === undefined ? !['error','graded'].includes(doc.status) : doc.status !== 'grading' || Number(doc.graded_at) !== lease)) throw new PaperMatchConflict('Paper is unavailable or already assigned')
     const a = await db.query('SELECT * FROM published_assignments WHERE id = ? AND teacher_id = ?').get(doc.assignment_id, teacherId)
     if (!a) throw new PaperMatchConflict('Assignment is unavailable')
     const roster = await massRoster(a)
@@ -66,6 +85,9 @@ export async function attachPaper(documentId: string, studentId: string, teacher
     const payload = JSON.parse(doc.content_text)
     const file = validateAssignmentFile(payload?.file)
     if (!file) throw new Error('Invalid stored paper')
+    if (doc.status === 'graded') {
+      await removeAttachedDraft(a.id,doc.student_name,file.file_data)
+    }
     // Matching commits independently of grading. Always queue a fresh draft,
     // including legacy documents that contain a cached grade for another identity.
     const id = newId()
@@ -103,6 +125,10 @@ export async function processMassGrading() {
       const match = matchStudentName(name, roster)
       console.info('[mass-grading] identity decision', {documentId:item.id,ocrLowConfidence:parsed.lowConfidence,identityConfident:identity.confident === true,hasName:!!name,hasRosterMatch:!!match})
       if (parsed.lowConfidence || identity.confident !== true || !match) throw new Error('Name uncertain or ambiguous. Match this paper to an unassigned student manually.')
+      if (normalize(name) !== normalize(`${match.nombre} ${match.apellido}`)) {
+        await db.run("UPDATE bulk_grading_documents SET status = 'error', error_message = ? WHERE id = ? AND status = 'grading' AND graded_at = ?", [`suggested:${match.id}`, item.id, lease])
+        continue
+      }
       phase = 'attaching'
       await attachPaper(item.id, match.id, session.teacher_id, lease)
     } catch (error) {

@@ -8,6 +8,8 @@ export const es = {
   "rubricPlanRequired": "Revisa y confirma la interpretación de la rúbrica. Resuelve las dudas y verifica que los puntos coincidan con el total.",
   "massViewPaper": "Ver trabajo",
   "massHidePaper": "Ocultar trabajo",
+  "massUndoMatch": "Desasignar y devolver el trabajo a revisión",
+  "massCorrectMatch": "Corregir estudiante asignado",
   "massManageMatching": "Asignar estudiantes y gestionar archivos",
   "massRetryMatching": "Reintentar asignaciones fallidas",
   "massUploadPending": "Subir archivos seleccionados",

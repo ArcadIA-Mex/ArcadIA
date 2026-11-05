@@ -195,13 +195,17 @@ test('minor handwriting errors match only a clearly separated roster identity', 
   expect(matchStudentName('Regina Delgado Ruiz', [regina, {...regina,id:'duplicate'}])).toBeNull()
 })
 
-test('a misspelled full name creates the correct student submission', async () => {
-  const {id, upload} = await setup()
+test('a misspelled full name stays teacher-only until confirmed and can be corrected', async () => {
+  const {id, token, upload} = await setup()
   setAIHandler(async opts => ({text:opts.image
     ? 'Nombre: Ana Pruebo\nA sufficiently long response.\nConfianza: ALTA'
     : JSON.stringify({name:'Ana Pruebo',confident:true}),tokensUsed:1,fromCache:false}))
   await upload('paper-identifier-typo')
   await processMassGrading()
+  expect(db.query('SELECT id FROM assignment_submissions WHERE assignment_id = ?').get(id)).toBeNull()
+  const match = (studentId:string) => app.request('/api/teacher/mass-grading/papers/paper-identifier-typo/match',authed(token,{method:'POST',body:{studentId}}))
+  expect((await match(IDS.student2)).status).toBe(200)
+  expect((await match(IDS.student1)).status).toBe(200)
   expect(db.query('SELECT student_id FROM assignment_submissions WHERE assignment_id = ?').get(id)).toMatchObject({student_id:IDS.student1})
 })
 

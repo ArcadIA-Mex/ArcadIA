@@ -8,6 +8,8 @@ export const en = {
   "rubricPlanRequired": "Review and confirm the rubric interpretation. Resolve any questions and check that points match the total.",
   "massViewPaper": "View paper",
   "massHidePaper": "Hide paper",
+  "massUndoMatch": "Remove assignment and return paper to matching",
+  "massCorrectMatch": "Correct student match",
   "massManageMatching": "Match students and manage uploads",
   "massRetryMatching": "Retry failed matching",
   "massUploadPending": "Upload selected files",

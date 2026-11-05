@@ -5,7 +5,7 @@ import { db, lockPublication } from '../../db/runtime'
 import { atomicRoute } from '../../db/atomicRoute'
 import { newId } from '../../utils/id'
 import { validateAssignmentFile } from '../../services/assignmentFiles'
-import { attachPaper, massRoster, PaperMatchConflict } from '../../services/massGrading'
+import { undoPaperMatch, attachPaper, massRoster, PaperMatchConflict } from '../../services/massGrading'
 
 export const massGradingRoutes = new Hono<AppEnv>()
 massGradingRoutes.post('/mass-grading/:assignmentId/files', bodyLimit({ maxSize:15*1024*1024 }), atomicRoute(async c => {
@@ -93,4 +93,14 @@ massGradingRoutes.post('/mass-grading/:assignmentId/papers/:submissionId/regrade
     AND assignment_id IN (SELECT id FROM published_assignments WHERE id = ? AND teacher_id = ? AND assignment_type = 'upload' AND rubric IS NOT NULL)
     RETURNING id`).get(c.req.param('submissionId'), c.req.param('assignmentId'), c.get('user').sub)
   return row ? c.json({queued:1}) : c.json({error:'Draft unavailable'},409)
+})
+
+massGradingRoutes.post('/mass-grading/papers/:id/unmatch', async c => {
+  try {
+    await undoPaperMatch(c.req.param('id'), c.get('user').sub)
+    return c.json({ok:true})
+  } catch (error) {
+    if (error instanceof PaperMatchConflict) return c.json({error:'Paper cannot be unassigned'},409)
+    throw error
+  }
 })
