@@ -1,5 +1,5 @@
 /* "Necesita tu atención" on the teacher dashboard, in the dashboard card palette. */
-.panel { padding: 24px 28px; border-radius: 7px; background: #faf8f3; }
+.panel { padding: 24px 28px; border: 2px solid var(--dashboard-border); border-radius: 7px; background: #faf8f3; }
 .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .head h2 { margin: 0; font-size: 22px; }
 .allClear { padding: 4px 10px; border-radius: 999px; background: #e5f1ec; color: #15533e; font-size: 13px; font-weight: 700; }
