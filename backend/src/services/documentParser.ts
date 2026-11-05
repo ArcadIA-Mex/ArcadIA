@@ -221,8 +221,8 @@ TU TAREA: Transcribe TODO el contenido visible en la imagen tal como está escri
     })
 
     // Parse the self-reported confidence level from the last line
-    const confidenceMatch = text.match(/Confianza:\s*(ALTA|MEDIA|BAJA)/i)
-    if (!confidenceMatch || !/Confianza:\s*(ALTA|MEDIA|BAJA)\s*$/i.test(text)) return { text: '', studentName: null, charCount: 0, success: false, error: 'Incomplete handwriting transcription; teacher review required' }
+    const confidenceMatch = text.match(/Confianza:\s*(ALTA|MEDIA|BAJA)\s*$/i)
+    if (!confidenceMatch) return { text: '', studentName: null, charCount: 0, success: false, error: 'Incomplete handwriting transcription; teacher review required' }
     const confidence = confidenceMatch[1].toUpperCase()
     const lowConfidence = confidence !== 'ALTA'
 

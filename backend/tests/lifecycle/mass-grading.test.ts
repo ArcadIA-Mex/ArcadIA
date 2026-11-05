@@ -245,3 +245,19 @@ test('teachers can regrade an individual draft and release only selected ready g
   expect((await regrade('draft-b')).status).toBe(200)
   expect(await (await release(token,['draft-b'])).json()).toEqual({published:0})
 })
+
+test('uncertain OCR on a manually matched image requires teacher review', async () => {
+  const {id,token,upload} = await setup()
+  setAIHandler(async opts => {
+    if (!opts.image) throw new Error('Low-confidence transcript must not be graded')
+    return {text:'Confianza: ALTA\nUncertain handwriting in this paper.\nConfianza: BAJA',tokensUsed:1,fromCache:false}
+  })
+  await upload('paper-uncertain-ocr')
+  await processMassGrading()
+  const matched = await app.request('/api/teacher/mass-grading/papers/paper-uncertain-ocr/match',authed(token,{method:'POST',body:{studentId:IDS.student1}}))
+  expect(matched.status).toBe(200)
+  await processPendingFileGrades()
+  expect(db.query('SELECT grading_error, ai_score, grading_attempts FROM assignment_submissions WHERE assignment_id = ?').get(id)).toMatchObject({
+    grading_error:expect.stringContaining('Uncertain transcription'),ai_score:null,grading_attempts:3,
+  })
+})

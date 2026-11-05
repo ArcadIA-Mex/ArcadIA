@@ -36,6 +36,12 @@ export async function processPendingFileGrades() {
       if (!row) throw new Error('Missing submission file')
       phase = 'extraction'
       const document = await extractTextFromDocument(row.file_data, row.mime_type, row.filename)
+      if (document.lowConfidence) {
+        await db.run(`UPDATE assignment_submissions SET grading_token = NULL, grading_attempts = 3,
+          grading_error = 'Uncertain transcription. Review the original paper before assigning a grade.'
+          WHERE id = ? AND grading_token = ? AND released = 0`, [candidate.id, token])
+        continue
+      }
       if (!document.success || !document.text.trim()) throw new Error(document.error || 'No readable text in submission')
       // Never silently grade only the beginning of a long submission.
       if (document.text.length > 60000) throw new Error('Submission is too long for automatic grading; teacher review required')
