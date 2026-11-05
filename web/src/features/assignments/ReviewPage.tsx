@@ -29,7 +29,7 @@ export function ReviewPage() {
     queryFn: () => teacher.assignmentSubmissions(id),
     refetchInterval: query => {
       const data = query.state.data;
-      const gradingInProgress = data?.assignment.rubric && data.submissions.some(s => !s.released && s.status === 'pending' && (s.grading_attempts ?? 0) < 3);
+      const gradingInProgress = data?.assignment.rubric && data.submissions.some(s => !s.released && s.status === 'pending' && (!!s.grading_token || (s.grading_attempts ?? 0) < 3));
       // A teacher may leave an empty student detail open while the student uploads their file.
       const selectedSubmissionMissing = selectedStudentId !== null && data && !data.submissions.some(s => s.student_id === selectedStudentId);
       return gradingInProgress || selectedSubmissionMissing ? 5000 : false;
@@ -77,10 +77,13 @@ export function ReviewPage() {
       const columns: Column<(typeof students)[number]>[] = [
         { key: 'name', header: t('teacherUiStudent'), render: student => <Link to={`?${fromAssessments ? 'from=assessments&' : ''}student=${encodeURIComponent(student.id)}`}>{student.nombre} {student.apellido}</Link> },
         { key: 'stage', header: t('teacherUiStage'), render: student => {
-          const stage = studentStage(student, d.assignment.due_at);
+          const stage = studentStage(student, d.assignment.due_at, d.assignment.assignment_type === 'upload' && !!d.assignment.rubric);
           return <Badge tone={stage === 'returned' ? 'success' : stage === 'pending' || stage === 'late_submission' ? 'warning' : 'info'}>{t(`teacherUiStage_${stage}`)}</Badge>;
         } },
-        { key: 'score', header: t('teacherUiScore'), numeric: true, render: student => student.submission?.released && student.submission.score !== null ? `${student.submission.score} / ${d.assignment.max_score}` : '—' },
+        { key: 'score', header: t('teacherUiScore'), numeric: true, render: ({ submission }) => {
+          const score = submission?.released ? submission.score : submission?.ai_score;
+          return score == null ? '—' : `${submission?.released ? '' : 'AI · '}${score} / ${d.assignment.max_score}`;
+        } },
       ];
       const selected = students.find(student => student.id === selectedStudentId);
       const selectedSubmission = selected?.submission;
@@ -105,8 +108,15 @@ export function ReviewPage() {
 type RosterStudent = AssignmentSubmissionsResponse['students'][number] & { submission?: Submission };
 
 /** Keep the five displayed stages exclusive; late work is identified by its submission timestamp. */
-function studentStage(student: RosterStudent, dueAt: number | null): 'unsubmitted' | 'late' | 'pending' | 'returned' | 'late_submission' {
+function studentStage(student: RosterStudent, dueAt: number | null, autoGrading: boolean) {
   if (!student.submission) return dueAt !== null && dueAt * 1000 < Date.now() ? 'late' : 'unsubmitted';
+  const s = student.submission;
+  if (autoGrading && !s.released) {
+    if (s.status === 'graded' && s.ai_score != null) return 'pending';
+    if (s.grading_token) return 'grading';
+    if (s.grading_error && (s.grading_attempts ?? 0) >= 3) return 'failed';
+    return 'queued';
+  }
   if (dueAt !== null && student.submission.submitted_at > dueAt) return 'late_submission';
   return student.submission.released ? 'returned' : 'pending';
 }

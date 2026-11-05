@@ -646,6 +646,7 @@ export interface AssignmentSubmissionsResponse {
     grading_method: 'manual' | 'ai' | null;
     grading_error?: string | null;
     grading_attempts?: number;
+    grading_token?: string | null;
     extra_credit?: number;
     released: number;
     nombre: string;
