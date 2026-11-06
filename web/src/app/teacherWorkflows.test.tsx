@@ -165,6 +165,7 @@ it('publishes a description-only file assignment without generating questions', 
   await userEvent.type(screen.getByLabelText('Instructions for students'), 'Submit your project as a document.');
   expect(screen.queryByRole('button',{name:/^Publish/})).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('button',{name:'Continue'}));
+  await userEvent.click(screen.getByRole('button',{name:'Generate from instructions'}));
   await waitFor(()=>expect(screen.getByLabelText('Criteria')).toHaveValue('Project accuracy.'));
   await userEvent.click(screen.getByRole('button',{name:'Interpret rubric'}));
   await userEvent.click(await screen.findByRole('button',{name:'Confirm interpretation'}));
@@ -385,4 +386,78 @@ it('returns from an upload assignment to its saved student matching progress', a
   expect(await screen.findByRole('heading', { name: 'Upload progress' })).toBeInTheDocument();
   await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => path(input).endsWith('/mass-grading/a1'))).toBe(true));
   expect(fetchMock.mock.calls.some(([input, init]) => path(input).endsWith('/ai-grade') && init?.method === 'POST')).toBe(false);
+});
+
+it('keeps a typed score while filling untouched feedback when a grade arrives', async () => {
+  const assignment = {id:'a1', title:'Essay', subject:'Science', instructions:'Explain.', assignment_type:'comprehension', rubric:'Accuracy', max_score:100, questions:[]};
+  const submission = {id:'paper',student_id:'s1',nombre:'Ana',apellido:'Ruiz',content:'Essay text',status:'pending',released:0,score:null,extra_credit:0,feedback:null,ai_score:null,ai_feedback:null};
+  const detail = {assignment,students:[],submissions:[submission]};
+  const base = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (input,init) => path(input).endsWith('/assignments/a1/submissions') ? json(detail) : base(input,init));
+  show('/docente/tareas/a1?student=s1');
+  const score = await screen.findByRole('spinbutton',{name:/Score/});
+  await userEvent.type(score,'75');
+  clients[0]!.setQueryData(['teacher','assignment-submissions','a1'],{...detail,submissions:[{...submission,status:'graded',ai_score:90,ai_feedback:'New AI feedback'}]});
+  await waitFor(()=>expect(screen.getByLabelText('Feedback for the student')).toHaveValue('New AI feedback'));
+  expect(screen.getByRole('spinbutton',{name:/Score/})).toHaveValue(75);
+});
+
+it.each([
+  ['en','AI · 81 / 100','Select all drafts','Failed: 1','Retry failed grading'],
+  ['es','IA · 81 / 100','Seleccionar todos los borradores','Fallidos: 1','Reintentar calificación fallida'],
+])('renders grading controls in %s',async (language,score,all,count,retry)=>{
+  localStorage.setItem('arcadia.lang',language!);
+  const base=fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async(input,init)=>{
+    const url=path(input);
+    if(url.endsWith('/assignments/a1/submissions')) return json({
+      assignment:{id:'a1',title:'Essay',assignment_type:'upload',instructions:'Explain',rubric:'Accuracy',questions:[],max_score:100},
+      students:[],submissions:[{id:'p1',student_id:'s1',nombre:'Ana',apellido:'Ruiz',status:'graded',released:0,ai_score:81,grading_method:'ai',state:'pending',canRelease:true}],
+    });
+    if(url.endsWith('/grade-status')) return json({matchingActive:false,submissions:[{id:'p2',state:'failed',released:0}]});
+    return base(input,init);
+  });
+  show('/docente/tareas/a1');
+  expect(await screen.findByText(score!)).toBeInTheDocument();
+  expect(screen.getByRole('checkbox',{name:all!})).toBeInTheDocument();
+  expect(await screen.findByRole('button',{name:retry!})).toBeEnabled();
+  expect(screen.getByText(new RegExp(count!))).toBeInTheDocument();
+});
+
+it('collects optional regrade guidance and hides empty instructions', async () => {
+  const base=fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async(input,init)=>{
+    const url=path(input);
+    if(url.endsWith('/assignments/a1/submissions')) return json({
+      assignment:{id:'a1',title:'Essay',assignment_type:'upload',instructions:'  ',rubric:'Accuracy',questions:[],max_score:100},
+      students:[],submissions:[{id:'p1',student_id:'s1',nombre:'Ana',apellido:'Ruiz',content:'',status:'graded',released:0,ai_score:81,ai_feedback:'Good',grading_method:'ai',state:'pending',canRelease:true}],
+    });
+    if(url.endsWith('/grade-status')) return json({matchingActive:false,submissions:[{id:'p1',state:'pending',released:0,canRegrade:true}]});
+    if(url.endsWith('/regrade')) return json({queued:1});
+    return base(input,init);
+  });
+  show('/docente/tareas/a1?student=s1');
+  await userEvent.click(await screen.findByRole('button',{name:'Request regrade'}));
+  expect(screen.queryByRole('heading',{name:'Instructions'})).not.toBeInTheDocument();
+  expect(fetchMock.mock.calls.some(([input])=>path(input).endsWith('/regrade'))).toBe(false);
+  await userEvent.type(screen.getByLabelText('Regrade guidance (optional)'),'Check the strategic example.');
+  await userEvent.click(screen.getByRole('button',{name:'Start regrade'}));
+  await waitFor(()=>expect(fetchMock.mock.calls.some(([input,init])=>path(input).endsWith('/regrade') && JSON.parse(String(init?.body)).guidance==='Check the strategic example.')).toBe(true));
+});
+
+it('requires reconciliation of manual edits after a rubric change',async()=>{
+ const assignment={id:'a1',title:'Essay',assignment_type:'upload',instructions:'',rubric:'Accuracy',rubric_version:1,questions:[],max_score:100};
+ const submission={id:'p1',student_id:'s1',nombre:'Ana',apellido:'Ruiz',content:'',status:'graded',released:0,ai_score:81,ai_feedback:'Good',grading_method:'ai',canRelease:true};
+ const detail={assignment,students:[],submissions:[submission]};
+ const base=fetchMock.getMockImplementation()!;
+ fetchMock.mockImplementation(async(input,init)=>path(input).endsWith('/assignments/a1/submissions')?json(detail):base(input,init));
+ show('/docente/tareas/a1?student=s1');
+ const score=await screen.findByRole('spinbutton',{name:/Score/});
+ await userEvent.clear(score);await userEvent.type(score,'75');
+ clients[0]!.setQueryData(['teacher','assignment-submissions','a1'],{...detail,assignment:{...assignment,rubric_version:2}});
+ const reset=await screen.findByRole('button',{name:'Discard edits and review the current rubric'});
+ expect(screen.getByRole('button',{name:'Review and publish grade'})).toBeDisabled();
+ expect(score).toHaveValue(75);
+ await userEvent.click(reset);
+ expect(score).toHaveValue(81);
 });

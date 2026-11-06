@@ -51,6 +51,7 @@ export function NewAssignmentPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [rubric, setRubric] = useState('');
   const [rubricPlan, setRubricPlan] = useState<RubricPlan | null>(null);
+  const [rubricUncertain,setRubricUncertain] = useState(false);
   const [rubricFilename, setRubricFilename] = useState('');
   const [step, setStep] = useState(1);
   const [title, setTitle] = useState('');
@@ -94,7 +95,7 @@ export function NewAssignmentPage() {
       });
       return teacher.uploadRubric({filename:file.name, file_data:fileData});
     },
-    onSuccess: result => {setRubric(result.text); setRubricFilename(result.filename);},
+    onSuccess: result => {setRubric(result.text); setRubricPlan(null); setRubricUncertain(!!result.lowConfidence); setRubricFilename(result.filename);},
   });
 
   const publish = useMutation({
@@ -304,12 +305,12 @@ export function NewAssignmentPage() {
               {uploadRubric.error && <FormError>{messageForError(uploadRubric.error, t('errors.generic'))}</FormError>}
               {rubricFilename && <div className={styles.uploadedRubric}>
                 <Muted>{rubricFilename}</Muted>
-                <button type="button" className={styles.removeRubric} aria-label={es ? 'Quitar rúbrica' : 'Remove rubric'} title={es ? 'Quitar rúbrica' : 'Remove rubric'} disabled={busy} onClick={() => { setRubric(''); setRubricFilename(''); setRubricPlan(null); setFormError(null); }}><X size={15} aria-hidden="true" /></button>
+                <button type="button" className={styles.removeRubric} aria-label={es ? 'Quitar rúbrica' : 'Remove rubric'} title={es ? 'Quitar rúbrica' : 'Remove rubric'} disabled={busy} onClick={() => { setRubric(''); setRubricFilename(''); setRubricUncertain(false); setRubricPlan(null); setFormError(null); }}><X size={15} aria-hidden="true" /></button>
               </div>}
               {draft.type === 'qa' && <Button variant="secondary" disabled={busy || draft.questions.length === 0} onClick={() => setRubric(draft.questions.map((question, index) => t('screens.wizard.rubricLine', {n:index + 1, text:question.text, points:question.points})).join('\n'))}>{t('screens.wizard.rubricFromQuestions')}</Button>}
               <TextArea label={t('screens.wizard.rubricLabel')} rows={6} maxLength={30000} value={rubric} onChange={event => setRubric(event.target.value)} />
-              {draft.type === 'upload' && !rubric.trim() && <GenerateUploadRubric instructions={draft.instructions} maxScore={Number(draft.maxScore)} onDraft={setRubric}/>}
-        <RubricInterpreter source={rubric} maxScore={Number(draft.maxScore)} value={rubricPlan} onInterpret={() => setRubricPlan(null)} onConfirm={setRubricPlan} disabled={busy} />
+              {draft.type === 'upload' && !rubric.trim() && <GenerateUploadRubric instructions={draft.instructions} maxScore={Number(draft.maxScore)} onDraft={source => {setRubric(source); setRubricPlan(null); setRubricUncertain(false);}}/>}
+        <RubricInterpreter lowConfidence={rubricUncertain} source={rubric} maxScore={Number(draft.maxScore)} value={rubricPlan} onInterpret={() => setRubricPlan(null)} onConfirm={setRubricPlan} disabled={busy} />
             </section>
             <div className={w.delivery}>
               <h3>{es ? 'Configuración de la entrega' : 'Submission settings'}</h3>

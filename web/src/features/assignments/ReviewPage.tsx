@@ -1,5 +1,6 @@
 import { GenerateUploadRubric } from '@/features/assignments/GenerateUploadRubric';
 import { RetryGrading } from './RetryGrading';
+import { storedGradeErrorKey } from '@/api/errors';
 import { FileDrop } from '@/features/files/FileDrop';
 import { RubricInterpreter, type RubricPlan } from './RubricInterpreter';
 import { post, put } from '@/api/client';
@@ -21,8 +22,7 @@ type Submission = AssignmentSubmissionsResponse['submissions'][number];
 /** Existing API's explicit teacher review-and-release workflow. No invented approval states. */
 export function ReviewPage() {
   const { id = '' } = useParams();
-  const { t, locale } = useI18n();
-  const es = locale === 'es';
+  const { t } = useI18n();
   const [page, setPage] = useState(0);
   const [selection, setSelection] = useState<string[]>([]);
   const confirm = useConfirm();
@@ -32,7 +32,7 @@ export function ReviewPage() {
     mutationFn: ({submissionIds, rubricVersion}: {submissionIds:string[]; rubricVersion:number}) => post<{published:number}>(`/api/teacher/assignments/${encodeURIComponent(id)}/release-selected`, {submissionIds, rubricVersion}),
     onSuccess: result => {
       setSelection([]);
-      toast.success(`${es ? 'Calificaciones publicadas' : 'Grades released'}: ${result.published}`);
+      toast.success(`${t('gradingReleased')}: ${result.published}`);
       void qc.invalidateQueries({queryKey:['teacher']});
     },
     onError: error => toast.error(messageForError(error, t('errors.generic'))),
@@ -83,36 +83,36 @@ export function ReviewPage() {
         submission,
       }));
       const students = [...roster.values()].sort((a, b) => a.apellido.localeCompare(b.apellido) || a.nombre.localeCompare(b.nombre));
-      const eligible = students.flatMap(({submission:s}) => s && !s.released && s.status === 'graded' && (s.ai_score != null || (s.grading_method === 'manual' && s.score != null)) ? [s.id] : []);
+      const eligible = students.flatMap(({submission:s}) => s?.canRelease ? [s.id] : []);
       const chosen = eligible.filter(id => selection.includes(id));
       const pageCount = Math.ceil(students.length / 10);
       const current = Math.min(page, Math.max(0, pageCount - 1));
       const columns: Column<(typeof students)[number]>[] = [
-        { key: 'select', header: es ? 'Seleccionar' : 'Select', render: ({submission:s,nombre,apellido}) => s && eligible.includes(s.id) ? <input className={styles.gradeCheckbox} type="checkbox" aria-label={`${es ? 'Seleccionar' : 'Select'} ${nombre} ${apellido}`} checked={selection.includes(s.id)} onChange={e => setSelection(e.target.checked ? [...selection,s.id] : selection.filter(id => id !== s.id))}/> : null },
+        { key: 'select', header: t('gradingSelect'), render: ({submission:s,nombre,apellido}) => s && eligible.includes(s.id) ? <input className={styles.gradeCheckbox} type="checkbox" aria-label={`${t('gradingSelect')} ${nombre} ${apellido}`} checked={selection.includes(s.id)} onChange={e => setSelection(e.target.checked ? [...selection,s.id] : selection.filter(id => id !== s.id))}/> : null },
         { key: 'name', header: t('teacherUiStudent'), render: student => <Link to={`?${fromAssessments ? 'from=assessments&' : ''}student=${encodeURIComponent(student.id)}`}>{student.nombre} {student.apellido}</Link> },
         { key: 'stage', header: t('teacherUiStage'), render: student => {
-          if (student.submission?.grading_error === 'Rubric changed. Regrading required.') return <Badge tone="warning">{es ? 'Requiere recalificación' : 'Needs regrading'}</Badge>;
+          if (['grade_rubric_changed','Rubric changed. Regrading required.'].includes(student.submission?.grading_error ?? '')) return <Badge tone="warning">{t('gradingNeedsRegrading')}</Badge>;
           const stage = studentStage(student, d.assignment.due_at, d.assignment.assignment_type === 'upload' && !!d.assignment.rubric);
           return <Badge tone={stage === 'returned' ? 'success' : stage === 'pending' || stage === 'late_submission' ? 'warning' : 'info'}>{t(`teacherUiStage_${stage}`)}</Badge>;
         } },
         { key: 'score', header: t('teacherUiScore'), numeric: true, render: ({ submission }) => {
           const proposed = submission && !submission.released && submission.grading_method !== 'manual';
           const score = proposed ? submission.ai_score : submission?.score;
-          return score == null ? '—' : `${proposed ? 'AI · ' : ''}${score} / ${d.assignment.max_score}`;
+          return score == null ? '—' : `${proposed ? t('gradingAiPrefix') : ''}${score} / ${d.assignment.max_score}`;
         } },
       ];
       const selected = students.find(student => student.id === selectedStudentId);
       const selectedSubmission = selected?.submission;
       return <>
-        <Card>
+        {d.assignment.instructions?.trim() && <Card>
           <CardHeader title={t('teacherUiInstructions')} />
           <RichText text={d.assignment.instructions} />
-        </Card>
+        </Card>}
         <Regrade key={`${id}:${d.assignment.rubric_plan}`} id={id} instructions={d.assignment.instructions} upload={d.assignment.assignment_type === 'upload'} rubric={d.assignment.rubric} savedPlan={d.assignment.rubric_plan} max={d.assignment.max_score} />
         {selectedStudentId ? <>
           <p><Link to={`?${fromAssessments ? 'from=assessments' : ''}`}>{t('teacherUiBackToRoster')}</Link></p>
           {!selected ? <EmptyState title={t('teacherUiStudentNotFound')} /> : selectedSubmission
-            ? <SubmissionCard key={`${d.assignment.rubric_version}:${selectedSubmission.id}:${selectedSubmission.released}:${selectedSubmission.score}:${selectedSubmission.ai_score}:${selectedSubmission.feedback}:${selectedSubmission.extra_credit}`} assignment={d.assignment} submission={selectedSubmission} />
+            ? <SubmissionCard key={selectedSubmission.id} assignment={d.assignment} submission={selectedSubmission} />
             : <Card><CardHeader title={`${selected.nombre} ${selected.apellido}`} /><EmptyState title={t('teacherUiNoSubmission')} /></Card>}
         </> : students.length ? <><div className={styles.roster} onClick={event => {
             const target = event.target;
@@ -120,11 +120,11 @@ export function ReviewPage() {
             target.closest('tbody tr')?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click();
           }}><Table caption={t('teacherUiRosterCaption')} columns={columns} rows={students.slice(current * 10, current * 10 + 10)} rowKey={student => student.id} emptyText={t('teacherUiNoStudents')} /></div>
           {eligible.length > 0 && <div className={styles.retryPanel}>
-            <label><input className={styles.gradeCheckbox} type="checkbox" checked={chosen.length === eligible.length} onChange={e => setSelection(e.target.checked ? eligible : [])}/> {es ? 'Seleccionar todos los borradores' : 'Select all drafts'}</label>
+            <label><input className={styles.gradeCheckbox} type="checkbox" checked={chosen.length === eligible.length} onChange={e => setSelection(e.target.checked ? eligible : [])}/> {t('gradingSelectAll')}</label>
             <Button loading={publish.isPending} disabled={!chosen.length} onClick={async () => {
-              const label = es ? 'Publicar calificaciones seleccionadas' : 'Release selected grades';
-              if (await confirm({title:label, message:es ? `Publicar ${chosen.length} calificaciones para los estudiantes seleccionados.` : `Release ${chosen.length} grades to the selected students.`, confirmLabel:label})) publish.mutate({submissionIds:chosen, rubricVersion:d.assignment.rubric_version ?? 0});
-            }}>{es ? 'Publicar calificaciones' : 'Release grades'} ({chosen.length})</Button>
+              const label = t('gradingReleaseSelected');
+              if (await confirm({title:label, message:t('gradingReleaseMessage',{count:chosen.length}), confirmLabel:label})) publish.mutate({submissionIds:chosen, rubricVersion:d.assignment.rubric_version ?? 0});
+            }}>{t('gradingRelease')} ({chosen.length})</Button>
           </div>}
           {pageCount > 1 && <nav className={styles.retryPanel}><Button variant="secondary" disabled={!current} onClick={() => setPage(current - 1)}>{t('teacherUiPrevious')}</Button><span>{current + 1} / {pageCount}</span><Button variant="secondary" disabled={current + 1 >= pageCount} onClick={() => setPage(current + 1)}>{t('teacherUiNext')}</Button></nav>}
         </>
@@ -140,25 +140,20 @@ type RosterStudent = AssignmentSubmissionsResponse['students'][number] & { submi
 function studentStage(student: RosterStudent, dueAt: number | null, autoGrading: boolean) {
   if (!student.submission) return dueAt !== null && dueAt * 1000 < Date.now() ? 'late' : 'unsubmitted';
   const s = student.submission;
-  if (autoGrading && !s.released) {
-    if (s.status === 'graded' && (s.ai_score != null || (s.grading_method === 'manual' && s.score != null))) return 'pending';
-    if (s.grading_token) return 'grading';
-    if (s.grading_error && (s.grading_attempts ?? 0) >= 3) return 'failed';
-    return 'queued';
-  }
+  if (autoGrading && s.state) return s.state;
   if (dueAt !== null && student.submission.submitted_at > dueAt) return 'late_submission';
   return student.submission.released ? 'returned' : 'pending';
 }
 
 function Regrade({ id, rubric, max, savedPlan, upload, instructions }: { id: string; rubric: string | null; max: number; savedPlan?: string | null; upload: boolean; instructions:string }) {
+  const [rubricUncertain,setRubricUncertain] = useState(false);
   const [source, setSource] = useState(rubric ?? '');
   const [plan, setPlan] = useState<RubricPlan | null>(() => { try { return savedPlan ? JSON.parse(savedPlan) : null; } catch { return null; } });
   const [editing, setEditing] = useState(upload && !rubric?.trim());
   const [expanded, setExpanded] = useState(false);
   const [reading, setReading] = useState(false);
   const [error, setError] = useState('');
-  const { t, locale } = useI18n();
-  const es = locale === 'es';
+  const { t } = useI18n();
   const qc = useQueryClient();
   const toast = useToast();
   const grade = useMutation({
@@ -176,36 +171,37 @@ function Regrade({ id, rubric, max, savedPlan, upload, instructions }: { id: str
         reader.readAsDataURL(file);
       });
       const result = await teacher.uploadRubric({ filename: file.name, file_data: data });
-      setSource(result.text);
+      setSource(result.text); setPlan(null); setRubricUncertain(!!result.lowConfidence);
     } catch (error) { setError(messageForError(error, t('errors.generic'))); }
     finally { setReading(false); }
   }
   const criterion = (item: RubricPlan['criteria'][number]) => <div key={item.id} className={styles.rubricCriterion}>
-    <strong>{item.label}{item.maxPoints === null ? '' : ` · ${item.maxPoints}${plan?.mode === 'weighted' ? '%' : es ? ' puntos' : ' points'}`}</strong>
+    <strong>{item.label}{item.maxPoints === null ? '' : ` · ${item.maxPoints}${plan?.mode === 'weighted' ? '%' : t('gradingPointsSuffix')}`}</strong>
     <p>{item.source}</p>
     {item.levels.length > 0 && <ul>{item.levels.map(level => <li key={level.label}>{level.label}: {level.description}{level.points === null ? '' : ` (${level.points})`}</li>)}</ul>}
   </div>;
   return <Stack gap={3}>
     <Card className={styles.rubricSummary}>
-      <CardHeader title={t('teacherUiMassGradingRubric')} action={<Button variant="ghost" size="sm" disabled={reading} onClick={() => { setSource(plan?.source ?? rubric ?? ''); setError(''); setEditing(!editing); }}>{editing ? (es ? 'Cancelar' : 'Cancel') : (es ? 'Editar' : 'Edit')}</Button>} />
+      <CardHeader title={t('teacherUiMassGradingRubric')} action={<Button variant="ghost" size="sm" disabled={reading} onClick={() => { setSource(plan?.source ?? rubric ?? ''); setError(''); setEditing(!editing); }}>{editing ? (t('gradingCancel')) : (t('gradingEdit'))}</Button>} />
       {editing ? <Stack gap={3}>
         <FileDrop label={t('teacherUiMassGradingChooseRubric')} hint={t('teacherUiMassGradingRubricFileHint')} accept=".pdf,.docx,.txt,.png,.jpg,.jpeg" maxBytes={10*1024*1024} maxFiles={1} disabled={reading || grade.isPending} onFiles={files => { if (files[0]) void importRubric(files[0]); }} onReject={setError}/>
         {reading && <p role="status">{t('teacherUiMassGradingReadingRubric')}</p>}
         <TextArea label={t('teacherUiMassGradingCriteria')} value={source} maxLength={30000} disabled={reading} onChange={event => setSource(event.target.value)} />
-        {upload && !source.trim() && <GenerateUploadRubric instructions={instructions} maxScore={max} onDraft={setSource}/>}
-        <RubricInterpreter source={source} maxScore={max} value={plan} disabled={reading || grade.isPending} onConfirm={async next => {
+        {upload && !source.trim() && <GenerateUploadRubric instructions={instructions} maxScore={max} onDraft={source => {setSource(source); setPlan(null); setRubricUncertain(false);}}/>}
+        <RubricInterpreter lowConfidence={rubricUncertain} source={source} maxScore={max} value={plan} disabled={reading || grade.isPending} onConfirm={async next => {
           await put(`/api/teacher/assignments/${encodeURIComponent(id)}/rubric-plan`, next);
-          setPlan(next); setEditing(false); void qc.invalidateQueries({queryKey:['teacher']});
+          setPlan(next); setEditing(false); await qc.invalidateQueries({queryKey:['teacher','assignment-submissions',id],exact:true});
+          void qc.invalidateQueries({queryKey:['teacher','grade-status',id]});
         }} />
         <FormError>{error}</FormError>
       </Stack> : plan ? <>
         {!expanded && (plan.criteria[0] ? <><strong>{plan.criteria[0].label}</strong><p className={styles.rubricPreview}>{plan.criteria[0].source}</p></> : <p className={styles.rubricPreview}>{plan.source}</p>)}
-        <details className={styles.rubricDetails} onToggle={event => setExpanded(event.currentTarget.open)}><summary>{expanded ? (es ? 'Ocultar interpretación' : 'Hide full interpretation') : es ? 'Ver interpretación completa' : 'View full interpretation'}</summary>
+        <details className={styles.rubricDetails} onToggle={event => setExpanded(event.currentTarget.open)}><summary>{expanded ? (t('gradingHide')) : t('gradingShow')}</summary>
           {plan.criteria.map(criterion)}
           {plan.criteria.length === 0 && <p>{plan.source}</p>}
           {plan.rules.map(rule => <p key={rule.id}>{rule.condition} · {rule.points}<br />{rule.source}</p>)}
         </details>
-      </> : <><p className={styles.rubricPreview}>{rubric}</p><Muted>{es ? 'Edita la rúbrica para interpretar y confirmar sus criterios.' : 'Edit the rubric to interpret and confirm its criteria.'}</Muted></>}
+      </> : <><p className={styles.rubricPreview}>{rubric}</p><Muted>{t('gradingEditHelp')}</Muted></>}
     </Card>
     {upload && <RetryGrading assignmentId={id} />}
     {upload ? (plan || rubric?.trim()) && <Link className={buttonClass('primary')} to={`/docente/calificar/subir?assignment=${encodeURIComponent(id)}`}>{t('massManageMatching')}</Link>
@@ -218,16 +214,23 @@ function SubmissionCard({ assignment, submission: s }: { assignment: AssignmentS
   const qc = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
-  const [score, setScore] = useState(String(s.score != null ? s.score - (s.extra_credit ?? 0) : s.ai_score ?? ''));
-  const [extraCredit, setExtraCredit] = useState(String(s.extra_credit ?? 0));
-  const [feedback, setFeedback] = useState(s.feedback ?? s.ai_feedback ?? '');
+  const [manualOverride,setManualOverride] = useState(false);
+  const [editVersion,setEditVersion] = useState(assignment.rubric_version);
+  const staleEdits = editVersion !== assignment.rubric_version;
+  const [scoreEdit,setScore] = useState<string>()
+  const [creditEdit,setExtraCredit] = useState<string>()
+  const [feedbackEdit,setFeedback] = useState<string>()
+  const score = scoreEdit ?? String(s.score != null ? s.score - (s.extra_credit ?? 0) : s.ai_score ?? '')
+  const extraCredit = creditEdit ?? String(s.extra_credit ?? 0)
+  const feedback = feedbackEdit ?? s.feedback ?? s.ai_feedback ?? ''
   const [error, setError] = useState<string | null>(null);
   const release = useMutation({
-    mutationFn: () => teacher.confirmSubmission(s.id, { rubricVersion: assignment.rubric_version, score: Number(score), extraCredit: Number(extraCredit), feedback: feedback.trim() }),
+    mutationFn: () => teacher.confirmSubmission(s.id, { manualOverride, rubricVersion: editVersion, score: Number(score), extraCredit: Number(extraCredit), feedback: feedback.trim() }),
     onSuccess: () => { toast.success(t('review.released')); void qc.invalidateQueries({ queryKey: ['teacher'] }); },
     onError: err => setError(messageForError(err, t('errors.generic'))),
   });
   async function publish() {
+    if (staleEdits) { setError(t('grade_rubric_changed')); return; }
     if (!score.trim() || !Number.isFinite(Number(score)) || Number(score) < 0 || Number(score) > assignment.max_score) {
       setError(t('review.scoreInvalid', { max: assignment.max_score })); return;
     }
@@ -241,7 +244,7 @@ function SubmissionCard({ assignment, submission: s }: { assignment: AssignmentS
     <SubmissionWork assignment={assignment} submission={s} />
     </div><aside className={styles.review}>
     {assignment.assignment_type === 'upload' && !s.released && <RetryGrading assignmentId={assignment.id} submissionId={s.id} />}
-    {s.grading_error && <FormError>{s.grading_error}</FormError>}
+    {s.grading_error && <FormError>{t(storedGradeErrorKey(s.grading_error))}</FormError>}
     {assignment.assignment_type === 'upload' && !assignment.rubric && s.ai_score === null && !s.grading_error && <Muted>{t('teacherUiMissingRubric')}</Muted>}
     {!s.released && s.status === 'pending' && assignment.rubric && !s.grading_error && <Muted>{t('teacherUiAiGradingIsQueuedOrInProgress')}</Muted>}
     {s.ai_score !== null && <section className={styles.aiFeedback}><strong>{t('teacherUiAiAssessment')}</strong><Muted>{t('mvp.draft', { score: s.ai_score })}</Muted>{s.ai_feedback && <RichText text={s.ai_feedback} />}</section>}
@@ -249,8 +252,10 @@ function SubmissionCard({ assignment, submission: s }: { assignment: AssignmentS
     <TextField type="number" min={0} max={100} step={0.5} label={t('teacherUiExtraCreditPoints')} value={extraCredit} onChange={event => setExtraCredit(event.target.value)} />
     <Muted>{t('teacherUiFinalScore')}: {score.trim() && Number.isFinite(Number(score)) && Number.isFinite(Number(extraCredit)) ? Number(score) + Number(extraCredit) : '—'} / {assignment.max_score}</Muted>
     <TextArea label={t('review.feedback')} value={feedback} onChange={e => setFeedback(e.target.value)} />
+    {staleEdits && <><FormError>{t('grade_rubric_changed')}</FormError><Button variant="secondary" onClick={() => {setScore(undefined);setFeedback(undefined);setExtraCredit(undefined);setEditVersion(assignment.rubric_version);setError(null);}}>{t('gradingResetEdits')}</Button></>}
     <FormError>{error}</FormError>
-    <div><Button loading={release.isPending} onClick={publish}>{t('mvp.release')}</Button></div>
+    {!s.released && !s.canRelease && <label><input type="checkbox" checked={manualOverride} onChange={event => setManualOverride(event.target.checked)} />{t('gradingManualOverride')}</label>}
+    <div><Button disabled={staleEdits || (!s.canRelease && !manualOverride)} loading={release.isPending} onClick={publish}>{t('mvp.release')}</Button></div>
     </aside></div>
   </Stack></Card>;
 }

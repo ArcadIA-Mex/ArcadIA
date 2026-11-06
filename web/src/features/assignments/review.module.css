@@ -38,3 +38,7 @@
   cursor: pointer;
 }
 .retryPanel label .gradeCheckbox { inline-size: 1.5rem; block-size: 1.5rem; }
+
+.regradeGuidance { flex-basis: 100%; display: grid; gap: 10px; }
+.regradeGuidance textarea { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid #888; border-radius: 10px; font: inherit; resize: vertical; }
+.regradeGuidance > div { display: flex; flex-wrap: wrap; gap: 10px; }

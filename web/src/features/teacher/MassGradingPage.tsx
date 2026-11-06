@@ -7,7 +7,7 @@ import { Link, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { teacher, messageForError } from '@/api';
 import { useI18n } from '@/i18n';
-import { get, post } from '@/api/client';
+import { del, get, post } from '@/api/client';
 import { Badge, Button, Card, FormError, Muted, QueryState, Select, Stack, TextArea, TextField, buttonClass } from '@/ui';
 import { TeacherFrame } from './TeacherFrame';
 import { FileDrop } from '@/features/files/FileDrop';
@@ -17,7 +17,7 @@ import w from '@/features/assignments/assignmentWizard.module.css';
 
 type Paper = { id:string; filename:string; status:string; error_message:string|null; student_name:string|null; assigned_name?:string };
 type Progress = { canUpload:boolean; documents:Paper[]; unassigned:{id:string; nombre:string; apellido:string}[] };
-type Upload = { id:string; file:File; error?:string; done?:boolean };
+type Upload = { id:string; filename:string; error?:string; done?:boolean };
 const readFile = (file:File, readError:string) => new Promise<string>((resolve,reject)=>{
   const reader = new FileReader();
   reader.onload=()=>{const encoded=String(reader.result).split(',')[1];if(encoded)resolve(encoded);else reject(new Error(readError));};
@@ -38,14 +38,20 @@ export function MassGradingPage() {
   const [title,setTitle]=useState('');
   const [rubric,setRubric]=useState('');
   const [rubricPlan, setRubricPlan] = useState<RubricPlan | null>(null);
+  const [rubricUncertain,setRubricUncertain] = useState(false);
   const [rubricFilename,setRubricFilename]=useState('');
   const [readingRubric,setReadingRubric]=useState(false);
   const [instructions,setInstructions]=useState('');
+  const pendingFiles = useRef(new Map<string,File>());
   const [uploads,setUploads]=useState<Upload[]>([]);
   const [busy,setBusy]=useState(false);
   const [retrying, setRetrying] = useState(false);
   const guard=useRef(false);
   const [error,setError]=useState('');
+  const [showSetupError, setShowSetupError] = useState(false);
+  const missingTitle = !title.trim();
+  const setupError = !classId && missingTitle ? t('teacherUiMassGradingChooseClassAndTitle')
+    : !classId ? t('massSelectClass') : missingTitle ? t('massEnterTitle') : '';
   const progress=useQuery({queryKey:['teacher','mass-grading',assignmentId],queryFn:()=>get<Progress>(`/api/teacher/mass-grading/${encodeURIComponent(assignmentId!)}`),enabled:!!assignmentId,refetchInterval:query=>busy||query.state.data?.documents.some(d=>d.status==='pending'||d.status==='grading')?5000:false});
   const matched = progress.data?.documents.filter(p => p.status === 'graded').map(p => [p.id,p.student_name].join(':')).sort().join(',');
   useEffect(() => {
@@ -67,20 +73,25 @@ export function MassGradingPage() {
     const incoming=Array.from(files);
     if (uploads.length+incoming.length+(progress.data?.documents.filter(d=>!uploads.some(u=>u.id===d.id)).length??0)>45) {setError(t('teacherUiMassGradingMaxPapers'));return;}
     if(incoming.some(f=>!f.size||f.size>10*1024*1024||!/\.(pdf|png|jpe?g)$/i.test(f.name))) {setError(t('teacherUiMassGradingFileRules'));return;}
-    setError('');setUploads(old=>[...old,...incoming.map(file=>({id:crypto.randomUUID(),file}))]);
+    const additions = incoming.map(file => {
+      const id = crypto.randomUUID();
+      pendingFiles.current.set(id,file);
+      return {id,filename:file.name};
+    });
+    setError(''); setUploads(old => [...old,...additions]);
   }
   async function importRubric(file: File) {
     setReadingRubric(true); setError('');
     try {
       // Use the same extraction endpoint as the assignment creation rubric panel.
       const result = await teacher.uploadRubric({filename:file.name,file_data:await readFile(file,t('teacherUiMassGradingCouldNotReadFile'))});
-      setRubric(result.text); setRubricFilename(result.filename);
+      setRubric(result.text); setRubricPlan(null); setRubricUncertain(!!result.lowConfidence); setRubricFilename(result.filename);
     } catch (e) { setError(messageForError(e,t('teacherUiMassGradingCouldNotReadRubric'))); }
     finally { setReadingRubric(false); }
   }
   async function upload() {
     if(guard.current)return;
-    if(!assignmentId&&(!classId||!title.trim())) {setError(t('teacherUiMassGradingChooseClassAndTitle'));return;}
+    if (!assignmentId && setupError) { setShowSetupError(true); setStep(1); return; }
     if(!assignmentId&&!rubric.trim()) {setError(t('teacherUiMassGradingEnterRubric'));return;}
     if (!assignmentId && (!rubricPlan || rubricPlan.source !== rubric.trim())) {setError(t('rubricPlanRequired'));return;}
     if(!uploads.some(u=>!u.done)){setError(t('teacherUiMassGradingChoosePapers'));return;}
@@ -93,8 +104,11 @@ export function MassGradingPage() {
       }
       // Encode and send one file at a time: 45 originals never become 45 base64 strings in memory.
       for(const item of uploads.filter(u=>!u.done)) {
+        const file = pendingFiles.current.get(item.id);
+        if (!file) continue;
         try {
-          await post(`/api/teacher/mass-grading/${encodeURIComponent(id)}/files`,{id:item.id,file:{filename:item.file.name,file_data:await readFile(item.file,t('teacherUiMassGradingCouldNotReadFile'))}});
+          await post(`/api/teacher/mass-grading/${encodeURIComponent(id)}/files`,{id:item.id,file:{filename:item.filename,file_data:await readFile(file,t('teacherUiMassGradingCouldNotReadFile'))}});
+          pendingFiles.current.delete(item.id);
           setUploads(old=>old.map(u=>u.id===item.id?{...u,done:true,error:undefined}:u));
         } catch(e) {setUploads(old=>old.map(u=>u.id===item.id?{...u,error:messageForError(e,t('teacherUiMassGradingUploadFailed'))}:u));}
       }
@@ -135,27 +149,28 @@ export function MassGradingPage() {
         <FileDrop label={t('teacherUiMassGradingChooseRubric')} hint={t('teacherUiMassGradingRubricFileHint')}
           accept=".pdf,.docx,.txt,.png,.jpg,.jpeg" maxBytes={10*1024*1024} maxFiles={1}
           disabled={busy || readingRubric} onFiles={files=>{if(files[0])void importRubric(files[0]);}} onReject={setError}/>
-        {!rubric.trim() && <GenerateUploadRubric manual disabled={busy || readingRubric} instructions={instructions} maxScore={100} onDraft={setRubric}/>}
+        {!rubric.trim() && <GenerateUploadRubric manual disabled={busy || readingRubric} instructions={instructions} maxScore={100} onDraft={source => {setRubric(source); setRubricPlan(null); setRubricUncertain(false);}}/>}
         {readingRubric && <p role="status">{t('teacherUiMassGradingReadingRubric')}</p>}
         {rubricFilename && <div className={styles.uploadedRubric}>
           <Muted>{rubricFilename}</Muted>
-          <button type="button" className={styles.removeRubric} aria-label={locale === 'es' ? 'Quitar rúbrica' : 'Remove rubric'} title={locale === 'es' ? 'Quitar rúbrica' : 'Remove rubric'} disabled={busy || readingRubric} onClick={() => { setRubric(''); setRubricFilename(''); setRubricPlan(null); setError(''); }}><X size={15} aria-hidden="true" /></button>
+          <button type="button" className={styles.removeRubric} aria-label={locale === 'es' ? 'Quitar rúbrica' : 'Remove rubric'} title={locale === 'es' ? 'Quitar rúbrica' : 'Remove rubric'} disabled={busy || readingRubric} onClick={() => { setRubric(''); setRubricFilename(''); setRubricUncertain(false); setRubricPlan(null); setError(''); }}><X size={15} aria-hidden="true" /></button>
         </div>}
         <TextArea label={t('teacherUiMassGradingCriteria')} rows={6} required maxLength={30000} value={rubric} onChange={e=>setRubric(e.target.value)} disabled={busy || readingRubric}/>
-        <RubricInterpreter source={rubric} maxScore={100} value={rubricPlan} onInterpret={() => setRubricPlan(null)} onConfirm={setRubricPlan} disabled={busy || readingRubric} />
+        <RubricInterpreter lowConfidence={rubricUncertain} source={rubric} maxScore={100} value={rubricPlan} onInterpret={() => setRubricPlan(null)} onConfirm={setRubricPlan} disabled={busy || readingRubric} />
       </div>
       </>}
       {assignmentId && progress.data?.canUpload === false && <Link className={buttonClass('primary')} to={`/docente/tareas/${encodeURIComponent(assignmentId)}`}>{locale === 'es' ? 'Configurar rúbrica' : 'Set up grading rubric'}</Link>}
       {((assignmentId && progress.data?.canUpload) || (!assignmentId && step === 2)) && <>
       <div className={styles.dropZone}><FileDrop label={t('teacherUiMassGradingChooseFiles')} hint={t('teacherUiMassGradingFileHint')}
         accept=".pdf,.png,.jpg,.jpeg" maxBytes={10*1024*1024} multiple disabled={busy} onFiles={addFiles} onReject={setError}/></div>
-      {!!uploads.length&&<PaginatedSection items={uploads} label={t('teacherUiMassGradingUploadList')}>{visible => <ul className={styles.files}>{visible.map(u=><li key={u.id}><span>{u.file.name}</span><span>{u.done?t('teacherUiMassGradingUploaded'):u.error??t('teacherUiMassGradingReady')}</span>{!busy&&!u.done&&<button type="button" className={styles.removeRubric} aria-label={`${t('teacherUiMassGradingRemove')} ${u.file.name}`} title={t('teacherUiMassGradingRemove')} onClick={()=>setUploads(old=>old.filter(x=>x.id!==u.id))}><X size={15} aria-hidden="true" /></button>}</li>)}</ul>}</PaginatedSection>}
+      {!!uploads.length&&<PaginatedSection items={uploads} label={t('teacherUiMassGradingUploadList')}>{visible => <ul className={styles.files}>{visible.map(u=><li key={u.id}><span>{u.filename}</span><span>{u.done?t('teacherUiMassGradingUploaded'):u.error??t('teacherUiMassGradingReady')}</span>{!busy&&!u.done&&<button type="button" className={styles.removeRubric} aria-label={`${t('teacherUiMassGradingRemove')} ${u.filename}`} title={t('teacherUiMassGradingRemove')} onClick={()=>{pendingFiles.current.delete(u.id);setUploads(old=>old.filter(x=>x.id!==u.id));}}><X size={15} aria-hidden="true" /></button>}</li>)}</ul>}</PaginatedSection>}
       </>}
-      <FormError>{error}</FormError>
+      <FormError>{step === 1 && showSetupError && setupError ? setupError : error}</FormError>
       {!assignmentId && <div className={w.navigation}>
         {!assignmentId && step > 1 && <Button variant="secondary" disabled={busy || readingRubric} onClick={()=>{setError('');setStep(step-1);}}>{t('teacherUiMassGradingBack')}</Button>}
         {!assignmentId && step < 3 ? <Button className={w.next} disabled={readingRubric} onClick={()=>{
-          if(step === 1 && (!classId || !title.trim())) {setError(t('teacherUiMassGradingChooseClassAndTitle'));return;}
+          if (step === 1 && setupError) { setShowSetupError(true); return; }
+          setShowSetupError(false);
           if(step === 2 && !uploads.length) {setError(t('teacherUiMassGradingChoosePapers'));return;}
           setError('');setStep(step+1);
         }}>{t('teacherUiMassGradingContinue')}</Button> : <Button className={w.next} loading={busy} onClick={()=>void upload()}>{assignmentId?t('teacherUiMassGradingRetryUpload'):t('teacherUiMassGraderUpload')}</Button>}</div>}
@@ -165,7 +180,7 @@ export function MassGradingPage() {
 <RetryGrading assignmentId={assignmentId!} />
 <div className={styles.progressHeader}>          <h2 className={styles.sectionTitle}>{t('teacherUiMassGradingProcessing', { assigned: data.documents.filter(d=>d.status==='graded').length, total: data.documents.length })}</h2>{data.documents.some(paper => paper.status === 'error') && <Button variant="secondary" loading={retrying} onClick={() => void retryMatching()}>{t('massRetryMatching')}</Button>}</div>
           <PaginatedSection key={assignmentId} items={data.documents} label={t('teacherUiMassGradingPaperList')}>
-            {visible => <div className={styles.paperList}>{visible.map(p => <PaperRow key={p.id} paper={p} students={data.unassigned} refresh={() => void progress.refetch()}/>)}</div>}
+            {visible => <div className={styles.paperList}>{visible.map(p => <PaperRow key={p.id} paper={p} onRemove={() => setUploads(items => items.filter(item => item.id !== p.id))} students={data.unassigned} refresh={() => void progress.refetch()}/>)}</div>}
           </PaginatedSection>
           <Card className={styles.unassignedCard} aria-labelledby="unassigned-students-title">
             <header className={styles.unassignedHeader}>
@@ -185,10 +200,13 @@ export function MassGradingPage() {
     </div>
   </TeacherFrame>;
 }
-function PaperRow({paper,students,refresh}:{paper:Paper;students:Progress['unassigned'];refresh:()=>void}) {
+function PaperRow({paper,students,refresh,onRemove}:{onRemove:()=>void;paper:Paper;students:Progress['unassigned'];refresh:()=>void}) {
   const { t } = useI18n();
   const [picked, setStudentId] = useState<string | null>(null);
   const suggestion = paper.error_message?.startsWith('suggested:') ? paper.error_message.slice(10) : '';
+  const reason = paper.error_message;
+  const action = reason === 'mass_unreadable' || reason === 'mass_provider_retry' || reason === 'mass_duplicate' ? reason : reason?.startsWith('suggested:') || reason === 'mass_name_uncertain' ? 'mass_name_uncertain' : 'teacherUiMassGradingProcessingError';
+  const manualMatch = action !== 'mass_unreadable' && action !== 'mass_provider_retry';
   const studentId = picked ?? (students.some(student => student.id === suggestion) ? suggestion : '');
   const [correcting,setCorrecting] = useState(false);
   const [error, setError] = useState('');
@@ -210,12 +228,19 @@ function PaperRow({paper,students,refresh}:{paper:Paper;students:Progress['unass
   }
 
   return <Card className={styles.paperCard}><Stack gap={3}><strong>{paper.filename}</strong>{paper.assigned_name&&<span>{paper.assigned_name}</span>}<Badge tone={paper.status === 'error' ? 'warning' : paper.status === 'graded' ? 'success' : 'info'}>{paper.status==='graded'?t('teacherUiMassGradingAssigned'):paper.status==='error'?t('teacherUiMassGradingNeedsReview'):paper.status==='grading'?t('teacherUiMassGradingReadingAndGrading'):t('teacherUiMassGradingQueued')}</Badge>
-    {paper.error_message&&<p>{t('teacherUiMassGradingProcessingError')}</p>}
+    {(paper.status === 'pending' || paper.status === 'error') && <Button variant="ghost" loading={busy} onClick={async () => {
+      setBusy(true); setError('');
+      try { await del(`/api/teacher/mass-grading/papers/${encodeURIComponent(paper.id)}`); onRemove(); refresh(); }
+      catch (error) { setError(messageForError(error,t('teacherUiMassGradingMatchingFailed'))); }
+      finally { setBusy(false); }
+    }}>{t('massRemovePaper')}</Button>}
+    <FormError>{error}</FormError>
+    {paper.error_message&&<p>{t(action)}</p>}
     <Button variant="secondary" aria-expanded={previewOpen} onClick={() => setPreviewOpen(!previewOpen)}>{t(previewOpen ? 'massHidePaper' : 'massViewPaper')}</Button>
     {previewOpen && <SubmissionPreview id={paper.id} filename={paper.filename} matchingPaper />}
     {paper.status==='graded' && <Button variant="ghost" onClick={() => setCorrecting(!correcting)}>{t('massCorrectMatch')}</Button>}
     {correcting && <Button variant="secondary" loading={busy} onClick={() => void matchStudent(true)}>{t('massUndoMatch')}</Button>}
-    {(paper.status==='error' || correcting)&&<>
+    {((paper.status==='error' && manualMatch) || correcting)&&<>
       <Select label={t('teacherUiMassGradingMatchStudent')} value={studentId} onChange={e=>setStudentId(e.target.value)} options={[{value:'',label:t('teacherUiMassGradingChooseUnassignedStudent')},...students.map(s=>({value:s.id,label:`${s.nombre} ${s.apellido}`}))]}/>
       <Button disabled={!studentId} loading={busy} onClick={() => void matchStudent()}>{t('teacherUiMassGradingAssignQueue')}</Button>
       <FormError>{error}</FormError></>}

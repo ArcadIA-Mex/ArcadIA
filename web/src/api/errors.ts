@@ -38,6 +38,14 @@ export class NetworkError extends Error {
 }
 
 const errorTranslations: Record<string, MessageKey> = {
+  rubric_generation_invalid: 'rubric_generation_invalid',
+  rubric_too_large: 'rubric_too_large',
+  rubric_file_invalid: 'rubric_file_invalid',
+  rubric_unreadable: 'rubric_unreadable',
+  grade_rubric_changed:'grade_rubric_changed',
+  grade_invalid_selection:'grade_invalid_selection',
+  grade_invalid_guidance: 'grade_invalid_guidance',
+  grade_draft_unavailable:'grade_draft_unavailable',
   rubric_interpretation_failed: 'rubricInterpretationFailed',
   rubric_plan_invalid: 'rubricPlanRequired',
   monitor_response_invalid: 'monitorResponseInvalid',
@@ -105,4 +113,18 @@ export function isRetryable(err: unknown): boolean {
   if (err instanceof NetworkError) return true;
   if (err instanceof ApiError) return err.status >= 500 || err.status === 429;
   return false;
+}
+
+
+export function storedGradeErrorKey(code: string): MessageKey {
+  switch (code) {
+    case 'grade_uncertain_ocr':
+    case 'Uncertain transcription. Review the original paper before assigning a grade.': return 'grade_uncertain_ocr';
+    case 'grade_claim_expired':
+    case 'Final grading attempt expired. Retry grading.': return 'grade_claim_expired';
+    case 'grade_rubric_changed':
+    case 'Rubric changed. Regrading required.': return 'grade_rubric_changed';
+    case 'grade_extraction_failed': return 'grade_extraction_failed';
+    default: return 'grade_evaluation_failed';
+  }
 }
