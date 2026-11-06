@@ -710,7 +710,7 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
   } catch (err) {
     // Leave the row pending for the teacher, but record WHY. Swallowing this
     // made a provider outage indistinguishable from nobody having submitted.
-    gradingError = err instanceof Error ? err.message : String(err)
+    gradingError = 'grade_evaluation_failed'
     console.error(
       `[student/submit] auto-grade failed assignment=${assignmentId} student=${user.sub}:`,
       err,

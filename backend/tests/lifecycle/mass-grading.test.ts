@@ -237,13 +237,16 @@ test('teachers can regrade an individual draft and release only selected ready g
     db.run("INSERT INTO assignment_submissions (id,assignment_id,student_id,content,status,ai_score,ai_feedback) VALUES (?,?,?,'','graded',82.5,'Reviewed')",[paper,id,student])
   }
   const release = (auth:string, ids:string[]) => app.request(`/api/teacher/assignments/${id}/release-selected`,authed(auth,{method:'POST',body:{submissionIds:ids}}))
-  const regrade = (paper:string) => app.request(`/api/teacher/mass-grading/${id}/papers/${paper}/regrade`,authed(token,{method:'POST',body:{}}))
+  const regrade = (paper:string, guidance:unknown = '') => app.request(`/api/teacher/mass-grading/${id}/papers/${paper}/regrade`,authed(token,{method:'POST',body:{guidance}}))
   expect(await (await release(await asTeacher2(),['draft-a'])).json()).toEqual({published:0})
   expect(await (await release(token,['draft-a'])).json()).toEqual({published:1})
   expect(db.query('SELECT score, released FROM assignment_submissions WHERE id = ?').get('draft-a')).toMatchObject({score:82.5,released:1})
   expect((await regrade('draft-a')).status).toBe(409)
   db.run("UPDATE assignment_submissions SET grading_audit = 'original evidence' WHERE id = 'draft-b'")
-  expect((await regrade('draft-b')).status).toBe(200)
+  expect((await regrade('draft-b','x'.repeat(2001))).status).toBe(400)
+  expect((await regrade('draft-b', {bad:true})).status).toBe(400)
+  expect((await regrade('draft-b','Check the strategic example more closely.')).status).toBe(200)
+  expect(db.query("SELECT regrade_guidance FROM assignment_submissions WHERE id='draft-b'").get()).toMatchObject({regrade_guidance:'Check the strategic example more closely.'})
   expect(db.query("SELECT ai_score,ai_feedback,grading_audit FROM assignment_submissions WHERE id='draft-b'").get()).toMatchObject({ai_score:82.5,ai_feedback:'Reviewed',grading_audit:'original evidence'})
   expect(await (await release(token,['draft-b'])).json()).toEqual({published:0})
 })
@@ -270,7 +273,7 @@ test('uncertain OCR on a manually matched image requires teacher review', async 
   expect(matched.status).toBe(200)
   await processPendingFileGrades()
   expect(db.query('SELECT grading_error, ai_score, grading_attempts FROM assignment_submissions WHERE assignment_id = ?').get(id)).toMatchObject({
-    grading_error:expect.stringContaining('Uncertain transcription'),ai_score:null,grading_attempts:3,
+    grading_error:'grade_uncertain_ocr',ai_score:null,grading_attempts:3,
   })
 })
 
@@ -299,4 +302,69 @@ test('grade status follows matching into grading and excludes ineligible submiss
   expect(progress.submissions[0]).not.toHaveProperty('content')
   db.run("UPDATE published_assignments SET rubric = '' WHERE id = ?",[id])
   expect((await status()).submissions).toEqual([])
+})
+
+test('matched scan reuses one original and one OCR transcript for grading and preview', async () => {
+  const {id,upload} = await setup()
+  let ocrCalls = 0
+  setAIHandler(async opts => {
+    if (opts.image) {
+      ocrCalls++
+      return {text:'Ana Prueba\nAn essay with enough text to grade.\nConfianza: ALTA',tokensUsed:1,fromCache:false}
+    }
+    return {text:JSON.stringify(opts.systemPrompt.startsWith('Read only') ? {name:'Ana Prueba',confident:true} : {score:80,feedback:'Good'}),tokensUsed:1,fromCache:false}
+  })
+  await upload('scan-transcript-reuse')
+  await processMassGrading()
+  await processPendingFileGrades()
+  expect(ocrCalls).toBe(1)
+  const row = db.query('SELECT s.id,f.file_data,s.ai_score FROM assignment_submissions s JOIN assignment_files f ON f.submission_id=s.id WHERE assignment_id=?').get(id) as any
+  expect(row).toMatchObject({file_data:'',ai_score:80})
+  const {asStudent1,asStudent2} = await import('../helpers/auth')
+  const url = `/api/student/submissions/${row.id}/file`
+  expect((await app.request(url,authed(await asStudent2()))).status).toBe(404)
+  expect(await (await app.request(url,authed(await asStudent1()))).json()).toMatchObject({file_data:file.file_data})
+})
+
+test('worker loads saved regrade guidance as teacher context', async () => {
+  const {token,id,upload}=await setup()
+  const contexts:any[]=[]
+  setAIHandler(async opts=>{
+    if(opts.image) return {tokensUsed:1,fromCache:false,text:'Nombre: Ana Prueba\nA sufficiently long response.\nConfianza: ALTA'}
+    if(opts.systemPrompt.startsWith('Read only')) return {tokensUsed:1,fromCache:false,text:JSON.stringify({name:'Ana Prueba',confident:true})}
+    contexts.push(JSON.parse(opts.userMessage).teacher_context)
+    return {tokensUsed:1,fromCache:false,text:JSON.stringify({score:85,feedback:'Good reasoning'})}
+  })
+  await upload('paper-guidance-test');await processMassGrading();await processPendingFileGrades()
+  const sub=db.query('SELECT id FROM assignment_submissions WHERE assignment_id = ?').get(id) as any
+  expect((await app.request(`/api/teacher/mass-grading/${id}/papers/${sub.id}/regrade`,authed(token,{method:'POST',body:{guidance:'Check the example.'}}))).status).toBe(200)
+  await processPendingFileGrades()
+  expect(contexts.at(-1)).toMatchObject({regradeGuidance:'Check the example.',rubric:'Reward reasoning'})
+})
+
+test('pending regrades cannot release old AI proposals; explicit manual override is available',async()=>{
+ const {id,token}=await setup()
+ db.run("INSERT INTO assignment_submissions (id,assignment_id,student_id,content,status,ai_score,grading_token) VALUES ('busy',?,?,'','pending',90,'claim')",[id,IDS.student1])
+ const confirm=(body:any)=>app.request('/api/teacher/assignments/submissions/busy/confirm',authed(token,{method:'POST',body}))
+ expect((await confirm({score:90,rubricVersion:0})).status).toBe(409)
+ expect(db.query("SELECT grading_token FROM assignment_submissions WHERE id='busy'").get()).toMatchObject({grading_token:'claim'})
+ expect((await confirm({score:75,rubricVersion:0,manualOverride:true})).status).toBe(200)
+})
+test('removing unmatched papers restores upload capacity and respects ownership',async()=>{
+ const {token,upload}=await setup()
+ for(let i=0;i<45;i++)await upload(`replace-paper-id-${i}`)
+ const remove=(auth:string)=>app.request('/api/teacher/mass-grading/papers/replace-paper-id-0',authed(auth,{method:'DELETE'}))
+ expect((await remove(await asTeacher2())).status).toBe(409)
+ expect((await remove(token)).status).toBe(200)
+ expect((await upload('replacement-paper-id')).status).toBe(201)
+})
+
+test('uncertain cached OCR is review-required and excluded from retries',async()=>{
+ const {token,id}=await setup()
+ db.run("INSERT INTO assignment_submissions (id,assignment_id,student_id,content,status,grading_error,grading_attempts) VALUES ('uncertain',?,?,'','pending','grade_uncertain_ocr',3)",[id,IDS.student1])
+ db.run("INSERT INTO assignment_files (submission_id,filename,mime_type,size_bytes,file_data) VALUES ('uncertain','paper.png','image/png',1,'AA==')")
+ const response=await app.request(`/api/teacher/mass-grading/${id}/retry-grading`,authed(token,{method:'POST',body:{}}))
+ expect(await response.json()).toEqual({queued:0})
+ const progress=await (await app.request(`/api/teacher/mass-grading/${id}/grade-status`,authed(token))).json() as any
+ expect(progress.submissions[0]).toMatchObject({reviewRequired:true,canRetry:false})
 })

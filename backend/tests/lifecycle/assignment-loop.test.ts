@@ -199,7 +199,7 @@ describe('assignment lifecycle', () => {
     expect(row.released).toBe(0)
     expect(row.score).toBeNull()
     expect(row.status).toBe('pending')
-    expect(row.grading_error).toContain('provider down')
+    expect(row.grading_error).toBe('grade_evaluation_failed')
 
     // The student is not shown a fabricated zero.
     const detail = await app.request(

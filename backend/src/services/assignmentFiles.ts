@@ -30,11 +30,14 @@ export function validateAssignmentFile(value: unknown) {
 export async function downloadAssignmentFile(c: Context<any>, role: 'docente' | 'estudiante', preview = false) {
   const user = c.get('user')
   const file = await db.query(`
-    SELECT f.filename, f.mime_type, f.file_data FROM assignment_files f
+    SELECT f.filename, f.mime_type, f.file_data, d.content_text FROM assignment_files f
+    LEFT JOIN bulk_grading_documents d ON d.id = f.bulk_document_id
     JOIN assignment_submissions s ON s.id = f.submission_id
     JOIN published_assignments a ON a.id = s.assignment_id
     WHERE s.id = ? AND a.school_id = ? AND ${role === 'docente' ? 'a.teacher_id' : 's.student_id'} = ?
   `).get(c.req.param('id'), user.schoolId, user.sub)
+  if (file?.content_text) file.file_data = JSON.parse(file.content_text).file.file_data
+  if (file) delete file.content_text
   if (!file) return c.json({ error: 'Archivo no encontrado' }, 404)
   c.header('Cache-Control', 'no-store')
   if (preview && file.mime_type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {

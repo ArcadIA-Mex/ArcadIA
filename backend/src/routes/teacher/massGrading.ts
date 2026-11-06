@@ -1,3 +1,4 @@
+import { gradingState } from '../../services/gradingState'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { AppEnv } from '../../middleware/auth'
@@ -62,7 +63,7 @@ massGradingRoutes.post('/mass-grading/:assignmentId/retry', atomicRoute(async c 
   const teacherId = c.get('user').sub
   await lockPublication(`mass:${teacherId}`)
   const assignment = await db.query('SELECT id FROM published_assignments WHERE id = ? AND teacher_id = ?').get(c.req.param('assignmentId'), teacherId)
-  if (!assignment) return c.json({error:'Assignment not found'},404)
+  if (!assignment) return c.json({error:'Assignment not found',errorCode:'mass_grading_request_failed'},404)
   const rows = await db.query(`UPDATE bulk_grading_documents SET status = 'pending', error_message = NULL, graded_at = NULL
     WHERE status = 'error' AND student_name IS NULL AND session_id IN
       (SELECT id FROM bulk_grading_sessions WHERE assignment_id = ? AND teacher_id = ?) RETURNING id`).all(assignment.id, teacherId)
@@ -73,26 +74,31 @@ massGradingRoutes.post('/mass-grading/:assignmentId/retry', atomicRoute(async c 
 massGradingRoutes.post('/mass-grading/:assignmentId/retry-grading', atomicRoute(async c => {
   const teacherId = c.get('user').sub
   const body = await c.req.json().catch(() => null)
-  if (!body || (body.submissionId !== undefined && typeof body.submissionId !== 'string')) return c.json({error:'Invalid request'},400)
+  if (!body || (body.submissionId !== undefined && typeof body.submissionId !== 'string')) return c.json({error:'Invalid request',errorCode:'mass_grading_request_failed'},400)
   await lockPublication(`mass:${teacherId}`)
   const assignment = await db.query("SELECT id FROM published_assignments WHERE id = ? AND teacher_id = ? AND assignment_type = 'upload'").get(c.req.param('assignmentId'),teacherId)
-  if (!assignment) return c.json({error:'Assignment not found'},404)
+  if (!assignment) return c.json({error:'Assignment not found',errorCode:'mass_grading_request_failed'},404)
   const rows = await db.query(`UPDATE assignment_submissions SET grading_attempts = 0,
     grading_error = NULL, grading_started_at = NULL
     WHERE assignment_id = ? AND released = 0 AND status = 'pending'
-      AND grading_error IS NOT NULL AND grading_token IS NULL
+      AND grading_error IS NOT NULL AND grading_error <> 'grade_uncertain_ocr' AND grading_token IS NULL
       AND id = COALESCE(?, id) RETURNING id`).all(assignment.id, body.submissionId ?? null)
   console.info('[submission-grading] retry queued', {assignmentId:assignment.id, requestedSubmissionId:body.submissionId ?? null, count:rows.length, queuedSubmissionIds:rows.map(row => row.id)})
   return c.json({queued:rows.length})
 }))
 
-massGradingRoutes.post('/mass-grading/:assignmentId/papers/:submissionId/regrade', async c => {
+massGradingRoutes.post('/mass-grading/:assignmentId/papers/:submissionId/regrade', bodyLimit({ maxSize: 16 * 1024 }), async c => {
+  const body = await c.req.json().catch(() => null)
+  if (!body || (body.guidance !== undefined && (typeof body.guidance !== 'string' || body.guidance.length > 2000))) {
+    return c.json({errorCode:'grade_invalid_guidance'},400)
+  }
+  const guidance = body.guidance?.trim() || null
   const row = await db.query(`UPDATE assignment_submissions SET status = 'pending', grading_attempts = 0,
-    grading_started_at = NULL, grading_error = NULL
+    grading_started_at = NULL, grading_error = NULL, regrade_guidance = ?
     WHERE id = ? AND released = 0 AND status = 'graded' AND ai_score IS NOT NULL AND grading_token IS NULL
     AND assignment_id IN (SELECT id FROM published_assignments WHERE id = ? AND teacher_id = ? AND assignment_type = 'upload' AND rubric IS NOT NULL)
-    RETURNING id`).get(c.req.param('submissionId'), c.req.param('assignmentId'), c.get('user').sub)
-  return row ? c.json({queued:1}) : c.json({error:'Draft unavailable'},409)
+    RETURNING id`).get(guidance, c.req.param('submissionId'), c.req.param('assignmentId'), c.get('user').sub)
+  return row ? c.json({queued:1}) : c.json({error:'Draft unavailable',errorCode:'grade_draft_unavailable'},409)
 })
 
 
@@ -101,22 +107,32 @@ massGradingRoutes.post('/mass-grading/papers/:id/unmatch', async c => {
     await undoPaperMatch(c.req.param('id'), c.get('user').sub)
     return c.json({ok:true})
   } catch (error) {
-    if (error instanceof PaperMatchConflict) return c.json({error:'Paper cannot be unassigned'},409)
+    if (error instanceof PaperMatchConflict) return c.json({error:'Paper cannot be unassigned',errorCode:'mass_grading_match_failed'},409)
     throw error
   }
 })
 
 
 massGradingRoutes.get('/mass-grading/:assignmentId/grade-status', async c => {
-  const a = await db.query('SELECT id, assignment_type, rubric FROM published_assignments WHERE id = ? AND teacher_id = ?').get(c.req.param('assignmentId'),c.get('user').sub)
-  if (!a) return c.json({error:'Assignment not found'},404)
+  const a = await db.query('SELECT id, assignment_type, rubric, rubric_version FROM published_assignments WHERE id = ? AND teacher_id = ?').get(c.req.param('assignmentId'),c.get('user').sub)
+  if (!a) return c.json({error:'Assignment not found',errorCode:'mass_grading_request_failed'},404)
   if (a.assignment_type !== 'upload' || !a.rubric?.trim()) return c.json({submissions:[]})
-  const submissions = await db.query(`SELECT s.id, s.status, s.released, s.grading_attempts,
+  const submissions = await db.query(`SELECT s.id, s.status, s.released, s.grading_error, s.grading_attempts, s.grading_token, s.grading_method, s.score, s.ai_score, s.draft_version, f.filename,
     CASE WHEN s.grading_token IS NULL THEN 0 ELSE 1 END AS active,
     CASE WHEN s.ai_score IS NULL THEN 0 ELSE 1 END AS has_draft, s.graded_at
     FROM assignment_submissions s JOIN assignment_files f ON f.submission_id = s.id
     WHERE s.assignment_id = ? ORDER BY s.id`).all(a.id)
   const matching = await db.query(`SELECT d.id FROM bulk_grading_documents d JOIN bulk_grading_sessions b ON b.id = d.session_id
     WHERE b.assignment_id = ? AND d.status IN ('pending','grading') LIMIT 1`).get(a.id)
-  return c.json({submissions,matchingActive:!!matching})
+  return c.json({submissions:submissions.map(s => ({id:s.id,status:s.status,released:s.released,graded_at:s.graded_at,active:s.active,...gradingState(a,s)})),matchingActive:!!matching})
 })
+
+// Unmatched papers can be discarded without touching student-owned submissions.
+massGradingRoutes.delete('/mass-grading/papers/:id', atomicRoute(async c => {
+  const removed = await db.query(`DELETE FROM bulk_grading_documents
+    WHERE id = ? AND status IN ('pending','error')
+      AND session_id IN (SELECT id FROM bulk_grading_sessions WHERE teacher_id = ?)
+      AND NOT EXISTS (SELECT 1 FROM assignment_files WHERE bulk_document_id = bulk_grading_documents.id)
+    RETURNING id`).get(c.req.param('id'),c.get('user').sub)
+  return removed ? c.json({ok:true}) : c.json({errorCode:'mass_grading_match_failed'},409)
+}))

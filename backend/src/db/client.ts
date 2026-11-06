@@ -416,6 +416,7 @@ export function initDB() {
     `ALTER TABLE published_assignments ADD COLUMN max_score INTEGER NOT NULL DEFAULT 100`,
     `ALTER TABLE published_assignments ADD COLUMN rubric TEXT`,
     `ALTER TABLE published_assignments ADD COLUMN rubric_version INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE assignment_submissions ADD COLUMN regrade_guidance TEXT`,
     `ALTER TABLE assignment_submissions ADD COLUMN draft_version INTEGER NOT NULL DEFAULT 0`,
     `ALTER TABLE published_assignments ADD COLUMN rubric_plan TEXT`,
     `ALTER TABLE assignment_submissions ADD COLUMN ai_score INTEGER`,
@@ -497,8 +498,23 @@ WHERE released = 0 AND ai_score IS NOT NULL AND EXISTS (
 
   // Add low_confidence column to bulk_grading_documents (vision transcription flag)
   try { db.run(`ALTER TABLE bulk_grading_documents ADD COLUMN low_confidence INTEGER NOT NULL DEFAULT 0`) } catch {}
-  try { db.run(`ALTER TABLE bulk_grading_documents ADD COLUMN grading_audit TEXT`) } catch {}
+  if (db.query("SELECT 1 FROM pragma_table_info('bulk_grading_documents') WHERE name='grading_audit'").get()) {
+    db.run('ALTER TABLE bulk_grading_documents DROP COLUMN grading_audit')
+  }
 
+  const hasDocumentLink = db.query("SELECT 1 FROM pragma_table_info('assignment_files') WHERE name='bulk_document_id'").get()
+  if (!hasDocumentLink) db.transaction(() => {
+    db.run('ALTER TABLE assignment_files ADD COLUMN bulk_document_id TEXT')
+    db.run(`UPDATE assignment_files AS f SET file_data = '', bulk_document_id = d.id
+      FROM bulk_grading_documents d JOIN bulk_grading_sessions b ON b.id = d.session_id
+      JOIN assignment_submissions s ON s.assignment_id = b.assignment_id AND s.student_id = d.student_name
+      WHERE d.status = 'graded' AND s.id = f.submission_id AND CASE WHEN json_valid(d.content_text)
+        THEN f.filename = json_extract(d.content_text,'$.file.filename')
+          AND f.file_data = json_extract(d.content_text,'$.file.file_data') ELSE 0 END`)
+  })()
+  try { db.run('ALTER TABLE bulk_grading_documents ADD COLUMN heartbeat_at INTEGER') } catch {}
+  try { db.run('ALTER TABLE bulk_grading_documents ADD COLUMN transcript TEXT') } catch {}
+  db.run("CREATE INDEX IF NOT EXISTS idx_bulk_matching_jobs ON bulk_grading_documents(created_at,id) WHERE status IN ('pending','grading')")
   // ── High-school migrations ──────────────────────────────────────────────────
   // Add school_type to pdf_chunks and toc_items if not present
   for (const col of [

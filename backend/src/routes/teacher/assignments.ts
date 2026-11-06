@@ -1,3 +1,4 @@
+import { gradingState } from '../../services/gradingState'
 import { MAX_PLAN_BYTES, interpretRubric, validateRubricPlan } from '../../services/rubricPipeline'
 import { bodyLimit } from 'hono/body-limit'
 import { downloadAssignmentFile, validateAssignmentFile } from '../../services/assignmentFiles'
@@ -18,8 +19,8 @@ import { getTeacherClass } from './shared'
 /** Assignments: generation, publishing, submissions, AI grading, release and CSV export. */
 export const assignmentsRoutes = new Hono<AppEnv>()
 
-assignmentsRoutes.post('/assignments/rubric/interpret', bodyLimit({ maxSize: 100000 }), async c => {
-  const body = await c.req.json().catch(() => null)
+assignmentsRoutes.post('/assignments/rubric/interpret', bodyLimit({ maxSize: 100000, onError:c => c.json({errorCode:'rubric_too_large'},413) }), async c => {
+  const body = await c.req.json().catch(error => { if (error instanceof SyntaxError) return null; throw error })
   if (typeof body?.source !== 'string' || !body.source.trim() || body.source.length > 30000
     || typeof body.maxScore !== 'number' || !Number.isFinite(body.maxScore) || body.maxScore <= 0 || body.maxScore > 100) {
     return c.json({ error: 'Invalid rubric', errorCode: 'rubric_plan_invalid' }, 400)
@@ -46,34 +47,38 @@ async function generateRubricSource(instructions:string, maxScore:number) {
   return result.text.trim()
 }
 
-assignmentsRoutes.post('/assignments/rubric/generate', bodyLimit({maxSize:64_000}), async c => {
-  const body = await c.req.json().catch(() => null)
+assignmentsRoutes.post('/assignments/rubric/generate', bodyLimit({maxSize:64_000,onError:c => c.json({errorCode:'rubric_too_large'},413)}), async c => {
+  const body = await c.req.json().catch(error => { if (error instanceof SyntaxError) return null; throw error })
   if (!validRubricInstructions(body?.instructions) ||
-      !Number.isInteger(body.maxScore) || body.maxScore < 1 || body.maxScore > 100) return c.json({error:'Assignment instructions and a valid maximum score are required'},400)
-  const source = await generateRubricSource(body.instructions, body.maxScore)
-  if (!source || source.length > 30000) return c.json({error:'Could not generate rubric'},422)
+      typeof body.maxScore !== 'number' || !Number.isFinite(body.maxScore) || body.maxScore < 1 || body.maxScore > 100) return c.json({errorCode:'rubric_generation_invalid'},400)
+  let source: string
+  try { source = await generateRubricSource(body.instructions, body.maxScore) }
+  catch { return c.json({errorCode:'rubric_interpretation_failed'},502) }
+  if (!source || source.length > 30000) return c.json({error:'Could not generate rubric',errorCode:'rubric_interpretation_failed'},422)
   return c.json({source})
 })
 
-assignmentsRoutes.put('/assignments/:id/rubric-plan', bodyLimit({maxSize:MAX_PLAN_BYTES, onError:c => c.json({error:'Rubric plan is too large'},413)}), atomicRoute(async c => {
+assignmentsRoutes.put('/assignments/:id/rubric-plan', bodyLimit({maxSize:MAX_PLAN_BYTES, onError:c => c.json({errorCode:'rubric_too_large'},413)}), atomicRoute(async c => {
   const assignment = await db.query('SELECT rubric_plan, rubric, max_score FROM published_assignments WHERE id = ? AND teacher_id = ?').get(c.req.param('id'), c.get('user').sub)
   if (!assignment) return c.json({ error: 'Assignment not found' }, 404)
   const body = await c.req.json().catch(error => {
     if (error instanceof SyntaxError) return null
     throw error
   })
+  let plan
   try {
     if (typeof body?.source !== 'string' || !body.source.trim() || body.source.length > 30000) throw new Error('Invalid rubric')
-    const plan = validateRubricPlan(body, body.source.trim(), Number(assignment.max_score))
-    const serialized = JSON.stringify(plan)
-    if (serialized === assignment.rubric_plan) return c.json({ok:true})
-    await db.run('UPDATE published_assignments SET rubric_plan = ?, rubric = ?, rubric_version = rubric_version + 1 WHERE id = ?', [serialized, plan.source, c.req.param('id')])
-    await db.run(`UPDATE assignment_submissions SET grading_token = NULL, grading_started_at = NULL, grading_attempts = 0,
-      ai_score = NULL, ai_feedback = NULL, grading_audit = NULL, question_breakdown = NULL, status = 'pending',
-      grading_error = 'Rubric changed. Regrading required.'
-      WHERE assignment_id = ? AND released = 0 AND (grading_method = 'ai' OR status = 'pending')`, [c.req.param('id')])
-    return c.json({ ok: true })
+    plan = validateRubricPlan(body, body.source.trim(), Number(assignment.max_score))
   } catch { return c.json({ error: 'Invalid rubric', errorCode: 'rubric_plan_invalid' }, 400) }
+  const serialized = JSON.stringify(plan)
+  if (serialized === assignment.rubric_plan) return c.json({ok:true})
+  await db.run('UPDATE published_assignments SET rubric_plan = ?, rubric = ?, rubric_version = rubric_version + 1 WHERE id = ?', [serialized, plan.source, c.req.param('id')])
+  await db.run(`UPDATE assignment_submissions SET grading_token = NULL, grading_started_at = NULL, grading_attempts = 0,
+      ai_score = NULL, ai_feedback = NULL, grading_audit = NULL, question_breakdown = NULL, status = 'pending',
+      grading_error = 'grade_rubric_changed'
+      WHERE assignment_id = ? AND released = 0 AND (grading_method = 'ai' OR status = 'pending')`, [c.req.param('id')])
+  return c.json({ ok: true })
+
 }))
 
 
@@ -92,14 +97,14 @@ assignmentsRoutes.put('/assignments/:id/rubric-plan', bodyLimit({maxSize:MAX_PLA
  * falling back to the model's own knowledge — that fallback IS the bug.
  */
 // Parse a teacher-owned rubric into editable text before assignment creation.
-assignmentsRoutes.post('/assignments/rubric', bodyLimit({ maxSize: 15 * 1024 * 1024 }), async c => {
-  const body = await c.req.json().catch(() => null)
+assignmentsRoutes.post('/assignments/rubric', bodyLimit({ maxSize: 15 * 1024 * 1024, onError:c => c.json({errorCode:'rubric_too_large'},413) }), async c => {
+  const body = await c.req.json().catch(error => { if (error instanceof SyntaxError) return null; throw error })
   const file = validateAssignmentFile(body?.file)
-  if (!file) return c.json({ error: 'Archivo de rúbrica inválido (máximo 10 MB).' }, 400)
+  if (!file) return c.json({ errorCode: 'rubric_file_invalid' }, 400)
   const parsed = await extractTextFromDocument(file.file_data, file.mime_type, file.filename)
-  if (!parsed.success || !parsed.text.trim()) return c.json({ error: 'No se pudo leer la rúbrica. Usa un documento con texto legible.' }, 422)
-  if (parsed.text.length > 30000) return c.json({ error: 'La rúbrica es demasiado larga (máximo 30000 caracteres).' }, 400)
-  return c.json({ filename: file.filename, text: parsed.text })
+  if (!parsed.success || !parsed.text.trim()) return c.json({ errorCode: 'rubric_unreadable' }, 422)
+  if (parsed.text.length > 30000) return c.json({ errorCode: 'rubric_too_large' }, 400)
+  return c.json({ filename: file.filename, text: parsed.text, lowConfidence: !!parsed.lowConfidence })
 })
 
 assignmentsRoutes.post('/assignments/generate', async (c) => {
@@ -441,7 +446,7 @@ assignmentsRoutes.post('/assignments', bodyLimit({maxSize:MAX_PLAN_BYTES + 128_0
     }
     if (!await getTeacherClass(user.sub, String(body.classId))) return c.json({error:'Clase no encontrada'},404)
     body.rubric = await generateRubricSource(body.instructions, Math.min(100,Math.max(1,Number(body.maxScore)||100)))
-    if (!body.rubric) return c.json({error:'Could not generate rubric'},422)
+    if (!body.rubric) return c.json({error:'Could not generate rubric',errorCode:'rubric_interpretation_failed'},422)
   }
   return atomicRoute(async c => {
     await lockPublication(`publications:${user.sub}`)
@@ -604,7 +609,7 @@ assignmentsRoutes.get('/assignments/:id/submissions', async (c) => {
 
   const submissions = (await db.query(`
     SELECT s.id, s.content, s.score, s.feedback, s.status, s.submitted_at, s.graded_at,
-           s.ai_score, s.ai_feedback, s.grading_method, s.released, s.extra_credit, s.grading_error, s.grading_attempts, s.grading_token,
+           s.ai_score, s.ai_feedback, s.grading_method, s.released, s.extra_credit, s.grading_error, s.grading_attempts, s.grading_token, s.draft_version,
            u.nombre, u.apellido, u.id as student_id, f.filename, f.mime_type, f.size_bytes
     FROM assignment_submissions s
     LEFT JOIN assignment_files f ON f.submission_id = s.id
@@ -629,7 +634,7 @@ assignmentsRoutes.get('/assignments/:id/submissions', async (c) => {
       questions: parseQuestions(assignment.questions),
     },
     students,
-    submissions,
+    submissions:submissions.map(s => ({...s,...gradingState(assignment,s)})),
   })
 })
 
@@ -738,9 +743,11 @@ assignmentsRoutes.post('/assignments/submissions/:id/confirm', async (c) => {
   const saved = await db.query(`
     UPDATE assignment_submissions
     SET score = ?, extra_credit = ?, feedback = ?, status = 'graded', graded_at = ${db.now}, released = 1, grading_token = NULL
-    WHERE id = ? AND (SELECT rubric_version FROM published_assignments WHERE id = assignment_submissions.assignment_id) = ? RETURNING id
-  `).get(score, extraCredit, feedback, submissionId, body?.rubricVersion ?? 0)
-  if (!saved) return c.json({error:'Rubric changed. Reload before publishing.'},409)
+    WHERE id = ?
+      AND (? = 1 OR (status = 'graded' AND grading_token IS NULL AND ((grading_method = 'manual' AND score IS NOT NULL) OR (ai_score IS NOT NULL AND draft_version = ?))))
+      AND (SELECT rubric_version FROM published_assignments WHERE id = assignment_submissions.assignment_id) = ? RETURNING id
+  `).get(score, extraCredit, feedback, submissionId, body?.manualOverride === true && typeof body?.score === 'number' ? 1 : 0, body?.rubricVersion ?? 0, body?.rubricVersion ?? 0)
+  if (!saved) return c.json({error:'Rubric changed. Reload before publishing.',errorCode:'grade_rubric_changed'},409)
   return c.json({ ok: true, score, feedback, released: true })
 })
 
@@ -931,7 +938,7 @@ assignmentsRoutes.post('/assignments/:id/release-selected', async c => {
   const body = await c.req.json().catch(() => null)
   const ids = body?.submissionIds
   if (!Array.isArray(ids) || !ids.length || ids.length > 1000 || !ids.every(id => typeof id === 'string')) {
-    return c.json({error:'Invalid submission selection'},400)
+    return c.json({error:'Invalid submission selection',errorCode:'grade_invalid_selection'},400)
   }
   const rows = await db.query(`UPDATE assignment_submissions
     SET score = CASE WHEN grading_method = 'manual' THEN score

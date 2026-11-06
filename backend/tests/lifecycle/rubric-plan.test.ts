@@ -28,6 +28,9 @@ test('saves a confirmed interpretation and protects updates by ownership', async
   expect(db.query("SELECT ai_score,status FROM assignment_submissions WHERE id='old-draft'").get()).toMatchObject({ai_score:null,status:'pending'})
   const release = await app.request(`/api/teacher/assignments/${id}/release-selected`,authed(token,{method:'POST',body:{submissionIds:['old-draft']}}))
   expect(await release.json()).toMatchObject({published:0})
+  db.run("CREATE TRIGGER fail_rubric_write BEFORE UPDATE OF rubric_plan ON published_assignments BEGIN SELECT RAISE(ABORT,'test write failure'); END")
+  try { expect((await update(token,plan)).status).toBe(500) }
+  finally { db.run('DROP TRIGGER fail_rubric_write') }
 })
 test('retries invalid evidence and uses the backend total', async () => {
   let calls = 0
@@ -36,4 +39,21 @@ test('retries invalid evidence and uses the backend total', async () => {
   expect(calls).toBe(2)
   expect(result.score).toBe(25)
   expect(result.feedback).toContain('Accuracy: 25/100')
+})
+
+test('rubric generation accepts fractional scores and errors carry stable codes',async()=>{
+ const token=await asTeacher1()
+ setAIHandler(async()=>({tokensUsed:1,fromCache:false,text:'Accuracy 12.5 points.'}))
+ const generate=(body:any)=>app.request('/api/teacher/assignments/rubric/generate',authed(token,{method:'POST',body}))
+ expect((await generate({instructions:'Explain reasoning',maxScore:12.5})).status).toBe(200)
+ expect(await (await generate({instructions:'',maxScore:12.5})).json()).toMatchObject({errorCode:'rubric_generation_invalid'})
+ expect(await (await generate({instructions:'x'.repeat(65000),maxScore:12.5})).json()).toMatchObject({errorCode:'rubric_too_large'})
+ const invalid=await app.request('/api/teacher/assignments/rubric',authed(token,{method:'POST',body:{file:{}}}))
+ expect(await invalid.json()).toMatchObject({errorCode:'rubric_file_invalid'})
+})
+test('rubric upload preserves uncertain OCR',async()=>{
+ setAIHandler(async()=>({tokensUsed:1,fromCache:false,text:'Accuracy 100 points.\nConfianza: BAJA'}))
+ const response=await app.request('/api/teacher/assignments/rubric',authed(await asTeacher1(),{method:'POST',body:{file:{filename:'rubric.png',file_data:Buffer.from([137,80,78,71,13,10,26,10,0]).toString('base64')}}}))
+ expect(response.status).toBe(200)
+ expect(await response.json()).toMatchObject({lowConfidence:true})
 })
