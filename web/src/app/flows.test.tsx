@@ -256,6 +256,9 @@ it('restores complete account chats after a fresh app load and continues the sam
     return response([]);
   });
   show('/estudiante/agentes');
+  const savedChat = await screen.findByRole('button',{name:'Polígonos'});
+  expect(screen.queryByText('Todos sus lados y ángulos interiores son iguales.')).not.toBeInTheDocument();
+  await userEvent.click(savedChat);
   await screen.findByText('Todos sus lados y ángulos interiores son iguales.');
   expect(screen.getByText('Fuentes: Geometría · p. 22')).toBeInTheDocument();
   await userEvent.type(screen.getByRole('textbox',{name:'Tu pregunta'}),'Dame un ejemplo{Enter}');
@@ -264,6 +267,7 @@ it('restores complete account chats after a fresh app load and continues the sam
   expect(JSON.parse(call[1]!.body as string).chatId).toBe('account-chat');
   cleanup();
   show('/estudiante/agentes');
+  await userEvent.click(await screen.findByRole('button',{name:'Polígonos'}));
   await screen.findByText('Un cuadrado es regular.');
   expect(screen.getByText('Todos sus lados y ángulos interiores son iguales.')).toBeInTheDocument();
 });
