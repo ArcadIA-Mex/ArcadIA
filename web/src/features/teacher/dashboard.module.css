@@ -49,7 +49,7 @@
 .cardBottom progress::-webkit-progress-value { background: #3ca07a; border-radius: 6px; }
 .cardBottom progress::-moz-progress-bar { background: #3ca07a; border-radius: 6px; }
 .cardChevron, .activityChevron { transform: rotate(-90deg); flex-shrink: 0; }
-.all { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 16px; color: var(--color-primary); font-weight: 700; text-decoration: none; }
+.all { display: flex; align-items: center; gap: 8px; color: var(--color-primary); font-weight: 700; text-decoration: none; }
 .side { display: grid; gap: 20px; align-content: start; }
 .activities { padding: 28px 24px; border: 2px solid var(--dashboard-border); border-radius: 7px; background: var(--dashboard-bg); }
 .sectionHeading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
