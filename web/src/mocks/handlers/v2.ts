@@ -159,13 +159,13 @@ export const v2Handlers = [
   }),
 
   // ── Teacher ────────────────────────────────────────────────────────────────
-  http.get(api('/teacher/submissions/:id/file'), ({ request, params }) => {
+  http.get(api('/teacher/submissions/:id/:action'), ({ request, params }) => {
     const u = requireRole(request, 'docente');
     if (isResponse(u)) return u;
+    if (params.action !== 'file' && params.action !== 'preview') return notFound();
     const sub = db.submissions.find((s) => s.id === params.id);
     const a = sub && db.assignments.find((x) => x.id === sub.assignment_id);
-    const c = a && db.classes.find((x) => x.id === a.class_id);
-    if (!sub || !c?.teacher_ids.includes(u.id)) return notFound();
+    if (!sub || a?.teacher_id !== u.id) return notFound();
     return HttpResponse.json(submissionFiles.get(sub.id) ?? sampleFile('entrega.txt'));
   }),
 

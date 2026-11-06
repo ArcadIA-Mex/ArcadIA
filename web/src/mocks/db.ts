@@ -69,6 +69,10 @@ export interface MockAssignment {
   created_at: number;
   assignment_number: number;
   rubric: Rubric | null;
+  rubricSource?: string;
+  rubricPlan?: import('@/api/rubric').RubricPlan;
+  rubricVersion?: number;
+  papers?: Array<{id:string; file:SubmissionFile; studentId?:string; submissionId?:string; status:'pending'|'error'|'graded'}>;
 }
 
 export interface MockQuizQuestion {
@@ -141,6 +145,8 @@ export interface MockLimit {
 }
 
 export interface MockSubmission {
+  gradingError?: string;
+  regradeGuidance?: string;
   id: string;
   assignment_id: string;
   student_id: string;
