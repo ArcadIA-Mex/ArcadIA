@@ -121,6 +121,7 @@ REGLAS OBLIGATORIAS:
 
 // ── Rubric grading (one AI call over one submission) ─────────────────────────
 async function gradeWithRubric(opts: {
+  regradeGuidance?: string | null
   assignmentType: AssignmentType
   instructions: string
   questions: AssignmentQuestion[]
@@ -142,6 +143,7 @@ async function gradeWithRubric(opts: {
     teacher_context: {
       rubric: opts.rubric,
       instructions: opts.instructions,
+      regradeGuidance: opts.regradeGuidance,
       maxScore: opts.maxScore,
       questions: opts.questions.map(question => ({
         text: question.text,
@@ -177,7 +179,7 @@ async function gradeWithRubric(opts: {
           }))
         : undefined
 
-    return { score, feedback, questionBreakdown }
+    return { score, feedback, questionBreakdown, rubricAudit: JSON.stringify({systemPrompt,teacherContext:JSON.parse(userMessage).teacher_context,response:parsed,model:'openai/gpt-4o-mini',gradedAt:new Date().toISOString()}) }
   } catch (err) {
     // Throw rather than returning a zero. A zero here is indistinguishable from
     // a genuinely bad submission: it flows into the same UPDATE and, once the
@@ -202,6 +204,7 @@ async function gradeWithRubric(opts: {
  * fill_blank questions go through the AI, and only for their own points.
  */
 export async function gradeSubmissionWithAI(opts: {
+  regradeGuidance?: string | null
   trace?: GradeTrace
   rubricPlan?: string | null
   assignmentType: AssignmentType
@@ -225,7 +228,7 @@ export async function gradeSubmissionWithAI(opts: {
       throw error
     }
     confirmedPlan = plan
-    if (!isQA) return gradeWithPlan(plan, opts.submissionContent, JSON.stringify({ instructions: opts.instructions, questions: opts.questions }), opts.trace)
+    if (!isQA) return gradeWithPlan(plan, opts.submissionContent, JSON.stringify({ instructions: opts.instructions, questions: opts.questions, regradeGuidance: opts.regradeGuidance }), opts.trace)
   }
   if (!isQA || typeof submission === 'string') {
     return gradeWithRubric({ ...opts, submission })
@@ -259,6 +262,30 @@ export async function gradeSubmissionWithAI(opts: {
         : `Respuesta incorrecta. La opción correcta era: "${q.answer ?? ''}".`,
     }
   })
+
+  // Question points are authoritative. Criteria assess each open answer proportionally;
+  // assignment-wide penalties and caps apply once to the combined score.
+  if (confirmedPlan) {
+    const answerAudits: unknown[] = []
+    let earned = deterministicEarned
+    for (const index of aiIndices) {
+      const question = opts.questions[index]
+      const answer = answers[index] ?? ''
+      const graded = await gradeWithPlan({...confirmedPlan, rules:[]}, answer,
+        JSON.stringify({instructions:opts.instructions,question:question.text,expectedAnswer:question.answer}), opts.trace)
+      answerAudits.push({question:index, audit:JSON.parse(graded.rubricAudit)})
+      const points = Math.round(graded.score / confirmedPlan.maxScore * (question.points ?? 0) * 100) / 100
+      earned += points
+      breakdown[index] = {question:question.text,score:points,maxPoints:question.points ?? 0,feedback:graded.feedback}
+    }
+    const base = Math.min(opts.maxScore, earned)
+    const result = confirmedPlan.rules.length ? await gradeWithPlan(
+      {...confirmedPlan,mode:'holistic',criteria:[]},
+      opts.questions.map((q,i) => `Question: ${q.text}\nAnswer: ${answers[i] ?? ''}`).join('\n\n'),
+      JSON.stringify({instructions:opts.instructions,baseScore:base,questionScores:breakdown,instruction:'Evaluate only the confirmed assignment-wide rules; the question scores are authoritative.'}),opts.trace,base)
+      : {score:base,feedback:breakdown.map(b=>b?.feedback ?? '').join('\n')}
+    return {...result,rubricAudit:JSON.stringify({plan:confirmedPlan,questionPoints:true,answers:answerAudits,combinedRules:'rubricAudit' in result ? JSON.parse(String(result.rubricAudit)) : null}),questionBreakdown:breakdown.filter((b): b is QuestionScore => b !== null)}
+  }
 
   // Every question was mcq/true_false — no AI call needed, and none is made.
   if (aiIndices.length === 0) {

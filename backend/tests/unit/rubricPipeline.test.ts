@@ -62,3 +62,30 @@ test('repairs an excessive criterion score and stores the cited passage in the a
     expect(JSON.parse(grade.rubricAudit).response.criteria[0].evidence).toEqual(['equilibrium means fairness'])
   } finally { setAIHandler(null) }
 })
+
+test('long unpunctuated submissions use bounded, valid evidence passages',async()=>{
+ setAIHandler(async options=>{
+   const data=JSON.parse(options.userMessage).student_data
+   expect(data.length).toBeGreaterThan(1)
+   expect(data.every((p:any)=>p.text.length<=4000)).toBe(true)
+   return {tokensUsed:1,fromCache:false,text:JSON.stringify({...result,criteria:result.criteria.map(row=>({...row,evidence:[1]}))})}
+ })
+ try {expect((await gradeWithPlan(plan,'a'.repeat(35001),'Review')).score).toBe(30)}
+ finally {setAIHandler(null)}
+})
+
+test('successful audits snapshot the exact teacher context across regrades',async()=>{
+ const contexts:unknown[]=[]
+ setAIHandler(async options=>{
+   contexts.push(JSON.parse(options.userMessage).teacher_context)
+   return {tokensUsed:1,fromCache:false,text:JSON.stringify({...result,criteria:result.criteria.map(row=>({...row,evidence:[1]}))})}
+ })
+ try {
+   const first=await gradeWithPlan(plan,'equilibrium means fairness',JSON.stringify({instructions:'Explain equilibrium',regradeGuidance:'Check the definition'}))
+   const second=await gradeWithPlan(plan,'equilibrium means fairness',JSON.stringify({instructions:'Explain equilibrium',regradeGuidance:'Check the example'}))
+   expect(JSON.parse(first.rubricAudit).teacherContext).toEqual(contexts[0])
+   expect(JSON.parse(second.rubricAudit).teacherContext).toEqual(contexts[1])
+   expect(first.rubricAudit).toContain('Check the definition')
+   expect(first.rubricAudit).not.toContain('Check the example')
+ } finally {setAIHandler(null)}
+})
