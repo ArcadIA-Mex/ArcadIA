@@ -1,3 +1,4 @@
+import { workSignal } from './workLease'
 import { env } from '../utils/env'
 
 // OpenRouter speaks the OpenAI chat completions API, so a plain fetch is all we need.
@@ -31,6 +32,7 @@ function releaseAISlot() {
 }
 
 export interface AICallOptions {
+  signal?: AbortSignal
   systemPrompt: string
   userMessage: string
   maxTokens?: number
@@ -92,8 +94,9 @@ interface ChatCompletion {
   usage?: { total_tokens?: number }
 }
 
-async function postChatCompletion(key: string, body: unknown): Promise<ChatCompletion> {
+async function postChatCompletion(key: string, body: unknown, signal?: AbortSignal): Promise<ChatCompletion> {
   for (let attempt = 0; ; attempt++) {
+    signal?.throwIfAborted()
     let response: Response
     try {
       response = await fetch(CHAT_COMPLETIONS_URL, {
@@ -105,9 +108,10 @@ async function postChatCompletion(key: string, body: unknown): Promise<ChatCompl
           'X-Title': 'ArcadIA',
         },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(AI_CALL_TIMEOUT_MS),
+        signal: AbortSignal.any([AbortSignal.timeout(AI_CALL_TIMEOUT_MS), ...(signal ? [signal] : [])]),
       })
     } catch (error) {
+      signal?.throwIfAborted()
       if (attempt < MAX_RETRIES) { await Bun.sleep(500 * 2 ** attempt); continue }
       throw error
     }
@@ -118,6 +122,9 @@ async function postChatCompletion(key: string, body: unknown): Promise<ChatCompl
 }
 
 export async function callAI(opts: AICallOptions): Promise<AIResult> {
+  const signals = [opts.signal, workSignal()].filter((s): s is AbortSignal => !!s)
+  const signal = signals.length ? AbortSignal.any(signals) : undefined
+  signal?.throwIfAborted()
   // Snapshot so the branch below stays narrowed across awaits.
   const handler = _handler
 
@@ -126,7 +133,10 @@ export async function callAI(opts: AICallOptions): Promise<AIResult> {
     // acquire/release path — a handler that throws must not leak a slot.
     await acquireAISlot()
     try {
-      return await handler(opts)
+      signal?.throwIfAborted()
+      const result = await handler(opts)
+      signal?.throwIfAborted()
+      return result
     } finally {
       releaseAISlot()
     }
@@ -139,6 +149,7 @@ export async function callAI(opts: AICallOptions): Promise<AIResult> {
 
   await acquireAISlot()
   try {
+    signal?.throwIfAborted()
     // When an image is provided, build a multimodal content block; otherwise plain text.
     const userContent = opts.pdf
       ? [{ type: 'text', text: opts.userMessage }, { type: 'file', file: { filename: opts.pdf.filename, file_data: `data:application/pdf;base64,${opts.pdf.base64}` } }]
@@ -161,7 +172,7 @@ export async function callAI(opts: AICallOptions): Promise<AIResult> {
         { role: 'system', content: opts.systemPrompt },
         { role: 'user', content: userContent },
       ],
-    })
+    }, signal)
     const text = response.choices?.[0]?.message?.content ?? ''
     const tokensUsed = response.usage?.total_tokens ?? 0
     return { text, tokensUsed, fromCache: false }
