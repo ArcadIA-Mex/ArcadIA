@@ -29,7 +29,8 @@ export function MonitorPage() {
     queryKey: ['teacher', 'monitor', classId, agent, pageSize, cursor],
     queryFn: () => teacher.monitorPage({ classId: cls?.id, agent: agent || undefined, limit: pageSize, cursor }),
     enabled: !!classes.data,
-    staleTime: Infinity,
+    staleTime: cursor ? Infinity : 15000,
+    refetchInterval: cursor ? false : 15000,
     refetchOnWindowFocus: false,
   });
 
