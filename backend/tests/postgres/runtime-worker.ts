@@ -26,6 +26,10 @@ try {
   const [{ applied }] = await pg`SELECT count(*)::int AS applied FROM arcadia_schema_migrations`
   assert.equal(applied,1,'Startup must not apply a pending migration')
   await applyMigrations(pg, migrations)
+  const [{ total }] = await pg`SELECT count(*)::int AS total FROM arcadia_schema_migrations`
+  assert.equal(total, migrations.length, 'Every discovered migration must be applied')
+  const columns = await pg`SELECT table_name, column_name FROM information_schema.columns WHERE table_schema='public' AND ((table_name='assignment_submissions' AND column_name='regrade_guidance') OR (table_name='bulk_grading_documents' AND column_name='heartbeat_at'))`
+  assert.equal(columns.length, 2, 'Worker guidance and heartbeat columns must exist after migration')
   await runtime.initializeDatabase()
   const { app, bootstrap } = await import('../../src/index')
   await bootstrap()
