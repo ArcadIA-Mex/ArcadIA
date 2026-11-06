@@ -186,13 +186,14 @@ export function NewAssignmentPage() {
   function exportDraft() {
     if (!draft) return;
     const result = openExamPrintWindow({
+      locale,
       docType: locale === 'es' ? 'TAREA' : 'ASSIGNMENT',
       schoolName: user?.schoolName ?? '',
       teacherName: user ? `${user.nombre} ${user.apellido}` : '',
       subject: activeClass?.subject ?? '',
       grade: activeClass ? t(gradeKey(activeClass.grade)) : '',
       group: activeClass?.group_name ?? '',
-      date: todayMX(),
+      date: todayMX(locale),
       title: draft.title,
       instructions: draft.instructions,
       questions: assignmentQuestionsToPdf(draft.questions.map(question => ({ ...question, points: question.points ?? 10 }))),
