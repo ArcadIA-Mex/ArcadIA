@@ -7,9 +7,6 @@
 .classLayout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); gap: 28px; align-items: start; }
 .main { display: grid; gap: 24px; min-width: 0; }
 
-/* Classes / Assignments pills */
-.tabs { display: flex; flex-wrap: wrap; gap: 12px; }
-.tab, .tabActive {
   display: inline-flex; align-items: center; min-height: 44px; padding: 0 28px;
   border: 1px solid #d8d4c2; border-radius: var(--radius-pill);
   font-size: 16px; font-weight: 600; text-decoration: none; color: var(--color-text); background: #fff;

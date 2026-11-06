@@ -406,9 +406,6 @@ export const en = {
     "contentNote": "A textbook without passages cannot be used by agents or to generate assignments."
   },
   "tclass": {
-    "tabsLabel": "Class views",
-    "tabClasses": "Classes",
-    "tabAssignments": "Assignments",
     "mySchedule": "My schedule",
     "noClassesDay": "No classes this day.",
     "daysShort": { "1": "Mon", "2": "Tue", "3": "Wed", "4": "Thu", "5": "Fri" },

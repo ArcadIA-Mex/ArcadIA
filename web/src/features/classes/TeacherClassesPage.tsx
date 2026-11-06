@@ -34,10 +34,6 @@ export function TeacherClassesPage() {
           ) : (
             <div className={styles.classLayout}>
               <div className={styles.main}>
-                <nav className={styles.tabs} aria-label={t('tclass.tabsLabel')}>
-                  <Link to="/docente/clases" aria-current="page" className={styles.tabActive}>{t('tclass.tabClasses')}</Link>
-                  <Link to="/docente/tareas" className={styles.tab}>{t('tclass.tabAssignments')}</Link>
-                </nav>
                 <ul className={styles.cards}>
                   {rows.map((c) => (
                     <li key={c.id}>
