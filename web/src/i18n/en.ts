@@ -411,7 +411,12 @@ export const en = {
         "grade_release": "Grade release",
         "trends": "Trends",
         "teaching_analysis": "Teaching analysis",
-        "textbook_exercises": "Textbook exercises"
+        "textbook_exercises": "Textbook exercises",
+        "assistant": "AI assistant",
+        "draft_review": "Draft review",
+        "lesson_plans": "Lesson plans",
+        "teacher_files": "Teacher files",
+        "calendar": "Calendar"
     },
     "action": {
         "attempt": "Attempt",

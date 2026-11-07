@@ -4,6 +4,7 @@ import { db } from '../../src/db/client'
 import { resetAll, SCHOOL_ID, IDS } from '../helpers/fixtures'
 import { asAdmin, asStudent1, asTeacher1, asTeacher2, authed } from '../helpers/auth'
 import { purgeExpiredFeatureUsage, saveFeatureUsage, usageCutoff } from '../../src/services/featureUsage'
+import { USAGE_PAIRS, serverUsageEvent, type UsageFeature } from '../../../shared/featureUsage'
 const event = () => ({ id: crypto.randomUUID(), feature: 'trends' as const, action: 'view' as const })
 beforeEach(resetAll)
 const send = (token: string, events: unknown, extra = {}) => app.request('/api/usage/events', authed(token, { method: 'POST', body: { events, ...extra } }))
@@ -73,4 +74,31 @@ test('only successful teacher actions produce completion events and telemetry fa
   })
   try { expect((await publish(body)).status).toBe(201) } finally { spy.mockRestore() }
   expect(db.query('SELECT COUNT(*) AS n FROM published_quizzes').get()).toEqual({ n: 2 })
+})
+test('the assistant, lesson plans and teacher files map to server events, and every catalog pair fits the schema', async () => {
+  expect(serverUsageEvent('POST', '/api/teacher/assistant')).toEqual({ feature: 'assistant', action: 'generated' })
+  expect(serverUsageEvent('POST', '/api/teacher/lessons')).toEqual({ feature: 'lesson_plans', action: 'generated' })
+  expect(serverUsageEvent('POST', '/api/teacher/files')).toEqual({ feature: 'teacher_files', action: 'created' })
+  expect(serverUsageEvent('POST', '/api/teacher/assistant/turns/t-1/retry')).toBeNull()
+  expect(serverUsageEvent('GET', '/api/teacher/lessons')).toBeNull()
+  expect(serverUsageEvent('PUT', '/api/teacher/lessons/l-1')).toBeNull()
+  let pairs = 0
+  for (const origin of ['ui', 'server'] as const) {
+    for (const [feature, actions] of Object.entries(USAGE_PAIRS[origin])) {
+      for (const action of actions ?? []) {
+        pairs++
+        expect(await saveFeatureUsage(SCHOOL_ID, 'docente', [{ id: crypto.randomUUID(), feature: feature as UsageFeature, action }], origin)).toBe(1)
+      }
+    }
+  }
+  expect(db.query('SELECT COUNT(*) AS n FROM feature_usage_events').get()).toEqual({ n: pairs })
+})
+test('a teacher file upload counts once on the server, without its name or text', async () => {
+  const token = await asTeacher1()
+  const body = { clientUploadId: 'usage-upload-0001', file: { filename: 'privado-notas.txt', mime_type: 'text/plain', file_data: Buffer.from('Notas privadas de la clase').toString('base64') } }
+  const response = await app.request('/api/teacher/files', authed(token, { method: 'POST', body }))
+  expect(response.status).toBeLessThan(300)
+  const rows = db.query("SELECT feature, action, origin FROM feature_usage_events").all()
+  expect(rows).toEqual([{ feature: 'teacher_files', action: 'created', origin: 'server' }])
+  expect(JSON.stringify(db.query('SELECT * FROM feature_usage_events').all())).not.toContain('privado')
 })

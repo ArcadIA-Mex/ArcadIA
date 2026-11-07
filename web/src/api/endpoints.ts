@@ -124,12 +124,12 @@ export const teacher = {
     get<LessonPlanListResponse>(`/api/teacher/lessons${toQuery(params as Record<string, unknown>)}`),
   lesson: (id: string) => get<LessonPlan>(`/api/teacher/lessons/${encodeURIComponent(id)}`),
   /** Generates a plan from the class textbook and saves it. */
-  generateLesson: (body: LessonPlanRequest) => post<LessonPlan>('/api/teacher/lessons', body),
+  generateLesson: (body: LessonPlanRequest) => withUsageAttempt('lesson_plans', () => post<LessonPlan>('/api/teacher/lessons', body)),
   /** Fails with lesson_changed when `revision` is stale; the error body carries the saved plan. */
   updateLesson: (id: string, body: LessonPlanUpdate) => put<LessonPlan>(`/api/teacher/lessons/${encodeURIComponent(id)}`, body),
   deleteLesson: (id: string) => del(`/api/teacher/lessons/${encodeURIComponent(id)}`),
   /** Runs one assistant message. 202 means it is still working: poll assistantTurn. */
-  assistant: (body: AssistantRequest) => post<AssistantTurnResponse>('/api/teacher/assistant', body),
+  assistant: (body: AssistantRequest) => withUsageAttempt('assistant', () => post<AssistantTurnResponse>('/api/teacher/assistant', body)),
   assistantTurn: (id: string) => get<AssistantTurnResponse>(`/api/teacher/assistant/turns/${encodeURIComponent(id)}`),
   assistantTurns: (chatId: string) => get<AssistantTurnsResponse>(`/api/teacher/assistant/turns?chatId=${encodeURIComponent(chatId)}`),
   retryAssistantTurn: (id: string) => post<AssistantTurnResponse>(`/api/teacher/assistant/turns/${encodeURIComponent(id)}/retry`, {}),
@@ -174,7 +174,7 @@ export const teacher = {
 
   // ── Private chat files ────────────────────────────────────────────────────
   /** Uploads and extracts one file. Repeating the client id, or the same bytes, returns the existing file. */
-  uploadFile: (data: UploadUserFileRequest) => post<UserFile>('/api/teacher/files', data),
+  uploadFile: (data: UploadUserFileRequest) => withUsageAttempt('teacher_files', () => post<UserFile>('/api/teacher/files', data)),
   files: () => get<UserFileList>('/api/teacher/files'),
   /** Metadata plus a short preview. The full text never leaves the server. */
   file: (id: string) => get<UserFileDetail>(teacherFile(id)),

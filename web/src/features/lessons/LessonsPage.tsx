@@ -14,9 +14,11 @@ import { Button, Card, CardHeader, EmptyState, FormError, Muted, QueryState, Sta
 import { isLessonMinutes } from '@shared/lessons/lessonPlanContract';
 import { formatLessonDate } from './lessonFormat';
 import styles from './lessons.module.css';
+import { useFeatureView } from '@/features/usage/useFeatureView';
 
 /** `/docente/lecciones`: the teacher's lesson plans and a form to generate a new one from the textbook. */
 export function LessonsPage() {
+  useFeatureView('lesson_plans');
   const { t, locale } = useI18n();
   const navigate = useNavigate();
   const qc = useQueryClient();

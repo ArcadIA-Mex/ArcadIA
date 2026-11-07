@@ -218,7 +218,7 @@ test.skipIf(!testUrl)('compatibility schema, atomic migrations, history and Post
     const checkCases: Record<string, { column: string; values: (string | number | null)[] }[]> = {
       feature_usage_events: [
         { column: 'role', values: ['docente', 'admin', 'invalid', null] },
-        { column: 'feature', values: ['trends', 'assessment_creation', 'grading_review', 'grade_release', 'teaching_analysis', 'textbook_exercises', 'invalid', null] },
+        { column: 'feature', values: ['trends', 'assessment_creation', 'grading_review', 'grade_release', 'teaching_analysis', 'textbook_exercises', 'assistant', 'draft_review', 'lesson_plans', 'teacher_files', 'calendar', 'invalid', null] },
         { column: 'action', values: ['attempt', 'view', 'generated', 'created', 'released', 'refreshed', 'invalid', null] },
         { column: 'origin', values: ['ui', 'server', 'invalid', null] },
       ],
@@ -250,7 +250,7 @@ test.skipIf(!testUrl)('compatibility schema, atomic migrations, history and Post
           ? "role = 'docente'"
           : column === 'extra_credit' || column === 'minutes'
           ? source.match(new RegExp(`CHECK\\s*\\((${column} >= \\d+ AND ${column} <= \\d+)\\)`, 'i'))![1]
-          : source.match(new RegExp(`CHECK\\((${column} IN \\([^)]*\\)(?: OR ${column} IS NULL)?)\\)`, 'i'))![1]
+          : source.match(new RegExp(`CHECK\\s*\\((${column} IN \\([^)]*\\)(?: OR ${column} IS NULL)?)\\)`, 'i'))![1]
         const definition = checks.find((row: any) => row.table_name === table && row.definition.includes(column))!.definition
         const expression = definition.replace(/^CHECK /, '')
         for (const value of values) {

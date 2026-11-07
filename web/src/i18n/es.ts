@@ -411,7 +411,12 @@ export const es = {
         "grade_release": "Publicación de calificaciones",
         "trends": "Tendencias",
         "teaching_analysis": "Análisis docente",
-        "textbook_exercises": "Ejercicios del libro"
+        "textbook_exercises": "Ejercicios del libro",
+        "assistant": "Asistente de IA",
+        "draft_review": "Revisión de borradores",
+        "lesson_plans": "Planes de clase",
+        "teacher_files": "Archivos del docente",
+        "calendar": "Calendario"
     },
     "action": {
         "attempt": "Intento",

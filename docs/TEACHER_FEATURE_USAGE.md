@@ -1,6 +1,6 @@
 # Teacher feature usage (#114)
 
-Status: implemented locally on `feat/teacher-usage`; deployment and maintainer review pending.
+Status: stacked on the teacher assistant work; deployment and maintainer review pending.
 
 Brian approved school administrators seeing only their own school, and automatic deletion of raw events after 30 days. There is no cross-school dashboard or permission. This stream is separate from prompt-log analytics.
 
@@ -14,6 +14,11 @@ Brian approved school administrators seeing only their own school, and automatic
 | Trends | Opening the trends page | None |
 | Teaching analysis | Attempt to refresh analysis | Refresh with at least one analyzed prompt |
 | Textbook exercises | Reserved catalog pair; no current producer | Reserved catalog pair; no current producer |
+| AI assistant | Opening `/docente/ia` and sending a message | A turn accepted by `POST /api/teacher/assistant` (200 or 202) |
+| Draft review | Opening a draft in a creation wizard (`?draft=`) | None; publishing it counts as assessment creation |
+| Lesson plans | Opening `/docente/lecciones` and asking for a plan | A plan generated and saved by `POST /api/teacher/lessons` |
+| Teacher files | Attempt to upload a file | A file stored by `POST /api/teacher/files` |
+| Calendar | Opening the teacher calendar | None |
 
 The complete allowlist and route mapping live in `shared/featureUsage.ts`. Features without a supported flow produce no events. An attempted action includes requests that later fail validation. Generation, creation and release counts measure operations, not individual teachers, students or papers. Bulk release counts one operation, not its number of submissions. Repeated deliberate actions count separately.
 
@@ -41,7 +46,7 @@ The dashboard is `/admin/uso-docente`, accessible through **Uso docente**. Its c
 
 `FEATURE_USAGE_RETENTION_DAYS` defaults to 30 and accepts integers 1–30. Values above 30 fail startup; increasing this approved ceiling requires a policy/code change. Cleanup deletes events at or before the rolling cutoff at startup, every five minutes, and before ingest/report requests. Deletion therefore occurs on the next successful cleanup after expiry, normally within five minutes while the backend is running. Cleanup failures emit only a generic operational message. Reports never include expired rows. No long-term rollups are stored. Backup retention is a separate operational policy; restoring a backup requires cleanup before serving it.
 
-Both SQLite initialization and PostgreSQL migration `011_feature_usage` create the table, school/time and expiry indexes. The SQLite snapshot importer includes the table and verifies composite keys. `011` was confirmed unused on remote staging on 2026-11-01 (highest migration file number there was still `010`; application status was not checked). Deploy the paired migration explicitly using `docs/POSTGRES_OPERATIONS.md` before starting this version against PostgreSQL. Do not change applied historical migrations. Rollback drops the new table and its collected metrics.
+Both SQLite initialization and PostgreSQL migration `025_feature_usage` create the table, school/time and expiry indexes. The SQLite snapshot importer includes the table and verifies composite keys. `025` is a placeholder: give it the next free number on staging right before merging, because the runner rejects a history that isn't a prefix of the sorted files. Deploy the paired migration explicitly using `docs/POSTGRES_OPERATIONS.md` before starting this version against PostgreSQL. Do not change applied historical migrations. Rollback drops the new table and its collected metrics.
 
 MSW demo handlers implement the same catalog, school scoping and content rejection, with bounded memory only; data resets on full reload. Successful mock teacher responses feed the same completion catalog. Demo counts are not production statistics.
 
@@ -51,7 +56,7 @@ Automated coverage includes rejected roles/content/scope, body and batch limits,
 
 Screenshots: `docs/screenshots/teacher-usage-1440.png` and `teacher-usage-375.png`.
 
-This branch starts directly from staging and does not contain #128 calendar work, which remains in the original checkout on `feat/teacher-calendar`. Two small additive hooks touch `TrendsPage.tsx` and `ReviewPage.tsx`; coordinate those files with Sean's unmerged work. No staging migration, deployed click-through or issue closure is implied by local validation.
+Small additive hooks touch `TrendsPage.tsx`, `ReviewPage.tsx`, `TeacherAssistantPage.tsx`, `LessonsPage.tsx` and `useAssessmentDraft.ts`. An assistant message resent with the same `clientMessageId` returns the saved turn and counts again on the server; that overcounts retries slightly.
 
 Validation completed 2026-11-01:
 

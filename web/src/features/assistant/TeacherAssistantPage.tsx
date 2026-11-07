@@ -13,6 +13,7 @@ import { buildTimeline, newClientMessageId, useAssistantTurns, type AssistantApi
 import { StudentQuestionsPanel } from './StudentQuestionsPanel';
 import shell from './shared/assistant.module.css';
 import s from './teacherAssistant.module.css';
+import { useFeatureView } from '@/features/usage/useFeatureView';
 
 const teacherAssistantApi: AssistantApi = {
   send: teacher.assistant,
@@ -39,6 +40,7 @@ export function TeacherAssistantPage() {
  * question; the conversation is `?chat=` so a reload rebuilds the same cards.
  */
 function TeacherAssistant() {
+  useFeatureView('assistant');
   const { user } = useAuth();
   const { t, locale } = useI18n();
   const qc = useQueryClient();
