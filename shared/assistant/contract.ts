@@ -1,4 +1,5 @@
 import type { DraftKind } from '../assessments/draftContract'
+import { LESSON_LIMITS, isLessonDate } from '../lessons/lessonPlanContract'
 
 /**
  * The teacher assistant: one chat message is a turn, a turn has up to three actions,
@@ -33,7 +34,15 @@ export const ASSISTANT_LIMITS = {
   optionChars: 80,
   /** Assistant requests are capped below the wizards' 40 to keep generation cost down. */
   questionCount: 20,
+  /** Files one message can attach, the same cap as a generation source. */
+  files: 10,
+  /** A handle such as C1, R2 or A3. */
+  refChars: 20,
 } as const
+
+/** How an edit changes a resource: add questions to what is there, or redo it with the change. */
+export const EDIT_MODES = ['add_questions', 'rewrite'] as const
+export type EditMode = typeof EDIT_MODES[number]
 
 export const ASSISTANT_QUESTION_TYPES = ['open', 'short', 'mcq', 'true_false', 'fill_blank'] as const
 export type AssistantQuestionType = typeof ASSISTANT_QUESTION_TYPES[number]
@@ -46,11 +55,21 @@ export interface ResolvedAction {
   instructions: string | null
   questionCount: number | null
   questionTypes: AssistantQuestionType[]
+  /** R1, R2…: the existing resource an edit or an open is about. */
+  resourceRef: string | null
+  /** A1, A2…: which attached files to use. Empty means all of them. */
+  fileRefs: string[]
+  /** Only for edit_resource. */
+  editMode: EditMode | null
+  /** Only for create_lesson_plan: the session length, clamped to 30 to 120. */
+  minutes: number | null
+  /** Only for create_lesson_plan: the day of the class, `YYYY-MM-DD`. */
+  date: string | null
 }
 
 export interface Clarification {
   /** Set when the server asked, from its own rules; absent when the model asked. */
-  code?: 'class_required' | 'topic_required' | 'kind_required'
+  code?: 'class_required' | 'topic_required' | 'kind_required' | 'resource_required' | 'change_required'
   question: string
   options: string[]
 }
@@ -62,7 +81,15 @@ export type ResolverOutput =
 /** Where a result lives. Built into a link by resourcePath, never stored as a URL. */
 export type ResourceRef =
   | { type: 'assessment_draft'; kind: DraftKind; id: string }
+  | { type: 'lesson_plan'; id: string }
+  /** A published tarea or asignación. */
+  | { type: 'assignment'; id: string }
+  /** A published cuestionario or examen. */
+  | { type: 'quiz'; id: string }
   | { type: 'wizard'; kind: 'asignacion' | 'examen' }
+
+/** What an assistant edit or open can point at: the resources a teacher still edits. */
+export type EditableRef = Extract<ResourceRef, { type: 'assessment_draft' | 'lesson_plan' }>
 
 export type TurnStatus = 'resolving' | 'clarify' | 'executing' | 'done' | 'failed'
 export type ActionStatus = 'pending' | 'processing' | 'completed' | 'failed' | 'unavailable'
@@ -75,13 +102,29 @@ export interface AssistantAction {
   intent: AssistantIntent
   status: ActionStatus
   /** What the assistant assumed, shown on the card so the teacher can catch a wrong guess. */
-  assumptions: { classId?: string; classLabel?: string; topic?: string; questionCount?: number }
+  assumptions: {
+    classId?: string
+    classLabel?: string
+    topic?: string
+    questionCount?: number
+    /** Filenames of the files used as the source. */
+    files?: string[]
+    /** The existing resource an edit is about. */
+    resourceTitle?: string
+    minutes?: number
+  }
   result?: {
     resource?: ResourceRef
     title?: string
     questionCount?: number
+    /** Textbooks, or the filenames of the teacher's files, the result was written from. */
     books?: string[]
     answer?: { text: string; sources: AssistantSource[] }
+    /** A lesson plan's length. */
+    minutes?: number
+    /** Set on an edit: how the resource changed, and how many questions were added. */
+    change?: EditMode
+    added?: number
   }
   errorCode?: string
   errorParams?: Record<string, string | number>
@@ -98,6 +141,8 @@ export interface AssistantTurn {
   status: TurnStatus
   clarification?: Clarification
   actions: AssistantAction[]
+  /** Files attached to the message that are still the teacher's. */
+  files?: Array<{ id: string; filename: string }>
   errorCode?: string
   createdAt: number
 }
@@ -107,6 +152,8 @@ export interface AssistantRequest {
   chatId: string
   message: string
   classId?: string
+  /** The teacher's own uploaded files. Someone else's file is a 404 before any AI call. */
+  fileIds?: string[]
   language?: 'es' | 'en'
 }
 
@@ -118,6 +165,9 @@ export function resourcePath(ref: ResourceRef): string {
   if (ref.type === 'wizard') {
     return ref.kind === 'asignacion' ? '/docente/tareas/nueva?type=upload&from=assistant' : '/docente/quizzes/nuevo?from=assistant'
   }
+  if (ref.type === 'lesson_plan') return `/docente/lecciones/${encodeURIComponent(ref.id)}`
+  if (ref.type === 'assignment') return `/docente/tareas/${encodeURIComponent(ref.id)}`
+  if (ref.type === 'quiz') return `/docente/quizzes/${encodeURIComponent(ref.id)}`
   const wizard = ref.kind === 'tarea' || ref.kind === 'asignacion' ? '/docente/tareas/nueva' : '/docente/quizzes/nuevo'
   return `${wizard}?draft=${encodeURIComponent(ref.id)}&from=assistant`
 }
@@ -148,9 +198,24 @@ function parseAction(value: unknown): ResolvedAction | null {
   }
   const types = action.questionTypes ?? []
   if (!Array.isArray(types) || !types.every(type => (ASSISTANT_QUESTION_TYPES as readonly unknown[]).includes(type))) return null
+  // Added after the first version of the contract, so a reply without them still parses.
+  const resourceRef = optionalText(action.resourceRef, ASSISTANT_LIMITS.refChars)
+  const fileRefs = action.fileRefs ?? []
+  if (resourceRef === undefined || !Array.isArray(fileRefs) || fileRefs.length > ASSISTANT_LIMITS.files) return null
+  if (!fileRefs.every(ref => typeof ref === 'string' && ref.trim() && ref.length <= ASSISTANT_LIMITS.refChars)) return null
+  const editMode = action.editMode ?? null
+  if (editMode !== null && !(EDIT_MODES as readonly unknown[]).includes(editMode)) return null
+  let minutes: number | null = null
+  if (action.minutes !== undefined && action.minutes !== null) {
+    if (!Number.isInteger(action.minutes)) return null
+    minutes = Math.min(Math.max(action.minutes as number, LESSON_LIMITS.minMinutes), LESSON_LIMITS.maxMinutes)
+  }
+  // A date the model got wrong is dropped rather than failing the whole reply.
+  const date = isLessonDate(action.date) ? action.date : null
   return {
     intent: action.intent as AssistantIntent, classRef, topic, instructions, questionCount,
     questionTypes: [...new Set(types as AssistantQuestionType[])],
+    resourceRef, fileRefs: [...new Set((fileRefs as string[]).map(ref => ref.trim()))], editMode: editMode as EditMode | null, minutes, date,
   }
 }
 

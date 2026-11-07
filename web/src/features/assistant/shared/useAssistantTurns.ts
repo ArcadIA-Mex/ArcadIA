@@ -17,6 +17,8 @@ export interface PendingSend {
   chatId: string;
   message: string;
   classId?: string;
+  /** Uploaded files sent with the message, for its chips and the request's `fileIds`. */
+  files?: Array<{ id: string; filename: string }>;
   status: 'sending' | 'failed';
   error?: unknown;
 }
@@ -110,6 +112,7 @@ export function useAssistantTurns({ api, scope, chatId, persisted, language, onT
       const { turn } = await api.send({
         clientMessageId: send.clientMessageId, chatId: send.chatId, message: send.message, language,
         ...(send.classId ? { classId: send.classId } : {}),
+        ...(send.files?.length ? { fileIds: send.files.map(file => file.id) } : {}),
       });
       store(send.chatId, turn);
       setSends(all => all.filter(s => s.clientMessageId !== send.clientMessageId));
@@ -120,8 +123,10 @@ export function useAssistantTurns({ api, scope, chatId, persisted, language, onT
   }, [api, language, store, onTurn]);
 
   /** Sends a message once. The id is made here and kept for any retry of this send. */
-  const send = useCallback((message: string, classId?: string) => {
-    const pending: PendingSend = { clientMessageId: newClientMessageId(), chatId, message, ...(classId ? { classId } : {}), status: 'sending' };
+  const send = useCallback((message: string, classId?: string, files?: PendingSend['files']) => {
+    const pending: PendingSend = {
+      clientMessageId: newClientMessageId(), chatId, message, ...(classId ? { classId } : {}), ...(files?.length ? { files } : {}), status: 'sending',
+    };
     // A brand-new conversation has nothing to load; start it empty instead of asking the server.
     if (!persisted && !qc.getQueryData(keyFor(chatId))) qc.setQueryData<AssistantTurn[]>(keyFor(chatId), []);
     setSends(all => [...all, pending]);

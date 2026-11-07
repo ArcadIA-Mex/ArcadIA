@@ -69,3 +69,16 @@
   .userMessage { margin-left: 0; }
   .welcome { margin-top: 8px; }
 }
+/* Attached files: the paperclip, its drop area and one chip per file. */
+.attach { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.paperclip { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 1px solid #c9dcd2; background: #fff; color: #175844; cursor: pointer; }
+.paperclip[aria-expanded="true"], .paperclip:hover { background: #eef5f1; }
+.dropArea { flex-basis: 100%; }
+.fileChips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; flex-basis: 100%; }
+.fileChip, .fileChipFailed { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; border: 1px solid #c9dcd2; background: #f3f8f5; color: #1c303c; border-radius: 999px; padding: 4px 6px 4px 10px; font-size: 13px; }
+.fileChipFailed { border-color: #e7b9b2; background: #fdf3f1; flex-wrap: wrap; }
+.fileChipFailed [role="alert"] { color: #b03a2e; }
+.fileName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
+.fileChip button, .fileChipFailed button { display: grid; place-items: center; border: 0; background: transparent; color: inherit; cursor: pointer; padding: 2px; border-radius: 50%; }
+.fileChip button:hover, .fileChipFailed button:hover { background: #d9ebe3; }
+.userMessage .fileChips { margin-top: 8px; }

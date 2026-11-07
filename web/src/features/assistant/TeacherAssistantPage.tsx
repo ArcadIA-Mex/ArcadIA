@@ -6,6 +6,7 @@ import type { AssistantTurn } from '@shared/assistant/contract';
 import { chats as chatsApi, teacher, type ClassRow } from '@/api';
 import { useAuth } from '@/auth';
 import { useI18n } from '@/i18n';
+import { AttachFiles, useAttachments } from './shared/AttachFiles';
 import { Composer } from './shared/Composer';
 import { MessageList } from './shared/MessageList';
 import { buildTimeline, newClientMessageId, useAssistantTurns, type AssistantApi } from './shared/useAssistantTurns';
@@ -76,6 +77,8 @@ function TeacherAssistant() {
   const classId = picked?.chatId === chatId ? picked.classId : defaultClassId;
 
   const [draft, setDraft] = useState('');
+  const attachments = useAttachments(teacher.uploadFile);
+  const [picking, setPicking] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
   // Turns already on screen (a chat that just got saved) stay up while its messages load.
@@ -90,14 +93,19 @@ function TeacherAssistant() {
 
   function submit(text = draft) {
     const message = text.trim();
-    if (!message || blocked) return;
+    // A file still uploading would be left out of the message, so sending waits for it.
+    if (!message || blocked || attachments.uploading) return;
     if (classId) rememberClass(classId);
-    turns.send(message, classId || undefined);
+    turns.send(message, classId || undefined, attachments.ready);
+    attachments.clear();
+    setPicking(false);
     if (text === draft) setDraft('');
   }
 
   function openChat(id: string | null) {
     setDraft('');
+    attachments.clear();
+    setPicking(false);
     if (id) setParams({ chat: id });
     else { setFreshId(newClientMessageId()); setParams({}); }
     input.current?.focus();
@@ -156,7 +164,7 @@ function TeacherAssistant() {
           <h2>{t('assistant.welcomeTitle')}</h2>
           <p>{t('assistant.welcomeText')}</p>
           <div className={shell.starters}>
-            {(['quiz', 'task', 'explain'] as const).map(key => <button key={key} type="button"
+            {(['quiz', 'task', 'lesson', 'explain'] as const).map(key => <button key={key} type="button"
               onClick={() => { setDraft(t(`assistant.starters.${key}`)); input.current?.focus(); }}>{t(`assistant.starters.${key}`)}</button>)}
           </div>
         </div> : <MessageList entries={entries} busy={blocked} onSend={submit} onRetrySend={turns.retrySend}
@@ -164,7 +172,8 @@ function TeacherAssistant() {
         <div ref={bottom} />
       </div>
       <div className={shell.composerArea}>
-        <Composer value={draft} onChange={setDraft} onSubmit={() => submit()} disabled={blocked} inputRef={input} toolbar={chip} />
+        <Composer value={draft} onChange={setDraft} onSubmit={() => submit()} disabled={blocked || attachments.uploading} inputRef={input}
+          toolbar={<div className={s.toolbarRow}>{chip}<AttachFiles attachments={attachments} open={picking} onToggle={() => setPicking(open => !open)} disabled={blocked} /></div>} />
         <footer className={shell.footer}>
           <a href="https://github.com/LibreChat-AI/LibreChat" target="_blank" rel="noreferrer">{t('assistant.inspired')}</a>
           <a href="/licenses/LibreChat-MIT.txt" target="_blank" rel="noreferrer">MIT</a>

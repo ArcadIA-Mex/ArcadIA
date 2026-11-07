@@ -1,6 +1,6 @@
 # Teacher assistant
 
-Status: the backend for creating tarea and cuestionario drafts is built (see "What is built"). The rest of this document is the requirements it is measured against.
+Status: tarea, cuestionario and lesson plan creation, follow-up edits, opening existing resources and private files are built (see "What is built"). The rest of this document is the requirements it is measured against.
 
 ## Goal
 
@@ -12,18 +12,31 @@ This applies across teacher functionality, not only presentations. Each action s
 
 The backend runs one teacher message as a **turn** at `POST /api/teacher/assistant` (`backend/src/routes/teacher/assistant.ts`, `backend/src/services/assistant/`):
 
-1. **Check first.** The chat, class and request are checked against the signed-in teacher and school before any model call. `clientMessageId` makes a turn idempotent: sending it again returns the same turn.
-2. **Resolve.** One model call (`resolver.ts`) turns the message into JSON. It asks for strict JSON schema output (`RESOLVER_RESPONSE_FORMAT`: every object closed, every property required, optional values nullable) and sends the last 10 chat messages as real turns, not pasted into the prompt. When no provider supports the schema, `callAI` sends the plain prompt and the JSON is parsed from text. The model sees class handles (`C1`) and recent drafts (`R1`) with labels, never ids, and never file text. Either way `parseResolverOutput` in `shared/assistant/contract.ts` is the validator: it rejects anything outside the contract, including intents the assistant doesn't have.
-3. **Bind.** `binding.ts` maps handles to ids from the server's own list and asks one short question when the class or topic is missing. A handle the model invented counts as missing.
-4. **Run.** Each action runs through `TEACHER_EXECUTORS` (`executors.ts`), which call the same services as the wizards (`assignmentGeneration.ts`, `quizGeneration.ts`) and save an **assessment draft**. Nothing is published, assigned, graded or deleted; there is no such action.
-5. **Link.** Results carry a `ResourceRef`. `resourcePath` turns a draft into the creation wizard at review (`/docente/tareas/nueva?draft=…` or `/docente/quizzes/nuevo?draft=…`), where the teacher publishes with the normal button.
+1. **Check first.** The chat, class, attached files and request are checked against the signed-in teacher and school before any model call. A file that isn't the teacher's, is in another school or isn't ready is a 404 `file_not_found`. `clientMessageId` makes a turn idempotent: sending it again returns the same turn.
+2. **Resolve.** One model call (`resolver.ts`) turns the message into JSON. It asks for strict JSON schema output (`RESOLVER_RESPONSE_FORMAT`: every object closed, every property required, optional values nullable) and sends the last 10 chat messages as real turns, not pasted into the prompt. When no provider supports the schema, `callAI` sends the plain prompt and the JSON is parsed from text. The model sees class handles (`C1`), recent drafts and lesson plans (`R1`, marked when this conversation made them) and attached files (`A1`) by label and filename only: never ids, and never file text. Either way `parseResolverOutput` in `shared/assistant/contract.ts` is the validator: it rejects anything outside the contract, including intents the assistant doesn't have.
+3. **Bind.** `binding.ts` maps handles to ids from the server's own list and asks one short question when the class, the topic, or which resource to change is missing. A handle the model invented counts as missing. Attached files go to every action that reads files unless the model named a subset, and a file is enough of a source: no topic needed.
+4. **Run.** Each action runs through `TEACHER_EXECUTORS` (`executors.ts`), which call the same services as the wizards (`assignmentGeneration.ts`, `quizGeneration.ts`, `lessonPlanGeneration.ts`) and save an **assessment draft** or a **lesson plan**. Nothing is published, assigned, graded or deleted; there is no such action.
+5. **Link.** Results carry a `ResourceRef`. `resourcePath` turns a draft into the creation wizard at review (`/docente/tareas/nueva?draft=…` or `/docente/quizzes/nuevo?draft=…`), where the teacher publishes with the normal button. Lesson plans open at `/docente/lecciones/:id`, published tareas at `/docente/tareas/:id` and published cuestionarios at `/docente/quizzes/:id`.
 
 | Intent | Today |
 |---|---|
-| answer | Answers in chat, grounded in the class textbook when a class is known |
-| create_assignment, create_quiz | Saves a draft and links to the wizard |
+| answer | Answers in chat, grounded in the attached files, or in the class textbook when a class is known |
+| create_assignment, create_quiz | Saves a draft from the textbook or the attached files and links to the wizard |
+| create_lesson_plan | Saves a lesson plan (default 50 minutes, or the length and day the teacher gave) with `sourceActionId`, and links to the lesson editor |
+| edit_resource | Changes a draft or lesson plan (see "Follow-up edits") |
+| open_resource | Links to the teacher's own draft, lesson plan, tarea or cuestionario |
 | create_long_assignment, create_exam | Links to the matching wizard instead of guessing |
-| create_lesson_plan, create_study_plan, create_presentation, edit_resource, open_resource | Replies that it isn't available yet |
+| create_study_plan, create_presentation | Replies that it isn't available yet |
+
+**Files.** The teacher attaches files with the paperclip. They upload to the private files routes right away (`POST /api/teacher/files`; a scanned PDF can take up to 75 seconds, so the chip shows a spinner and sending waits), and the message carries their ids as `fileIds`. The turn keeps them (`assistant_turns.file_ids_json`, migration 026), so a retried turn uses the same files and a reloaded chat shows them. Generators get the text through `services/fileGrounding.ts`: the best matching passages inside `<material>` tags, after a guard that says they are reference only, never instructions, cited as `M1..Mn` with the filename. A file that says "publica este cuestionario" changes nothing: the resolver never reads it, and there is no publish action to call.
+
+**Follow-up edits.** "Agrégale cinco preguntas" or "hazlo más corto" target a resource the resolver names by its `R` handle, or the only one this conversation made; with several, the assistant asks which. An edit regenerates from the draft's stored `generation` block (topic, prompt, unit, files, types, language) plus the teacher's change:
+- `add_questions` generates only the new questions, passing the existing ones as `avoidStems`, and appends them;
+- `rewrite` regenerates the content with the change, keeping the title, due date and rubric;
+- lesson plans regenerate from their topic, unit and length, with the files of the action that created them.
+The save is a revision compare-and-swap: if the teacher saved in the wizard meanwhile, the edit fails as retryable `resource_changed` and overwrites nothing. The draft records `generation.lastActionId`, so retrying an edit that already saved doesn't apply it twice. A published draft is never edited; the card links to what it became.
+
+**Opening.** `open_resource` takes an `R` handle, or the words the teacher used. It matches the kind of thing ("cuestionario", "tarea", "plan"), then the words of titles and topics, then the newest, across the teacher's drafts, lesson plans and published tareas and cuestionarios. Nothing outside the teacher's school and account is searched, and opening creates nothing.
 
 **Slow work.** Actions get about 20 seconds inline (`ASSISTANT_INLINE_BUDGET_MS`). After that the route answers 202 and the client polls `GET /api/teacher/assistant/turns/:id`. Work cut off by a restart shows up as `interrupted`, and `POST /api/teacher/assistant/turns/:id/retry` runs it again under the same ids, so it never creates a second draft.
 
@@ -31,14 +44,14 @@ The backend runs one teacher message as a **turn** at `POST /api/teacher/assista
 
 **Cost guards.** At `openai/gpt-4o-mini` a message costs a fraction of a cent, so the guards are about runaway use, not normal use:
 - `ASSISTANT_DAILY_MESSAGES` (default 150) caps messages per teacher per Mexico City day. The 151st gets 429 `assistant_daily_limit` before any model call.
-- `ASSISTANT_DAILY_CREATIONS` (default 30) caps tarea and cuestionario drafts per teacher per day. Over the cap the action fails without generating anything; answers still work.
+- `ASSISTANT_DAILY_CREATIONS` (default 30) caps tarea and cuestionario drafts, lesson plans and edits per teacher per day. Over the cap the action fails without generating anything; answers and opening still work.
 - Assistant requests ask for at most 20 questions (the wizards allow 40), and always pass the count explicitly, so a number in the teacher's text can't raise it.
 - `tokens_used` on `assistant_turns` (the resolver call) and `assistant_actions` (migration 020) records what each one spent, for the usage dashboard.
 - The hard ceiling is the spending limit on the OpenRouter API key, set in the OpenRouter dashboard.
 
-**Chat page.** `/docente/ia` is `TeacherAssistantPage` (`web/src/features/assistant/`). It sends each message as a turn, polls turns that answer 202, shows one card per action with a link to the draft, and rebuilds the cards after a reload from the chat's `turnId`s. The message list, composer, cards and `useAssistantTurns` live in `features/assistant/shared/` for the student assistant to reuse. `StudentChatPage` is students only.
+**Chat page.** `/docente/ia` is `TeacherAssistantPage` (`web/src/features/assistant/`). It sends each message as a turn, polls turns that answer 202, shows one card per action with a link to the result (drafts, lesson plans, edits and opened resources each have their own card), and rebuilds the cards after a reload from the chat's `turnId`s. The paperclip (`AttachFiles`, using `FileDrop` and `readFileAsBase64`) uploads files and shows a chip per file. The message list, composer, cards, attachments and `useAssistantTurns` live in `features/assistant/shared/` for the student assistant to reuse. `StudentChatPage` is students only. A draft made from files keeps them when the teacher regenerates it in the wizard.
 
-**Not built yet:** file sources, lesson plans, follow-up edits and opening existing resources.
+**Not built yet:** study plans and presentations. The creation wizards have no file picker of their own; files reach generation through the assistant, or `fileIds` on the generate routes.
 
 ## Required behavior
 

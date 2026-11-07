@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { AlertCircle, CheckCircle2, Clock, RotateCcw } from 'lucide-react';
-import { resourcePath, type AssistantAction, type AssistantSource } from '@shared/assistant/contract';
+import { resourcePath, type AssistantAction, type AssistantSource, type ResourceRef } from '@shared/assistant/contract';
 import { messageForError } from '@/api';
 import { useI18n } from '@/i18n';
 import { Badge, Button, FormError, RichText, Spinner, buttonClass } from '@/ui';
-import { failureMessage, unavailableMessage, workingMessage } from './copy';
+import { failureMessage, openLabel, unavailableMessage, workingMessage } from './copy';
 import s from './assistant.module.css';
 
 interface Props {
@@ -25,15 +25,51 @@ export function SourceList({ sources }: { sources: AssistantSource[] }) {
     source.pagina ? t('assistant.source', { book: source.libro, page: source.pagina }) : source.libro).join('; ')}</small>;
 }
 
-/** One action of a turn: working, a saved draft with its link, an answer, unavailable or failed. */
-export function ActionCard({ action, onSend, onRetry, retry, busy }: Props) {
+function OpenLink({ resource, variant = 'primary' }: { resource: ResourceRef; variant?: 'primary' | 'secondary' }) {
+  const { t } = useI18n();
+  return <Link className={buttonClass(variant, { size: 'sm' })} to={resourcePath(resource)}>{openLabel(t, resource)}</Link>;
+}
+
+/** What the card is about: class, topic, files, size. Only the facts the action has. */
+function Facts({ action }: { action: AssistantAction }) {
   const { t } = useI18n();
   const { assumptions, result } = action;
+  const minutes = result?.minutes ?? assumptions.minutes;
+  const files = assumptions.files ?? [];
+  // Textbooks the result came from; for files, the chips above already name them.
+  const books = files.length ? [] : result?.books ?? [];
+  const facts: Array<[string, string | number]> = [];
+  if (assumptions.classLabel) facts.push([t('assistant.card.class'), assumptions.classLabel]);
+  if (assumptions.resourceTitle && action.intent === 'edit_resource') facts.push([t('assistant.card.resource'), assumptions.resourceTitle]);
+  if (assumptions.topic && action.intent !== 'open_resource') facts.push([t('assistant.card.topic'), assumptions.topic]);
+  if (result?.questionCount !== undefined) facts.push([t('assistant.card.questions'), result.questionCount]);
+  if (minutes) facts.push([t('assistant.card.minutes'), t('assistant.card.minutesValue', { n: minutes })]);
+  if (files.length) facts.push([t('assistant.card.files'), files.join(', ')]);
+  if (books.length) facts.push([t('assistant.card.basedOn'), books.join(', ')]);
+  if (!facts.length) return null;
+  return <dl className={s.facts}>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>;
+}
+
+function Done({ title, badge, children }: { title: string; badge?: string; children: ReactNode }) {
+  return <div className={s.card}>
+    <div className={s.cardHead}>
+      <CheckCircle2 size={18} aria-hidden="true" className={s.ok} />
+      <h3>{title}</h3>
+      {badge && <Badge>{badge}</Badge>}
+    </div>
+    {children}
+  </div>;
+}
+
+/** One action of a turn: working, a saved result with its link, an answer, unavailable or failed. */
+export function ActionCard({ action, onSend, onRetry, retry, busy }: Props) {
+  const { t } = useI18n();
+  const { result } = action;
 
   if (action.status === 'pending' || action.status === 'processing') {
     return <div className={s.card}>
       <p className={s.working}><Spinner label={workingMessage(t, action.intent)} /><span aria-hidden="true">{workingMessage(t, action.intent)}</span></p>
-      <Assumptions action={action} />
+      <Facts action={action} />
     </div>;
   }
 
@@ -44,24 +80,46 @@ export function ActionCard({ action, onSend, onRetry, retry, busy }: Props) {
     </div>;
   }
 
-  if (action.status === 'completed' && result?.resource?.type === 'assessment_draft') {
-    const quiz = result.resource.kind === 'cuestionario' || result.resource.kind === 'examen';
-    return <div className={s.card}>
-      <div className={s.cardHead}>
-        <CheckCircle2 size={18} aria-hidden="true" className={s.ok} />
-        <h3>{result.title ?? (quiz ? t('assistant.card.reviewQuiz') : t('assistant.card.reviewTask'))}</h3>
-        <Badge>{t('assistant.card.draft')}</Badge>
-      </div>
-      <dl className={s.facts}>
-        {assumptions.classLabel && <div><dt>{t('assistant.card.class')}</dt><dd>{assumptions.classLabel}</dd></div>}
-        {assumptions.topic && <div><dt>{t('assistant.card.topic')}</dt><dd>{assumptions.topic}</dd></div>}
-        {result.questionCount !== undefined && <div><dt>{t('assistant.card.questions')}</dt><dd>{result.questionCount}</dd></div>}
-      </dl>
-      <p className={s.note}>{t('assistant.card.draftNote')}</p>
-      <Link className={buttonClass('primary', { size: 'sm' })} to={resourcePath(result.resource)}>
-        {quiz ? t('assistant.card.reviewQuiz') : t('assistant.card.reviewTask')}
-      </Link>
-    </div>;
+  const resource = result?.resource;
+  if (action.status === 'completed' && resource && resource.type !== 'wizard') {
+    const lesson = resource.type === 'lesson_plan';
+    const draft = resource.type === 'assessment_draft';
+    const published = resource.type === 'quiz' || resource.type === 'assignment';
+    const fallback = openLabel(t, resource);
+
+    if (action.intent === 'edit_resource') {
+      return <Done title={result.title ?? fallback} badge={t('assistant.card.edited')}>
+        {result.change === 'add_questions'
+          ? result.added !== undefined && <p>{t('assistant.card.added', { n: result.added })}</p>
+          : <p>{t('assistant.card.rewritten')}</p>}
+        <Facts action={action} />
+        <p className={s.note}>{lesson ? t('assistant.card.lessonNote') : t('assistant.card.draftNote')}</p>
+        <OpenLink resource={resource} />
+      </Done>;
+    }
+
+    if (action.intent === 'open_resource') {
+      return <Done title={result.title ?? fallback} badge={lesson ? t('assistant.card.lessonBadge') : published ? t('assistant.card.published') : draft ? t('assistant.card.draft') : undefined}>
+        <p>{t('assistant.card.found')}</p>
+        <OpenLink resource={resource} />
+      </Done>;
+    }
+
+    if (lesson) {
+      return <Done title={result.title ?? fallback} badge={t('assistant.card.lessonBadge')}>
+        <Facts action={action} />
+        <p className={s.note}>{t('assistant.card.lessonNote')}</p>
+        <OpenLink resource={resource} />
+      </Done>;
+    }
+
+    if (draft) {
+      return <Done title={result.title ?? fallback} badge={t('assistant.card.draft')}>
+        <Facts action={action} />
+        <p className={s.note}>{t('assistant.card.draftNote')}</p>
+        <OpenLink resource={resource} />
+      </Done>;
+    }
   }
 
   if (action.status === 'unavailable') {
@@ -69,16 +127,16 @@ export function ActionCard({ action, onSend, onRetry, retry, busy }: Props) {
     return <div className={s.card}>
       <div className={s.cardHead}><Clock size={18} aria-hidden="true" className={s.muted} /><h3>{t('assistant.unavailable.title')}</h3></div>
       <p>{unavailableMessage(t, action)}</p>
-      {wizard && <Link className={buttonClass('secondary', { size: 'sm' })} to={resourcePath(wizard)}>
-        {wizard.kind === 'asignacion' ? t('assistant.unavailable.openAsignacion') : t('assistant.unavailable.openExamen')}
-      </Link>}
+      {wizard && <OpenLink resource={wizard} variant="secondary" />}
     </div>;
   }
 
   // Failed, or completed without anything to show (treated as a failure, never as success).
   return <FailureCard message={failureMessage(t, action.errorCode, action)} suggestions={action.suggestions ?? []}
     retryable={action.retryable} onSend={onSend} onRetry={onRetry} retry={retry} busy={busy}>
-    <Assumptions action={action} />
+    <Facts action={action} />
+    {/* For example an edit of something already published: open what it became. */}
+    {action.status === 'failed' && resource && resource.type !== 'wizard' && <OpenLink resource={resource} variant="secondary" />}
   </FailureCard>;
 }
 
@@ -98,14 +156,4 @@ export function FailureCard({ message, suggestions, retryable, onSend, onRetry, 
     {retryable && <Button size="sm" variant="secondary" icon={<RotateCcw size={16} />} loading={retrying} disabled={busy} onClick={onRetry}>{t('assistant.retry')}</Button>}
     {retry !== undefined && retry !== null && <FormError>{messageForError(retry, t('errors.generic'), locale)}</FormError>}
   </div>;
-}
-
-function Assumptions({ action }: { action: AssistantAction }) {
-  const { t } = useI18n();
-  const { classLabel, topic } = action.assumptions;
-  if (!classLabel && !topic) return null;
-  return <dl className={s.facts}>
-    {classLabel && <div><dt>{t('assistant.card.class')}</dt><dd>{classLabel}</dd></div>}
-    {topic && <div><dt>{t('assistant.card.topic')}</dt><dd>{topic}</dd></div>}
-  </dl>;
 }

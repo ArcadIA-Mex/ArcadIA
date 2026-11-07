@@ -1,4 +1,4 @@
-import type { AssistantAction, AssistantIntent } from '@shared/assistant/contract';
+import type { AssistantAction, AssistantIntent, ResourceRef } from '@shared/assistant/contract';
 import { ApiError, messageForError } from '@/api';
 import type { Locale, MessageKey } from '@/i18n';
 
@@ -12,6 +12,17 @@ const FAILURE_KEYS: Record<string, MessageKey> = {
   book_topic_off_topic: 'errors.bookTopicOffTopic',
   book_unit_content_missing: 'errors.bookUnitContentMissing',
   book_description_content_missing: 'errors.bookDescriptionContentMissing',
+  lesson_invalid: 'errors.lessonInvalid',
+  lesson_topic_required: 'errors.lessonTopicRequired',
+  lesson_unit_invalid: 'errors.lessonUnitInvalid',
+  lesson_unit_content_missing: 'errors.lessonUnitContentMissing',
+  lesson_generation_failed: 'errors.lessonGenerationFailed',
+  file_not_found: 'assistant.errors.fileNotFound',
+  file_content_missing: 'errors.fileContentMissing',
+  resource_not_found: 'assistant.errors.resourceNotFound',
+  resource_changed: 'assistant.errors.resourceChanged',
+  resource_full: 'assistant.errors.resourceFull',
+  draft_published: 'assistant.errors.draftPublished',
   class_unavailable: 'assistant.errors.classUnavailable',
   generation_failed: 'assistant.errors.generationFailed',
   ai_unavailable: 'assistant.errors.aiUnavailable',
@@ -25,21 +36,31 @@ const REQUEST_KEYS: Record<string, MessageKey> = {
   assistant_invalid: 'assistant.errors.invalid',
   class_not_found: 'assistant.errors.classNotFound',
   chat_not_found: 'assistant.errors.chatNotFound',
+  file_not_found: 'assistant.errors.fileNotFound',
 };
 
 const UNAVAILABLE_KEYS: Partial<Record<AssistantIntent, MessageKey>> = {
-  create_lesson_plan: 'assistant.unavailable.create_lesson_plan',
   create_study_plan: 'assistant.unavailable.create_study_plan',
   create_presentation: 'assistant.unavailable.create_presentation',
-  edit_resource: 'assistant.unavailable.edit_resource',
-  open_resource: 'assistant.unavailable.open_resource',
 };
 
 const WORKING_KEYS: Partial<Record<AssistantIntent, MessageKey>> = {
   create_quiz: 'assistant.working.quiz',
   create_assignment: 'assistant.working.task',
+  create_lesson_plan: 'assistant.working.lesson',
+  edit_resource: 'assistant.working.edit',
+  open_resource: 'assistant.working.open',
   answer: 'assistant.working.answer',
 };
+
+/** The button that opens a result, named for what it opens. */
+export function openLabel(t: Translate, ref: ResourceRef) {
+  if (ref.type === 'lesson_plan') return t('assistant.card.openLesson');
+  if (ref.type === 'quiz') return t('assistant.card.openQuiz');
+  if (ref.type === 'assignment') return t('assistant.card.openTask');
+  if (ref.type === 'assessment_draft') return ref.kind === 'cuestionario' || ref.kind === 'examen' ? t('assistant.card.reviewQuiz') : t('assistant.card.reviewTask');
+  return ref.kind === 'asignacion' ? t('assistant.unavailable.openAsignacion') : t('assistant.unavailable.openExamen');
+}
 
 export function failureMessage(t: Translate, errorCode: string | undefined, action?: AssistantAction) {
   const key = errorCode ? FAILURE_KEYS[errorCode] : undefined;

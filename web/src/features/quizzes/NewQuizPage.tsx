@@ -31,6 +31,7 @@ export function NewQuizPage() {
 
   // ?draft= opens a saved quiz draft (for example one the assistant created) with its questions filled in.
   const saved = useAssessmentDraft(params.get('draft'));
+  const draftFileIds = saved.draft?.status === 'draft' ? saved.draft.content.generation?.fileIds ?? [] : [];
   const [draftProblem, setDraftProblem] = useState<'drafts.classUnavailable' | 'drafts.wrongKind' | null>(null);
   usePrefillOnce(saved.draft, !!classes.data, loaded => {
     if (loaded.kind !== 'cuestionario' && loaded.kind !== 'examen') return setDraftProblem('drafts.wrongKind');
@@ -43,7 +44,8 @@ export function NewQuizPage() {
     setQuestions(content.questions);
   });
   const generate = useMutation({
-    mutationFn: () => teacher.quiz({ classId: active!.id, topic: topic.trim() || unit!.title, questions: Number(count), language: locale }),
+    // A draft grounded on the teacher's files regenerates from the same files.
+    mutationFn: () => teacher.quiz({ classId: active!.id, topic: topic.trim() || unit!.title, questions: Number(count), language: locale, ...(draftFileIds.length ? { fileIds: draftFileIds } : {}) }),
     onSuccess: result => { setQuestions(result.questions); setError(''); },
     onError: e => setError(messageForError(e, t('errors.generic'))),
   });
@@ -105,6 +107,7 @@ export function NewQuizPage() {
       {!!questions.length && <>
         <p>{t('quizGen.reviewNote')}</p>
         {saved.draft?.origin === 'assistant' && <Muted>{t('drafts.fromAssistant')}</Muted>}
+        {!!draftFileIds.length && <Muted>{t('drafts.fromFiles')}</Muted>}
         {questions.map((q, i) => <Card key={i}><Stack gap={3}>
           <TextArea label={`${t('quizGen.question')} ${i + 1}`} value={q.pregunta} disabled={busy} onChange={e => update(i, { pregunta: e.target.value })} />
           {q.opciones.map((option, j) => <TextField key={j} label={`${t('quizGen.question')} ${i + 1} · ${t('quizGen.option')} ${j + 1}`} value={option} disabled={busy}
