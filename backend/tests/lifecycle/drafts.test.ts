@@ -80,6 +80,17 @@ describe('draft edits', () => {
     expect(stale.body).toMatchObject({ errorCode: 'draft_changed', draft: { revision: 2, title: 'Ángulos' } })
   })
 
+  test('the generation block keeps the files a draft was grounded on', async () => {
+    const token = await asTeacher1()
+    const generation = { prompt: 'Fotosíntesis', fileIds: ['file-a', 'file-b'], language: 'es' }
+    const { body: draft } = await request(token, '/api/teacher/drafts', 'POST', { classId: IDS.class1, kind: 'tarea', content: { ...assignmentContent(), generation } })
+    expect((await request(token, `/api/teacher/drafts/${draft.id}`)).body.content.generation).toEqual(generation)
+    const saved = await request(token, `/api/teacher/drafts/${draft.id}`, 'PUT', { revision: 1, content: { ...assignmentContent('Plantas'), generation } })
+    expect(saved.body.content.generation.fileIds).toEqual(['file-a', 'file-b'])
+    const tooMany = { ...generation, fileIds: Array.from({ length: 11 }, (_, i) => `file-${i}`) }
+    expect((await request(token, '/api/teacher/drafts', 'POST', { classId: IDS.class1, kind: 'tarea', content: { ...assignmentContent(), generation: tooMany } })).status).toBe(400)
+  })
+
   test('a discarded draft is gone for its owner', async () => {
     const token = await asTeacher1()
     const { body: draft } = await request(token, '/api/teacher/drafts', 'POST', { classId: IDS.class1, kind: 'tarea', content: assignmentContent() })

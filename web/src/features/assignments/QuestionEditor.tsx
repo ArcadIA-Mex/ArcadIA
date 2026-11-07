@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowDown, ArrowUp, BookOpen, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpen, FileText, Trash2 } from 'lucide-react';
 import type { GeneratedQuestion, QuestionType } from '@/api';
 import { useI18n } from '@/i18n';
 import { Button, Row, Select, TextArea, TextField } from '@/ui';
@@ -119,10 +119,11 @@ export function QuestionEditor({
 
       {question.fuentes && question.fuentes.length > 0 && (
         <div className={styles.sources} aria-label={t('assign.sources')}>
-          {question.fuentes.map((f) => (
-            <span key={f.chunkId} className={styles.source} title={f.excerpt}>
-              <BookOpen size={12} aria-hidden />
-              {t('assign.sourcePage', { book: f.libro, page: f.pagina ?? '—' })}
+          {question.fuentes.map((f, i) => (
+            <span key={f.chunkId ?? f.fileId ?? i} className={styles.source} title={f.excerpt}>
+              {f.fileId ? <FileText size={12} aria-hidden /> : <BookOpen size={12} aria-hidden />}
+              {/* A teacher file has no page: show its name. */}
+              {f.fileId ? f.libro : t('assign.sourcePage', { book: f.libro, page: f.pagina ?? '—' })}
             </span>
           ))}
         </div>

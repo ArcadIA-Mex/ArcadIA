@@ -2,7 +2,8 @@ import { db } from '../db/runtime'
 import { callAI } from './openai'
 import { GenerationError } from './generationError'
 import { normalizeText } from './queryExpander'
-import { buildQuizSystemPrompt, dropDuplicateStems, duplicateSignature, filterOffTopicQuestions, parseQuizLines, sanitizeQuizQuestions, type QuizLang, type QuizQuestion } from './quizPipeline'
+import { avoidStemsBlock, buildQuizSystemPrompt, dropDuplicateStems, dropSimilarStems, duplicateSignature, filterOffTopicQuestions, normalizeAvoidStems, parseQuizLines, sanitizeQuizQuestions, type QuizLang, type QuizQuestion } from './quizPipeline'
+import { buildFileGrounding, fileSource, loadSourceFiles, type FileGrounding, type GenerationSource } from './fileGrounding'
 import { QUIZ_GENERATION_COUNT } from '@shared/assessments/quizQuestions'
 
 // Draft-level cross-generation dedup: dropDuplicateStems() only checks stems
@@ -57,16 +58,25 @@ export interface QuizGenerationRequest {
   /** How many questions to return; clamped to QUIZ_GENERATION_COUNT. */
   questions?: unknown
   language?: unknown
+  /** The SEP textbook by default, or the teacher's own files. */
+  source?: GenerationSource
+  /** Question stems the result must not repeat, even reworded (for example a student's open work). */
+  avoidStems?: string[]
 }
 
 /**
- * Generates multiple choice questions grounded in the SEP textbook, without saving them.
+ * Generates multiple choice questions grounded in the SEP textbook, or in the
+ * teacher's files, without saving them.
  * Throws GenerationError with the exact JSON body the HTTP route returns.
  */
-export async function generateQuiz({ user, grade, subject, topic, ...body }: QuizGenerationRequest) {
+export async function generateQuiz({ user, grade, subject, topic, source = { kind: 'textbook' }, avoidStems, ...body }: QuizGenerationRequest) {
+  // File ownership comes first, so an unknown or foreign file fails before anything else.
+  const sourceFiles = source.kind === 'files' ? await loadSourceFiles(source.owner, source.fileIds) : null
+  const avoid = normalizeAvoidStems(avoidStems)
   const { searchChunksForSubjectQuiz, buildContext, getSubjectChunkCount } = await import('./rag')
 
-  const chunkCount = (await getSubjectChunkCount(grade, subject))
+  // The book checks below only apply to the book. A teacher's files stand on their own.
+  const chunkCount = sourceFiles ? -1 : (await getSubjectChunkCount(grade, subject))
   if (chunkCount === 0) {
     throw new GenerationError(400, {
       error: `No hay contenido del libro para ${subject} en este grado. Pide al administrador que ingrese los PDF de la materia.`,
@@ -106,7 +116,7 @@ export async function generateQuiz({ user, grade, subject, topic, ...body }: Qui
       const topicInToc = matchedUnits.length > 0
       unitIsExactScience = matchedUnits.some((row) => row.is_exact_science === 1)
 
-      if (!topicInToc) {
+      if (!topicInToc && !sourceFiles) {
         // Top-level units only. This used to filter on a leading space AFTER
         // trimming, so the filter never matched and section titles leaked into
         // the suggestions. `depth` makes the intent explicit.
@@ -131,7 +141,15 @@ export async function generateQuiz({ user, grade, subject, topic, ...body }: Qui
     .split(/\s+/)
     .filter((w) => w.length >= 4)
 
-  const chunks = await searchChunksForSubjectQuiz(topic, grade, subject, 10)
+  const lang: QuizLang = body.language === 'en' ? 'en' : 'es'
+  let grounding: FileGrounding | null = null
+  let chunks: Array<{ content: string; bookTitle: string }>
+  if (sourceFiles) {
+    grounding = buildFileGrounding(sourceFiles, topic, lang)
+    chunks = grounding.passages.map((p) => ({ content: p.text, bookTitle: p.filename }))
+  } else {
+    chunks = await searchChunksForSubjectQuiz(topic, grade, subject, 10)
+  }
   if (chunks.length === 0) {
     throw new GenerationError(400, {
       error: 'No se encontró contenido del libro para ese tema. Prueba en español (ej. «comprensión lectora») o palabras del libro.',
@@ -143,7 +161,7 @@ export async function generateQuiz({ user, grade, subject, topic, ...body }: Qui
   // the topic name, the RAG returned completely unrelated content (e.g. triangle
   // inequality chunks when the teacher asked for "Fracciones"). Abort here with
   // a clear message rather than generating contaminated questions.
-  if (topicTerms.length > 0) {
+  if (topicTerms.length > 0 && !grounding) {
     const onTopicCount = chunks.filter((c) => {
       const content = normalizeText(c.content)
       return topicTerms.some((t) => content.includes(t))
@@ -157,14 +175,13 @@ export async function generateQuiz({ user, grade, subject, topic, ...body }: Qui
     }
   }
 
-  const context = buildContext(chunks)
+  const context = grounding ? grounding.context : buildContext(chunks as Awaited<ReturnType<typeof searchChunksForSubjectQuiz>>)
   const books = [...new Set(chunks.map((ch) => ch.bookTitle))]
   const numQ = Math.min(Math.max(Number(body.questions) || 5, QUIZ_GENERATION_COUNT.min), QUIZ_GENERATION_COUNT.max)
   // Ask the AI for more than needed so filtering losses don't short-change the
   // teacher. After all filters run we trim back to numQ before returning.
   const askFor = Math.min(numQ + 3, 13)
   const maxTok = Math.max(1600, askFor * 220)
-  const lang: QuizLang = body.language === 'en' ? 'en' : 'es'
 
   // Cross-generation deduplication: collect stems of every question already
   // published by this teacher for this grade+subject. Generated questions that
@@ -187,7 +204,7 @@ export async function generateQuiz({ user, grade, subject, topic, ...body }: Qui
   for (const stem of getDraftStems(user.sub, grade, subject)) publishedStems.add(stem)
 
   const deduplicateAgainstPublished = (qs: QuizQuestion[]) =>
-    dropDuplicateStems(qs, publishedStems)
+    dropSimilarStems(dropDuplicateStems(qs, publishedStems), avoid, (q) => q.pregunta)
 
   // filterOffTopicQuestions builds its vocabulary from the Spanish source
   // chunks and checks generated questions for word overlap — a real defense
@@ -198,14 +215,20 @@ export async function generateQuiz({ user, grade, subject, topic, ...body }: Qui
   // count) already validate against the Spanish source before generation
   // even runs, so English output isn't left unguarded — just skip this
   // Spanish-specific post-check for it.
+  // With files, the teacher chose the material, so the topic words need not appear in it;
+  // the vocabulary check against the passages still applies.
   const applyOffTopicFilter = (qs: QuizQuestion[]) =>
-    lang === 'en' ? qs : filterOffTopicQuestions(qs, chunks, topicTerms)
+    lang === 'en' ? qs : filterOffTopicQuestions(qs, chunks, grounding ? undefined : topicTerms)
+
+  // Both additions are empty for a textbook quiz with no avoidStems, so that prompt is unchanged.
+  const systemPrompt = buildQuizSystemPrompt(askFor, topic, subject, grade, context, lang, unitIsExactScience, !!grounding) +
+    avoidStemsBlock(avoid, lang)
 
   const result = await callAI({
-    systemPrompt: buildQuizSystemPrompt(askFor, topic, subject, grade, context, lang, unitIsExactScience),
+    systemPrompt,
     userMessage: lang === 'en'
-      ? `Book topic / unit: ${topic}`
-      : `Tema o unidad del libro: ${topic}`,
+      ? `${grounding ? 'Topic' : 'Book topic / unit'}: ${topic}`
+      : `${grounding ? 'Tema' : 'Tema o unidad del libro'}: ${topic}`,
     maxTokens: maxTok,
     temperature: 0.35,
   })
@@ -217,7 +240,7 @@ export async function generateQuiz({ user, grade, subject, topic, ...body }: Qui
   if (questions.length < numQ) {
     const retryLang = lang === 'en' ? 'English' : 'español'
     const retry = await callAI({
-      systemPrompt: `${buildQuizSystemPrompt(askFor, topic, subject, grade, context, lang, unitIsExactScience)}
+      systemPrompt: `${systemPrompt}
 
 Generate ${askFor} distinct questions. Output language: ${retryLang} only.`,
       userMessage: lang === 'en'
@@ -243,8 +266,8 @@ Generate ${askFor} distinct questions. Output language: ${retryLang} only.`,
   if (questions.length === 0) {
     throw new GenerationError(422, {
       error: lang === 'en'
-        ? 'Could not generate valid questions from the book. Try another topic or regenerate.'
-        : 'No se pudieron generar preguntas válidas desde el libro. Prueba otro tema o regenera.',
+        ? `Could not generate valid questions from the ${grounding ? 'files' : 'book'}. Try another topic or regenerate.`
+        : `No se pudieron generar preguntas válidas desde ${grounding ? 'los archivos' : 'el libro'}. Prueba otro tema o regenera.`,
     })
   }
 
@@ -264,6 +287,12 @@ Generate ${askFor} distinct questions. Output language: ${retryLang} only.`,
     books,
     chunkCount: chunks.length,
     language: lang,
+    // Quiz questions carry no sources of their own, so a file quiz lists every passage it drew on.
+    ...(grounding ? {
+      fuentes: [...grounding.byHandle.values()].map((c) => ({ ...fileSource(c, subject), excerpt: c.excerpt })),
+      files: grounding.files,
+      truncated: grounding.truncated,
+    } : {}),
   }
 }
 

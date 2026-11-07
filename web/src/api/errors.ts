@@ -71,6 +71,9 @@ const errorTranslations: Record<string, MessageKey> = {
   lesson_unit_invalid: 'errors.lessonUnitInvalid',
   lesson_unit_content_missing: 'errors.lessonUnitContentMissing',
   lesson_generation_failed: 'errors.lessonGenerationFailed',
+  file_not_found: 'errors.fileNotFound',
+  file_ids_invalid: 'errors.fileIdsInvalid',
+  file_content_missing: 'errors.fileContentMissing',
 };
 
 /**

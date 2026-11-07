@@ -15,6 +15,7 @@ import { validateTypedQuestion } from '@shared/assessments/questionTypes'
 import { defaultAssignmentType, gradeSubmissionWithAI, parseQuestions, type AssignmentType } from '../../services/assignmentGrading'
 import { extractTextFromDocument } from '../../services/documentParser'
 import { generateAssignment } from '../../services/assignmentGeneration'
+import { fileOwnerOf, parseFileIds } from '../../services/fileGrounding'
 import { markDraftPublished } from '../../services/assessmentDrafts'
 import { GenerationError } from '../../services/generationError'
 import { getTeacherClass } from './shared'
@@ -117,6 +118,9 @@ assignmentsRoutes.post('/assignments/generate', async (c) => {
     return c.json({ error: 'Se requiere un prompt descriptivo.' }, 400)
   }
   const prompt = String(body.prompt).trim()
+  // Optional teacher files to ground on instead of the textbook.
+  const fileIds = parseFileIds(body.fileIds)
+  if (!fileIds) return c.json({ error: 'Lista de archivos no válida.', errorCode: 'file_ids_invalid' }, 400)
 
   // The class is the source of truth for grade and subject. `subject`/`grade`
   // in the body are accepted only as a legacy fallback while clients update.
@@ -137,6 +141,8 @@ assignmentsRoutes.post('/assignments/generate', async (c) => {
   try {
     return c.json(await generateAssignment({
       grade, subject, prompt, tocItemId: body.tocItemId, questionCount: body.questionCount, questionTypes: body.questionTypes,
+      // Files are checked inside the service before any AI call: someone else's file is a 404.
+      ...(fileIds.length ? { source: { kind: 'files' as const, owner: fileOwnerOf(user), fileIds } } : {}),
     }))
   } catch (error) {
     if (error instanceof GenerationError) return c.json(error.body, error.status)
