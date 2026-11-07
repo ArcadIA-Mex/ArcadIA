@@ -5,6 +5,7 @@
  * network path — so tests never depend on a key and never make a request.
  */
 import { setAIHandler, type AICallOptions, type AIResult } from '../../src/services/openai'
+import { HINT_PROMPT_MARKER } from '../../src/services/assistant/hints'
 
 function ok(text: string): AIResult {
   return { text, tokensUsed: 42, fromCache: false }
@@ -169,6 +170,24 @@ export function installSequencedAI(texts: string[]): AICallOptions[] {
     const text = texts[Math.min(calls.length, texts.length - 1)]
     calls.push(opts)
     return ok(text)
+  })
+  return calls
+}
+
+/**
+ * The student chat in three parts: the scope classifier gets `scope` as JSON,
+ * the hint prompt gets `hints` in order (repeating the last), and any other
+ * prompt gets `answer`. Records every call, so tests can check what the model saw.
+ */
+export function installStudentChatAI(opts: { scope: Record<string, unknown>; hints?: string[]; answer?: string }): AICallOptions[] {
+  const calls: AICallOptions[] = []
+  const hints = opts.hints ?? ['Pista de prueba.']
+  let hintCalls = 0
+  setAIHandler(async (call) => {
+    calls.push(call)
+    if (call.systemPrompt.includes('curriculum scope classifier')) return ok(JSON.stringify(opts.scope))
+    if (call.systemPrompt.includes(HINT_PROMPT_MARKER)) return ok(hints[Math.min(hintCalls++, hints.length - 1)])
+    return ok(opts.answer ?? 'Respuesta de prueba.')
   })
   return calls
 }
