@@ -10,7 +10,7 @@ import { login, seriousViolations } from './support';
 const PAGES: Record<'public' | 'estudiante' | 'docente' | 'admin', string[]> = {
   public: ['/', '/secundaria', '/precios', '/contacto', '/privacidad', '/ingresar', '/registro'],
   estudiante: ['/estudiante', '/estudiante/agentes', '/estudiante/agentes/explica', '/estudiante/explorar', '/estudiante/materias/Saberes%20y%20pensamiento%20cient%C3%ADfico', '/estudiante/explorar/libro/Saberes%20y%20pensamiento%20cient%C3%ADfico.%20Segundo%20grado', '/estudiante/explorar/libro/Saberes%20y%20pensamiento%20cient%C3%ADfico.%20Segundo%20grado/unidad/c-1-u1?nombre=Ecuaciones%20lineales&materia=Saberes%20y%20pensamiento%20cient%C3%ADfico', '/estudiante/trabajo', '/estudiante/trabajo/tarea/a-1', '/estudiante/perfil'],
-  docente: ['/docente', '/docente/tareas', '/docente/tareas/nueva', '/docente/tareas/a-1', '/docente/quizzes/nuevo', '/docente/clases', '/docente/tendencias', '/docente/cuenta'],
+  docente: ['/docente', '/docente/tareas', '/docente/tareas/nueva', '/docente/tareas/a-1', '/docente/quizzes/nuevo', '/docente/clases', '/docente/tendencias', '/docente/cuenta', '/docente/lecciones', '/docente/lecciones/l-1'],
   admin: ['/admin', '/admin/usuarios', '/admin/clases', '/admin/limites', '/admin/analitica'],
 };
 
