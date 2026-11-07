@@ -16,7 +16,7 @@ const MAX_DOCX_ENTRIES = 2_000
 
 /** Why an extraction failed. Only non-default profiles report it. */
 export type ParseErrorCode = 'unsupported' | 'unreadable' | 'too_many_pages' | 'too_long' | 'ocr_limit' | 'timeout' | 'provider_failed'
-export type ParseProfileName = 'default' | 'material'
+export type ParseProfileName = 'default' | 'material' | 'student'
 
 interface ParseProfile {
   maxPages: number
@@ -34,6 +34,9 @@ const PROFILES: Record<ParseProfileName, ParseProfile> = {
   default: { maxPages: 30, maxOcrPages: 8, maxChars: 60_000, deadlineMs: 120_000, ocrSparsePagesOnly: false, requireCompleteOcr: true },
   // Reference material a teacher attaches in chat. It has no handwriting to find, and the upload waits on it.
   material: { maxPages: 150, maxOcrPages: 8, maxChars: MAX_USER_FILE_TEXT_CHARS, deadlineMs: 60_000, ocrSparsePagesOnly: true, requireCompleteOcr: false },
+  // A photo or PDF a student attaches in chat: a worksheet or a few pages, never a whole book.
+  // Fewer OCR pages and a lower text cap keep one upload from tying up the shared AI queue.
+  student: { maxPages: 20, maxOcrPages: 5, maxChars: 20_000, deadlineMs: 60_000, ocrSparsePagesOnly: true, requireCompleteOcr: false },
 }
 
 /** Under ocrSparsePagesOnly, a page goes to OCR when it has fewer visible text-layer characters than this. */

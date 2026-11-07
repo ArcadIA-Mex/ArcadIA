@@ -116,6 +116,7 @@ export const es = {
         providerFailed: "El servicio que lee archivos no respondió. Inténtalo de nuevo.",
         interrupted: "La lectura del archivo se interrumpió. Inténtalo de nuevo.",
         generic: "No se pudo subir el archivo. Inténtalo de nuevo.",
+        dailyUploads: "Ya subiste los archivos que puedes por hoy. Intenta mañana.",
       },
     },
     card: {
@@ -182,6 +183,7 @@ export const es = {
   },
   // Assignment creation wizard (NewAssignmentPage).
   studentAssistant: {
+    filesHint: "Una foto (JPG o PNG) o un PDF de hasta 10 MB. Solo tú los ves, se borran en 30 días y la IA los lee para responderte. Cada archivo usa 1 consulta.",
     placeholder: "Pregunta algo o pide tarjetas, un cuestionario de práctica o un plan…",
     title: "Asistente IA",
     region: "Asistente de estudio",
@@ -1358,6 +1360,7 @@ export const es = {
     "point1": "Tus docentes pueden ver las preguntas que haces a los agentes.",
     "point2": "Un proveedor de inteligencia artificial procesa el texto de tus preguntas y de las tareas que entregas para responderte y proponer calificaciones.",
     "point3": "Tu escuela administra tu cuenta y tus datos.",
+    "point4": "Si adjuntas una foto o un PDF en el chat, el proveedor de inteligencia artificial lo procesa para leerlo. Guardamos solo el texto, por 30 días.",
     "more": "Lee el aviso de privacidad completo",
     "ok": "Entendido",
     "failed": "No pudimos guardar tu respuesta. Intenta de nuevo."

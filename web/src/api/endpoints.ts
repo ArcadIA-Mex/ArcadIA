@@ -85,6 +85,10 @@ export const student = {
   assistantTurn: (id: string) => get<StudentAssistantTurnResponse>(`/api/student/assistant/turns/${encodeURIComponent(id)}`),
   assistantTurns: (chatId: string) => get<StudentAssistantTurnsResponse>(`/api/student/assistant/turns?chatId=${encodeURIComponent(chatId)}`),
   retryAssistantTurn: (id: string) => post<StudentAssistantTurnResponse>(`/api/student/assistant/turns/${encodeURIComponent(id)}/retry`, {}),
+  /** A photo or PDF for the assistant. The text is read before this returns; each new file uses one prompt. */
+  uploadFile: (body: UploadUserFileRequest) => post<UserFile>('/api/student/files', body),
+  files: () => get<UserFileList>('/api/student/files'),
+  deleteFile: (id: string) => del(`/api/student/files/${encodeURIComponent(id)}`),
 };
 
 // Teacher endpoints

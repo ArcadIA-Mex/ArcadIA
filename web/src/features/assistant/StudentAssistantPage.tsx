@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MessageSquare, Plus, Sparkles } from 'lucide-react';
+import { STUDENT_FILE_EXTENSIONS } from '@shared/files/contract';
 import { STUDENT_ASSISTANT_LIMITS, type StudentAssistantRequest, type StudentAssistantTurn, type StudentQuota } from '@shared/assistant/studentContract';
 import { chats as chatsApi, student } from '@/api';
 import { useAuth } from '@/auth';
 import { useI18n } from '@/i18n';
+import { AttachFiles, useAttachments } from './shared/AttachFiles';
 import { Composer } from './shared/Composer';
 import { MessageList } from './shared/MessageList';
 import { buildTimeline, newClientMessageId, useAssistantTurns, type AssistantApi } from './shared/useAssistantTurns';
@@ -94,6 +96,11 @@ function StudentAssistant() {
   const [draft, setDraft] = useState(() => starterPrompt(t, agentParam ?? params.get('agent'), params.get('topic')) ?? '');
   const input = useRef<HTMLTextAreaElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
+  // Photos and PDFs: each new one is read when picked, and costs a prompt then.
+  const attachments = useAttachments(student.uploadFile, STUDENT_ASSISTANT_LIMITS.files);
+  const readFiles = attachments.items.filter(item => item.status !== 'uploading').length;
+  useEffect(() => { if (readFiles) void qc.invalidateQueries({ queryKey: ['student', 'limits'] }); }, [readFiles, qc]);
+  const [picking, setPicking] = useState(false);
   const loading = persisted && (thread.isPending || turns.turnsQuery.isPending) && !turns.turns.length;
   const failed = persisted && (thread.isError || turns.turnsQuery.isError);
   const blocked = loading || failed || turns.sending || atLimit;
@@ -105,13 +112,18 @@ function StudentAssistant() {
 
   function submit(text = draft) {
     const message = text.trim();
-    if (!message || blocked) return;
-    turns.send(message, undefined, undefined, { ...(subject ? { subject } : {}), ...(sectionId ? { sectionId } : {}) });
+    // A file still being read would be left out of the message, so sending waits for it.
+    if (!message || blocked || attachments.uploading) return;
+    turns.send(message, undefined, attachments.ready, { ...(subject ? { subject } : {}), ...(sectionId ? { sectionId } : {}) });
+    attachments.clear();
+    setPicking(false);
     if (text === draft) setDraft('');
   }
 
   function openChat(id: string | null) {
     setDraft('');
+    attachments.clear();
+    setPicking(false);
     setPicked(null);
     if (id) setParams({ chat: id });
     else { setFreshId(newClientMessageId()); setParams({}); }
@@ -146,14 +158,16 @@ function StudentAssistant() {
     if (box) box.scrollTop = box.scrollHeight;
   }, [entries.length, lastState]);
 
-  const chips = !!subjects.length && <div className={s.toolbarRow}>
-    <label className={s.chip}>
+  const attach = <AttachFiles attachments={attachments} open={picking} onToggle={() => setPicking(open => !open)} disabled={blocked}
+    accept={STUDENT_FILE_EXTENSIONS.map(ext => `.${ext}`).join(',')} hint={t('studentAssistant.filesHint')} />;
+  const chips = <div className={s.toolbarRow}>
+    {!!subjects.length && <label className={s.chip}>
       <span>{t('studentAssistant.chip.subject')}</span>
       <select aria-label={t('studentAssistant.chip.subject')} value={subject} onChange={e => setPicked({ chatId, subject: e.target.value, sectionId: '' })}>
         <option value="">{t('studentAssistant.chip.anySubject')}</option>
         {subjects.map(name => <option key={name} value={name}>{name}</option>)}
       </select>
-    </label>
+    </label>}
     {!!subject && !!sections.length && <label className={s.chip}>
       <span>{t('studentAssistant.chip.section')}</span>
       <select aria-label={t('studentAssistant.chip.section')} value={sectionId} onChange={e => setPicked({ chatId, subject, sectionId: e.target.value })}>
@@ -161,6 +175,7 @@ function StudentAssistant() {
         {sections.map(row => <option key={row.id} value={row.id}>{`${(row.depth ?? 1) > 1 ? '— ' : ''}${row.unit_name}`}</option>)}
       </select>
     </label>}
+    {attach}
   </div>;
 
   return <div className={shell.page}><div className={shell.shell}>
@@ -201,7 +216,7 @@ function StudentAssistant() {
       </div>
       <div className={shell.composerArea}>
         {atLimit && <p className={s.quotaFull} role="status">{t('studentAssistant.quotaFull')}</p>}
-        <Composer value={draft} onChange={setDraft} onSubmit={() => submit()} disabled={blocked} inputRef={input} toolbar={chips || undefined}
+        <Composer value={draft} onChange={setDraft} onSubmit={() => submit()} disabled={blocked || attachments.uploading} inputRef={input} toolbar={chips}
           placeholder={t('studentAssistant.placeholder')} maxLength={STUDENT_ASSISTANT_LIMITS.messageChars} />
       </div>
     </section>

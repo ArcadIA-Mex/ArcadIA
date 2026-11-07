@@ -116,6 +116,7 @@ export const en = {
         providerFailed: "The file reading service didn't respond. Try again.",
         interrupted: "Reading the file was interrupted. Try again.",
         generic: "Couldn't upload the file. Try again.",
+        dailyUploads: "You've uploaded as many files as you can today. Try again tomorrow.",
       },
     },
     card: {
@@ -182,6 +183,7 @@ export const en = {
   },
   // Assignment creation wizard (NewAssignmentPage).
   studentAssistant: {
+    filesHint: "A photo (JPG or PNG) or a PDF up to 10 MB. Only you can see them, they are deleted after 30 days, and the AI reads them to answer you. Each file uses 1 question.",
     placeholder: "Ask something, or ask for flashcards, a practice quiz or a plan…",
     title: "AI assistant",
     region: "Study assistant",
@@ -1358,6 +1360,7 @@ export const en = {
     "point1": "Your teachers can see the questions you ask the agents.",
     "point2": "An AI provider processes the text of your questions and the work you hand in, to answer you and to suggest grades.",
     "point3": "Your school manages your account and your data.",
+    "point4": "If you attach a photo or a PDF in the chat, the artificial intelligence provider processes it to read it. We keep only the text, for 30 days.",
     "more": "Read the full privacy notice",
     "ok": "Got it",
     "failed": "We could not save your answer. Please try again."
