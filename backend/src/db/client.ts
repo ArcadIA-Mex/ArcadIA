@@ -663,6 +663,24 @@ WHERE released = 0 AND ai_score IS NOT NULL AND EXISTS (
   )`)
   db.run(`CREATE INDEX IF NOT EXISTS idx_lesson_plans_teacher ON lesson_plans(teacher_id, school_id, updated_at)`)
 
+  // Student study items (migration 027). Private to the student; teachers never read this table.
+  db.run(`CREATE TABLE IF NOT EXISTS student_study_items (
+    id TEXT PRIMARY KEY,
+    student_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK(kind IN ('practice_quiz','flashcards','study_plan')),
+    subject TEXT NOT NULL,
+    section_id TEXT,
+    title TEXT NOT NULL,
+    content_json TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    last_attempt_json TEXT,
+    source_action_id TEXT UNIQUE,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`)
+  db.run(`CREATE INDEX IF NOT EXISTS idx_student_study_items_owner ON student_study_items(student_id, school_id, updated_at)`)
+
   db.run(`CREATE INDEX IF NOT EXISTS idx_toc_items_discipline  ON toc_items(grade, subject, discipline)`)
   db.run(`CREATE INDEX IF NOT EXISTS idx_toc_items_parent      ON toc_items(parent_id)`)
   db.run(`CREATE INDEX IF NOT EXISTS idx_pdf_chunks_discipline ON pdf_chunks(grade, subject, discipline)`)

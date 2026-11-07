@@ -9,6 +9,7 @@ Plain TypeScript used by both `backend/` and `web/`. It has no dependencies and 
 - `assessments/questionTypes.ts`: assignment question types and the check for generated questions
 - `lessons/lessonPlanContract.ts`: the lesson plan shape (inicio, desarrollo and cierre with their sources), its validator and the minute split
 - `files/contract.ts`: private chat file shapes, limits and error codes
+- `study/studyContract.ts`: Mi estudio items (practice quizzes, flashcards, study plans), their validators, attempt scoring and study plan links
 
 Import it as `@shared/...` from either app. The alias is set in `backend/tsconfig.json`, `web/tsconfig.json`, `web/rsbuild.config.ts` and `web/vitest.config.ts`. Web lint blocks imports from `backend/`, so anything both sides need goes here.
 

@@ -12,6 +12,7 @@ import type { AssessmentDraft, DraftContent, DraftKind, DraftListResponse } from
 import type { AssistantRequest, AssistantTurnResponse, AssistantTurnsResponse } from '@shared/assistant/contract';
 import type { LessonPlan, LessonPlanListResponse, LessonPlanRequest, LessonPlanUpdate } from '@shared/lessons/lessonPlanContract';
 import type { UploadUserFileRequest, UserFile, UserFileDetail, UserFileList } from '@shared/files/contract';
+import type { StudyAttemptRequest, StudyCreateRequest, StudyCreateResponse, StudyItem, StudyListResponse, StudyUpdate } from '@shared/study/studyContract';
 
 export type { UploadUserFileRequest, UserFile, UserFileDetail, UserFileErrorCode, UserFileList, UserFileStatus } from '@shared/files/contract';
 export type { GradeStatusResponse, GradeStatusSubmission, MassGradingPaper, MassGradingProgress, MassGradingStudent } from '@shared/grading/api';
@@ -20,6 +21,7 @@ export type { GradingMethod, GradingState, PaperStatus, SubmissionStatus } from 
 const massGrading = (assignmentId: string, path = '') => `/api/teacher/mass-grading/${encodeURIComponent(assignmentId)}${path}`;
 const massPaper = (paperId: string, path = '') => `/api/teacher/mass-grading/papers/${encodeURIComponent(paperId)}${path}`;
 const teacherFile = (id: string) => `/api/teacher/files/${encodeURIComponent(id)}`;
+const studyPath = (id: string, path = '') => `/api/student/study/${encodeURIComponent(id)}${path}`;
 
 // Auth endpoints
 export const auth = {
@@ -68,6 +70,15 @@ export const student = {
   submissionFile: (id: string) => get<SubmissionFile>(`/api/student/submissions/${id}/file`),
   submitAssignment: (id: string, data: { content?: string; answers?: string[] }) =>
     post<AssignmentSubmitResult>(`/api/student/assignments/${id}/submit`, data),
+  // Mi estudio: the student's private practice quizzes, flashcards and study plans.
+  studyItems: (params?: { subject?: string }) =>
+    get<StudyListResponse>(`/api/student/study${toQuery(params as Record<string, unknown>)}`),
+  studyItem: (id: string) => get<StudyItem>(studyPath(id)),
+  /** Generates an item with AI; it uses one prompt of the daily quota. */
+  createStudyItem: (body: StudyCreateRequest) => post<StudyCreateResponse>('/api/student/study', body),
+  updateStudyItem: (id: string, body: StudyUpdate) => put<StudyItem>(studyPath(id), body),
+  studyAttempt: (id: string, body: StudyAttemptRequest) => post<StudyItem>(studyPath(id, '/attempt'), body),
+  deleteStudyItem: (id: string) => del(studyPath(id)),
 };
 
 // Teacher endpoints
@@ -444,6 +455,7 @@ export type { QuizQuestion };
 export type { AssessmentDraft, AssignmentDraftContent, DraftContent, DraftKind, QuizDraftContent } from '@shared/assessments/draftContract';
 export type { LessonPlan, LessonPlanContent, LessonPlanSummary, LessonSection, LessonSectionKey } from '@shared/lessons/lessonPlanContract';
 export type { AssistantAction, AssistantIntent, AssistantRequest, AssistantTurn, ResourceRef } from '@shared/assistant/contract';
+export type { Flashcard, PracticeQuestion, StudyAttempt, StudyContent, StudyItem, StudyItemSummary, StudyKind, StudyLink, StudyPlanDay, StudyTask } from '@shared/study/studyContract';
 
 /** A curriculum node: discipline > unit > section > subsection. */
 export interface CurriculumNode {

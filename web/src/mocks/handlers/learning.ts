@@ -9,7 +9,7 @@ import { api, badRequest, isResponse, latency, newId, notFound, nowS, requireRol
 const LIBRO = 'Saberes y pensamiento científico. Segundo grado';
 const GRACE_SECONDS = 30;
 
-function capFor(studentId: string) {
+export function capFor(studentId: string) {
   const override = db.aiSettings.class_overrides.find((o) => db.classes.find((c) => c.id === o.class_id)?.student_ids.includes(studentId));
   return { daily: override?.daily_cap ?? db.aiSettings.daily_cap, busca: db.aiSettings.busca_daily_cap };
 }
