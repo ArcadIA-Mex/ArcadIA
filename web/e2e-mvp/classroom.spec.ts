@@ -95,7 +95,9 @@ test('real API: admin setup, teacher assignment, student submission, reviewed re
   await page.getByRole('button', { name: 'Entregar tarea', exact: true }).click();
   await translateButton(page.getByRole('dialog').getByRole('button', { name: 'Entregar tarea' }));
   await page.getByRole('dialog').getByRole('button', { name: 'Entregar tarea' }).click();
-  await expect(page.getByRole('heading', { name: 'En revisión' })).toBeVisible();
+  // The submitted view titles the card and shows the status as a badge.
+  await expect(page.getByRole('heading', { name: 'Tu docente está revisando tu tarea' })).toBeVisible();
+  await expect(page.getByText('En revisión', { exact: true })).toBeVisible();
   await expect(page.getByText('17 / 20')).toHaveCount(0);
   await page.goto('/estudiante/trabajo');
   await page.getByRole('tab', { name: 'Entregadas', exact: true }).first().click();
@@ -106,6 +108,8 @@ test('real API: admin setup, teacher assignment, student submission, reviewed re
   await page.goto('/docente/monitor');
   await expect(page.getByText('¿Cómo construyo un triángulo?', { exact: true })).toBeVisible();
   await page.goto(teacherUrl);
+  // The review page opens on the class roster; the student's name opens their submission.
+  await page.getByRole('link', { name: 'Ana Prueba', exact: true }).click();
   await expect(page.getByText('Propuesta de la IA: 17')).toBeVisible();
   await page.getByLabel('Calificación (0–20)').fill('18');
   await page.getByLabel('Comentarios para el estudiante').fill('Buen trabajo; revisa la justificación.');
