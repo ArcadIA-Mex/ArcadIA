@@ -1,5 +1,5 @@
 import {expect,test} from 'bun:test'
-import {gradingState} from '../../src/services/gradingState'
+import {gradingState} from '@shared/grading/gradingState'
 
 test('teacher grading capabilities follow file eligibility, draft version and release state',()=>{
   const assignment={assignment_type:'upload',rubric:'Accuracy',rubric_version:1}

@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "NODE_ENV=development bun run --watch src/index.ts",
     "start": "bun run src/index.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p ../shared",
     "ingest": "bun run src/scripts/ingest.ts",
     "seed": "bun run src/scripts/seed.ts",
     "import-indices": "bun run src/services/indexImport.ts",

@@ -1,4 +1,4 @@
-import { gradingState } from '../../services/gradingState'
+import { gradingState } from '@shared/grading/gradingState'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { AppEnv } from '../../middleware/auth'

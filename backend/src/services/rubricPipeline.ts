@@ -1,9 +1,9 @@
 import { callAI } from './openai'
 
-import type { RubricPlan } from './rubricContract'
-export type { RubricPlan } from './rubricContract'
-import { object, finite, text, validateRubricPlan } from './rubricContract'
-export { validateRubricPlan, MAX_PLAN_BYTES } from './rubricContract'
+import type { RubricPlan } from '@shared/grading/rubricContract'
+export type { RubricPlan } from '@shared/grading/rubricContract'
+import { object, finite, text, validateRubricPlan } from '@shared/grading/rubricContract'
+export { validateRubricPlan, MAX_PLAN_BYTES } from '@shared/grading/rubricContract'
 
 function parseJsonObject(raw: string): unknown {
   const text = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim()

@@ -1,5 +1,5 @@
-import { gradingState } from '../../../../backend/src/services/gradingState';
-import { validateRubricPlan } from '../../../../backend/src/services/rubricContract';
+import { gradingState } from '@shared/grading/gradingState';
+import { validateRubricPlan } from '@shared/grading/rubricContract';
 import type { SubmissionFile } from '@/api';
 import { http, HttpResponse } from 'msw';
 import type {

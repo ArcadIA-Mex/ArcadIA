@@ -1,4 +1,4 @@
-import { gradingState } from '../../services/gradingState'
+import { gradingState } from '@shared/grading/gradingState'
 import { MAX_PLAN_BYTES, interpretRubric, validateRubricPlan } from '../../services/rubricPipeline'
 import { bodyLimit } from 'hono/body-limit'
 import { downloadAssignmentFile, validateAssignmentFile } from '../../services/assignmentFiles'

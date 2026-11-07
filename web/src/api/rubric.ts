@@ -1,1 +1,1 @@
-export type { RubricPlan } from '../../../backend/src/services/rubricContract';
+export type { RubricPlan } from '@shared/grading/rubricContract';

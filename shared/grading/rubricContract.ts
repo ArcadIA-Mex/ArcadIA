@@ -15,6 +15,16 @@ export const text = (value: unknown): value is string => typeof value === 'strin
 
 export const MAX_PLAN_BYTES = 256_000
 
+/** UTF-8 byte length without TextEncoder, so this file needs no runtime globals. Lone surrogates count as U+FFFD (3 bytes), like TextEncoder. */
+export function utf8Length(value: string) {
+  let bytes = 0
+  for (const char of value) {
+    const code = char.codePointAt(0) ?? 0
+    bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4
+  }
+  return bytes
+}
+
 export function validateRubricPlan(value: unknown, source: string, maxScore: number, confirmed = true): RubricPlan {
   if (!object(value)) throw new Error('Rubric plan must be a JSON object')
   if (value.version !== 1) throw new Error('Rubric plan version must be 1')
@@ -60,7 +70,7 @@ export function validateRubricPlan(value: unknown, source: string, maxScore: num
     rules:value.rules.map(r => ({id:r.id, source:r.source, condition:r.condition, kind:r.kind, points:r.points})),
     questions:value.questions,
   }
-  if (new TextEncoder().encode(JSON.stringify(plan)).length > MAX_PLAN_BYTES) throw new Error('Rubric plan is too large')
+  if (utf8Length(JSON.stringify(plan)) > MAX_PLAN_BYTES) throw new Error('Rubric plan is too large')
   return plan
 }
 
