@@ -2,6 +2,7 @@ import { GenerateUploadRubric } from '@/features/assignments/GenerateUploadRubri
 import { RetryGrading } from './RetryGrading';
 import { storedGradeErrorKey } from '@/api/errors';
 import { FileDrop } from '@/features/files/FileDrop';
+import { readFileAsBase64 } from '@/features/files/readFileAsBase64';
 import { RubricInterpreter, type RubricPlan } from './RubricInterpreter';
 import { put } from '@/api/client';
 import { SubmissionPreview } from '@/features/work/SubmissionPreview';
@@ -164,12 +165,7 @@ function Regrade({ id, rubric, max, savedPlan, upload, instructions }: { id: str
   async function importRubric(file: File) {
     setReading(true); setError('');
     try {
-      const data = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
-        reader.onerror = () => reject(new Error(t('teacherUiMassGradingCouldNotReadFile')));
-        reader.readAsDataURL(file);
-      });
+      const data = await readFileAsBase64(file, t('teacherUiMassGradingCouldNotReadFile'));
       const result = await teacher.uploadRubric({ filename: file.name, file_data: data });
       setSource(result.text); setPlan(null); setRubricUncertain(!!result.lowConfidence);
     } catch (error) { setError(messageForError(error, t('errors.generic'))); }

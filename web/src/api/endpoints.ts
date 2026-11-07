@@ -4,6 +4,7 @@ import { del, get, patch, post, put } from './client';
 import { ApiError } from './errors';
 import type { GradeStatusResponse, MassGradingProgress, QueuedResponse } from '@shared/grading/api';
 import type { GradingMethod, GradingState, SubmissionStatus } from '@shared/grading/gradingState';
+import type { RubricPlan } from '@shared/grading/rubricContract';
 
 export type { GradeStatusResponse, GradeStatusSubmission, MassGradingPaper, MassGradingProgress, MassGradingStudent } from '@shared/grading/api';
 export type { GradingMethod, GradingState, PaperStatus, SubmissionStatus } from '@shared/grading/gradingState';
@@ -124,6 +125,8 @@ export const teacher = {
   deletePublishedAssignment: (id: string) => del(`/api/teacher/assignments/${id}`),
   releaseSelected: (assignmentId: string, submissionIds: string[], rubricVersion: number) =>
     post<{ published: number }>(`/api/teacher/assignments/${encodeURIComponent(assignmentId)}/release-selected`, { submissionIds, rubricVersion }),
+  interpretRubric: (source: string, maxScore: number) =>
+    post<RubricPlan>('/api/teacher/assignments/rubric/interpret', { source, maxScore }),
   generateRubric: (instructions: string, maxScore: number) =>
     post<{ source: string }>('/api/teacher/assignments/rubric/generate', { instructions, maxScore }),
 

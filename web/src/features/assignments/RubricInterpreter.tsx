@@ -1,6 +1,5 @@
-import { useState, useEffect } from 'react';
-import { post } from '@/api/client';
-import { messageForError } from '@/api';
+import { useState } from 'react';
+import { messageForError, teacher } from '@/api';
 import { useI18n } from '@/i18n';
 import { Button, Card, FormError, Muted, Stack } from '@/ui';
 
@@ -12,8 +11,10 @@ export function RubricInterpreter({ source, maxScore, value, onInterpret, onConf
 }) {
   const { t } = useI18n();
 
-  const [checkedOriginal,setCheckedOriginal] = useState(false);
-  useEffect(() => setCheckedOriginal(false), [source,lowConfidence]);
+  // The "I checked the original" box applies to one rubric text, so it clears when the text or confidence changes.
+  const reviewKey = `${lowConfidence}:${source}`;
+  const [checkedKey, setCheckedKey] = useState<string | null>(null);
+  const checkedOriginal = checkedKey === reviewKey;
   const needsReview = lowConfidence && !checkedOriginal;
   const [draft, setDraft] = useState<RubricPlan | null>(null);
   const [busy, setBusy] = useState(false);
@@ -31,7 +32,7 @@ export function RubricInterpreter({ source, maxScore, value, onInterpret, onConf
     onInterpret?.();
     setDraft(null);
     setBusy(true); setError('');
-    try { setDraft(await post<RubricPlan>('/api/teacher/assignments/rubric/interpret', { source: source.trim(), maxScore })); }
+    try { setDraft(await teacher.interpretRubric(source.trim(), maxScore)); }
     catch (error) { setError(messageForError(error, t('gradingInterpretError'))); }
     finally { setBusy(false); }
   }
@@ -45,7 +46,7 @@ export function RubricInterpreter({ source, maxScore, value, onInterpret, onConf
   if (!source.trim()) return null;
   return <Card><Stack gap={3}>
     <strong>{t('gradingEvaluationTitle')}</strong>
-    {lowConfidence && <div role="alert"><p>{t('rubric_uncertain')}</p><label><input type="checkbox" checked={checkedOriginal} onChange={e=>setCheckedOriginal(e.target.checked)} />{t('rubric_checked')}</label></div>}
+    {lowConfidence && <div role="alert"><p>{t('rubric_uncertain')}</p><label><input type="checkbox" checked={checkedOriginal} onChange={e=>setCheckedKey(e.target.checked ? reviewKey : null)} />{t('rubric_checked')}</label></div>}
     <Muted>{t('gradingEvaluationHelp')}</Muted>
     <Button variant="secondary" disabled={disabled || !!current} loading={busy} onClick={() => void interpret()}>{t('gradingInterpret')}</Button>
     {confirmed && <p role="status">{t('gradingConfirmed')}</p>}
