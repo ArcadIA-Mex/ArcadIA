@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient } from '@tanstack/react-query';
@@ -25,7 +26,7 @@ let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
 let router: ReturnType<typeof createMemoryRouter>;
 let client: QueryClient;
 
-function show(url: string, handler: Handler, { classes = [cls7a], role = 'docente' }: { classes?: unknown[]; role?: string } = {}) {
+function show(url: string, handler: Handler, { classes = [cls7a], role = 'docente', strict = false }: { classes?: unknown[]; role?: string; strict?: boolean } = {}) {
   const account = { ...user, role };
   localStorage.setItem('arcadia.user.v3', JSON.stringify(account));
   fetchMock = vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
@@ -42,7 +43,8 @@ function show(url: string, handler: Handler, { classes = [cls7a], role = 'docent
   vi.stubGlobal('fetch', fetchMock);
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } });
   router = createMemoryRouter(buildRoutes(), { initialEntries: [url] });
-  render(<Providers client={client}><RouterProvider router={router} /></Providers>);
+  const app = <Providers client={client}><RouterProvider router={router} /></Providers>;
+  render(strict ? <StrictMode>{app}</StrictMode> : app);
 }
 const isPost = (init?: RequestInit) => init?.method === 'POST';
 const sends = () => fetchMock.mock.calls.filter(([input, init]) => path(input).endsWith('/teacher/assistant') && isPost(init)).map(([, init]) => JSON.parse(String(init!.body)));
@@ -196,4 +198,28 @@ it('rebuilds the cards of a saved conversation after a reload, without sending a
   expect(screen.getByRole('combobox', { name: 'Clase del mensaje' })).toHaveValue(cls8b.id);
   expect(sends()).toHaveLength(0);
   expect(calls('/teacher/assistant/turns/')).toHaveLength(0);
+});
+
+it('sends a prompt from the dashboard panel to the assistant exactly once', async () => {
+  localStorage.setItem('arcadia.assistant.class', cls8b.id);
+  show('/docente', (url, init) => {
+    if (!(url.endsWith('/teacher/assistant') && isPost(init))) return undefined;
+    const body = JSON.parse(String(init!.body));
+    return json({ turn: turnOf({ chatId: body.chatId, clientMessageId: body.clientMessageId, message: body.message, status: 'done',
+      actions: [quizAction({ intent: 'answer', status: 'completed', result: { answer: { text: 'Usa material concreto.', sources: [] } } })] }) });
+  }, { classes: [cls7a, cls8b], strict: true });
+  const panel = await screen.findByRole('region', { name: '¿Qué te gustaría enseñar hoy?' });
+  await userEvent.type(within(panel).getByRole('textbox', { name: 'Tu pregunta' }), '¿Cómo enseño fracciones?');
+  await userEvent.click(within(panel).getByRole('button', { name: 'Enviar mensaje' }));
+
+  expect(await screen.findByText('Usa material concreto.')).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe('/docente/ia');
+  expect(sends()).toHaveLength(1);
+  // The last class used is the default when the conversation has none.
+  expect(sends()[0]).toMatchObject({ message: '¿Cómo enseño fracciones?', classId: cls8b.id });
+  // The handed-over prompt is consumed: going back and forth doesn't send it again.
+  await waitFor(() => expect(router.state.location.state).toBeNull());
+  await router.navigate(-1);
+  await router.navigate(1);
+  expect(sends()).toHaveLength(1);
 });
