@@ -35,7 +35,7 @@ test('real API: a dashboard prompt reaches the assistant, which drafts a quiz th
   await page.getByRole('textbox', { name: 'Tu mensaje' }).fill('Haz un cuestionario de triángulos');
   await page.getByRole('button', { name: 'Enviar mensaje' }).click();
   await expect(log.getByRole('heading', { name: 'Cuestionario: Triángulos y ángulos' })).toBeVisible({ timeout: 30_000 });
-  await expect(log.getByText('7° A · Saberes y Pensamiento Científico')).toBeVisible();
+  await expect(log.getByText('2° de secundaria · A · Saberes y Pensamiento Científico')).toBeVisible();
 
   // A reload rebuilds the conversation from the saved chat and its turns.
   await page.reload();

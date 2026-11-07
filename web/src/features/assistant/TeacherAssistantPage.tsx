@@ -8,6 +8,7 @@ import { useAuth } from '@/auth';
 import { useI18n } from '@/i18n';
 import { AttachFiles, useAttachments } from './shared/AttachFiles';
 import { Composer } from './shared/Composer';
+import { classLabel as sharedClassLabel } from '@shared/classes/classLabel';
 import { MessageList } from './shared/MessageList';
 import { buildTimeline, newClientMessageId, useAssistantTurns, type AssistantApi } from './shared/useAssistantTurns';
 import { StudentQuestionsPanel } from './StudentQuestionsPanel';
@@ -43,6 +44,7 @@ function TeacherAssistant() {
   useFeatureView('assistant');
   const { user } = useAuth();
   const { t, locale } = useI18n();
+  useEffect(() => { document.title = `ArcadIA · ${t('assistant.title')}`; }, [t]);
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
   const requested = params.get('chat');
@@ -73,6 +75,7 @@ function TeacherAssistant() {
   const classes = useQuery({ queryKey: ['teacher', 'classes'], queryFn: teacher.classes });
   const chatClassId = thread.data?.classId ?? chats.find(c => c.id === chatId)?.classId;
   const classList = classes.data ?? [];
+  const classLabel = (c: ClassRow) => sharedClassLabel(c, locale);
   const known = (id: string | undefined | null) => id && classList.some(c => c.id === id) ? id : undefined;
   const defaultClassId = known(chatClassId) ?? known(lastClass()) ?? (classList.length === 1 ? classList[0]!.id : '');
   const [picked, setPicked] = useState<{ chatId: string; classId: string } | null>(null);
@@ -93,15 +96,24 @@ function TeacherAssistant() {
     [loading, failed, thread.data, turns.turns, turns.sends],
   );
 
-  function submit(text = draft) {
+  function submit(text = draft, forClass = classId) {
     const message = text.trim();
     // A file still uploading would be left out of the message, so sending waits for it.
     if (!message || blocked || attachments.uploading) return;
-    if (classId) rememberClass(classId);
-    turns.send(message, classId || undefined, attachments.ready);
+    if (forClass) rememberClass(forClass);
+    turns.send(message, forClass || undefined, attachments.ready);
     attachments.clear();
     setPicking(false);
     if (text === draft) setDraft('');
+  }
+
+  // A class question is answered by picking that class and sending the request again, so the
+  // class reaches the server as data instead of being read back out of the option's text.
+  function answerClarification(turn: AssistantTurn, option: string) {
+    const chosen = turn.clarification?.code === 'class_required' ? classList.find(c => classLabel(c) === option) : undefined;
+    if (!chosen) return submit(option);
+    setPicked({ chatId, classId: chosen.id });
+    submit(turn.message, chosen.id);
   }
 
   function openChat(id: string | null) {
@@ -130,9 +142,14 @@ function TeacherAssistant() {
 
   const lastEntry = entries.at(-1);
   const lastState = lastEntry?.kind === 'turn' ? `${lastEntry.turn.status}:${lastEntry.turn.actions.map(a => a.status).join()}` : lastEntry?.kind;
-  useEffect(() => { bottom.current?.scrollIntoView?.({ block: 'nearest' }); }, [entries.length, lastState]);
+  // Follow the newest message inside the message box only. scrollIntoView would also scroll the
+  // page, which hid the nav after sending and, with no messages yet, hid the welcome on phones.
+  useEffect(() => {
+    if (!entries.length) return;
+    const box = bottom.current?.parentElement;
+    if (box) box.scrollTop = box.scrollHeight;
+  }, [entries.length, lastState]);
 
-  const classLabel = (c: ClassRow) => t('assistant.classChip.option', { grade: c.grade, group: c.group_name, subject: c.subject });
   const chip = !!classes.data?.length && <label className={s.chip}>
     <span>{t('assistant.classChip.for')}</span>
     <select aria-label={t('assistant.classChip.label')} value={classId} onChange={e => setPicked({ chatId, classId: e.target.value })}>
@@ -169,7 +186,7 @@ function TeacherAssistant() {
             {(['quiz', 'task', 'lesson', 'explain'] as const).map(key => <button key={key} type="button"
               onClick={() => { setDraft(t(`assistant.starters.${key}`)); input.current?.focus(); }}>{t(`assistant.starters.${key}`)}</button>)}
           </div>
-        </div> : <MessageList entries={entries} busy={blocked} onSend={submit} onRetrySend={turns.retrySend}
+        </div> : <MessageList entries={entries} busy={blocked} onSend={text => submit(text)} onClarify={answerClarification} onRetrySend={turns.retrySend}
           onRetryTurn={id => void turns.retryTurn(id)} retrying={turns.retrying} />}
         <div ref={bottom} />
       </div>
