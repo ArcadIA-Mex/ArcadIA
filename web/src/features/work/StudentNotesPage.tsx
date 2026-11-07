@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { ChevronRight, Download, FileText } from 'lucide-react';
+import { ChevronRight, Download, FileText, Layers } from 'lucide-react';
 import { student } from '@/api';
 import type { BookInfo, ClassNote } from '@/api';
 import { useAuth } from '@/auth';
@@ -57,6 +57,7 @@ export function StudentNotesPage() {
     <main className={s.content}>
       <div className={s.controls}>
         <label className={s.gradeSelect}><span className={s.srOnly}>{locale === 'es' ? 'Grado' : 'Grade'}</span><select value={grade} onChange={() => undefined} aria-label={locale === 'es' ? 'Grado' : 'Grade'}><option>{grade}</option></select><img src={filterChevron} alt="" /></label>
+        <Link className={s.studyLink} to="/estudiante/estudio"><Layers size={18} aria-hidden="true" />{t('study.title')}</Link>
         <label className={s.searchBox}><span className={s.srOnly}>{locale === 'es' ? 'Buscar materia' : 'Search subject'}</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={locale === 'es' ? 'Buscar materia...' : 'Search subject...'} /><img src={searchIcon} alt="" /></label>
       </div>
       <div className={s.catalogGrid}>

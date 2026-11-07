@@ -1592,6 +1592,97 @@ export const en = {
     "conflict": "This plan changed in another tab. Load the saved version to keep editing.",
     "loadSaved": "Load the saved version"
   },
+  "study": {
+    "title": "My study",
+    "subtitle": "Practice with your textbook. Only you can see this.",
+    "linkText": "Practice quizzes, flashcards and study plans only you can see.",
+    "open": "Open My study",
+    "kinds": {
+      "practice_quiz": "Practice quiz",
+      "flashcards": "Flashcards",
+      "study_plan": "Study plan"
+    },
+    "kindHints": {
+      "practice_quiz": "Multiple choice questions to practice.",
+      "flashcards": "A question on one side and the answer on the other.",
+      "study_plan": "Daily tasks before your due dates."
+    },
+    "sizeOne": {
+      "practice_quiz": "1 question",
+      "flashcards": "1 card",
+      "study_plan": "1 day"
+    },
+    "sizeMany": {
+      "practice_quiz": "{n} questions",
+      "flashcards": "{n} cards",
+      "study_plan": "{n} days"
+    },
+    "lastResult": "Last result: {score} of {total}",
+    "updated": "Updated {date}",
+    "listTitle": "Your material",
+    "empty": "You don't have any study material yet",
+    "emptyText": "Create a practice quiz, flashcards or a plan with the form.",
+    "newTitle": "Create material",
+    "newHint": "It's made from your textbook and uses 1 of today's AI questions.",
+    "kindLabel": "What do you want to create?",
+    "subject": "Subject",
+    "section": "Textbook section",
+    "sectionAny": "No specific section",
+    "sectionHint": "Optional if you type a topic.",
+    "topic": "Topic",
+    "topicHint": "Optional if you choose a section.",
+    "create": "Create with AI",
+    "creating": "Creating…",
+    "quota": "You've used {used} of {limit} questions today.",
+    "noSubjects": "You don't have subjects yet. Once your school adds your classes you can create material here.",
+    "topicRequired": "Choose a section or type a topic.",
+    "created": "Material created",
+    "back": "My study",
+    "delete": "Delete",
+    "deleteTitle": "Delete “{title}”?",
+    "deleteBody": "It will be deleted for good.",
+    "deleted": "Material deleted",
+    "source": "{book}, p. {page}",
+    "sources": "Sources",
+    "quiz": {
+      "intro": "Choose an answer for each question and check at the end. You can try as many times as you like.",
+      "answerLegend": "Answer to question {n}",
+      "check": "Check answers",
+      "checking": "Checking…",
+      "score": "You got {score} of {total}",
+      "correct": "Correct",
+      "correctAnswer": "Correct answer: {answer}",
+      "yourAnswer": "Your answer: {answer}",
+      "noAnswer": "Not answered",
+      "explanation": "Explanation: {text}",
+      "retry": "Try again"
+    },
+    "cards": {
+      "counter": "Card {n} of {total}",
+      "front": "Question",
+      "back": "Answer",
+      "showAnswer": "Show answer",
+      "showQuestion": "Show question",
+      "known": "I know it",
+      "again": "Review again",
+      "done": "You finished the cards",
+      "score": "You know {known} of {total}.",
+      "restart": "Start over",
+      "saved": "Result saved"
+    },
+    "plan": {
+      "goal": "Goal",
+      "progress": "{done} of {total} tasks done",
+      "day": "Day {n}",
+      "openSection": "Open section",
+      "openAssignment": "Open assignment",
+      "openQuiz": "Open quiz",
+      "due": "Due: {date}",
+      "saving": "Saving…",
+      "conflict": "This plan changed in another tab. Load the saved version to continue.",
+      "loadSaved": "Load the saved version"
+    }
+  },
   "agents": {
     "explica": "Explica",
     "resumia": "ResumIA",
