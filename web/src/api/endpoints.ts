@@ -8,6 +8,7 @@ import type { RubricPlan } from '@shared/grading/rubricContract';
 import type { QuizQuestion } from '@shared/assessments/quizQuestions';
 import type { AssessmentDraft, DraftContent, DraftKind, DraftListResponse } from '@shared/assessments/draftContract';
 import type { AssistantRequest, AssistantTurnResponse, AssistantTurnsResponse } from '@shared/assistant/contract';
+import type { LessonPlan, LessonPlanListResponse, LessonPlanRequest, LessonPlanUpdate } from '@shared/lessons/lessonPlanContract';
 
 export type { GradeStatusResponse, GradeStatusSubmission, MassGradingPaper, MassGradingProgress, MassGradingStudent } from '@shared/grading/api';
 export type { GradingMethod, GradingState, PaperStatus, SubmissionStatus } from '@shared/grading/gradingState';
@@ -113,6 +114,14 @@ export const teacher = {
   updateDraft: (id: string, body: { revision: number; content: DraftContent; classId?: string }) =>
     put<AssessmentDraft>(`/api/teacher/drafts/${encodeURIComponent(id)}`, body),
   discardDraft: (id: string) => del(`/api/teacher/drafts/${encodeURIComponent(id)}`),
+  lessons: (params?: { classId?: string }) =>
+    get<LessonPlanListResponse>(`/api/teacher/lessons${toQuery(params as Record<string, unknown>)}`),
+  lesson: (id: string) => get<LessonPlan>(`/api/teacher/lessons/${encodeURIComponent(id)}`),
+  /** Generates a plan from the class textbook and saves it. */
+  generateLesson: (body: LessonPlanRequest) => post<LessonPlan>('/api/teacher/lessons', body),
+  /** Fails with lesson_changed when `revision` is stale; the error body carries the saved plan. */
+  updateLesson: (id: string, body: LessonPlanUpdate) => put<LessonPlan>(`/api/teacher/lessons/${encodeURIComponent(id)}`, body),
+  deleteLesson: (id: string) => del(`/api/teacher/lessons/${encodeURIComponent(id)}`),
   /** Runs one assistant message. 202 means it is still working: poll assistantTurn. */
   assistant: (body: AssistantRequest) => post<AssistantTurnResponse>('/api/teacher/assistant', body),
   assistantTurn: (id: string) => get<AssistantTurnResponse>(`/api/teacher/assistant/turns/${encodeURIComponent(id)}`),
@@ -420,6 +429,7 @@ export interface SetConceptsData {
 
 export type { QuizQuestion };
 export type { AssessmentDraft, AssignmentDraftContent, DraftContent, DraftKind, QuizDraftContent } from '@shared/assessments/draftContract';
+export type { LessonPlan, LessonPlanContent, LessonPlanSummary, LessonSection, LessonSectionKey } from '@shared/lessons/lessonPlanContract';
 export type { AssistantAction, AssistantIntent, AssistantRequest, AssistantTurn, ResourceRef } from '@shared/assistant/contract';
 
 /** A curriculum node: discipline > unit > section > subsection. */

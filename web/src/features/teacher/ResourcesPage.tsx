@@ -18,6 +18,7 @@ import arrowRight from '@/assets/figma/new-activity/arrow-right.svg';
 
 const resourceOptions = [
   { key: 'assistant', href: '/docente/ia', image: mintCircle, tint: 'mint' },
+  { key: 'lessons', href: '/docente/lecciones', image: lavenderCircle, tint: 'lavender' },
   { key: 'notes', href: '/docente/notas', image: yellowCircle, tint: 'yellow' },
   { key: 'concepts', href: '/docente/conceptos', image: lavenderCircle, tint: 'lavender' },
   { key: 'export', href: '/docente/exportar', image: mintCircle, tint: 'mint' },
@@ -28,7 +29,6 @@ const labels = {
     title: 'Recursos', subtitle: 'Elige el recurso que quieres consultar o preparar.',
     assistant: ['Asistente IA', 'Explora temas, prepara materiales y organiza tus clases con IA.'],
     presentations: ['Presentaciones', 'Prepara materiales visuales para explicar tus temas.'],
-    lessons: ['Planes de lección', 'Organiza el contenido de cada clase.'],
     notes: ['Notas', 'Comparte notas y materiales con tus estudiantes.'],
     concepts: ['Conceptos clave', 'Consulta los conceptos importantes de tus materias.'],
     export: ['Exportar examen', 'Descarga una evaluación para usarla en clase.'],
@@ -37,7 +37,6 @@ const labels = {
     title: 'Resources', subtitle: 'Choose a resource to review or prepare.',
     assistant: ['AI assistant', 'Explore topics, prepare materials, and plan your classes with AI.'],
     presentations: ['Presentations', 'Prepare visual materials to explain your topics.'],
-    lessons: ['Lesson plans', 'Organize the content for each class.'],
     notes: ['Notes', 'Share notes and materials with your students.'],
     concepts: ['Key concepts', 'Review the important concepts for your subjects.'],
     export: ['Export exam', 'Download an assessment to use in class.'],
@@ -45,8 +44,8 @@ const labels = {
 } as const;
 
 export function ResourcesPage() {
-  const { locale } = useI18n();
-  const copy = labels[locale];
+  const { locale, t } = useI18n();
+  const copy = { ...labels[locale], lessons: [t('lessons.title'), t('lessons.cardText')] as const };
   const assignments = useQuery({ queryKey: ['teacher', 'assignments', 'resources'], queryFn: teacher.assignments });
   // Captured once per visit; render stays pure.
   const [now] = useState(nowSeconds);

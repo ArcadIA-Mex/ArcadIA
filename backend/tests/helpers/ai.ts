@@ -6,6 +6,7 @@
  */
 import { setAIHandler, type AICallOptions, type AIResult } from '../../src/services/openai'
 import { RESOLVER_MARKER } from '../../src/services/assistant/resolver'
+import { LESSON_PLAN_MARKER } from '../../src/services/lessonPlanGeneration'
 
 function ok(text: string): AIResult {
   return { text, tokensUsed: 42, fromCache: false }
@@ -117,6 +118,21 @@ export const ASSIGNMENT_JSON_BAD_SOURCE = JSON.stringify({
   ],
 })
 
+/** A 50 minute lesson plan in which every section cites the seeded triangles chunk. */
+export const LESSON_PLAN_JSON = JSON.stringify({
+  titulo: 'Ángulos interiores del triángulo',
+  objetivo: 'Calcular el ángulo faltante de un triángulo usando que sus ángulos interiores suman 180 grados.',
+  inicio: { minutos: 10, actividades: ['Pregunta al grupo qué saben de los ángulos de un triángulo.'], fuentes: ['F1'] },
+  desarrollo: {
+    minutos: 30,
+    actividades: ['Explica con el libro por qué los ángulos interiores suman 180 grados.', 'En parejas, calculan el ángulo faltante en tres triángulos.'],
+    fuentes: ['F1'],
+  },
+  cierre: { minutos: 10, actividades: ['Cada alumno resuelve un triángulo en su cuaderno y lo comparte.'], fuentes: ['F1'] },
+  materiales: ['Libro de texto', 'Transportador'],
+  evaluacion: 'Pregunta de salida: un triángulo tiene ángulos de 47 y 83 grados, ¿cuánto mide el tercero?',
+})
+
 export const GRADING_JSON = JSON.stringify({
   score: 17,
   feedback: 'Buen procedimiento. Revisa la justificación de la desigualdad del triángulo.',
@@ -140,6 +156,7 @@ export function defaultReply(opts: AICallOptions): string {
   if (p.includes(RESOLVER_MARKER)) return defaultResolverReply(opts.userMessage)
   if (p.includes('curriculum scope classifier')) return JSON.stringify({allowed: !opts.userMessage.includes('blockchain'),subject:'Saberes y Pensamiento Científico'})
   if (p.includes('tareas ancladas') || p.includes('structured school assignments')) return ASSIGNMENT_JSON
+  if (p.includes(LESSON_PLAN_MARKER)) return LESSON_PLAN_JSON
   if (p.includes('rúbrica') || p.includes('califica')) return GRADING_JSON
   if (p.includes('generador de exámenes') || p.includes('multiple-choice quizzes')) return QUIZ_LINES
   return 'Respuesta de prueba.'
