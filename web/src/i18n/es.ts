@@ -1391,6 +1391,7 @@ export const es = {
     "studyTopicRequired": "Elige una sección o escribe un tema.",
     "studyGenerationFailed": "La IA no pudo crear tu material. Intenta de nuevo. No se usó ninguna consulta.",
     "studyAttemptInvalid": "No se pudo guardar tu intento. Intenta de nuevo.",
+    "studyFull": "Este material ya tiene el máximo de preguntas o tarjetas.",
     "studyAttemptUnsupported": "Este material no guarda resultados.",
     "notFoundTitle": "Página no encontrada",
     "notFoundBody": "La página que buscas no existe o cambió de lugar.",

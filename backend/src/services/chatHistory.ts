@@ -76,10 +76,14 @@ export async function saveChat(body: any, user: JWTPayload, result: any) {
  * The assistant's version of saveChat. Each message carries the turn it belongs to; the
  * assistant_actions table, not this text, is the record of what was created.
  */
-export async function appendAssistantExchange(user: JWTPayload, chatId: string, exchange: { prompt: string; reply: string; turnId: string; classId: string | null }) {
+export async function appendAssistantExchange(user: JWTPayload, chatId: string, exchange: {
+  prompt: string; reply: string; turnId: string; classId: string | null
+  /** The student assistant's chip: what the chat is about now. */
+  meta?: { subject?: string; sectionId?: string; contextKey?: string }
+}) {
   return withTransaction(async()=>{
-    const requestedMetadata = {title:exchange.prompt.slice(0,70),agent:'asistente',classId:exchange.classId ?? undefined}
-    await db.run(`INSERT INTO chat_conversations (id,user_id,school_id,metadata_json,context_key,messages_json,updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT (id) DO NOTHING`,[chatId,user.sub,user.schoolId,JSON.stringify(requestedMetadata),null,'[]',Date.now()])
+    const requestedMetadata = {title:exchange.prompt.slice(0,70),agent:'asistente',classId:exchange.classId ?? undefined,...(exchange.meta ?? {})}
+    await db.run(`INSERT INTO chat_conversations (id,user_id,school_id,metadata_json,context_key,messages_json,updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT (id) DO NOTHING`,[chatId,user.sub,user.schoolId,JSON.stringify(requestedMetadata),exchange.meta?.contextKey ?? null,'[]',Date.now()])
     const row = await db.query(`SELECT * FROM chat_conversations WHERE id = ?${isPostgres ? ' FOR UPDATE' : ''}`).get(chatId)
     if (row.user_id !== user.sub || row.school_id !== user.schoolId) throw new ChatRequestError('Conversación no encontrada',404)
     const previous = decode(row)
@@ -87,5 +91,18 @@ export async function appendAssistantExchange(user: JWTPayload, chatId: string, 
     let messages = [...previous.messages,{role:'user',text:exchange.prompt,turnId:exchange.turnId},{role:'assistant',text:exchange.reply,sources:[],turnId:exchange.turnId}]
     if (messages.length > CHAT_MESSAGE_LIMIT) messages = messages.slice(-CHAT_MESSAGE_LIMIT)
     await db.run('UPDATE chat_conversations SET metadata_json = ?, messages_json = ?, updated_at = ? WHERE id = ? AND user_id = ? AND school_id = ?',[JSON.stringify(metadata),JSON.stringify(messages),Date.now(),chatId,user.sub,user.schoolId])
+  })
+}
+
+/**
+ * Replaces the assistant line of a turn once its answer is ready, so the conversation the
+ * next turn sees holds the answer instead of "working on it".
+ */
+export async function setAssistantReply(user: JWTPayload, chatId: string, turnId: string, reply: string) {
+  return withTransaction(async()=>{
+    const row = await db.query(`SELECT * FROM chat_conversations WHERE id = ? AND user_id = ? AND school_id = ?${isPostgres ? ' FOR UPDATE' : ''}`).get(chatId,user.sub,user.schoolId)
+    if (!row) return
+    const messages = decode(row).messages.map((m:any)=>m.role === 'assistant' && m.turnId === turnId ? {...m,text:reply} : m)
+    await db.run('UPDATE chat_conversations SET messages_json = ? WHERE id = ? AND user_id = ? AND school_id = ?',[JSON.stringify(messages),chatId,user.sub,user.schoolId])
   })
 }

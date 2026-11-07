@@ -617,6 +617,7 @@ WHERE released = 0 AND ai_score IS NOT NULL AND EXISTS (
     updated_at INTEGER NOT NULL,
     tokens_used INTEGER NOT NULL DEFAULT 0,
     file_ids_json TEXT,
+    context_json TEXT,
     UNIQUE (user_id, client_message_id)
   )`)
   db.run(`CREATE INDEX IF NOT EXISTS idx_assistant_turns_chat ON assistant_turns(user_id, chat_id, created_at)`)
@@ -643,6 +644,8 @@ WHERE released = 0 AND ai_score IS NOT NULL AND EXISTS (
   }
   // Attached files (migration 026) for databases created before it.
   try { db.run('ALTER TABLE assistant_turns ADD COLUMN file_ids_json TEXT') } catch { /* column already exists */ }
+  // Student assistant context (migration 028) for databases created before it.
+  try { db.run('ALTER TABLE assistant_turns ADD COLUMN context_json TEXT') } catch { /* column already exists */ }
 
   // Teacher lesson plans (migration 023). Students never read this table.
   db.run(`CREATE TABLE IF NOT EXISTS lesson_plans (

@@ -43,13 +43,30 @@ Reject unrelated entertainment, non-educational personal requests, and requests 
   if (!subjects.includes(decision.subject) || (subject && decision.subject !== subject)) return {allowed:false as const}
   let context = ''
   if (section) {
-    const next = await db.query(`SELECT MIN(page_number) AS page FROM toc_items WHERE grade = ? AND book_title = ? AND file_name = ? AND page_number > ?`).get(user.grade ?? 7,section.book_title,section.file_name,section.page_number)
-    const end = section.page_end ?? (next?.page ? next.page - 1 : section.page_number)
-    const chunks = await db.query(`SELECT content FROM pdf_chunks WHERE grade = ? AND subject = ? AND book_title = ? AND file_name = ? AND (unit_id = ? OR (page_approx >= ? AND page_approx <= ?)) ORDER BY page_approx, chunk_index LIMIT 12`).all(user.grade ?? 7,section.subject,section.book_title,section.file_name,section.id,section.page_number,end)
-    context = chunks.map((c:any)=>c.content).join('\n\n').slice(0,24000)
+    context = await sectionText(section, user)
     if (!context.trim()) return {allowed:false as const}
   }
   return {allowed:true as const,homework,subject:decision.subject as string,section,context}
+}
+
+/** The text of a textbook section's pages, the context its answers are grounded in. */
+async function sectionText(section: any, user: any): Promise<string> {
+  const next = await db.query(`SELECT MIN(page_number) AS page FROM toc_items WHERE grade = ? AND book_title = ? AND file_name = ? AND page_number > ?`).get(user.grade ?? 7,section.book_title,section.file_name,section.page_number)
+  const end = section.page_end ?? (next?.page ? next.page - 1 : section.page_number)
+  const chunks = await db.query(`SELECT content FROM pdf_chunks WHERE grade = ? AND subject = ? AND book_title = ? AND file_name = ? AND (unit_id = ? OR (page_approx >= ? AND page_approx <= ?)) ORDER BY page_approx, chunk_index LIMIT 12`).all(user.grade ?? 7,section.subject,section.book_title,section.file_name,section.id,section.page_number,end)
+  return chunks.map((c:any)=>c.content).join('\n\n').slice(0,24000)
+}
+
+/**
+ * A section of one of the student's active classes with its text, for answering without
+ * running the scope check again. Null for a section the student can't see or with no text.
+ */
+export async function loadSectionContext(user: any, sectionId: string): Promise<{section:any;context:string} | null> {
+  const section = await db.query(`SELECT t.* FROM toc_items t WHERE t.id = ? AND t.grade = ? AND t.depth > 0 AND EXISTS (SELECT 1 FROM classes c WHERE c.school_id = ? AND c.grade = ? AND c.group_name = ? AND c.subject = t.subject AND c.is_active = 1)`)
+    .get(sectionId,user.grade ?? 7,user.schoolId,user.grade ?? 7,user.groupName) as any
+  if (!section) return null
+  const context = await sectionText(section, user)
+  return context.trim() ? {section,context} : null
 }
 
 export async function answerTextbookSection(scope: {section:any;context:string}, body:any) {
