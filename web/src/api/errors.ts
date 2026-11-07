@@ -57,6 +57,7 @@ const errorTranslations: Record<string, MessageKey> = {
   book_topic_off_topic: 'errors.bookTopicOffTopic',
   book_unit_content_missing: 'errors.bookUnitContentMissing',
   book_description_content_missing: 'errors.bookDescriptionContentMissing',
+  quiz_questions_invalid: 'errors.quizQuestionsInvalid',
 };
 
 /**

@@ -64,15 +64,40 @@ it('generates and publishes a quiz with the live API contract and text answer',a
     return base(input,init);
   });
   show('/docente/quizzes/nuevo');
-  await userEvent.type(await screen.findByLabelText('Topic'),'Numbers');
+  await userEvent.type(await screen.findByLabelText('Topic (optional)'),'Numbers');
   await userEvent.click(screen.getByRole('button',{name:'Generate quiz'}));
   expect(await screen.findByLabelText('Question 1')).toHaveValue('Choose one');
   expect(screen.getByLabelText('Question 1 · Correct answer')).toHaveValue('One');
+  const generated=fetchMock.mock.calls.find(([input])=>path(input).endsWith('/teacher/quiz'));
+  expect(JSON.parse(String(generated?.[1]?.body))).toEqual({classId:'class-1',topic:'Numbers',questions:10,language:'en'});
   await userEvent.click(screen.getByRole('button',{name:'Publish quiz'}));
   await userEvent.click(within(screen.getByRole('dialog')).getByRole('button',{name:'Publish quiz'}));
   await waitFor(()=>expect(routers[0]?.state.location.pathname).toBe('/docente/quizzes/quiz-1'));
   const call=fetchMock.mock.calls.find(([input])=>path(input).endsWith('/quizzes/publish'));
   expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({classId:'class-1',questions:[{respuesta:'One'}]});
+});
+it('opens a quiz for the class in the link and keeps the count within what generation supports',async()=>{
+  const other={...cls,id:'class-2',group_name:'B'};
+  const base=fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async(input,init)=>{
+    const url=path(input);
+    if(url.endsWith('/teacher/classes'))return json([cls,other]);
+    if(url.endsWith('/teacher/quiz'))return json({questions:[{pregunta:'Choose one',opciones:['One','Two'],respuesta:'One',explicacion:''}],topic:'Numbers'});
+    return base(input,init);
+  });
+  show('/docente/quizzes/nuevo?classId=class-2');
+  expect(await screen.findByLabelText('Class')).toHaveValue('class-2');
+  await userEvent.type(screen.getByLabelText('Topic (optional)'),'Numbers');
+  const count=screen.getByLabelText('Number of questions');
+  await userEvent.clear(count);await userEvent.type(count,'11');
+  await userEvent.click(screen.getByRole('button',{name:'Generate quiz'}));
+  expect(await screen.findByText('Choose a topic or a unit and between 3 and 10 questions.')).toBeInTheDocument();
+  expect(fetchMock.mock.calls.some(([input])=>path(input).endsWith('/teacher/quiz'))).toBe(false);
+  await userEvent.clear(count);await userEvent.type(count,'3');
+  await userEvent.click(screen.getByRole('button',{name:'Generate quiz'}));
+  expect(await screen.findByLabelText('Question 1')).toHaveValue('Choose one');
+  const generated=fetchMock.mock.calls.find(([input])=>path(input).endsWith('/teacher/quiz'));
+  expect(JSON.parse(String(generated?.[1]?.body))).toMatchObject({classId:'class-2',questions:3});
 });
 it('saves class notes using the existing backend rather than proposed file endpoints',async()=>{
   const base=fetchMock.getMockImplementation()!;

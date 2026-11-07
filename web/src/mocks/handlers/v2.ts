@@ -3,6 +3,7 @@ import type { AdminClass, ClassNote, PromptLimit, QuizQuestion, SetLimitsData, S
 import type { MockClass, MockNote } from '../db';
 import { db, submissionFiles } from '../db';
 import { api, badRequest, forbidden, isResponse, latency, newId, notFound, nowS, requireRole } from './util';
+import { QUIZ_GENERATION_COUNT, validateQuizQuestions } from '@shared/assessments/quizQuestions';
 
 /**
  * Endpoints the redesigned screens added that the original mocks never needed:
@@ -210,24 +211,34 @@ export const v2Handlers = [
     const u = requireRole(request, 'docente');
     if (isResponse(u)) return u;
     await latency(1200);
-    const body = (await request.json()) as { topic: string; grade: number; subject?: string; questions?: number; language?: 'es' | 'en' };
-    const count = Math.min(Math.max(Number(body.questions) || 5, 1), 20);
+    const body = (await request.json()) as { classId?: string; topic: string; questions?: number; language?: 'es' | 'en' };
+    const cls = db.classes.find((c) => c.id === body.classId && c.teacher_ids.includes(u.id));
+    if (!cls) return notFound();
+    const count = Math.min(Math.max(Number(body.questions) || 5, QUIZ_GENERATION_COUNT.min), QUIZ_GENERATION_COUNT.max);
     const questions = Array.from({ length: count }, (_, i) => QUIZ_BANK[i % QUIZ_BANK.length]!);
-    return HttpResponse.json({ questions, topic: body.topic, grade: body.grade, subject: body.subject, language: body.language ?? 'es' });
+    return HttpResponse.json({ questions, topic: body.topic, grade: cls.grade, subject: cls.subject, language: body.language ?? 'es' });
   }),
 
   http.post(api('/teacher/quizzes/publish'), async ({ request }) => {
     const u = requireRole(request, 'docente');
     if (isResponse(u)) return u;
-    const body = (await request.json()) as { classId: string; questions: QuizQuestion[] };
+    const body = (await request.json()) as { classId: string; questions: unknown };
+    if (!body.classId || !Array.isArray(body.questions) || !body.questions.length) return badRequest('Clase y preguntas son requeridos');
+    const checked = validateQuizQuestions(body.questions);
+    if (!checked.ok) {
+      return HttpResponse.json({
+        error: 'Preguntas del cuestionario inválidas',
+        errorCode: 'quiz_questions_invalid',
+        errorParams: { question: checked.index === null ? '' : checked.index + 1, problem: checked.problem },
+      }, { status: 400 });
+    }
     const cls = db.classes.find((c) => c.id === body.classId && c.teacher_ids.includes(u.id));
-    if (!cls) return forbidden();
-    if (!body.questions?.length) return badRequest('Agrega al menos una pregunta');
+    if (!cls) return notFound();
     const number = Math.max(0, ...db.quizzes.filter((q) => q.class_id === cls.id).map((q) => q.quiz_number)) + 1;
     const quiz = {
       id: newId('q'), class_id: cls.id, teacher_id: u.id, teacher_nombre: u.nombre, teacher_apellido: u.apellido,
       title: `Cuestionario ${number}`, topic: '', time_limit_minutes: null, quiz_number: number, created_at: nowS(),
-      questions: body.questions.map((q) => ({ ...q, type: 'mcq' as const, fuentes: [] })),
+      questions: checked.questions.map((q) => ({ ...q, type: 'mcq' as const, fuentes: [] })),
     };
     db.quizzes.push(quiz);
     return HttpResponse.json({ id: quiz.id, title: quiz.title });

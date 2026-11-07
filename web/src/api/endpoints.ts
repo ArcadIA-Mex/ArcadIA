@@ -5,6 +5,7 @@ import { ApiError } from './errors';
 import type { GradeStatusResponse, MassGradingProgress, QueuedResponse } from '@shared/grading/api';
 import type { GradingMethod, GradingState, SubmissionStatus } from '@shared/grading/gradingState';
 import type { RubricPlan } from '@shared/grading/rubricContract';
+import type { QuizQuestion } from '@shared/assessments/quizQuestions';
 
 export type { GradeStatusResponse, GradeStatusSubmission, MassGradingPaper, MassGradingProgress, MassGradingStudent } from '@shared/grading/api';
 export type { GradingMethod, GradingState, PaperStatus, SubmissionStatus } from '@shared/grading/gradingState';
@@ -94,14 +95,9 @@ export const teacher = {
   setConcepts: (data: SetConceptsData) => put('/api/teacher/concepts', data),
   curriculum: (classId: string) =>
     get<CurriculumResponse>(`/api/teacher/curriculum?classId=${encodeURIComponent(classId)}`),
-  quiz: (
-    topic: string,
-    grade: number,
-    subject: string,
-    questions?: number,
-    language?: 'en' | 'es',
-  ) =>
-    post<QuizResponse>('/api/teacher/quiz', { topic, grade, subject, questions, language }),
+  /** Generates questions for one of the teacher's classes; the class sets the grade and subject. */
+  quiz: (body: { classId: string; topic: string; questions?: number; language?: QuizLanguage }) =>
+    post<QuizResponse>('/api/teacher/quiz', body),
   quizHistory: (params?: TeacherQuizHistoryParams) =>
     get<TeacherQuizHistoryResponse>(`/api/teacher/quiz-history${toQuery(params as Record<string, unknown>)}`),
   publishQuiz: (classId: string, questions: QuizQuestion[]) =>
@@ -405,12 +401,7 @@ export interface SetConceptsData {
   concepts: string[];
 }
 
-export interface QuizQuestion {
-  pregunta: string;
-  opciones: string[];
-  respuesta: string;
-  explicacion: string;
-}
+export type { QuizQuestion };
 
 /** A curriculum node: discipline > unit > section > subsection. */
 export interface CurriculumNode {

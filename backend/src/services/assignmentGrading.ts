@@ -1,6 +1,6 @@
 import { type GradeTrace, gradeWithPlan, validateRubricPlan } from './rubricPipeline'
 import { callAI } from './openai'
-import { isDeterministicType, normalizeQuestionType, type QuestionType } from './questionTypes'
+import { isDeterministicType, normalizeQuestionType, type QuestionType } from '@shared/assessments/questionTypes'
 
 export type AssignmentType = 'comprehension' | 'qa' | 'upload'
 

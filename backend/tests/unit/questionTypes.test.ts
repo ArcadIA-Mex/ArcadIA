@@ -6,7 +6,7 @@
  * fill_blank before it reaches a student.
  */
 import { describe, expect, test } from 'bun:test'
-import { isDeterministicType, normalizeQuestionType, validateTypedQuestion } from '../../src/services/questionTypes'
+import { isDeterministicType, normalizeQuestionType, validateTypedQuestion } from '@shared/assessments/questionTypes'
 
 describe('normalizeQuestionType', () => {
   test('recognizes every valid type', () => {

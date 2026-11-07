@@ -7,6 +7,7 @@ import { callAI } from '../../services/openai'
 import { normalizeText } from '../../services/queryExpander'
 import { renumberPublishedQuizzes } from '../../services/publishedQuizzes'
 import { buildQuizSystemPrompt, dropDuplicateStems, duplicateSignature, filterOffTopicQuestions, parseQuizLines, sanitizeQuizQuestions, type QuizLang, type QuizQuestion } from '../../services/quizPipeline'
+import { QUIZ_GENERATION_COUNT, validateQuizQuestions } from '@shared/assessments/quizQuestions'
 import { getTeacherClass } from './shared'
 
 /** Quiz generation, publishing, history and attempt management. */
@@ -58,13 +59,17 @@ export function __resetDraftStemCache(): void {
 // Quiz generation — grounded in ingested textbook for grade + subject
 quizzesRoutes.post('/quiz', async (c) => {
   const body = await c.req.json().catch(() => null)
-  if (!body?.topic || !body?.grade || !body?.subject) {
+  const user = c.get('user')
+  // The class is the source of truth for grade and subject. `grade`/`subject`
+  // in the body are a legacy fallback for clients that don't send `classId` yet.
+  const cls = body?.classId ? await getTeacherClass(user, String(body.classId)) : null
+  if (body?.classId && !cls) return c.json({ error: 'Clase no encontrada' }, 404)
+  if (!body?.topic || (!cls && (!body?.grade || !body?.subject))) {
     return c.json({ error: 'Tema, grado y materia son requeridos' }, 400)
   }
-  const user = c.get('user')
   const topic = String(body.topic).trim()
-  const grade = Number(body.grade)
-  const subject = String(body.subject).trim()
+  const grade = cls?.grade ?? Number(body.grade)
+  const subject = cls?.subject ?? String(body.subject).trim()
   const { searchChunksForSubjectQuiz, buildContext, getSubjectChunkCount } = await import('../../services/rag')
 
   const chunkCount = (await getSubjectChunkCount(grade, subject))
@@ -160,7 +165,7 @@ quizzesRoutes.post('/quiz', async (c) => {
 
   const context = buildContext(chunks)
   const books = [...new Set(chunks.map((ch) => ch.bookTitle))]
-  const numQ = Math.min(Math.max(Number(body.questions ?? 5), 3), 10)
+  const numQ = Math.min(Math.max(Number(body.questions) || 5, QUIZ_GENERATION_COUNT.min), QUIZ_GENERATION_COUNT.max)
   // Ask the AI for more than needed so filtering losses don't short-change the
   // teacher. After all filters run we trim back to numQ before returning.
   const askFor = Math.min(numQ + 3, 13)
@@ -276,7 +281,15 @@ quizzesRoutes.post('/quizzes/publish', atomicRoute(async (c) => {
   if (!body?.classId || !Array.isArray(body?.questions) || body.questions.length === 0) {
     return c.json({ error: 'Clase y preguntas son requeridos' }, 400)
   }
-  const cls = (await getTeacherClass(user.sub, String(body.classId)))
+  const checked = validateQuizQuestions(body.questions)
+  if (!checked.ok) {
+    return c.json({
+      error: 'Preguntas del cuestionario inválidas',
+      errorCode: 'quiz_questions_invalid',
+      errorParams: { question: checked.index === null ? '' : checked.index + 1, problem: checked.problem },
+    }, 400)
+  }
+  const cls = (await getTeacherClass(user, String(body.classId)))
   if (!cls) return c.json({ error: 'Clase no encontrada' }, 404)
 
   await renumberPublishedQuizzes(user.sub, cls.grade, cls.group_name, cls.subject)
@@ -293,7 +306,7 @@ quizzesRoutes.post('/quizzes/publish', atomicRoute(async (c) => {
       INSERT INTO published_quizzes (id, teacher_id, school_id, class_id, grade, group_name, subject, title, questions, quiz_number)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `, [id, user.sub, cls.school_id, cls.id, cls.grade, cls.group_name, cls.subject,
-        title, JSON.stringify(body.questions), quizNumber])
+        title, JSON.stringify(checked.questions), quizNumber])
   } catch (err) {
     console.error('[quizzes/publish]', err)
     return c.json({ error: 'No se pudo guardar el quiz. Reinicia el servidor backend para aplicar migraciones.' }, 500)
