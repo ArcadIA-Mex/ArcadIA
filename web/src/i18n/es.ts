@@ -47,6 +47,19 @@ export const es = {
   massRemoveRubric: 'Quitar rúbrica',
   massSetUpRubric: 'Configurar rúbrica',
   // Assignment creation wizard (NewAssignmentPage).
+  drafts: {
+    parentAssistant: "Asistente IA",
+    loading: "Abriendo el borrador…",
+    save: "Guardar borrador",
+    saved: "Borrador guardado.",
+    fromAssistant: "Este borrador lo creó el asistente. Revísalo antes de publicar.",
+    publishedTitle: "Este borrador ya se publicó",
+    publishedText: "Tus estudiantes ya pueden verlo. Ábrelo para revisar su avance.",
+    openPublished: "Abrir lo publicado",
+    unavailableTitle: "No se puede abrir este borrador",
+    classUnavailable: "La clase de este borrador ya no está en tu lista. Pide a tu administrador que la reactive o crea la actividad de nuevo.",
+    wrongKind: "Este borrador es de otro tipo de actividad.",
+  },
   assignWizard: {
     parentActivity: "CrearIA",
     parentAssessments: "Calificar",

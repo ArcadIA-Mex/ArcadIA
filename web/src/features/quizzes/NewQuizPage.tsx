@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUIZ_GENERATION_COUNT, validateQuizQuestions } from '@shared/assessments/quizQuestions';
-import type { QuizQuestion } from '@/api';
+import type { QuizDraftContent, QuizQuestion } from '@/api';
 import { teacher, messageForError } from '@/api';
 import { useI18n, gradeKey } from '@/i18n';
-import { Button, Card, EmptyState, FormError, QueryState, Select, Stack, TextArea, TextField, useConfirm } from '@/ui';
+import { Button, Card, EmptyState, FormError, Muted, QueryState, Select, Stack, TextArea, TextField, buttonClass, useConfirm, useToast } from '@/ui';
 import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 import { CurriculumPicker } from '@/features/assignments/CurriculumPicker';
 import type { SelectedUnit } from '@/features/assignments/CurriculumPicker';
+import { publishedPath, useAssessmentDraft, usePrefillOnce } from '@/features/drafts/useAssessmentDraft';
 
 const { min: MIN_COUNT, max: MAX_COUNT } = QUIZ_GENERATION_COUNT;
 
@@ -18,6 +19,7 @@ export function NewQuizPage() {
   const [params] = useSearchParams();
   const qc = useQueryClient();
   const confirm = useConfirm();
+  const toast = useToast();
   const classes = useQuery({ queryKey: ['teacher', 'classes'], queryFn: teacher.classes });
   const [classId, setClassId] = useState(params.get('classId') ?? '');
   const [unit, setUnit] = useState<SelectedUnit | null>(null);
@@ -26,18 +28,42 @@ export function NewQuizPage() {
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
   const [error, setError] = useState('');
   const active = classes.data?.find(c => c.id === classId) ?? classes.data?.[0];
+
+  // ?draft= opens a saved quiz draft (for example one the assistant created) with its questions filled in.
+  const saved = useAssessmentDraft(params.get('draft'));
+  const [draftProblem, setDraftProblem] = useState<'drafts.classUnavailable' | 'drafts.wrongKind' | null>(null);
+  usePrefillOnce(saved.draft, !!classes.data, loaded => {
+    if (loaded.kind !== 'cuestionario' && loaded.kind !== 'examen') return setDraftProblem('drafts.wrongKind');
+    if (loaded.status !== 'draft') return;
+    // Never fall back to another class: a draft for a class that is gone must be fixed by the teacher.
+    if (!classes.data!.some(c => c.id === loaded.classId)) return setDraftProblem('drafts.classUnavailable');
+    const content = loaded.content as QuizDraftContent;
+    setClassId(loaded.classId);
+    setTopic(content.generation?.topic ?? '');
+    setQuestions(content.questions);
+  });
   const generate = useMutation({
     mutationFn: () => teacher.quiz({ classId: active!.id, topic: topic.trim() || unit!.title, questions: Number(count), language: locale }),
     onSuccess: result => { setQuestions(result.questions); setError(''); },
     onError: e => setError(messageForError(e, t('errors.generic'))),
   });
   const publish = useMutation({
-    mutationFn: () => teacher.publishQuiz(active!.id, questions),
+    mutationFn: () => teacher.publishQuiz(active!.id, questions, saved.editable ? saved.draftId ?? undefined : undefined),
     onSuccess: result => { void qc.invalidateQueries({ queryKey: ['teacher'] }); navigate(`/docente/quizzes/${result.id}`); },
     onError: e => setError(messageForError(e, t('errors.generic'))),
   });
-  const busy = generate.isPending || publish.isPending;
-  const fromActivity = params.get('from') === 'activity';
+  const busy = generate.isPending || publish.isPending || saved.save.isPending;
+  const from = params.get('from');
+  const back = from === 'assistant' ? { to: '/docente/ia', label: t('drafts.parentAssistant') }
+    : from === 'activity' ? { to: '/docente/actividades/nueva', label: t('assignWizard.parentActivity') }
+    : { to: '/docente/quizzes', label: t('quizGen.title') };
+  const draftNotice = !saved.draftId ? null
+    : saved.query.isPending ? <p role="status">{t('drafts.loading')}</p>
+    : saved.query.isError ? <EmptyState title={t('drafts.unavailableTitle')} text={messageForError(saved.query.error, t('errors.generic'))} />
+    : saved.draft?.published ? <EmptyState title={t('drafts.publishedTitle')} text={t('drafts.publishedText')}
+        action={<Link className={buttonClass('primary')} to={publishedPath(saved.draft.published)}>{t('drafts.openPublished')}</Link>} />
+    : draftProblem ? <EmptyState title={t('drafts.unavailableTitle')} text={t(draftProblem)} />
+    : null;
 
   function update(index: number, patch: Partial<QuizQuestion>) {
     setQuestions(prev => prev.map((q, i) => i === index ? { ...q, ...patch } : q));
@@ -50,14 +76,23 @@ export function NewQuizPage() {
     setError('');
     generate.mutate();
   }
+  function saveDraft() {
+    if (!saved.draft || !active) return;
+    const previous = saved.draft.content as QuizDraftContent;
+    const content: QuizDraftContent = { ...previous, questions };
+    saved.save.mutate({ content, classId: active.id }, {
+      onSuccess: () => toast.success(t('drafts.saved')),
+      onError: e => setError(messageForError(e, t('errors.generic'))),
+    });
+  }
   async function startPublish() {
     if (!validateQuizQuestions(questions).ok) return setError(t('quizGen.invalidQuestions'));
     if (await confirm({ title: t('quizGen.confirmTitle'), message: t('quizGen.confirmBody'), confirmLabel: t('quizGen.publish') })) publish.mutate();
   }
 
   return <TeacherFrame title={t('quizGen.new')} subtitle={t('quizGen.subtitle')} surface
-    back={{ to: fromActivity ? '/docente/actividades/nueva' : '/docente/quizzes', current: t('quizGen.new'), label: fromActivity ? t('assignWizard.parentActivity') : t('quizGen.title') }}>
-    <QueryState query={classes}>{list => !list.length ? <EmptyState title={t('home.teacher.noClasses')} /> : <>
+    back={{ ...back, current: t('quizGen.new') }}>
+    <QueryState query={classes}>{list => !list.length ? <EmptyState title={t('home.teacher.noClasses')} /> : draftNotice ?? <>
       <Card><Stack gap={4}>
         <Select label={t('assign.class')} disabled={busy} value={active?.id ?? ''}
           onChange={e => { setClassId(e.target.value); setUnit(null); setTopic(''); setQuestions([]); }}
@@ -69,6 +104,7 @@ export function NewQuizPage() {
       </Stack></Card>
       {!!questions.length && <>
         <p>{t('quizGen.reviewNote')}</p>
+        {saved.draft?.origin === 'assistant' && <Muted>{t('drafts.fromAssistant')}</Muted>}
         {questions.map((q, i) => <Card key={i}><Stack gap={3}>
           <TextArea label={`${t('quizGen.question')} ${i + 1}`} value={q.pregunta} disabled={busy} onChange={e => update(i, { pregunta: e.target.value })} />
           {q.opciones.map((option, j) => <TextField key={j} label={`${t('quizGen.question')} ${i + 1} · ${t('quizGen.option')} ${j + 1}`} value={option} disabled={busy}
@@ -77,7 +113,10 @@ export function NewQuizPage() {
             options={q.opciones.map(option => ({ value: option, label: option }))} onChange={e => update(i, { respuesta: e.target.value })} />
           <TextArea label={`${t('quizGen.question')} ${i + 1} · ${t('quizGen.explanation')}`} value={q.explicacion} disabled={busy} onChange={e => update(i, { explicacion: e.target.value })} />
         </Stack></Card>)}
-        <div><Button loading={publish.isPending} disabled={busy} onClick={() => void startPublish()}>{t('quizGen.publish')}</Button></div>
+        <div>
+          {saved.editable && <Button variant="secondary" loading={saved.save.isPending} disabled={busy} onClick={saveDraft}>{t('drafts.save')}</Button>}
+          <Button loading={publish.isPending} disabled={busy} onClick={() => void startPublish()}>{t('quizGen.publish')}</Button>
+        </div>
       </>}
       <FormError>{error}</FormError>
     </>}</QueryState>

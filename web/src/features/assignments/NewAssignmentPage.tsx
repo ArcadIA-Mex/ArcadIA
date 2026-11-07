@@ -1,19 +1,20 @@
 import { GenerateUploadRubric } from '@/features/assignments/GenerateUploadRubric';
 import { RubricInterpreter, type RubricPlan } from './RubricInterpreter';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, FolderOpen, Pencil, Plus, Printer, Sparkles, X } from 'lucide-react';
-import type { AssignmentType, GeneratedQuestion, GenerateAssignmentData, QuestionSource, QuestionType } from '@/api';
+import type { AssignmentDraftContent, AssignmentType, GeneratedQuestion, GenerateAssignmentData, QuestionSource, QuestionType } from '@/api';
 import { messageForError, teacher } from '@/api';
 import { gradeKey, useI18n } from '@/i18n';
 import { endOfDaySeconds } from '@/lib/time';
 import { useAuth } from '@/auth';
 import { assignmentQuestionsToPdf, openExamPrintWindow, todayMX } from '@/lib/exportPdf';
-import { Button, Checkbox, EmptyState, FormError, Muted, QueryState, Select, TextArea, TextField, useToast } from '@/ui';
+import { Button, Checkbox, EmptyState, FormError, Muted, QueryState, Select, TextArea, TextField, buttonClass, useToast } from '@/ui';
 import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 import { FileDrop } from '@/features/files/FileDrop';
 import { readFileAsBase64 } from '@/features/files/readFileAsBase64';
+import { dueDay, publishedPath, useAssessmentDraft, usePrefillOnce } from '@/features/drafts/useAssessmentDraft';
 import styles from './assignments.module.css';
 import w from './assignmentWizard.module.css';
 import type { SelectedUnit } from './CurriculumPicker';
@@ -32,6 +33,26 @@ interface Draft {
   maxScore: string;
   due: string;
   questions: GeneratedQuestion[];
+}
+
+/** The wizard's state as draft content, for "Guardar borrador". */
+function draftContent(d: Draft, rubric: string, generation: AssignmentDraftContent['generation']): AssignmentDraftContent {
+  return {
+    version: 1,
+    title: d.title,
+    instructions: d.instructions,
+    assignmentType: d.type,
+    maxScore: Math.min(100, Math.max(1, Number(d.maxScore) || 100)),
+    dueAt: d.due ? endOfDaySeconds(d.due) : null,
+    unitId: d.unitId,
+    questions: d.questions.map(q => ({
+      type: q.type, text: q.text, points: Math.min(100, Math.max(0, Number(q.points) || 0)),
+      ...(q.options ? { options: q.options } : {}), ...(q.answer !== undefined ? { answer: q.answer } : {}), ...(q.fuentes ? { fuentes: q.fuentes } : {}),
+    })),
+    fuentes: d.fuentes,
+    ...(rubric.trim() ? { rubric } : {}),
+    ...(generation ? { generation } : {}),
+  };
 }
 
 export function NewAssignmentPage() {
@@ -60,10 +81,31 @@ export function NewAssignmentPage() {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, [step]);
 
+  // ?draft= opens a saved draft (for example one the assistant created) at the review step.
+  const saved = useAssessmentDraft(params.get('draft'));
+  const [draftProblem, setDraftProblem] = useState<'drafts.classUnavailable' | 'drafts.wrongKind' | null>(null);
+  usePrefillOnce(saved.draft, !!classes.data, loaded => {
+    if (loaded.kind !== 'tarea' && loaded.kind !== 'asignacion') return setDraftProblem('drafts.wrongKind');
+    if (loaded.status !== 'draft') return;
+    // Never fall back to another class: a draft for a class that is gone must be fixed by the teacher.
+    if (!classes.data!.some(c => c.id === loaded.classId)) return setDraftProblem('drafts.classUnavailable');
+    const content = loaded.content as AssignmentDraftContent;
+    setClassId(loaded.classId);
+    setTitle(content.title);
+    setMode(content.assignmentType === 'upload' ? 'file' : 'ai');
+    setRubric(content.rubric ?? '');
+    setDraft({
+      classId: loaded.classId, unitId: content.unitId, fuentes: content.fuentes as QuestionSource[], type: content.assignmentType,
+      title: content.title, instructions: content.instructions, maxScore: String(content.maxScore), due: dueDay(content.dueAt),
+      questions: content.questions as GeneratedQuestion[],
+    });
+    setStep(3);
+  });
+
   const activeClassId = classes.data?.find(c => c.id === classId)?.id ?? classes.data?.[0]?.id ?? null;
   const from = params.get('from');
-  const parentPath = from === 'activity' ? '/docente/actividades/nueva' : from === 'assessments' ? '/docente/calificar' : from === 'class' && activeClassId ? `/docente/clases/${encodeURIComponent(activeClassId)}` : '/docente/tareas';
-  const parentLabel = from === 'activity' ? t('assignWizard.parentActivity') : from === 'assessments' ? t('assignWizard.parentAssessments') : from === 'class' ? t('tclass.studentBack') : t('assign.title');
+  const parentPath = from === 'assistant' ? '/docente/ia' : from === 'activity' ? '/docente/actividades/nueva' : from === 'assessments' ? '/docente/calificar' : from === 'class' && activeClassId ? `/docente/clases/${encodeURIComponent(activeClassId)}` : '/docente/tareas';
+  const parentLabel = from === 'assistant' ? t('drafts.parentAssistant') : from === 'activity' ? t('assignWizard.parentActivity') : from === 'assessments' ? t('assignWizard.parentAssessments') : from === 'class' ? t('tclass.studentBack') : t('assign.title');
 
   const generate = useMutation({
     mutationFn: (data: GenerateAssignmentData) => teacher.generateAssignment(data),
@@ -107,6 +149,7 @@ export function NewAssignmentPage() {
         assignmentType: d.type,
         dueAt: d.due ? endOfDaySeconds(d.due) : undefined,
         maxScore: Number(d.maxScore),
+        draftId: saved.editable ? saved.draftId ?? undefined : undefined,
         questions:
           d.type === 'qa'
             ? d.questions
@@ -117,6 +160,8 @@ export function NewAssignmentPage() {
     onSuccess: (res) => {
       toast.success(t('assign.published'));
       void qc.invalidateQueries({ queryKey: ['teacher', 'assignments'] });
+      void qc.invalidateQueries({ queryKey: ['teacher', 'drafts'] });
+      if (saved.draftId) void qc.invalidateQueries({ queryKey: ['teacher', 'draft', saved.draftId] });
       navigate(`/docente/tareas/${res.id}${from === 'assessments' ? '?from=assessments' : ''}`);
     },
     onError: (err) => toast.error(messageForError(err, t('errors.generic'))),
@@ -148,6 +193,14 @@ export function NewAssignmentPage() {
 
   function onPublish() {
     if (!busy && step === 3 && draft && validateContent(true)) publish.mutate(draft);
+  }
+
+  function saveDraft() {
+    if (!draft || !saved.draft) return;
+    saved.save.mutate({ content: draftContent(draft, rubric, saved.draft.content.generation), classId: draft.classId }, {
+      onSuccess: () => toast.success(t('drafts.saved')),
+      onError: err => toast.error(messageForError(err, t('errors.generic'))),
+    });
   }
 
   function continueSetup() {
@@ -205,7 +258,14 @@ export function NewAssignmentPage() {
   const steps = [t('assignWizard.stepConfiguration'), t('assignWizard.stepContent'), t('assignWizard.stepReview')];
   const activeClass = classes.data?.find(item => item.id === activeClassId);
   const classLabel = activeClass ? t('assign.classOption', { grade: t(gradeKey(activeClass.grade)), group: activeClass.group_name, subject: activeClass.subject }) : '';
-  const busy = generate.isPending || publish.isPending || uploadRubric.isPending;
+  const busy = generate.isPending || publish.isPending || uploadRubric.isPending || saved.save.isPending;
+  const draftNotice = !saved.draftId ? null
+    : saved.query.isPending ? <p role="status">{t('drafts.loading')}</p>
+    : saved.query.isError ? <EmptyState title={t('drafts.unavailableTitle')} text={messageForError(saved.query.error, t('errors.generic'))} />
+    : saved.draft?.published ? <EmptyState title={t('drafts.publishedTitle')} text={t('drafts.publishedText')}
+        action={<Link className={buttonClass('primary')} to={publishedPath(saved.draft.published)}>{t('drafts.openPublished')}</Link>} />
+    : draftProblem ? <EmptyState title={t('drafts.unavailableTitle')} text={t(draftProblem)} />
+    : null;
   const progress = <nav className={w.progress} aria-label={t('assignWizard.steps')}>
     <ol>{steps.map((label, index) => <li key={label}>
       <button type="button" disabled={index + 1 > step || busy} aria-current={index + 1 === step ? 'step' : undefined}
@@ -218,10 +278,11 @@ export function NewAssignmentPage() {
   return <TeacherFrame title={t('assign.newTitle')} subtitle={t('assign.newSubtitle')} surface heroFooter={progress}
     back={{ to: parentPath, label: parentLabel, current: t('assign.newTitle') }}>
     <QueryState query={classes}>{list => !list.length ? <EmptyState title={t('home.teacher.noClasses')} text={t('home.teacher.noClassesText')} /> :
-      <div className={w.wizard}>
+      draftNotice ?? <div className={w.wizard}>
         <header className={w.stepHeader}>
           <h2 ref={heading} tabIndex={-1}>{step === 1 ? t('assignWizard.basicSetup') : step === 2 ? t('assignWizard.content') : t('assignWizard.preview')}</h2>
           <p>{step === 1 ? t('assignWizard.basicDescription') : step === 2 ? t('assignWizard.contentDescription') : t('assignWizard.previewDescription')}</p>
+          {saved.draft?.origin === 'assistant' && <Muted>{t('drafts.fromAssistant')}</Muted>}
         </header>
 
         {step === 1 && <div className={styles.step}>
@@ -321,6 +382,7 @@ export function NewAssignmentPage() {
         <footer className={w.navigation}>
           {step > 1 && <Button variant="secondary" disabled={busy} onClick={() => {setFormError(null); setStep(step - 1);}}>{t('assignWizard.back')}</Button>}
           {step === 3 ? <div className={w.publishActions}>
+            {saved.editable && <Button variant="secondary" disabled={busy} loading={saved.save.isPending} onClick={saveDraft}>{t('drafts.save')}</Button>}
             <Button variant="secondary" icon={<Printer size={16} />} disabled={busy} onClick={exportDraft}>{t('assignWizard.exportPdf')}</Button>
             <Button className={w.next} disabled={generate.isPending || uploadRubric.isPending} loading={publish.isPending} onClick={onPublish}>{publish.isPending ? t('assign.publishing') : t('assign.publish')}</Button>
           </div> : <Button className={w.next} disabled={generate.isPending || uploadRubric.isPending} loading={publish.isPending} onClick={() => {
