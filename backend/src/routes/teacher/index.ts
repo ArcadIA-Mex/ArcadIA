@@ -9,7 +9,7 @@ import { notesRoutes } from './notes'
 import { curriculumRoutes } from './curriculum'
 import { assignmentsRoutes } from './assignments'
 
-export { __resetDraftStemCache } from './quizzes'
+export { __resetDraftStemCache } from '../../services/quizGeneration'
 
 /** Every /api/teacher route: signed-in teachers (and admins), split by area. */
 export const teacherRoutes = new Hono<AppEnv>()
