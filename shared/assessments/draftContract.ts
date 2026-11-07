@@ -119,7 +119,8 @@ const texts = (value: unknown, maxItems: number, maxChars: number): string[] | n
   Array.isArray(value) && value.length <= maxItems && value.every(item => typeof item === 'string' && item.length <= maxChars)
     ? value as string[] : null
 
-function parseSources(value: unknown): DraftSource[] | null {
+/** Checks a list of sources from untrusted JSON and returns copies with only the known fields. */
+export function parseSources(value: unknown): DraftSource[] | null {
   if (!Array.isArray(value) || value.length > DRAFT_LIMITS.sources) return null
   const sources: DraftSource[] = []
   for (const item of value) {
