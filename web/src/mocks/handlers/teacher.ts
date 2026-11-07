@@ -19,6 +19,7 @@ import { mockPrompts } from '../prompts';
 import type { MockAssignment } from '../db';
 import { db, submissionFiles } from '../db';
 import { draftGrade } from './grading';
+import { draftPublishedResponse, markMockDraftPublished } from './drafts';
 import { api, badRequest, forbidden, isResponse, latency, newId, notFound, nowS, requireRole } from './util';
 
 const now = nowS();
@@ -384,6 +385,7 @@ export const teacherHandlers = [
       assignment_number: number,
       rubric: body.rubric?.trim() ? { id: newId('r'), criteria: parseCriteria(body.rubric), source_filename: null } : null,
     };
+    if (!markMockDraftPublished(u.id, body.draftId, 'assignment', a.id)) return draftPublishedResponse();
     db.assignments.push(a);
     return HttpResponse.json({ id: a.id, grade: cls.grade, group_name: cls.group_name, subject: cls.subject, assignment_number: number });
   }),

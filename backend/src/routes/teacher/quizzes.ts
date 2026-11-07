@@ -6,6 +6,7 @@ import { newId } from '../../utils/id'
 import { renumberPublishedQuizzes } from '../../services/publishedQuizzes'
 import { GenerationError } from '../../services/generationError'
 import { generateQuiz } from '../../services/quizGeneration'
+import { markDraftPublished } from '../../services/assessmentDrafts'
 import { validateQuizQuestions } from '@shared/assessments/quizQuestions'
 import { getTeacherClass } from './shared'
 
@@ -71,6 +72,10 @@ quizzesRoutes.post('/quizzes/publish', atomicRoute(async (c) => {
   } catch (err) {
     console.error('[quizzes/publish]', err)
     return c.json({ error: 'No se pudo guardar el quiz. Reinicia el servidor backend para aplicar migraciones.' }, 500)
+  }
+  // Publishing from a draft marks it used in the same transaction; a second publish rolls back.
+  if (body.draftId !== undefined && !(typeof body.draftId === 'string' && await markDraftPublished(user, body.draftId, 'quiz', id))) {
+    return c.json({ error: 'El borrador ya se publicó o ya no existe.', errorCode: 'draft_published' }, 409)
   }
   return c.json({ id, quiz_number: quizNumber, grade: cls.grade, group_name: cls.group_name, subject: cls.subject }, 201)
 }))

@@ -8,6 +8,7 @@ import { insightsRoutes } from './insights'
 import { notesRoutes } from './notes'
 import { curriculumRoutes } from './curriculum'
 import { assignmentsRoutes } from './assignments'
+import { draftsRoutes } from './drafts'
 
 export { __resetDraftStemCache } from '../../services/quizGeneration'
 
@@ -23,5 +24,6 @@ teacherRoutes.route('/', insightsRoutes)
 teacherRoutes.route('/', notesRoutes)
 teacherRoutes.route('/', curriculumRoutes)
 teacherRoutes.route('/', assignmentsRoutes)
+teacherRoutes.route('/', draftsRoutes)
 
 teacherRoutes.route('/', massGradingRoutes)

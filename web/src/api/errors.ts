@@ -58,6 +58,10 @@ const errorTranslations: Record<string, MessageKey> = {
   book_unit_content_missing: 'errors.bookUnitContentMissing',
   book_description_content_missing: 'errors.bookDescriptionContentMissing',
   quiz_questions_invalid: 'errors.quizQuestionsInvalid',
+  draft_published: 'errors.draftPublished',
+  draft_changed: 'errors.draftChanged',
+  draft_not_found: 'errors.draftNotFound',
+  draft_invalid: 'errors.draftInvalid',
 };
 
 /**

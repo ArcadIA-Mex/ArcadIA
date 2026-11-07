@@ -6,6 +6,7 @@ import type { GradeStatusResponse, MassGradingProgress, QueuedResponse } from '@
 import type { GradingMethod, GradingState, SubmissionStatus } from '@shared/grading/gradingState';
 import type { RubricPlan } from '@shared/grading/rubricContract';
 import type { QuizQuestion } from '@shared/assessments/quizQuestions';
+import type { AssessmentDraft, DraftContent, DraftKind, DraftListResponse } from '@shared/assessments/draftContract';
 
 export type { GradeStatusResponse, GradeStatusSubmission, MassGradingPaper, MassGradingProgress, MassGradingStudent } from '@shared/grading/api';
 export type { GradingMethod, GradingState, PaperStatus, SubmissionStatus } from '@shared/grading/gradingState';
@@ -100,8 +101,17 @@ export const teacher = {
     post<QuizResponse>('/api/teacher/quiz', body),
   quizHistory: (params?: TeacherQuizHistoryParams) =>
     get<TeacherQuizHistoryResponse>(`/api/teacher/quiz-history${toQuery(params as Record<string, unknown>)}`),
-  publishQuiz: (classId: string, questions: QuizQuestion[]) =>
-    post<{ id: string; title: string }>('/api/teacher/quizzes/publish', { classId, questions }),
+  /** `draftId` marks that draft published in the same request; publishing it twice fails with draft_published. */
+  publishQuiz: (classId: string, questions: QuizQuestion[], draftId?: string) =>
+    post<{ id: string; title: string }>('/api/teacher/quizzes/publish', { classId, questions, ...(draftId ? { draftId } : {}) }),
+  drafts: (params?: { status?: 'draft' | 'published'; kind?: DraftKind; classId?: string }) =>
+    get<DraftListResponse>(`/api/teacher/drafts${toQuery(params as Record<string, unknown>)}`),
+  draft: (id: string) => get<AssessmentDraft>(`/api/teacher/drafts/${encodeURIComponent(id)}`),
+  createDraft: (body: { classId: string; kind: DraftKind; content: DraftContent }) => post<AssessmentDraft>('/api/teacher/drafts', body),
+  /** Fails with draft_changed when `revision` is stale, and draft_published once the draft is published. */
+  updateDraft: (id: string, body: { revision: number; content: DraftContent; classId?: string }) =>
+    put<AssessmentDraft>(`/api/teacher/drafts/${encodeURIComponent(id)}`, body),
+  discardDraft: (id: string) => del(`/api/teacher/drafts/${encodeURIComponent(id)}`),
   deletePublishedQuiz: (id: string) => del(`/api/teacher/quizzes/${id}`),
   /** Deletes a student's attempt so they can take the quiz again. */
   deleteQuizAttempt: (id: string) => del(`/api/teacher/quiz-attempts/${id}`),
@@ -402,6 +412,7 @@ export interface SetConceptsData {
 }
 
 export type { QuizQuestion };
+export type { AssessmentDraft, AssignmentDraftContent, DraftContent, DraftKind, QuizDraftContent } from '@shared/assessments/draftContract';
 
 /** A curriculum node: discipline > unit > section > subsection. */
 export interface CurriculumNode {
@@ -591,6 +602,8 @@ export interface ClassNote {
 }
 
 export interface CreateAssignmentData {
+  /** Marks that draft published in the same request; publishing it twice fails with draft_published. */
+  draftId?: string;
   rubricPlan?: import('./rubric').RubricPlan | null;
   unitId?: string;
   fuentes?: QuestionSource[];
