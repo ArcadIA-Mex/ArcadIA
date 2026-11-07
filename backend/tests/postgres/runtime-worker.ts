@@ -106,6 +106,9 @@ try {
   await pg`INSERT INTO assignment_submissions (id, assignment_id, student_id, content, status, grading_error)
     VALUES ('retry-one', ${upload.id}, ${IDS.student1}, '', 'pending', 'failed'),
            ('retry-two', ${upload.id}, ${IDS.student2}, '', 'pending', 'failed')`
+  // Retry needs the paper file, the same as the grading worker.
+  await pg`INSERT INTO assignment_files (submission_id, filename, mime_type, size_bytes, file_data)
+    VALUES ('retry-one', 'paper.png', 'image/png', 1, 'AA=='), ('retry-two', 'paper.png', 'image/png', 1, 'AA==')`
   const retryPath = `/api/teacher/mass-grading/${upload.id}/retry-grading`
   assert.equal((await request('teacher', retryPath, 'POST', { submissionId: 'retry-one' })).queued, 1)
   assert.equal((await request('teacher', retryPath, 'POST', {})).queued, 1)

@@ -6,7 +6,7 @@ The existing submission grading worker also claims bulk documents, one at a time
 
 Grades are private drafts. Use Review matched assignments to inspect the file, adjust the score and feedback, and explicitly publish. The missing-student list is provisional until all queued documents finish. A student's existing submission is never overwritten.
 
-Text PDFs use local extraction. Scanned PDFs use OpenRouter's file-parser OCR; this requires the configured AI provider credentials and may incur OCR charges. See https://openrouter.ai/docs/guides/overview/multimodal/pdfs . Incomplete or unreadable transcriptions require teacher review. Matching retains one original and caches the transcript and confidence for the grading worker. Apply database migrations through 016 (`016_matching_heartbeat.up.sql`), including 015 (`015_regrade_guidance.up.sql`), before deploying.
+Text PDFs use local extraction. Scanned PDFs use OpenRouter's file-parser OCR; this requires the configured AI provider credentials and may incur OCR charges. See https://openrouter.ai/docs/guides/overview/multimodal/pdfs . Incomplete or unreadable transcriptions require teacher review. Matching retains one original and caches the transcript and confidence for the grading worker. Apply database migrations through 017 (`017_grading_version_bigint.up.sql`), including 015 (`015_regrade_guidance.up.sql`) and 016 (`016_matching_heartbeat.up.sql`), before deploying.
 
 Validation: frontend/backend TypeScript checks and backend lifecycle coverage for ownership, idempotency, the 45-file limit, automatic/private grading, uncertain/manual matching, duplicate protection and assignment deletion. Live provider accuracy still depends on handwriting quality and should be reviewed before releasing grades.
 

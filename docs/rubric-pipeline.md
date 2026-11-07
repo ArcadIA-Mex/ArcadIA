@@ -16,7 +16,7 @@ Legacy clients and assignments without a confirmed plan retain the existing grad
 
 ## Deployment
 
-Apply PostgreSQL migrations through `016_matching_heartbeat.up.sql`, including `015_regrade_guidance.up.sql`. Confirmed plans live on assignments and grading audits live on submissions. SQLite initialization applies equivalent column additions. Deploy the backend before the frontend. Do not downgrade the database while this backend is serving requests.
+Apply PostgreSQL migrations through `017_grading_version_bigint.up.sql`, including `015_regrade_guidance.up.sql` and `016_matching_heartbeat.up.sql`. Confirmed plans live on assignments and grading audits live on submissions. SQLite initialization applies equivalent column additions. Deploy the backend before the frontend. Do not downgrade the database while this backend is serving requests.
 
 Tests use deterministic AI fixtures to verify validation, ownership, persistence, scoring and retry behavior. They do not establish real-provider grading accuracy; calibrate against teacher-reviewed essays before relying on the new drafts.
 

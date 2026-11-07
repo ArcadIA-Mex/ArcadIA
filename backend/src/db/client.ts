@@ -409,18 +409,12 @@ export function initDB() {
   db.run(`CREATE INDEX IF NOT EXISTS idx_published_quizzes_class ON published_quizzes(school_id, grade, group_name, subject)`)
   db.run(`CREATE INDEX IF NOT EXISTS idx_published_assignments_class ON published_assignments(school_id, grade, group_name, subject)`)
 
-  let addedDraftVersion = false
   for (const col of [
     `ALTER TABLE published_assignments ADD COLUMN assignment_type TEXT NOT NULL DEFAULT 'comprehension'`,
     `ALTER TABLE published_assignments ADD COLUMN questions TEXT`,
     `ALTER TABLE published_assignments ADD COLUMN max_score INTEGER NOT NULL DEFAULT 100`,
     `ALTER TABLE published_assignments ADD COLUMN rubric TEXT`,
-    `ALTER TABLE published_assignments ADD COLUMN rubric_version INTEGER NOT NULL DEFAULT 0`,
-    `ALTER TABLE assignment_submissions ADD COLUMN regrade_guidance TEXT`,
-    `ALTER TABLE assignment_submissions ADD COLUMN draft_version INTEGER NOT NULL DEFAULT 0`,
-    `ALTER TABLE published_assignments ADD COLUMN rubric_plan TEXT`,
     `ALTER TABLE assignment_submissions ADD COLUMN ai_score INTEGER`,
-    `ALTER TABLE assignment_submissions ADD COLUMN grading_audit TEXT`,
     `ALTER TABLE assignment_submissions ADD COLUMN ai_feedback TEXT`,
     `ALTER TABLE assignment_submissions ADD COLUMN grading_method TEXT`,
     `ALTER TABLE assignment_submissions ADD COLUMN released INTEGER NOT NULL DEFAULT 0`,
@@ -442,18 +436,8 @@ export function initDB() {
     `ALTER TABLE assignment_submissions ADD COLUMN grading_token TEXT`,
     `ALTER TABLE users ADD COLUMN google_subject TEXT`,
   ]) {
-    try {
-      db.run(col)
-      if (col.includes('ADD COLUMN draft_version')) addedDraftVersion = true
-    } catch { /* column already exists */ }
+    try { db.run(col) } catch { /* column already exists */ }
   }
-  if (addedDraftVersion) db.run(`UPDATE assignment_submissions SET ai_score = NULL, ai_feedback = NULL, grading_audit = NULL,
-  question_breakdown = NULL, status = 'pending', grading_attempts = 0, grading_started_at = NULL,
-  grading_token = NULL, grading_error = 'Rubric changed. Regrading required.'
-WHERE released = 0 AND ai_score IS NOT NULL AND EXISTS (
-  SELECT 1 FROM published_assignments a WHERE a.id = assignment_submissions.assignment_id AND a.rubric_plan IS NOT NULL
-    AND substr(COALESCE(assignment_submissions.grading_audit,''),1,length(a.rubric_plan)+8) <> '{"plan":' || a.rubric_plan
-)`)
 
 
   repairInvisibleGrades()
@@ -512,8 +496,9 @@ WHERE released = 0 AND ai_score IS NOT NULL AND EXISTS (
         THEN f.filename = json_extract(d.content_text,'$.file.filename')
           AND f.file_data = json_extract(d.content_text,'$.file.file_data') ELSE 0 END`)
   })()
-  try { db.run('ALTER TABLE bulk_grading_documents ADD COLUMN heartbeat_at INTEGER') } catch {}
+  // Same order as migrations 013 and 016.
   try { db.run('ALTER TABLE bulk_grading_documents ADD COLUMN transcript TEXT') } catch {}
+  try { db.run('ALTER TABLE bulk_grading_documents ADD COLUMN heartbeat_at INTEGER') } catch {}
   db.run("CREATE INDEX IF NOT EXISTS idx_bulk_matching_jobs ON bulk_grading_documents(created_at,id) WHERE status IN ('pending','grading')")
   // ── High-school migrations ──────────────────────────────────────────────────
   // Add school_type to pdf_chunks and toc_items if not present
@@ -547,6 +532,29 @@ WHERE released = 0 AND ai_score IS NOT NULL AND EXISTS (
     `ALTER TABLE published_assignments ADD COLUMN unit_id TEXT`,
     `ALTER TABLE published_quizzes     ADD COLUMN unit_id TEXT`,
   ]) { try { db.run(col) } catch {} }
+
+  // Grading workflow columns come after every older column, in Postgres migration order
+  // (011, 012, 015), so a fresh SQLite database lists columns the same way as Postgres.
+  let addedDraftVersion = false
+  for (const col of [
+    `ALTER TABLE published_assignments ADD COLUMN rubric_plan TEXT`,
+    `ALTER TABLE assignment_submissions ADD COLUMN grading_audit TEXT`,
+    `ALTER TABLE published_assignments ADD COLUMN rubric_version INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE assignment_submissions ADD COLUMN draft_version INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE assignment_submissions ADD COLUMN regrade_guidance TEXT`,
+  ]) {
+    try {
+      db.run(col)
+      if (col.includes('ADD COLUMN draft_version')) addedDraftVersion = true
+    } catch { /* column already exists */ }
+  }
+  if (addedDraftVersion) db.run(`UPDATE assignment_submissions SET ai_score = NULL, ai_feedback = NULL, grading_audit = NULL,
+  question_breakdown = NULL, status = 'pending', grading_attempts = 0, grading_started_at = NULL,
+  grading_token = NULL, grading_error = 'Rubric changed. Regrading required.'
+WHERE released = 0 AND ai_score IS NOT NULL AND EXISTS (
+  SELECT 1 FROM published_assignments a WHERE a.id = assignment_submissions.assignment_id AND a.rubric_plan IS NOT NULL
+    AND substr(COALESCE(assignment_submissions.grading_audit,''),1,length(a.rubric_plan)+8) <> '{"plan":' || a.rubric_plan
+)`)
 
   db.run(`CREATE INDEX IF NOT EXISTS idx_toc_items_discipline  ON toc_items(grade, subject, discipline)`)
   db.run(`CREATE INDEX IF NOT EXISTS idx_toc_items_parent      ON toc_items(parent_id)`)

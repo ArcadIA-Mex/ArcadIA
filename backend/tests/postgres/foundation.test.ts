@@ -196,12 +196,18 @@ test.skipIf(!testUrl)('compatibility schema, atomic migrations, history and Post
       expect(pgKeys.map((key: any) => `${key.contype}:${key.columns}`).sort()).toEqual(sqliteKeys)
     }
     const indexes = await client`SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND indexname LIKE 'idx_%'`
-    expect(indexes).toHaveLength(15)
+    expect(indexes).toHaveLength(16)
     const sourceIndexes = db.query("SELECT name, sql FROM sqlite_schema WHERE type = 'index' AND name LIKE 'idx_%'").all() as { name: string; sql: string }[]
+    // Partial indexes are written differently by each engine (IN vs = ANY (ARRAY[...])), so compare
+    // the column list exactly and the predicate by its quoted values.
+    const indexParts = (sql: string) => {
+      const [columns, predicate = ''] = sql.slice(sql.indexOf('(')).split(/\swhere\s/i)
+      return { columns: columns!.replace(/\s+/g, '').toLowerCase(), partial: predicate !== '',
+        values: [...predicate.matchAll(/'([^']*)'/g)].map(match => match[1]).sort() }
+    }
     for (const index of sourceIndexes) {
       const target = indexes.find((row: any) => row.indexname === index.name)
-      const columns = index.sql.slice(index.sql.indexOf('(')).replace(/\s+/g, '').toLowerCase()
-      expect(target?.indexdef.slice(target.indexdef.indexOf('(')).replace(/\s+/g, '').toLowerCase()).toBe(columns)
+      expect(target && indexParts(target.indexdef)).toEqual(indexParts(index.sql))
     }
 
     // Verify every legacy CHECK expression directly on both engines, including valid NULLs.
