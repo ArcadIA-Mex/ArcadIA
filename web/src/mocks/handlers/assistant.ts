@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw';
 import type { AssistantAction, AssistantIntent, AssistantRequest, AssistantTurn } from '@shared/assistant/contract';
 import type { DraftContent, DraftKind, QuizDraftContent } from '@shared/assessments/draftContract';
 import { db } from '../db';
+import { appendDemoAssistantExchange } from './learning';
 import { api, isResponse, latency, newId, nowS, requireRole } from './util';
 
 /**
@@ -91,6 +92,8 @@ export const assistantHandlers = [
       if (action.status !== 'processing') turn.status = 'done';
     }
     db.assistantTurns.push(turn);
+    const reply = turn.clarification?.question ?? (body.language === 'en' ? 'Working on it.' : 'Trabajando en ello.');
+    appendDemoAssistantExchange(u.id, body.chatId, { prompt: turn.message, reply, turnId: turn.id, ...(body.classId ? { classId: body.classId } : {}) });
     return respond(turn);
   }),
 

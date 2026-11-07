@@ -4,7 +4,7 @@ import { lazyPage as page } from './lazyPage';
 export const teacherRoutes: RouteObject[] = [
   page('/docente/calificar/subir', () => import('@/features/teacher/MassGradingPage'), 'MassGradingPage'),
   page('/docente/recursos', () => import('@/features/teacher/ResourcesPage'), 'ResourcesPage'),
-  page('/docente/ia', () => import('@/features/chat/StudentChatPage'), 'StudentChatPage'),
+  page('/docente/ia', () => import('@/features/assistant/TeacherAssistantPage'), 'TeacherAssistantPage'),
   page('/docente/actividades/nueva', () => import('@/features/teacher/NewActivityPage'), 'NewActivityPage'),
   page('/docente/calificar', () => import('@/features/teacher/AssessmentsPage'), 'AssessmentsPage'),
   page('/docente/tareas', () => import('@/features/assignments/AssignmentsPage'), 'AssignmentsPage'),

@@ -39,6 +39,17 @@ function answerFor(agent: AgentName, _prompt: string, extra: { tipo?: string; se
 }
 
 const demoChats = new Map<string,SavedChat[]>();
+
+/** Mirrors appendAssistantExchange in the backend: each message carries the turn it belongs to. */
+export function appendDemoAssistantExchange(userId: string, chatId: string, exchange: { prompt: string; reply: string; turnId: string; classId?: string }) {
+  const all = demoChats.get(userId) ?? [];
+  // The backend stores 'asistente' as the agent of assistant chats; the web type only lists the student agents.
+  const chat: SavedChat = all.find(c => c.id === chatId) ?? { id: chatId, title: exchange.prompt.slice(0, 70), agent: 'asistente' as unknown as AgentName, subject: '', messages: [] };
+  chat.classId = exchange.classId;
+  chat.messages.push({ role: 'user', text: exchange.prompt, turnId: exchange.turnId }, { role: 'assistant', text: exchange.reply, sources: [], turnId: exchange.turnId });
+  if (chat.messages.length > 100) chat.messages = chat.messages.slice(-100);
+  demoChats.set(userId, [chat, ...all.filter(c => c.id !== chatId)]);
+}
 export const learningHandlers = [
   http.get(api('/chats/context'), ({request})=>{
     const user=userFromRequest(request);
