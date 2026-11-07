@@ -88,7 +88,8 @@ const createAssignment: Executor = async (action, ctx) => {
   try {
     generated = await generateAssignment({
       grade: cls.grade, subject: cls.subject, prompt,
-      questionCount: action.questionCount ?? undefined,
+      // Always explicit, so a number written in the instructions can't raise the count past the assistant cap.
+      questionCount: action.questionCount ?? 10,
       questionTypes: action.questionTypes.length ? action.questionTypes : undefined,
     })
   } catch (error) {

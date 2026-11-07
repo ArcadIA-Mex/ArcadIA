@@ -31,7 +31,8 @@ export const ASSISTANT_LIMITS = {
   clarificationChars: 300,
   clarificationOptions: 4,
   optionChars: 80,
-  questionCount: 30,
+  /** Assistant requests are capped below the wizards' 40 to keep generation cost down. */
+  questionCount: 20,
 } as const
 
 const QUESTION_TYPES = ['open', 'short', 'mcq', 'true_false', 'fill_blank'] as const

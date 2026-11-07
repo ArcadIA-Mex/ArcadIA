@@ -28,7 +28,7 @@ describe('parseResolverOutput', () => {
 
   test('caps the question count', () => {
     const parsed = parseResolverOutput({ kind: 'actions', actions: [action({ questionCount: 500 })] })
-    expect(parsed?.kind === 'actions' && parsed.actions[0]!.questionCount).toBe(30)
+    expect(parsed?.kind === 'actions' && parsed.actions[0]!.questionCount).toBe(20)
   })
 })
 

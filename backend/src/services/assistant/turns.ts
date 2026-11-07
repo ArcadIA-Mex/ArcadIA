@@ -3,6 +3,8 @@ import { newId } from '../../utils/id'
 import type { JWTPayload } from '../../utils/jwt'
 import { appendAssistantExchange, getChat } from '../chatHistory'
 import { withLease } from '../workLease'
+import { withAIMeter, type AIUsage } from '../openai'
+import { mexicoDayStart } from '../../utils/calendar'
 import type { ActionStatus, AssistantAction, AssistantIntent, AssistantRequest, AssistantTurn, Clarification, TurnStatus } from '@shared/assistant/contract'
 import { ASSISTANT_LIMITS } from '@shared/assistant/contract'
 import { bindActions, type BoundAction } from './binding'
@@ -17,7 +19,7 @@ import { resolveMessage } from './resolver'
 type Owner = Pick<JWTPayload, 'sub' | 'schoolId'>
 
 export class AssistantError extends Error {
-  constructor(readonly status: 400 | 404 | 409, readonly code: string, message: string) {
+  constructor(readonly status: 400 | 404 | 409 | 429, readonly code: string, message: string) {
     super(message)
     this.name = 'AssistantError'
   }
@@ -45,6 +47,14 @@ const STALE_SECONDS = 180
 const MAX_TURNS_IN_FLIGHT = 2
 const now = () => Math.floor(Date.now() / 1000)
 const inlineBudget = () => Number(process.env.ASSISTANT_INLINE_BUDGET_MS) || 20_000
+
+/**
+ * Cost guards, per teacher per Mexico City day. Every message costs one resolver call;
+ * creations cost the most, so they get their own, lower cap.
+ */
+const dailyMessages = () => Number(process.env.ASSISTANT_DAILY_MESSAGES) || 150
+const dailyCreations = () => Number(process.env.ASSISTANT_DAILY_CREATIONS) || 30
+const CREATION_INTENTS: AssistantIntent[] = ['create_assignment', 'create_quiz']
 
 // ── Reading turns ────────────────────────────────────────────────────────────
 
@@ -176,6 +186,10 @@ export async function runTurn(user: JWTPayload, body: unknown): Promise<Assistan
   const existing = await db.query('SELECT id FROM assistant_turns WHERE user_id = ? AND client_message_id = ?').get(user.sub, request.clientMessageId) as { id: string } | null
   if (existing) return (await loadTurn(user, existing.id))!
 
+  const today = await db.query('SELECT COUNT(*) AS n FROM assistant_turns WHERE user_id = ? AND school_id = ? AND created_at >= ?')
+    .get(user.sub, user.schoolId, mexicoDayStart()) as { n: number }
+  if (Number(today.n) >= dailyMessages()) throw new AssistantError(429, 'assistant_daily_limit', 'Llegaste al límite diario del asistente')
+
   const inFlight = await db.query(`SELECT COUNT(*) AS n FROM assistant_turns WHERE user_id = ? AND status IN ('resolving', 'executing') AND updated_at > ?`)
     .get(user.sub, now() - STALE_SECONDS) as { n: number }
   if (Number(inFlight.n) >= MAX_TURNS_IN_FLIGHT) throw new AssistantError(409, 'assistant_busy', 'Espera a que terminen tus otras peticiones')
@@ -196,16 +210,20 @@ export async function runTurn(user: JWTPayload, body: unknown): Promise<Assistan
 async function resolveAndRun(user: JWTPayload, turnId: string, request: AssistantRequest, classes: Awaited<ReturnType<typeof teacherClasses>>) {
   const language = request.language ?? 'es'
   const history = await conversation(user, request.chatId)
+  const recent = await recentResources(user)
   let output
+  const usage: AIUsage = { tokens: 0, calls: 0 }
   try {
-    output = await resolveMessage({
+    output = await withAIMeter(usage, () => resolveMessage({
       language, today: new Date().toISOString().slice(0, 10), message: request.message, history,
       classes: classes.map(({ ref, label }) => ({ ref, label })),
       selectedClass: classes.find(cls => cls.id === request.classId)?.ref ?? null,
-      recentResources: await recentResources(user),
-    })
+      recentResources: recent,
+    }))
   } catch {
     output = null
+  } finally {
+    await db.run('UPDATE assistant_turns SET tokens_used = tokens_used + ? WHERE id = ?', [usage.tokens, turnId])
   }
   if (!output) {
     await db.run(`UPDATE assistant_turns SET status = 'failed', error_code = 'resolver_invalid', updated_at = ? WHERE id = ?`, [now(), turnId])
@@ -252,12 +270,18 @@ async function runAction(user: JWTPayload, actionId: string, ctx: { language: 'e
   if (!claimed) return
   const action = JSON.parse(claimed.params_json) as BoundAction
   const renew = async () => !!await db.query(`UPDATE assistant_actions SET heartbeat_at = ? WHERE id = ? AND claim_token = ? RETURNING id`).get(now(), actionId, claim)
+  const usage: AIUsage = { tokens: 0, calls: 0 }
   const settle = (status: ActionStatus, errorCode: string | null, outcome: StoredOutcome) =>
-    db.run(`UPDATE assistant_actions SET status = ?, error_code = ?, result_json = ?, claim_token = NULL, updated_at = ? WHERE id = ? AND claim_token = ?`,
-      [status, errorCode, JSON.stringify(outcome), now(), actionId, claim])
+    db.run(`UPDATE assistant_actions SET status = ?, error_code = ?, result_json = ?, claim_token = NULL, updated_at = ?, tokens_used = tokens_used + ?
+      WHERE id = ? AND claim_token = ?`, [status, errorCode, JSON.stringify(outcome), now(), usage.tokens, actionId, claim])
+  if (CREATION_INTENTS.includes(claimed.intent) && await creationsToday(user, actionId) >= dailyCreations()) {
+    await settle('failed', 'assistant_daily_limit', { errorParams: { limit: dailyCreations() }, retryable: false })
+    return
+  }
   await withLease(renew, async () => {
     try {
-      const result = await TEACHER_EXECUTORS[claimed.intent](action, { owner: user, actionId, language: ctx.language, history: ctx.history, message: ctx.message })
+      const result = await withAIMeter(usage, () =>
+        TEACHER_EXECUTORS[claimed.intent](action, { owner: user, actionId, language: ctx.language, history: ctx.history, message: ctx.message }))
       await settle('completed', null, { result })
     } catch (error) {
       if (error instanceof ActionFailure) {
@@ -273,6 +297,15 @@ async function runAction(user: JWTPayload, actionId: string, ctx: { language: 'e
       }
     }
   })
+}
+
+/** Creations this teacher already made, or has running, today. Failed ones don't count. */
+async function creationsToday(owner: Owner, exceptActionId: string) {
+  const row = await db.query(`SELECT COUNT(*) AS n FROM assistant_actions a JOIN assistant_turns t ON t.id = a.turn_id
+    WHERE t.user_id = ? AND t.school_id = ? AND a.id <> ? AND a.intent IN (${CREATION_INTENTS.map(() => '?').join(', ')})
+      AND a.status IN ('completed', 'processing') AND a.created_at >= ?`)
+    .get(owner.sub, owner.schoolId, exceptActionId, ...CREATION_INTENTS, mexicoDayStart()) as { n: number }
+  return Number(row.n)
 }
 
 /**

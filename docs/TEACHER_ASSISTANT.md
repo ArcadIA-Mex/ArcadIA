@@ -29,6 +29,13 @@ The backend runs one teacher message as a **turn** at `POST /api/teacher/assista
 
 **Records.** `assistant_turns` and `assistant_actions` (migration 019) are the record of what was created. Chat messages carry the `turnId` they belong to; their text is only a summary.
 
+**Cost guards.** At `openai/gpt-4o-mini` a message costs a fraction of a cent, so the guards are about runaway use, not normal use:
+- `ASSISTANT_DAILY_MESSAGES` (default 150) caps messages per teacher per Mexico City day. The 151st gets 429 `assistant_daily_limit` before any model call.
+- `ASSISTANT_DAILY_CREATIONS` (default 30) caps tarea and cuestionario drafts per teacher per day. Over the cap the action fails without generating anything; answers still work.
+- Assistant requests ask for at most 20 questions (the wizards allow 40), and always pass the count explicitly, so a number in the teacher's text can't raise it.
+- `tokens_used` on `assistant_turns` (the resolver call) and `assistant_actions` (migration 020) records what each one spent, for the usage dashboard.
+- The hard ceiling is the spending limit on the OpenRouter API key, set in the OpenRouter dashboard.
+
 **Not built yet:** the teacher chat page, file sources, lesson plans, follow-up edits and opening existing resources. The resolver asks for JSON in its prompt; once `callAI` supports schema output it should pass the resolver schema too.
 
 ## Required behavior

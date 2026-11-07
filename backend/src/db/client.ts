@@ -593,6 +593,7 @@ WHERE released = 0 AND ai_score IS NOT NULL AND EXISTS (
     error_code TEXT,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
+    tokens_used INTEGER NOT NULL DEFAULT 0,
     UNIQUE (user_id, client_message_id)
   )`)
   db.run(`CREATE INDEX IF NOT EXISTS idx_assistant_turns_chat ON assistant_turns(user_id, chat_id, created_at)`)
@@ -610,8 +611,13 @@ WHERE released = 0 AND ai_score IS NOT NULL AND EXISTS (
     heartbeat_at INTEGER,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
+    tokens_used INTEGER NOT NULL DEFAULT 0,
     UNIQUE (turn_id, ordinal)
   )`)
+  // Token tracking (migration 020) for databases created before it.
+  for (const table of ['assistant_turns', 'assistant_actions']) {
+    try { db.run(`ALTER TABLE ${table} ADD COLUMN tokens_used INTEGER NOT NULL DEFAULT 0`) } catch { /* column already exists */ }
+  }
 
   db.run(`CREATE INDEX IF NOT EXISTS idx_toc_items_discipline  ON toc_items(grade, subject, discipline)`)
   db.run(`CREATE INDEX IF NOT EXISTS idx_toc_items_parent      ON toc_items(parent_id)`)
