@@ -70,6 +70,25 @@ try {
   await request('student','/api/auth/change-password','POST',{currentPassword:'test-password-123',newPassword:'replacement-test-password'})
   await request('student','/api/student/work','GET',undefined,401)
   tokens.student = await signAccessToken({sub:IDS.student1,role:'estudiante',schoolId:SCHOOL_ID,grade:7,groupName:'A'})
+  // Private chat files: inline extraction, dedupe, preview only, owner scoping and delete.
+  const fileText = 'Guía de la unidad 3 sobre ecosistemas y cadenas alimenticias. '.repeat(30).trim()
+  const fileBody = (clientUploadId: string, text = fileText) => ({clientUploadId,file:{filename:'guia.txt',mime_type:'text/plain',file_data:Buffer.from(text).toString('base64')}})
+  const storedFile = await request('teacher','/api/teacher/files','POST',fileBody('pg-upload-0000000001'),201)
+  assert.equal(storedFile.status,'ready')
+  assert.equal((await request('teacher','/api/teacher/files','POST',fileBody('pg-upload-0000000001'))).id,storedFile.id)
+  assert.equal((await request('teacher','/api/teacher/files','POST',fileBody('pg-upload-0000000002'))).id,storedFile.id)
+  await request('teacher','/api/teacher/files','POST',fileBody('pg-upload-0000000001','Otro texto distinto.'),409)
+  const listedFiles = await request('teacher','/api/teacher/files')
+  assert.deepEqual(listedFiles.files.map((file: any) => file.id),[storedFile.id])
+  const fileDetail = await request('teacher',`/api/teacher/files/${storedFile.id}`)
+  assert.equal(fileDetail.preview,fileText.slice(0,600))
+  assert.equal(JSON.stringify([storedFile,listedFiles,fileDetail]).includes('text_content'),false)
+  await request('student',`/api/teacher/files/${storedFile.id}`,'GET',undefined,403)
+  const [{ text_content: storedText }] = await pg`SELECT text_content FROM user_files WHERE id=${storedFile.id}`
+  assert.equal(storedText,fileText)
+  await request('teacher',`/api/teacher/files/${storedFile.id}`,'DELETE')
+  await request('teacher',`/api/teacher/files/${storedFile.id}`,'GET',undefined,404)
+  console.log('PostgreSQL user files passed')
   for(const path of ['classes','monitor','trends','concepts','quiz-history','assignments','pedagogy','class-stats?grade=7&group=A','class-activity?grade=7&group=A',`classes/${IDS.class1}`,`student/${IDS.student1}`,`student/${IDS.student1}/prompts`,'students/7/A',`class-notes/${IDS.class1}`,`curriculum?classId=${IDS.class1}`]) {
     await request('teacher','/api/teacher/'+path)
   }

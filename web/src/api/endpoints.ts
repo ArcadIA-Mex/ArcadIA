@@ -9,12 +9,15 @@ import type { QuizQuestion } from '@shared/assessments/quizQuestions';
 import type { AssessmentDraft, DraftContent, DraftKind, DraftListResponse } from '@shared/assessments/draftContract';
 import type { AssistantRequest, AssistantTurnResponse, AssistantTurnsResponse } from '@shared/assistant/contract';
 import type { LessonPlan, LessonPlanListResponse, LessonPlanRequest, LessonPlanUpdate } from '@shared/lessons/lessonPlanContract';
+import type { UploadUserFileRequest, UserFile, UserFileDetail, UserFileList } from '@shared/files/contract';
 
+export type { UploadUserFileRequest, UserFile, UserFileDetail, UserFileErrorCode, UserFileList, UserFileStatus } from '@shared/files/contract';
 export type { GradeStatusResponse, GradeStatusSubmission, MassGradingPaper, MassGradingProgress, MassGradingStudent } from '@shared/grading/api';
 export type { GradingMethod, GradingState, PaperStatus, SubmissionStatus } from '@shared/grading/gradingState';
 
 const massGrading = (assignmentId: string, path = '') => `/api/teacher/mass-grading/${encodeURIComponent(assignmentId)}${path}`;
 const massPaper = (paperId: string, path = '') => `/api/teacher/mass-grading/papers/${encodeURIComponent(paperId)}${path}`;
+const teacherFile = (id: string) => `/api/teacher/files/${encodeURIComponent(id)}`;
 
 // Auth endpoints
 export const auth = {
@@ -165,6 +168,14 @@ export const teacher = {
     post<QueuedResponse>(massGrading(assignmentId, '/retry-grading'), { submissionId }),
   regradePaper: (assignmentId: string, submissionId: string, guidance: string) =>
     post<QueuedResponse>(massGrading(assignmentId, `/papers/${encodeURIComponent(submissionId)}/regrade`), { guidance }),
+
+  // ── Private chat files ────────────────────────────────────────────────────
+  /** Uploads and extracts one file. Repeating the client id, or the same bytes, returns the existing file. */
+  uploadFile: (data: UploadUserFileRequest) => post<UserFile>('/api/teacher/files', data),
+  files: () => get<UserFileList>('/api/teacher/files'),
+  /** Metadata plus a short preview. The full text never leaves the server. */
+  file: (id: string) => get<UserFileDetail>(teacherFile(id)),
+  deleteFile: (id: string) => del<{ ok: true }>(teacherFile(id)),
 
   // ── Bulk grading ──────────────────────────────────────────────────────────
   classNotes: (classId: string, date?: string) =>

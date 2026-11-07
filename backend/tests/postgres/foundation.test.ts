@@ -149,7 +149,7 @@ test.skipIf(!testUrl)('compatibility schema, atomic migrations, history and Post
     initDB()
     const tables = await client`SELECT tablename FROM pg_tables WHERE schemaname = 'public'
       AND tablename <> 'arcadia_schema_migrations' ORDER BY tablename`
-    expect(tables).toHaveLength(27)
+    expect(tables).toHaveLength(28)
     for (const { tablename } of tables) {
       const sqlite = db.query(`PRAGMA table_info("${tablename}")`).all() as {
         name: string; type: string; notnull: number; pk: number; dflt_value: string | null
@@ -214,7 +214,7 @@ test.skipIf(!testUrl)('compatibility schema, atomic migrations, history and Post
     const checks = await client`SELECT t.relname AS table_name, pg_get_constraintdef(c.oid) AS definition
       FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid JOIN pg_namespace n ON n.oid = t.relnamespace
       WHERE n.nspname = 'public' AND c.contype = 'c'`
-    expect(checks).toHaveLength(15)
+    expect(checks).toHaveLength(17)
     const checkCases: Record<string, { column: string; values: (string | number | null)[] }[]> = {
       users: [{ column: 'role', values: ['estudiante', 'docente', 'admin', 'invalid', null] },
         { column: 'grade', values: [6, 7, 8, 10, 11, 12, 9, 0, null] }],
@@ -232,6 +232,10 @@ test.skipIf(!testUrl)('compatibility schema, atomic migrations, history and Post
       assistant_turns: [{ column: 'role', values: ['docente', 'estudiante', 'admin', null] }],
       assistant_actions: [{ column: 'status', values: ['pending', 'processing', 'completed', 'failed', 'unavailable', 'invalid', null] }],
       lesson_plans: [{ column: 'minutes', values: [30, 50, 120, 29, 121, 0, null] }],
+      user_files: [
+        { column: 'owner_role', values: ['estudiante', 'docente', 'admin', 'invalid', null] },
+        { column: 'status', values: ['processing', 'ready', 'failed', 'invalid', null] },
+      ],
     }
     for (const [table, cases] of Object.entries(checkCases)) {
       const source = (db.query('SELECT sql FROM sqlite_schema WHERE name = ?').get(table) as { sql: string }).sql

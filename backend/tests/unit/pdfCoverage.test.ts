@@ -42,3 +42,56 @@ test('printed questions do not hide image answers and oversized PDFs never invok
     expect(calls).toBe(1)
   } finally {setAIHandler(null)}
 })
+
+const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII='
+const transcription = (text: string) => async () => ({tokensUsed:1,fromCache:false,text:JSON.stringify({text,complete:true,lowConfidence:false})})
+
+test('material profile leaves an image-heavy page with a text layer out of OCR', async () => {
+  const doc = await PDFDocument.create()
+  const image = await doc.embedPng(PIXEL)
+  const mixed = doc.addPage()
+  mixed.drawImage(image,{x:0,y:0,width:600,height:800})
+  for (let i=0;i<4;i++) mixed.drawText('Explain the concept and give a detailed example of your reasoning.',{x:30,y:700-i*40})
+  const scan = doc.addPage()
+  scan.drawImage(image,{x:0,y:50,width:500,height:700})
+  scan.drawText('Copyright - long footer',{x:20,y:20})
+  const pdf = Buffer.from(await doc.save()).toString('base64')
+  let calls = 0
+  setAIHandler(async () => { calls++; return transcription('Scanned page text.')() })
+  try {
+    const material = await extractTextFromDocument(pdf,'application/pdf','guide.pdf',{profile:'material'})
+    expect(material.success).toBe(true)
+    expect(material.text).toContain('detailed example')
+    expect(material.text).toContain('Scanned page text.')
+    expect(calls).toBe(1)
+    calls = 0
+    // The grading profile still reads both pages, since handwriting can sit next to print.
+    expect((await extractTextFromDocument(pdf,'application/pdf','paper.pdf')).success).toBe(true)
+    expect(calls).toBe(2)
+  } finally { setAIHandler(null) }
+})
+
+test('material profile takes longer PDFs and reports why it failed; the grading profile keeps its result shape', async () => {
+  const doc = await PDFDocument.create()
+  for (let i=0;i<31;i++) doc.addPage().drawText(`Page ${i + 1} of the teacher guide with plenty of printed text.`,{x:30,y:700})
+  const long = Buffer.from(await doc.save()).toString('base64')
+  const grading = await extractTextFromDocument(long,'application/pdf','long.pdf')
+  expect(grading).toEqual({success:false,text:'',charCount:0,studentName:null,error:'PDF exceeds the 30-page processing limit or is invalid'})
+  expect((await extractTextFromDocument(long,'application/pdf','long.pdf',{profile:'material'})).success).toBe(true)
+
+  for (const junk of ['%PDF-1.7 not a pdf', 'not a pdf at all']) {
+    const garbage = Buffer.from(junk).toString('base64')
+    expect(await extractTextFromDocument(garbage,'application/pdf','x.pdf',{profile:'material'})).toMatchObject({success:false,errorCode:'unreadable'})
+  }
+
+  const scans = await PDFDocument.create()
+  const image = await scans.embedPng(PIXEL)
+  for (let i=0;i<9;i++) scans.addPage().drawImage(image,{x:0,y:0,width:600,height:800})
+  let calls = 0
+  setAIHandler(async () => { calls++; throw new Error('should not be called') })
+  try {
+    const tooManyScans = await extractTextFromDocument(Buffer.from(await scans.save()).toString('base64'),'application/pdf','scans.pdf',{profile:'material'})
+    expect(tooManyScans).toMatchObject({success:false,errorCode:'ocr_limit'})
+    expect(calls).toBe(0)
+  } finally { setAIHandler(null) }
+})
