@@ -2,7 +2,7 @@ import type { Clarification } from '@shared/assistant/contract';
 import s from './assistant.module.css';
 
 /** The one question the assistant asks before acting. Each option sends its own text. */
-export function ClarificationCard({ clarification, onSend, busy }: { clarification: Clarification; onSend: (text: string) => void; busy: boolean }) {
+export function ClarificationCard({ clarification, onSend, busy }: { clarification: Pick<Clarification, 'question' | 'options'>; onSend: (text: string) => void; busy: boolean }) {
   return <div className={s.clarification}>
     <p>{clarification.question}</p>
     {!!clarification.options.length && <div className={s.options}>

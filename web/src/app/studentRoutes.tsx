@@ -10,8 +10,9 @@ function SubjectRedirect() {
 
 /** Student pages inside the student workspace, each loaded on first visit (the dashboard is in App.tsx). */
 export const studentRoutes: RouteObject[] = [
-  page('/estudiante/agentes', () => import('@/features/chat/StudentChatPage'), 'StudentChatPage'),
-  page('/estudiante/agentes/:agent', () => import('@/features/chat/StudentChatPage'), 'StudentChatPage'),
+  // One student assistant; old /agentes/:agent links open it with that agent's starter prompt.
+  page('/estudiante/agentes', () => import('@/features/assistant/StudentAssistantPage'), 'StudentAssistantPage'),
+  page('/estudiante/agentes/:agent', () => import('@/features/assistant/StudentAssistantPage'), 'StudentAssistantPage'),
   page('/estudiante/notas', () => import('@/features/work/StudentNotesPage'), 'StudentNotesPage'),
   page('/estudiante/materias/:subject', () => import('@/features/work/StudentSubjectPage'), 'StudentSubjectPage'),
   page('/estudiante/materias/:subject/seccion/:sectionId', () => import('@/features/work/StudentTextbookPage'), 'StudentTextbookPage'),
