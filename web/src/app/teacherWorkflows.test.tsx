@@ -414,7 +414,7 @@ it.each([
       assignment:{id:'a1',title:'Essay',assignment_type:'upload',instructions:'Explain',rubric:'Accuracy',questions:[],max_score:100},
       students:[],submissions:[{id:'p1',student_id:'s1',nombre:'Ana',apellido:'Ruiz',status:'graded',released:0,ai_score:81,grading_method:'ai',state:'pending',canRelease:true}],
     });
-    if(url.endsWith('/grade-status')) return json({matchingActive:false,submissions:[{id:'p2',state:'failed',released:0}]});
+    if(url.endsWith('/grade-status')) return json({matchingActive:false,submissions:[{id:'p2',status:'pending',released:0,graded_at:null,active:0,state:'failed',reviewRequired:false,canRetry:true,canRelease:false,canRegrade:false}]});
     return base(input,init);
   });
   show('/docente/tareas/a1');

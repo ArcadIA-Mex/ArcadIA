@@ -1,3 +1,4 @@
+import { MAX_GRADING_ATTEMPTS } from '@shared/grading/gradingState'
 import { withLease, workSignal } from './workLease'
 import { processMassGrading } from './massGrading'
 import { db } from '../db/runtime'
@@ -9,13 +10,13 @@ import { gradeSubmissionWithAI } from './assignmentGrading'
 // expire after five minutes, and failed jobs retry at most three times.
 export async function processPendingFileGrades() {
   await db.run(`UPDATE assignment_submissions SET grading_token = NULL, grading_error = 'grade_claim_expired'
-    WHERE grading_attempts >= 3 AND grading_token IS NOT NULL AND grading_started_at < ${db.now} - 300
+    WHERE grading_attempts >= ${MAX_GRADING_ATTEMPTS} AND grading_token IS NOT NULL AND grading_started_at < ${db.now} - 300
       AND released = 0 AND status = 'pending'`)
   const candidates = await db.query(`SELECT s.id FROM assignment_submissions s
     JOIN published_assignments a ON a.id = s.assignment_id
     JOIN assignment_files f ON f.submission_id = s.id
     WHERE a.assignment_type = 'upload' AND a.rubric IS NOT NULL AND TRIM(a.rubric) <> ''
-      AND s.released = 0 AND s.status = 'pending' AND s.grading_attempts < 3
+      AND s.released = 0 AND s.status = 'pending' AND s.grading_attempts < ${MAX_GRADING_ATTEMPTS}
       AND (s.grading_started_at IS NULL OR
         (s.grading_token IS NULL AND s.grading_started_at < ${db.now} - 60) OR
         s.grading_started_at < ${db.now} - 300)
@@ -24,7 +25,7 @@ export async function processPendingFileGrades() {
     const token = newId()
     const claimed = await db.query(`UPDATE assignment_submissions
       SET grading_token = ?, grading_started_at = ${db.now}, grading_attempts = grading_attempts + 1
-      WHERE id = ? AND released = 0 AND status = 'pending' AND grading_attempts < 3
+      WHERE id = ? AND released = 0 AND status = 'pending' AND grading_attempts < ${MAX_GRADING_ATTEMPTS}
         AND (grading_started_at IS NULL OR (grading_token IS NULL AND grading_started_at < ${db.now} - 60)
           OR grading_started_at < ${db.now} - 300) RETURNING id, assignment_id, grading_attempts`).get(token, candidate.id)
     if (!claimed) continue

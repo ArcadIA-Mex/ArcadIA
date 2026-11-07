@@ -1,4 +1,5 @@
-import { gradingState } from '@shared/grading/gradingState';
+import { gradingState, MAX_GRADING_ATTEMPTS } from '@shared/grading/gradingState';
+import type { GradeStatusResponse, MassGradingProgress } from '@shared/grading/api';
 import { validateRubricPlan } from '@shared/grading/rubricContract';
 import type { SubmissionFile } from '@/api';
 import { http, HttpResponse } from 'msw';
@@ -63,7 +64,7 @@ function submissionsResponse(a: MockAssignment): AssignmentSubmissionsResponse {
         return {
         ...gradingState({assignment_type:a.assignment_type,rubric:a.rubricSource ?? a.rubric?.id ?? null,rubric_version:a.rubricVersion ?? 0}, {
           released:Number(s.review.status === 'released'),status, ai_score:s.review.original_ai_score, score:s.review.score,
-          grading_error:s.gradingError, grading_method:method, grading_token:null, grading_attempts:s.gradingError ? 3 : 0, draft_version:a.rubricVersion ?? 0, filename:file?.filename ?? null,
+          grading_error:s.gradingError, grading_method:method, grading_token:null, grading_attempts:s.gradingError ? MAX_GRADING_ATTEMPTS : 0, draft_version:a.rubricVersion ?? 0, filename:file?.filename ?? null,
         }),
         id: s.id,
         content: s.content,
@@ -197,22 +198,25 @@ export const teacherHandlers = [
     }
     if(action==='retry-grading' && request.method==='POST') {
       const {submissionId}=await request.json() as {submissionId?:string};
-      const failed=subs().filter(s=>s.review.status==='ungraded' && s.gradingError && s.gradingError!=='grade_uncertain_ocr' && (!submissionId || s.id===submissionId));
+      // Same rule as the backend: the shared canRetry flag.
+      const retryable=new Set(submissionsResponse(a).submissions.filter(s=>s.canRetry && (!submissionId || s.id===submissionId)).map(s=>s.id));
+      const failed=subs().filter(s=>retryable.has(s.id));
       failed.forEach(s=>{delete s.gradingError;});
       return HttpResponse.json({queued:failed.length});
     }
     if(action==='grade-status' && request.method==='GET'){
-      const submissions=submissionsResponse(a).submissions.map(s=>({id:s.id,status:s.status,released:s.released,state:s.state,canRegrade:s.canRegrade,canRetry:s.canRetry,reviewRequired:s.reviewRequired,graded_at:s.graded_at}));
+      const submissions:GradeStatusResponse['submissions']=submissionsResponse(a).submissions.map(s=>({id:s.id,status:s.status,released:s.released,graded_at:s.graded_at,active:s.state==='grading'?1:0,
+        state:s.state,reviewRequired:s.reviewRequired,canRetry:s.canRetry,canRelease:s.canRelease,canRegrade:s.canRegrade}));
       for(const s of subs().filter(s=>s.review.status==='ungraded' && !s.gradingError && (a.rubric || a.rubricSource) && submissionFiles.has(s.id))){
         s.review={...s.review,...draftGrade(a,'Demo submission'.repeat(30)),status:'draft'};
       }
-      return HttpResponse.json({submissions,matchingActive:papers.some(p=>p.status==='pending')});
+      return HttpResponse.json<GradeStatusResponse>({submissions,matchingActive:papers.some(p=>p.status==='pending')});
     }
     if(!action && request.method==='GET'){
       const documents=papers.map(p=>({id:p.id,filename:p.file.filename,status:p.status,student_name:p.studentId ?? null,
         assigned_name:p.studentId ? Object.values(studentName(p.studentId)).join(' ') : null,error_message:p.status==='error'?'mass_name_uncertain':null}));
       papers.filter(p=>p.status==='pending').forEach(p=>{p.status='error';});
-      return HttpResponse.json({documents,canUpload:!!(a.rubricSource || a.rubric),unassigned:roster.filter(id=>!subs().some(s=>s.student_id===id)).map(id=>({id,...studentName(id)}))});
+      return HttpResponse.json<MassGradingProgress>({documents,canUpload:!!(a.rubricSource || a.rubric),unassigned:roster.filter(id=>!subs().some(s=>s.student_id===id)).map(id=>({id,...studentName(id)}))});
     }
     return notFound();
   }),

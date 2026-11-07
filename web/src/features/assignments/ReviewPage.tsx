@@ -3,7 +3,7 @@ import { RetryGrading } from './RetryGrading';
 import { storedGradeErrorKey } from '@/api/errors';
 import { FileDrop } from '@/features/files/FileDrop';
 import { RubricInterpreter, type RubricPlan } from './RubricInterpreter';
-import { post, put } from '@/api/client';
+import { put } from '@/api/client';
 import { SubmissionPreview } from '@/features/work/SubmissionPreview';
 import styles from './review.module.css';
 import { useEffect, useState } from 'react';
@@ -29,7 +29,7 @@ export function ReviewPage() {
   const qc = useQueryClient();
   const toast = useToast();
   const publish = useMutation({
-    mutationFn: ({submissionIds, rubricVersion}: {submissionIds:string[]; rubricVersion:number}) => post<{published:number}>(`/api/teacher/assignments/${encodeURIComponent(id)}/release-selected`, {submissionIds, rubricVersion}),
+    mutationFn: ({submissionIds, rubricVersion}: {submissionIds:string[]; rubricVersion:number}) => teacher.releaseSelected(id, submissionIds, rubricVersion),
     onSuccess: result => {
       setSelection([]);
       toast.success(`${t('gradingReleased')}: ${result.published}`);

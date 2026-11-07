@@ -2,7 +2,7 @@ import { callAI } from './openai'
 
 import type { RubricPlan } from '@shared/grading/rubricContract'
 export type { RubricPlan } from '@shared/grading/rubricContract'
-import { object, finite, text, validateRubricPlan } from '@shared/grading/rubricContract'
+import { array, object, finite, text, validateRubricPlan } from '@shared/grading/rubricContract'
 export { validateRubricPlan, MAX_PLAN_BYTES } from '@shared/grading/rubricContract'
 
 function parseJsonObject(raw: string): unknown {
@@ -58,49 +58,58 @@ Choose exactly one mode: points, weighted, levels, or holistic. The schema shows
 }
 
 export function scoreRubricResponse(plan: RubricPlan, response: unknown, submission: string) {
-  if (!object(response) || !text(response.feedback) || !Array.isArray(response.criteria) || !Array.isArray(response.rules)) throw new Error('Invalid grading response')
-  const evidenceValid = (evidence: unknown) => Array.isArray(evidence) && evidence.every(q => text(q) && submission.includes(q))
+  if (!object(response)) throw new Error('Invalid grading response')
+  const { feedback, criteria, rules } = response
+  if (!text(feedback) || !array(criteria) || !array(rules)) throw new Error('Invalid grading response')
+  // Evidence must quote passages that really appear in the submission.
+  const quotes = (evidence: unknown): evidence is string[] => array(evidence) && evidence.every(quote => text(quote) && submission.includes(quote))
   const seen = new Set<string>()
   let total = 0
   const lines: string[] = []
-  for (const row of response.criteria) {
-    const criterion = plan.criteria.find(c => c.id === row?.id)
-    if (!criterion) throw new Error('Unknown criterion ID; use the IDs from the confirmed rubric')
-    if (seen.has(row.id)) throw new Error(`Duplicate criterion ${criterion.id}`)
-    if (!text(row.explanation)) throw new Error(`Missing explanation for criterion ${criterion.id}`)
-    if (!Array.isArray(row.evidence)) throw new Error(`Criterion ${criterion.id} needs an evidence array`)
-    if (!evidenceValid(row.evidence)) throw new Error(`Criterion ${criterion.id} cites missing or unrecognized evidence; use a supplied passage number`)
-    seen.add(row.id)
+  for (const row of criteria) {
+    const criterion = object(row) ? plan.criteria.find(c => c.id === row.id) : undefined
+    if (!criterion || !object(row)) throw new Error('Unknown criterion ID; use the IDs from the confirmed rubric')
+    if (seen.has(criterion.id)) throw new Error(`Duplicate criterion ${criterion.id}`)
+    const { explanation, evidence, score, level } = row
+    if (!text(explanation)) throw new Error(`Missing explanation for criterion ${criterion.id}`)
+    if (!array(evidence)) throw new Error(`Criterion ${criterion.id} needs an evidence array`)
+    if (!quotes(evidence)) throw new Error(`Criterion ${criterion.id} cites missing or unrecognized evidence; use a supplied passage number`)
+    seen.add(criterion.id)
+    let scoreLabel = ''
     if (plan.mode !== 'holistic') {
-      if (!finite(row.score) || row.score > criterion.maxPoints!) throw new Error(`Criterion ${criterion.id} needs a numeric score from 0 to ${criterion.maxPoints}`)
-      if (row.score > 0 && !row.evidence.length) throw new Error(`Positive score for ${criterion.id} requires evidence`)
-      if (plan.mode === 'levels' && !criterion.levels.some(l => l.label === row.level && l.points === row.score)) throw new Error('Invalid level mapping')
-      total += row.score
+      if (!finite(score) || score > (criterion.maxPoints ?? 0)) throw new Error(`Criterion ${criterion.id} needs a numeric score from 0 to ${criterion.maxPoints}`)
+      if (score > 0 && !evidence.length) throw new Error(`Positive score for ${criterion.id} requires evidence`)
+      if (plan.mode === 'levels' && !criterion.levels.some(l => l.label === level && l.points === score)) throw new Error('Invalid level mapping')
+      total += score
+      scoreLabel = `: ${score}/${criterion.maxPoints}`
     }
-    lines.push(`${criterion.label}${plan.mode === 'holistic' ? '' : `: ${row.score}/${criterion.maxPoints}`}\n${row.explanation}\n${row.evidence.join('\n')}`)
+    lines.push(`${criterion.label}${scoreLabel}\n${explanation}\n${evidence.join('\n')}`)
   }
   if (seen.size !== plan.criteria.length) throw new Error('Missing rubric criteria')
   if (plan.mode === 'weighted') total = total * plan.maxScore / 100
   if (plan.mode === 'holistic') {
-    if (!finite(response.score) || response.score > plan.maxScore || !evidenceValid(response.evidence) || (response.score > 0 && !response.evidence.length)) throw new Error('Invalid holistic evidence')
-    total = response.score
-    lines.push(...response.evidence)
+    const { score, evidence } = response
+    if (!finite(score) || score > plan.maxScore || !quotes(evidence) || (score > 0 && !evidence.length)) throw new Error('Invalid holistic evidence')
+    total = score
+    lines.push(...evidence)
   }
   const applied = new Set<string>()
   const caps: number[] = []
-  for (const row of response.rules) {
-    const rule = plan.rules.find(r => r.id === row?.id)
-    if (!rule || applied.has(row.id) || typeof row.applies !== 'boolean' || !text(row.explanation) || !evidenceValid(row.evidence)) throw new Error('Invalid scoring rule evaluation')
-    applied.add(row.id)
-    if (row.applies) {
+  for (const row of rules) {
+    if (!object(row)) throw new Error('Invalid scoring rule evaluation')
+    const rule = plan.rules.find(r => r.id === row.id)
+    const { applies, explanation, evidence } = row
+    if (!rule || applied.has(rule.id) || typeof applies !== 'boolean' || !text(explanation) || !quotes(evidence)) throw new Error('Invalid scoring rule evaluation')
+    applied.add(rule.id)
+    if (applies) {
       if (rule.kind === 'cap') caps.push(rule.points)
       else total -= rule.points
     }
-    lines.push(`${rule.condition}: ${row.explanation}`)
+    lines.push(`${rule.condition}: ${explanation}`)
   }
   if (applied.size !== plan.rules.length) throw new Error('Missing scoring rule evaluation')
   total = Math.max(0, Math.min(total, plan.maxScore, ...caps))
-  return { score: Math.round(total * 100) / 100, feedback: [response.feedback, ...lines].join('\n\n') }
+  return { score: Math.round(total * 100) / 100, feedback: [feedback, ...lines].join('\n\n') }
 }
 
 export type GradeTrace = { assignmentId: string; submissionId: string; queueAttempt: number }

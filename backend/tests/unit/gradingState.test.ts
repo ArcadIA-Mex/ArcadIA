@@ -1,9 +1,9 @@
 import {expect,test} from 'bun:test'
-import {gradingState} from '@shared/grading/gradingState'
+import {gradingState, type GradingRow} from '@shared/grading/gradingState'
 
 test('teacher grading capabilities follow file eligibility, draft version and release state',()=>{
   const assignment={assignment_type:'upload',rubric:'Accuracy',rubric_version:1}
-  const row={released:0,status:'pending',ai_score:null,score:null,grading_method:null,grading_token:null,grading_attempts:0,draft_version:1,filename:'paper.pdf'}
+  const row:GradingRow={released:0,status:'pending',ai_score:null,score:null,grading_method:null,grading_token:null,grading_attempts:0,draft_version:1,filename:'paper.pdf'}
   const state=(extra:Partial<Parameters<typeof gradingState>[1]>)=>gradingState(assignment,{...row,...extra})
   expect(state({}).state).toBe('queued')
   expect(state({grading_token:'claim'}).state).toBe('grading')

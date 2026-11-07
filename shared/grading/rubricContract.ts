@@ -1,17 +1,36 @@
+export type RubricMode = 'points' | 'weighted' | 'levels' | 'holistic'
+export type RuleKind = 'cap' | 'penalty'
+
+export interface RubricLevel { label: string; description: string; points: number | null }
+export interface RubricCriterion { id: string; label: string; source: string; maxPoints: number | null; levels: RubricLevel[] }
+export interface RubricRule { id: string; source: string; condition: string; kind: RuleKind; points: number }
+
 export interface RubricPlan {
   version: 1
   source: string
   maxScore: number
-  mode: 'points' | 'weighted' | 'levels' | 'holistic'
-  criteria: Array<{ id: string; label: string; source: string; maxPoints: number | null; levels: Array<{ label: string; description: string; points: number | null }> }>
-  rules: Array<{ id: string; source: string; condition: string; kind: 'cap' | 'penalty'; points: number }>
+  mode: RubricMode
+  criteria: RubricCriterion[]
+  rules: RubricRule[]
   questions: string[]
 }
-export const object = (value: unknown): value is Record<string, any> => !!value && typeof value === 'object' && !Array.isArray(value)
+
+/** Parsed JSON whose fields are not checked yet. Narrow each field before using it. */
+export type JsonObject = Record<string, unknown>
+
+export const object = (value: unknown): value is JsonObject => !!value && typeof value === 'object' && !Array.isArray(value)
+export const array = (value: unknown): value is unknown[] => Array.isArray(value)
 export const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0
+export const text = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0 && value.length <= 30000
+const pointsOrNull = (value: unknown): value is number | null => value === null || finite(value)
+
+const MODES: readonly RubricMode[] = ['points', 'weighted', 'levels', 'holistic']
+const RULE_KINDS: readonly RuleKind[] = ['cap', 'penalty']
+const isMode = (value: unknown): value is RubricMode => MODES.some(mode => mode === value)
+const isRuleKind = (value: unknown): value is RuleKind => RULE_KINDS.some(kind => kind === value)
+
 const normalizeExcerpt = (value: string) => value.normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase()
 const excerptMatches = (source: string, excerpt: string) => source.includes(excerpt) || normalizeExcerpt(source).includes(normalizeExcerpt(excerpt))
-export const text = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0 && value.length <= 30000
 
 export const MAX_PLAN_BYTES = 256_000
 
@@ -25,53 +44,67 @@ export function utf8Length(value: string) {
   return bytes
 }
 
+function parseLevel(value: unknown, seenLabels: Set<string>, maxPoints: number | null): RubricLevel {
+  if (!object(value)) throw new Error('Invalid performance level')
+  const { label, description, points } = value
+  if (!text(label) || seenLabels.has(label) || !text(description) || !pointsOrNull(points)) throw new Error('Invalid performance level')
+  seenLabels.add(label)
+  if (points !== null && maxPoints !== null && points > maxPoints) throw new Error('Level exceeds criterion maximum')
+  return { label, description, points }
+}
+
+function parseCriterion(value: unknown, source: string, seenIds: Set<string>): RubricCriterion {
+  if (!object(value)) throw new Error('Invalid rubric criterion')
+  const { id, label, source: excerpt, maxPoints, levels } = value
+  if (!text(id) || seenIds.has(id) || !text(label) || !text(excerpt) || !excerptMatches(source, excerpt)
+    || !pointsOrNull(maxPoints) || !array(levels) || levels.length > 20) throw new Error('Invalid rubric criterion')
+  seenIds.add(id)
+  const seenLabels = new Set<string>()
+  return { id, label, source: excerpt, maxPoints, levels: levels.map(level => parseLevel(level, seenLabels, maxPoints)) }
+}
+
+function parseRule(value: unknown, source: string, maxScore: number, seenIds: Set<string>): RubricRule {
+  if (!object(value)) throw new Error('Invalid rubric scoring rule')
+  const { id, source: excerpt, condition, kind, points } = value
+  if (!text(id) || seenIds.has(id) || !text(excerpt) || !excerptMatches(source, excerpt)
+    || !text(condition) || !isRuleKind(kind) || !finite(points) || points > maxScore) throw new Error('Invalid rubric scoring rule')
+  seenIds.add(id)
+  return { id, source: excerpt, condition, kind, points }
+}
+
+/**
+ * Checks an untrusted rubric plan (from the AI or the client) and returns a clean copy with only known fields.
+ * `confirmed` adds the rules a plan must meet before it can grade: no open questions, numeric maximums and matching totals.
+ */
 export function validateRubricPlan(value: unknown, source: string, maxScore: number, confirmed = true): RubricPlan {
   if (!object(value)) throw new Error('Rubric plan must be a JSON object')
-  if (value.version !== 1) throw new Error('Rubric plan version must be 1')
+  const { version, mode, criteria, rules, questions } = value
+  if (version !== 1) throw new Error('Rubric plan version must be 1')
   if (value.source !== source) throw new Error('Rubric plan source does not match the submitted rubric')
   if (value.maxScore !== maxScore) throw new Error('Rubric plan maximum does not match the assignment')
-  if (!['points', 'weighted', 'levels', 'holistic'].includes(value.mode)) throw new Error('Rubric plan mode must be points, weighted, levels, or holistic')
-  if (!Array.isArray(value.criteria) || value.criteria.length > 30) throw new Error('Rubric plan criteria must be an array with at most 30 entries')
-  if (!Array.isArray(value.rules) || value.rules.length > 20) throw new Error('Rubric plan rules must be an array with at most 20 entries; use [] when absent')
-  if (!Array.isArray(value.questions) || !value.questions.every(text)) throw new Error('Rubric plan questions must be an array of nonempty strings; use [] when absent')
-  if (confirmed && value.questions.length) throw new Error('Resolve rubric questions before confirmation')
-  const ids = new Set<string>()
-  for (const criterion of value.criteria) {
-    if (!object(criterion) || !text(criterion.id) || ids.has(criterion.id) || !text(criterion.label) || !text(criterion.source)
-      || !excerptMatches(source, criterion.source) || !(criterion.maxPoints === null || finite(criterion.maxPoints))
-      || !Array.isArray(criterion.levels) || criterion.levels.length > 20) throw new Error('Invalid rubric criterion')
-    ids.add(criterion.id)
-    const labels = new Set<string>()
-    for (const level of criterion.levels) {
-      if (!object(level) || !text(level.label) || labels.has(level.label) || !text(level.description)
-        || !(level.points === null || finite(level.points))) throw new Error('Invalid performance level')
-      labels.add(level.label)
-      if (level.points !== null && criterion.maxPoints !== null && level.points > criterion.maxPoints) throw new Error('Level exceeds criterion maximum')
+  if (!isMode(mode)) throw new Error('Rubric plan mode must be points, weighted, levels, or holistic')
+  if (!array(criteria) || criteria.length > 30) throw new Error('Rubric plan criteria must be an array with at most 30 entries')
+  if (!array(rules) || rules.length > 20) throw new Error('Rubric plan rules must be an array with at most 20 entries; use [] when absent')
+  if (!array(questions) || !questions.every(text)) throw new Error('Rubric plan questions must be an array of nonempty strings; use [] when absent')
+  if (confirmed && questions.length) throw new Error('Resolve rubric questions before confirmation')
+
+  const criterionIds = new Set<string>()
+  const parsedCriteria = criteria.map(criterion => {
+    const parsed = parseCriterion(criterion, source, criterionIds)
+    if (confirmed && mode !== 'holistic' && (!finite(parsed.maxPoints) || parsed.maxPoints === 0)) throw new Error('Criterion maximum required')
+    if (confirmed && mode === 'levels' && (!parsed.levels.length || parsed.levels.some(level => level.points === null))) {
+      throw new Error('Confirm a numeric mapping before automatic grading')
     }
-    if (confirmed && value.mode !== 'holistic' && (!finite(criterion.maxPoints) || criterion.maxPoints === 0)) throw new Error('Criterion maximum required')
-    if (confirmed && value.mode === 'levels' && (!criterion.levels.length || criterion.levels.some((l: any) => l.points === null))) throw new Error('Confirm a numeric mapping before automatic grading')
-  }
-  if (confirmed && value.mode !== 'holistic') {
-    const total = value.criteria.reduce((sum: number, c: any) => sum + c.maxPoints, 0)
-    if (Math.abs(total - (value.mode === 'weighted' ? 100 : maxScore)) > 0.001) throw new Error('Rubric totals do not match; do not silently normalize')
+    return parsed
+  })
+  if (confirmed && mode !== 'holistic') {
+    const total = parsedCriteria.reduce((sum, criterion) => sum + (criterion.maxPoints ?? 0), 0)
+    if (Math.abs(total - (mode === 'weighted' ? 100 : maxScore)) > 0.001) throw new Error('Rubric totals do not match; do not silently normalize')
   }
   const ruleIds = new Set<string>()
-  for (const rule of value.rules) {
-    if (!object(rule) || !text(rule.id) || ruleIds.has(rule.id) || !text(rule.source) || !excerptMatches(source, rule.source)
-      || !text(rule.condition) || !['cap', 'penalty'].includes(rule.kind) || !finite(rule.points) || rule.points > maxScore) throw new Error('Invalid rubric scoring rule')
-    ruleIds.add(rule.id)
-  }
-  const plan: RubricPlan = {
-    version:1, source, maxScore, mode:value.mode,
-    criteria:value.criteria.map(c => ({
-      id:c.id, label:c.label, source:c.source, maxPoints:c.maxPoints,
-      levels:c.levels.map((l:RubricPlan['criteria'][number]['levels'][number]) => ({label:l.label, description:l.description, points:l.points})),
-    })),
-    rules:value.rules.map(r => ({id:r.id, source:r.source, condition:r.condition, kind:r.kind, points:r.points})),
-    questions:value.questions,
-  }
+  const parsedRules = rules.map(rule => parseRule(rule, source, maxScore, ruleIds))
+
+  const plan: RubricPlan = { version: 1, source, maxScore, mode, criteria: parsedCriteria, rules: parsedRules, questions }
   if (utf8Length(JSON.stringify(plan)) > MAX_PLAN_BYTES) throw new Error('Rubric plan is too large')
   return plan
 }
-
-

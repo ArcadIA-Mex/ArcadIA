@@ -235,6 +235,8 @@ test('teachers can regrade an individual draft and release only selected ready g
   const {token,id} = await setup()
   for (const [paper,student] of [['draft-a',IDS.student1],['draft-b',IDS.student2]]) {
     db.run("INSERT INTO assignment_submissions (id,assignment_id,student_id,content,status,ai_score,ai_feedback) VALUES (?,?,?,'','graded',82.5,'Reviewed')",[paper,id,student])
+    // File papers always have an upload; regrade and retry only apply to those.
+    db.run("INSERT INTO assignment_files (submission_id,filename,mime_type,size_bytes,file_data) VALUES (?,'paper.png','image/png',1,'AA==')",[paper])
   }
   const release = (auth:string, ids:string[]) => app.request(`/api/teacher/assignments/${id}/release-selected`,authed(auth,{method:'POST',body:{submissionIds:ids}}))
   const regrade = (paper:string, guidance:unknown = '') => app.request(`/api/teacher/mass-grading/${id}/papers/${paper}/regrade`,authed(token,{method:'POST',body:{guidance}}))
@@ -255,6 +257,7 @@ test('expired final claim becomes explicitly failed and retryable', async () => 
   const {id,token} = await setup()
   db.run(`INSERT INTO assignment_submissions (id,assignment_id,student_id,content,status,grading_attempts,grading_token,grading_started_at)
     VALUES ('expired-paper',?,?,'','pending',3,'dead',1)`,[id,IDS.student1])
+  db.run("INSERT INTO assignment_files (submission_id,filename,mime_type,size_bytes,file_data) VALUES ('expired-paper','paper.png','image/png',1,'AA==')")
   await processPendingFileGrades()
   expect(db.query('SELECT grading_token,grading_error FROM assignment_submissions WHERE id = ?').get('expired-paper')).toMatchObject({grading_token:null,grading_error:expect.any(String)})
   const response = await app.request(`/api/teacher/mass-grading/${id}/retry-grading`,authed(token,{method:'POST',body:{}}))

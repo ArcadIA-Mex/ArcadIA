@@ -2,6 +2,14 @@
 // Keep shapes in sync with the route handlers in backend/src/routes.
 import { del, get, patch, post, put } from './client';
 import { ApiError } from './errors';
+import type { GradeStatusResponse, MassGradingProgress, QueuedResponse } from '@shared/grading/api';
+import type { GradingMethod, GradingState, SubmissionStatus } from '@shared/grading/gradingState';
+
+export type { GradeStatusResponse, GradeStatusSubmission, MassGradingPaper, MassGradingProgress, MassGradingStudent } from '@shared/grading/api';
+export type { GradingMethod, GradingState, PaperStatus, SubmissionStatus } from '@shared/grading/gradingState';
+
+const massGrading = (assignmentId: string, path = '') => `/api/teacher/mass-grading/${encodeURIComponent(assignmentId)}${path}`;
+const massPaper = (paperId: string, path = '') => `/api/teacher/mass-grading/papers/${encodeURIComponent(paperId)}${path}`;
 
 // Auth endpoints
 export const auth = {
@@ -114,6 +122,25 @@ export const teacher = {
   confirmSubmission: (id: string, data: { score: number; feedback: string; extraCredit?: number; rubricVersion?: number; manualOverride?: boolean }) =>
     post<{ ok: boolean; score: number; released: boolean }>(`/api/teacher/assignments/submissions/${id}/confirm`, data),
   deletePublishedAssignment: (id: string) => del(`/api/teacher/assignments/${id}`),
+  releaseSelected: (assignmentId: string, submissionIds: string[], rubricVersion: number) =>
+    post<{ published: number }>(`/api/teacher/assignments/${encodeURIComponent(assignmentId)}/release-selected`, { submissionIds, rubricVersion }),
+  generateRubric: (instructions: string, maxScore: number) =>
+    post<{ source: string }>('/api/teacher/assignments/rubric/generate', { instructions, maxScore }),
+
+  // ── Mass grading ──────────────────────────────────────────────────────────
+  massGradingProgress: (assignmentId: string) => get<MassGradingProgress>(massGrading(assignmentId)),
+  /** Uploads one paper. The client id makes a repeated upload a no-op. */
+  uploadPaper: (assignmentId: string, paper: { id: string; filename: string; file_data: string }) =>
+    post<{ id: string }>(massGrading(assignmentId, '/files'), { id: paper.id, file: { filename: paper.filename, file_data: paper.file_data } }),
+  retryMatching: (assignmentId: string) => post<QueuedResponse>(massGrading(assignmentId, '/retry'), {}),
+  matchPaper: (paperId: string, studentId: string) => post(massPaper(paperId, '/match'), { studentId }),
+  unmatchPaper: (paperId: string) => post(massPaper(paperId, '/unmatch'), {}),
+  removePaper: (paperId: string) => del(massPaper(paperId)),
+  gradeStatus: (assignmentId: string) => get<GradeStatusResponse>(massGrading(assignmentId, '/grade-status')),
+  retryGrading: (assignmentId: string, submissionId?: string) =>
+    post<QueuedResponse>(massGrading(assignmentId, '/retry-grading'), { submissionId }),
+  regradePaper: (assignmentId: string, submissionId: string, guidance: string) =>
+    post<QueuedResponse>(massGrading(assignmentId, `/papers/${encodeURIComponent(submissionId)}/regrade`), { guidance }),
 
   // ── Bulk grading ──────────────────────────────────────────────────────────
   classNotes: (classId: string, date?: string) =>
@@ -639,18 +666,19 @@ export interface AssignmentSubmissionsResponse {
     content: string;
     score: number | null;
     feedback: string | null;
-    status: 'pending' | 'graded';
+    status: SubmissionStatus;
     submitted_at: number;
     graded_at: number | null;
     ai_score: number | null;
     ai_feedback: string | null;
-    grading_method: 'manual' | 'ai' | null;
+    grading_method: GradingMethod | null;
     grading_error?: string | null;
-    state?: 'pending'|'returned'|'queued'|'grading'|'failed';
-    canRelease?: boolean;
-    canRegrade?: boolean;
-    canRetry?: boolean;
-    reviewRequired?: boolean;
+    // Eligibility flags from the shared gradingState rules.
+    state: GradingState;
+    canRelease: boolean;
+    canRegrade: boolean;
+    canRetry: boolean;
+    reviewRequired: boolean;
     grading_attempts?: number;
     grading_token?: string | null;
     extra_credit?: number;

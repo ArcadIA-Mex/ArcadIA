@@ -1,4 +1,5 @@
 import { gradingState } from '@shared/grading/gradingState'
+import { readyDraftSql, releasableSql } from '../../services/gradingEligibility'
 import { MAX_PLAN_BYTES, interpretRubric, validateRubricPlan } from '../../services/rubricPipeline'
 import { bodyLimit } from 'hono/body-limit'
 import { downloadAssignmentFile, validateAssignmentFile } from '../../services/assignmentFiles'
@@ -744,9 +745,9 @@ assignmentsRoutes.post('/assignments/submissions/:id/confirm', async (c) => {
     UPDATE assignment_submissions
     SET score = ?, extra_credit = ?, feedback = ?, status = 'graded', graded_at = ${db.now}, released = 1, grading_token = NULL
     WHERE id = ?
-      AND (? = 1 OR (status = 'graded' AND grading_token IS NULL AND ((grading_method = 'manual' AND score IS NOT NULL) OR (ai_score IS NOT NULL AND draft_version = ?))))
+      AND (? = 1 OR ${readyDraftSql()})
       AND (SELECT rubric_version FROM published_assignments WHERE id = assignment_submissions.assignment_id) = ? RETURNING id
-  `).get(score, extraCredit, feedback, submissionId, body?.manualOverride === true && typeof body?.score === 'number' ? 1 : 0, body?.rubricVersion ?? 0, body?.rubricVersion ?? 0)
+  `).get(score, extraCredit, feedback, submissionId, body?.manualOverride === true && typeof body?.score === 'number' ? 1 : 0, body?.rubricVersion ?? 0)
   if (!saved) return c.json({error:'Rubric changed. Reload before publishing.',errorCode:'grade_rubric_changed'},409)
   return c.json({ ok: true, score, feedback, released: true })
 })
@@ -799,8 +800,7 @@ assignmentsRoutes.post('/assignments/:id/publish-all', async (c) => {
   const candidates = (await db.query(`
     SELECT id, draft_version, ai_score, ai_feedback, score, feedback, extra_credit
     FROM assignment_submissions
-    WHERE assignment_id = ? AND released = 0
-      AND (ai_score IS NULL OR draft_version = (SELECT rubric_version FROM published_assignments WHERE id = assignment_submissions.assignment_id)) AND (ai_score IS NOT NULL OR (status = 'graded' AND score IS NOT NULL))
+    WHERE assignment_id = ? AND ${releasableSql()}
   `).all(assignmentId)) as any[]
 
   let published = 0
@@ -815,7 +815,7 @@ assignmentsRoutes.post('/assignments/:id/publish-all', async (c) => {
     const saved = await db.query(`
       UPDATE assignment_submissions
       SET score = ?, feedback = ?, status = 'graded', graded_at = ${db.now}, released = 1, grading_token = NULL, grading_method = COALESCE(grading_method, 'ai')
-      WHERE id = ? AND released = 0 AND status = 'graded' AND (ai_score IS NULL OR (draft_version = ? AND draft_version = (SELECT rubric_version FROM published_assignments WHERE id = assignment_submissions.assignment_id)))
+      WHERE id = ? AND ${releasableSql()} AND (ai_score IS NULL OR draft_version = ?)
     RETURNING id`).get(score, feedback, sub.id, sub.draft_version)
     if (saved) published++
   }
@@ -945,9 +945,8 @@ assignmentsRoutes.post('/assignments/:id/release-selected', async c => {
                      ELSE ROUND(CAST(ai_score + COALESCE(extra_credit, 0) AS NUMERIC), 2) END,
         feedback = CASE WHEN grading_method = 'manual' THEN feedback ELSE ai_feedback END,
         graded_at = ${db.now}, grading_token = NULL, released = 1
-    WHERE id IN (${ids.map(() => '?').join(',')}) AND released = 0 AND status = 'graded'
-    AND ((grading_method = 'manual' AND score IS NOT NULL) OR (ai_score IS NOT NULL AND draft_version = ?))
+    WHERE id IN (${ids.map(() => '?').join(',')}) AND ${releasableSql()}
     AND assignment_id IN (SELECT id FROM published_assignments WHERE id = ? AND teacher_id = ? AND rubric_version = ?)
-    RETURNING id`).all(...ids,body.rubricVersion ?? 0,c.req.param('id'),c.get('user').sub,body.rubricVersion ?? 0)
+    RETURNING id`).all(...ids,c.req.param('id'),c.get('user').sub,body.rubricVersion ?? 0)
   return c.json({published:rows.length})
 })
