@@ -113,6 +113,21 @@ try {
   assert.equal((await request('teacher', retryPath, 'POST', { submissionId: 'retry-one' })).queued, 1)
   assert.equal((await request('teacher', retryPath, 'POST', {})).queued, 1)
   assert.equal((await request('teacher', retryPath, 'POST', {})).queued, 0)
+  // Assistant on Postgres: a quiz request saves one draft, a repeat returns the same turn, and a draft publishes once.
+  const ask = { clientMessageId: 'pg-assistant-1', chatId: 'pg-assistant-chat', message: 'Haz un cuestionario de triángulos', classId: IDS.class1, language: 'es' }
+  const turn = (await request('teacher', '/api/teacher/assistant', 'POST', ask)).turn
+  assert.equal(turn.status, 'done')
+  assert.equal(turn.actions[0].status, 'completed')
+  assert.equal((await request('teacher', '/api/teacher/assistant', 'POST', ask)).turn.id, turn.id)
+  assert.equal((await request('teacher', `/api/teacher/assistant/turns?chatId=${ask.chatId}`)).turns.length, 1)
+  const draftId = turn.actions[0].result.resource.id
+  const draft = await request('teacher', `/api/teacher/drafts/${draftId}`)
+  assert.equal(draft.origin, 'assistant')
+  await request('teacher', `/api/teacher/drafts/${draftId}`, 'PUT', { revision: draft.revision, content: { ...draft.content, title: 'Triángulos revisado' } })
+  await request('teacher', `/api/teacher/drafts/${draftId}`, 'PUT', { revision: draft.revision, content: draft.content }, 409)
+  const fromDraft = { classId: IDS.class1, questions: draft.content.questions, draftId }
+  await request('teacher', '/api/teacher/quizzes/publish', 'POST', fromDraft, 201)
+  await request('teacher', '/api/teacher/quizzes/publish', 'POST', fromDraft, 409)
   await request('teacher', `/api/teacher/assignments/${upload.id}`, 'DELETE')
   const assignment=await request('teacher','/api/teacher/assignments','POST',{classId:IDS.class1,instructions:'Explain fractions',assignmentType:'comprehension',maxScore:20},201)
   await request('outsider',`/api/student/assignments/${assignment.id}`,'GET',undefined,404)

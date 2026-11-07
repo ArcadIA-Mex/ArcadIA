@@ -577,6 +577,42 @@ WHERE released = 0 AND ai_score IS NOT NULL AND EXISTS (
   )`)
   db.run(`CREATE INDEX IF NOT EXISTS idx_assessment_drafts_teacher ON assessment_drafts(teacher_id, school_id, status, updated_at)`)
 
+  // Assistant turns and their actions (migration 019).
+  db.run(`CREATE TABLE IF NOT EXISTS assistant_turns (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+    role TEXT NOT NULL CHECK(role IN ('docente','estudiante')),
+    chat_id TEXT NOT NULL,
+    client_message_id TEXT NOT NULL,
+    message TEXT NOT NULL,
+    class_id TEXT,
+    language TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('resolving','clarify','executing','done','failed')),
+    clarification_json TEXT,
+    error_code TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE (user_id, client_message_id)
+  )`)
+  db.run(`CREATE INDEX IF NOT EXISTS idx_assistant_turns_chat ON assistant_turns(user_id, chat_id, created_at)`)
+  db.run(`CREATE TABLE IF NOT EXISTS assistant_actions (
+    id TEXT PRIMARY KEY,
+    turn_id TEXT NOT NULL REFERENCES assistant_turns(id) ON DELETE CASCADE,
+    ordinal INTEGER NOT NULL,
+    intent TEXT NOT NULL,
+    params_json TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('pending','processing','completed','failed','unavailable')),
+    result_json TEXT,
+    error_code TEXT,
+    attempts INTEGER NOT NULL,
+    claim_token TEXT,
+    heartbeat_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE (turn_id, ordinal)
+  )`)
+
   db.run(`CREATE INDEX IF NOT EXISTS idx_toc_items_discipline  ON toc_items(grade, subject, discipline)`)
   db.run(`CREATE INDEX IF NOT EXISTS idx_toc_items_parent      ON toc_items(parent_id)`)
   db.run(`CREATE INDEX IF NOT EXISTS idx_pdf_chunks_discipline ON pdf_chunks(grade, subject, discipline)`)

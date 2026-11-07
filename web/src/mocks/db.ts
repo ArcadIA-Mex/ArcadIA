@@ -1,4 +1,5 @@
 import type { AssessmentDraft } from '@shared/assessments/draftContract';
+import type { AssistantTurn } from '@shared/assistant/contract';
 import type { AssignmentQuestion, AssignmentType, CurriculumNode, CurriculumResponse, SubmissionFile } from '@/api';
 import type { GradeAuditEntry, OpenAnswerGrade, ReviewStatus, Rubric, SubmissionReview } from '@/api/proposed';
 
@@ -409,7 +410,9 @@ function seed() {
 
   /** Unpublished assessments, stored with their owner the way the backend's assessment_drafts table does. */
   const drafts: Array<AssessmentDraft & { teacherId: string }> = [];
-  return { students, teachers, invites, aiSettings, classes, assignments, submissions, audit, curriculum, quizzes, attempts, concepts, promptCounts, notes, teacherLimits, drafts };
+  /** Assistant turns, like the backend's assistant_turns and assistant_actions tables. */
+  const assistantTurns: Array<AssistantTurn & { teacherId: string }> = [];
+  return { students, teachers, invites, aiSettings, classes, assignments, submissions, audit, curriculum, quizzes, attempts, concepts, promptCounts, notes, teacherLimits, drafts, assistantTurns };
 }
 
 function node(id: string, title: string, depth: number, pageStart: number, pageEnd: number, children: CurriculumNode[] = []): CurriculumNode {
