@@ -13,7 +13,7 @@ This applies across teacher functionality, not only presentations. Each action s
 The backend runs one teacher message as a **turn** at `POST /api/teacher/assistant` (`backend/src/routes/teacher/assistant.ts`, `backend/src/services/assistant/`):
 
 1. **Check first.** The chat, class and request are checked against the signed-in teacher and school before any model call. `clientMessageId` makes a turn idempotent: sending it again returns the same turn.
-2. **Resolve.** One model call (`resolver.ts`) turns the message into JSON. The model sees class handles (`C1`) and recent drafts (`R1`) with labels, never ids, and never file text. `parseResolverOutput` in `shared/assistant/contract.ts` rejects anything outside the contract, including intents the assistant doesn't have.
+2. **Resolve.** One model call (`resolver.ts`) turns the message into JSON. It asks for strict JSON schema output (`RESOLVER_RESPONSE_FORMAT`: every object closed, every property required, optional values nullable) and sends the last 10 chat messages as real turns, not pasted into the prompt. When no provider supports the schema, `callAI` sends the plain prompt and the JSON is parsed from text. The model sees class handles (`C1`) and recent drafts (`R1`) with labels, never ids, and never file text. Either way `parseResolverOutput` in `shared/assistant/contract.ts` is the validator: it rejects anything outside the contract, including intents the assistant doesn't have.
 3. **Bind.** `binding.ts` maps handles to ids from the server's own list and asks one short question when the class or topic is missing. A handle the model invented counts as missing.
 4. **Run.** Each action runs through `TEACHER_EXECUTORS` (`executors.ts`), which call the same services as the wizards (`assignmentGeneration.ts`, `quizGeneration.ts`) and save an **assessment draft**. Nothing is published, assigned, graded or deleted; there is no such action.
 5. **Link.** Results carry a `ResourceRef`. `resourcePath` turns a draft into the creation wizard at review (`/docente/tareas/nueva?draft=…` or `/docente/quizzes/nuevo?draft=…`), where the teacher publishes with the normal button.
@@ -38,7 +38,7 @@ The backend runs one teacher message as a **turn** at `POST /api/teacher/assista
 
 **Chat page.** `/docente/ia` is `TeacherAssistantPage` (`web/src/features/assistant/`). It sends each message as a turn, polls turns that answer 202, shows one card per action with a link to the draft, and rebuilds the cards after a reload from the chat's `turnId`s. The message list, composer, cards and `useAssistantTurns` live in `features/assistant/shared/` for the student assistant to reuse. `StudentChatPage` is students only.
 
-**Not built yet:** file sources, lesson plans, follow-up edits and opening existing resources. The resolver asks for JSON in its prompt; once `callAI` supports schema output it should pass the resolver schema too.
+**Not built yet:** file sources, lesson plans, follow-up edits and opening existing resources.
 
 ## Required behavior
 

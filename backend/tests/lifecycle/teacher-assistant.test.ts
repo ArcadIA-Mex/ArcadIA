@@ -205,6 +205,21 @@ describe('ownership and safety', () => {
     expect(prompt).not.toContain(IDS.class1)
     expect(prompt).not.toContain(drafts()[0]!.id)
   })
+
+  test('the resolver gets strict schema output and the chat so far as real messages', async () => {
+    installAssistantAI(() => actions(quizAction()))
+    const token = await asTeacher1()
+    await send(token)
+    await send(token, { message: 'Ahora uno de fracciones' })
+    const [first, second] = resolverCalls()
+    expect(first!.responseFormat?.name).toBe('assistant_resolver')
+    expect(first!.messages).toEqual([])
+    expect(second!.messages).toEqual([
+      { role: 'user', content: 'Haz un cuestionario de triángulos' },
+      { role: 'assistant', content: 'Trabajando en ello.' },
+    ])
+    expect(JSON.parse(second!.userMessage)).not.toHaveProperty('history')
+  })
 })
 
 describe('slow and interrupted work', () => {
