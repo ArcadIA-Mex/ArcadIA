@@ -131,10 +131,39 @@ jobs:
             web/test-results-mvp
           retention-days: 7
 
+  # Screenshot checks for the main teacher and student screens (web/e2e-visual), in the same
+  # Playwright image the baselines come from (npm run e2e:visual:update), so renders match.
+  web-visual:
+    name: Web app (web/) screenshot checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Screenshot checks
+        run: npm run e2e:visual
+      - name: Upload the screenshot diffs
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-visual-report
+          path: |
+            web/playwright-report/visual
+            web/test-results/visual
+          retention-days: 7
+
   ci-required:
     name: CI required
     if: ${{ always() }}
-    needs: [backend-tests, web, web-e2e]
+    needs: [backend-tests, web, web-e2e, web-visual]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -143,8 +172,9 @@ jobs:
           BACKEND_RESULT: ${{ needs.backend-tests.result }}
           WEB_RESULT: ${{ needs.web.result }}
           E2E_RESULT: ${{ needs.web-e2e.result }}
+          VISUAL_RESULT: ${{ needs.web-visual.result }}
         run: |
-          if [[ "$BACKEND_RESULT" != "success" || "$WEB_RESULT" != "success" || "$E2E_RESULT" != "success" ]]; then
-            printf 'CI failed: backend=%s web=%s e2e=%s\n' "$BACKEND_RESULT" "$WEB_RESULT" "$E2E_RESULT"
+          if [[ "$BACKEND_RESULT" != "success" || "$WEB_RESULT" != "success" || "$E2E_RESULT" != "success" || "$VISUAL_RESULT" != "success" ]]; then
+            printf 'CI failed: backend=%s web=%s e2e=%s visual=%s\n' "$BACKEND_RESULT" "$WEB_RESULT" "$E2E_RESULT" "$VISUAL_RESULT"
             exit 1
           fi

@@ -1,18 +1,18 @@
 /* One title anchor for the student landing pages and dashboard greetings. */
-.copy { position: relative; z-index: 1; width: min(1280px, calc(100% - 48px)); margin-inline: auto; padding: 98px 18px 0; }
+.copy { position: relative; z-index: 1; width: min(1280px, calc(100% - 48px)); margin-inline: auto; padding: 98px var(--space-4) 0; }
 .text { position: relative; min-width: 0; }
-.text h1 { position: relative; width: fit-content; max-width: 100%; margin: 0; font-size: 48px; line-height: 1.1; letter-spacing: -.04em; font-weight: 800; }
-.text p { max-width: 520px; margin: 14px 0 0; color: #4b5b66; font-size: 20px; line-height: 1.25; }
+.text h1 { position: relative; width: fit-content; max-width: 100%; margin: 0; font-size: var(--font-size-display); line-height: 1.1; letter-spacing: -.04em; font-weight: 800; }
+.text p { max-width: 520px; margin: var(--space-4) 0 0; color: var(--color-slate-dark); font-size: var(--font-size-xl); line-height: 1.25; }
 .accent { position: absolute; right: -36px; top: -40px; width: 62px; height: 56px; }
 .accentLeft { position: absolute; left: -54px; top: -40px; width: 53px; height: 58px; transform: rotate(-88.11deg); }
 @media (max-width: 1350px) {
-  .copy { padding-left: 40px; }
-  .text h1 { font-size: 40px; }
+  .copy { padding-left: var(--space-10); }
+  .text h1 { font-size: var(--font-size-4xl); }
 }
 @media (max-width: 760px) {
-  .copy { padding-top: 48px; }
-  .text h1 { font-size: 36px; }
-  .text p { font-size: 17px; }
+  .copy { padding-top: var(--space-12); }
+  .text h1 { font-size: var(--font-size-3xl); }
+  .text p { font-size: var(--font-size-md); }
   .accent { right: -24px; top: -28px; width: 44px; height: 40px; }
   .accentLeft { left: -48px; top: -24px; width: 40px; height: 44px; }
 }

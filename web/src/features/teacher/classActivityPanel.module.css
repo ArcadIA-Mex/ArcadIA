@@ -1,38 +1,38 @@
-.activityPanel { --dashboard-bg: #faf8f3; --dashboard-border: #e8e5d3; --dashboard-mint: #b5dccf; display: grid; gap: 20px; padding: 24px; border-radius: 20px; border: 1px solid var(--dashboard-border); background: var(--color-surface); }
-.activityHeader { display: flex; align-items: center; gap: 24px; }
+.activityPanel { --dashboard-bg: var(--color-paper); --dashboard-border: var(--color-line-warm); --dashboard-mint: var(--palette-mint); display: grid; gap: var(--space-5); padding: var(--space-6); border-radius: 20px; border: 1px solid var(--dashboard-border); background: var(--color-surface); }
+.activityHeader { display: flex; align-items: center; gap: var(--space-6); }
 .activityHeading { min-width: 0; }
 .activityHeading h2 { margin: 0; font-size: var(--text-h5); font-weight: var(--font-weight-bold); line-height: var(--line-height-h5); white-space: nowrap; }
-.activityHeading p { margin: 8px 0 0; color: var(--color-text-muted); }
+.activityHeading p { margin: var(--space-2) 0 0; color: var(--color-text-muted); }
 .activitySelect { flex: 1; max-width: 440px; min-width: 0; margin: 0 0 0 auto; }
-.activitySelect select { background-color: #fdf0ed; border-color: var(--color-border-control); }
-.activityAll { display: flex; align-items: center; gap: 6px; flex-shrink: 0; font-size: 14px; font-weight: 700; color: var(--color-primary); text-decoration: none; }
+.activitySelect select { background-color: var(--color-tint-coral-soft); border-color: var(--color-border-control); }
+.activityAll { display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0; font-size: var(--font-size-sm); font-weight: 700; color: var(--color-primary); text-decoration: none; }
 .activityAll:hover { text-decoration: underline; text-underline-offset: 4px; }
 .state, .empty { color: var(--color-text-muted); line-height: 1.6; }
-.state { padding: 24px; }
-.statRow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
-.statTile { display: flex; align-items: center; gap: 20px; min-height: 124px; padding: 20px 24px; border: 1px solid var(--dashboard-border); border-radius: 12px; background: var(--dashboard-bg); }
+.state { padding: var(--space-6); }
+.statRow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); }
+.statTile { display: flex; align-items: center; gap: var(--space-5); min-height: 124px; padding: var(--space-5) var(--space-6); border: 1px solid var(--dashboard-border); border-radius: 12px; background: var(--dashboard-bg); }
 .statIcon { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; background: var(--dashboard-mint); color: var(--palette-green-ink); }
-.statCopy { display: grid; gap: 4px; min-width: 0; }
+.statCopy { display: grid; gap: var(--space-1); min-width: 0; }
 .statCopy strong { font-size: var(--text-stat); line-height: 1.1; font-weight: var(--font-weight-bold); color: var(--color-text); }
-.statCopy span { font-size: 15px; font-weight: var(--font-weight-semibold); color: var(--palette-green-ink); }
-.activityDetail { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 24px; padding: 8px; border-radius: 12px; background: var(--dashboard-bg); }
-.detailCard { padding: 20px 24px; border: 1px solid var(--dashboard-border); border-radius: 12px; background: var(--site-paper-light); }
-.detailCard h3 { margin: 0 0 20px; font-size: 15px; font-weight: var(--font-weight-bold); }
-.studentBars { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
-.studentBars li { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(64px, 1fr) 24px; align-items: center; gap: 14px; }
-.studentName { display: grid; gap: 4px; min-width: 0; }
-.studentName small { font-size: 12px; color: var(--color-text-subtle); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.studentBars a { justify-self: start; max-width: 100%; font-size: 14px; color: var(--color-text); text-decoration: underline; text-decoration-color: var(--palette-green); text-underline-offset: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.statCopy span { font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); color: var(--palette-green-ink); }
+.activityDetail { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: var(--space-6); padding: var(--space-2); border-radius: 12px; background: var(--dashboard-bg); }
+.detailCard { padding: var(--space-5) var(--space-6); border: 1px solid var(--dashboard-border); border-radius: 12px; background: var(--site-paper-light); }
+.detailCard h3 { margin: 0 0 var(--space-5); font-size: var(--font-size-md); font-weight: var(--font-weight-bold); }
+.studentBars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
+.studentBars li { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(64px, 1fr) 24px; align-items: center; gap: var(--space-4); }
+.studentName { display: grid; gap: var(--space-1); min-width: 0; }
+.studentName small { font-size: var(--font-size-xs); color: var(--color-text-subtle); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.studentBars a { justify-self: start; max-width: 100%; font-size: var(--font-size-sm); color: var(--color-text); text-decoration: underline; text-decoration-color: var(--palette-green); text-underline-offset: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .studentBars a:hover { color: var(--color-primary); }
 .barTrack { height: 10px; border-radius: var(--radius-pill); background: var(--palette-gray-light); overflow: hidden; }
-.barFill { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #3ca07a, var(--palette-green-ink)); }
-.barValue { font-size: 14px; font-weight: var(--font-weight-semibold); text-align: right; font-variant-numeric: tabular-nums; }
+.barFill { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--color-green-mid), var(--palette-green-ink)); }
+.barValue { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); text-align: right; font-variant-numeric: tabular-nums; }
 .topicList { list-style: none; margin: 0; padding: 0; }
-.topicList li { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--dashboard-border); }
+.topicList li { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-3) 0; border-bottom: 1px solid var(--dashboard-border); }
 .topicList li:first-child { padding-top: 0; }
-.topicRank { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; background: var(--site-sage); color: var(--palette-green-ink); font-size: 13px; font-weight: var(--font-weight-bold); }
-.topicName { flex: 1; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
-.topicCount { font-size: 13px; color: var(--color-text-subtle); font-variant-numeric: tabular-nums; }
+.topicRank { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; background: var(--site-sage); color: var(--palette-green-ink); font-size: var(--font-size-sm); font-weight: var(--font-weight-bold); }
+.topicName { flex: 1; min-width: 0; font-size: var(--font-size-sm); overflow-wrap: anywhere; }
+.topicCount { font-size: var(--font-size-sm); color: var(--color-text-subtle); font-variant-numeric: tabular-nums; }
 
-@media (max-width: 1100px) { .statRow { gap: 12px; } .statTile { padding: 16px; gap: 14px; } .statIcon { width: 48px; height: 48px; } .activityDetail { grid-template-columns: 1fr; } }
-@media (max-width: 720px) { .activityPanel { padding: 20px; } .activityHeader { flex-wrap: wrap; } .activitySelect { order: 3; flex-basis: 100%; max-width: none; } .activityAll { margin-left: auto; } .statRow { grid-template-columns: 1fr; } .statTile { min-height: 0; } .studentBars li { grid-template-columns: minmax(0, 1fr) 80px 24px; gap: 10px; } }
+@media (max-width: 1100px) { .statRow { gap: var(--space-3); } .statTile { padding: var(--space-4); gap: var(--space-4); } .statIcon { width: 48px; height: 48px; } .activityDetail { grid-template-columns: 1fr; } }
+@media (max-width: 720px) { .activityPanel { padding: var(--space-5); } .activityHeader { flex-wrap: wrap; } .activitySelect { order: 3; flex-basis: 100%; max-width: none; } .activityAll { margin-left: auto; } .statRow { grid-template-columns: 1fr; } .statTile { min-height: 0; } .studentBars li { grid-template-columns: minmax(0, 1fr) 80px 24px; gap: var(--space-2); } }

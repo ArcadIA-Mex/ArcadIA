@@ -82,6 +82,22 @@
   --text-h6-mobile: 1.0625rem;
   --text-lead-mobile: 1.125rem;
 
+  /* App type scale. Modules use these steps instead of raw sizes: six text sizes and three
+   * title sizes. Fixed values on purpose: global.css shrinks the guide sizes above on phones,
+   * and modules that used raw sizes never followed that. */
+  --font-size-xs: 0.75rem; /* 12px: captions, chips, meta */
+  --font-size-sm: 0.875rem; /* 14px: secondary text, labels */
+  --font-size-md: 1rem; /* 16px: body */
+  --font-size-lg: 1.125rem; /* 18px: emphasized body, navigation */
+  --font-size-xl: 1.25rem; /* 20px: card titles */
+  --font-size-2xl: 1.5rem; /* 24px: section titles */
+  --font-size-3xl: 2rem; /* 32px: stats, page titles on phones */
+  --font-size-4xl: 2.5rem; /* 40px: page titles on tablets */
+  --font-size-display: 3rem; /* 48px: page titles */
+  --line-height-tight: 1.2;
+  --line-height-snug: 1.35;
+  --line-height-normal: 1.5;
+
   --line-height-h1: 1.1;
   --line-height-h2: 1.15;
   --line-height-h3: 1.2;
@@ -97,16 +113,19 @@
   --tracking-caption: 0.005em;
   --tracking-overline: 0.08em;
 
-  /* Initial 4px spacing scale retained from web; not a finalized Figma scale. */
+  /* Spacing scale: 4px steps up to 32px, then 8px and 16px steps. Paddings, gaps and margins
+   * in modules use these; 1 to 3px hairlines and layout offsets stay literal. */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
   --space-5: 1.25rem;
   --space-6: 1.5rem;
+  --space-7: 1.75rem;
   --space-8: 2rem;
   --space-10: 2.5rem;
   --space-12: 3rem;
+  --space-14: 3.5rem;
   --space-16: 4rem;
   --space-20: 5rem;
 
@@ -205,4 +224,157 @@
   --site-font: 'Geist Variable', 'SF Pro Display', sans-serif;
   --site-heading: 'ALT Riviera', 'Sora Variable', sans-serif;
   --site-label: 'Sora Variable', sans-serif;
+}
+
+/* App colors that modules used to hard-code. Same values as before; near-duplicates can be
+   merged later. Grouped by hue family, the number is the lightness. */
+:root {
+  --color-blue-17: #1c303c;
+  --color-blue-18-a3: #1d303d08;
+  --color-blue-18-a44: #1d303d70;
+  --color-blue-31: #405160;
+  --color-blue-38: #526271;
+  --color-blue-40: #586775;
+  --color-blue-40b: #596774;
+  --color-blue-44: #63717e;
+  --color-coral-60: #ff9d33;
+  --color-coral-94: #fae9e4;
+  --color-gray-11: #17221f;
+  --color-gray-13: #202020;
+  --color-gray-14: #232323;
+  --color-gray-14b: #242424;
+  --color-gray-21: #30343b;
+  --color-gray-27: #3f4a45;
+  --color-gray-27b: #444444;
+  --color-gray-40: #5f6b66;
+  --color-gray-44: #64717c;
+  --color-gray-44b: #65737d;
+  --color-gray-45: #667280;
+  --color-gray-46: #687382;
+  --color-gray-46b: #697583;
+  --color-gray-47: #6c7883;
+  --color-gray-51: #74808e;
+  --color-gray-52: #788491;
+  --color-gray-53: #888888;
+  --color-gray-7: #121212;
+  --color-gray-81: #cfcfcf;
+  --color-gray-85: #d8ded5;
+  --color-gray-86: #dce1d6;
+  --color-gray-87: #dce3d9;
+  --color-gray-87b: #dddddd;
+  --color-gray-88: #e0e5dc;
+  --color-gray-88b: #e3e6dc;
+  --color-gray-9: #171717;
+  --color-gray-91: #e5ede1;
+  --color-gray-92: #e3f0e9;
+  --color-gray-92b: #e4f2eb;
+  --color-gray-93: #e8f4ee;
+  --color-gray-93b: #f3f0e7;
+  --color-gray-94: #eaf4ef;
+  --color-gray-94b: #f3f1ea;
+  --color-gray-95: #eef5f1;
+  --color-gray-96: #effaf5;
+  --color-gray-96b: #f1effb;
+  --color-gray-96bb: #f3f8f5;
+  --color-gray-96bbb: #faf8f2;
+  --color-gray-96bbbb: #fdeeee;
+  --color-gray-97: #f4f0fd;
+  --color-gray-97b: #fdf3f1;
+  --color-gray-97bb: #fffaf0;
+  --color-gray-98: #f8fcfa;
+  --color-gray-98b: #f9f5ff;
+  --color-gray-98bb: #fff8f5;
+  --color-gray-98bbb: #fffdf5;
+  --color-green-14: #0e3a2b;
+  --color-green-15: #0f3f2f;
+  --color-green-17-a4: #20352a0b;
+  --color-green-19-a3: #174c3b08;
+  --color-green-20: #263f38;
+  --color-green-23: #1a5c48;
+  --color-green-24: #1a624d;
+  --color-green-26: #23634e;
+  --color-green-28: #246a52;
+  --color-green-31: #23795d;
+  --color-green-41: #547e6e;
+  --color-green-43: #39a47f;
+  --color-green-43b: #3e9c7b;
+  --color-green-44: #3ba782;
+  --color-green-48: #49ac8a;
+  --color-green-49: #6c8d82;
+  --color-green-77: #addbcd;
+  --color-green-79: #b5dcd0;
+  --color-green-79b: #b6ded2;
+  --color-green-83: #c9dcd2;
+  --color-green-85: #c9e6da;
+  --color-green-87: #d4e9e0;
+  --color-green-89: #d8ece4;
+  --color-green-89b: #d9ebe3;
+  --color-green-89bb: #d9efe7;
+  --color-green-91: #dff1e9;
+  --color-green-93: #e3f5ec;
+  --color-green-93b: #e4f4ed;
+  --color-green-deep: #175844;
+  --color-green-mid: #3ca07a;
+  --color-line-warm: #e8e5d3;
+  --color-line-warm-alt: #e9e5d3;
+  --color-mint-dark: #98c5b6;
+  --color-orange-22: #6b4b06;
+  --color-orange-29: #8a4f0a;
+  --color-orange-39: #b56b14;
+  --color-orange-44: #e0a800;
+  --color-orange-46: #bb842e;
+  --color-orange-70: #f8d66f;
+  --color-orange-73: #ffce75;
+  --color-orange-78: #e8d9a8;
+  --color-orange-78b: #f1df9e;
+  --color-orange-82: #ffdda2;
+  --color-orange-83: #ffedaa;
+  --color-orange-87: #fbefc2;
+  --color-orange-87b: #fff0be;
+  --color-orange-88: #ece6d4;
+  --color-orange-89: #fdf1c9;
+  --color-orange-90: #eeeade;
+  --color-orange-91: #fcf2d4;
+  --color-orange-93: #fff7dc;
+  --color-orange-95: #fdf8e6;
+  --color-paper: #faf8f3;
+  --color-paper-light: #fffdfa;
+  --color-purple-40: #5f3d91;
+  --color-purple-49: #7653a8;
+  --color-purple-76: #b69de5;
+  --color-purple-91: #e2dcf5;
+  --color-purple-94: #ece6f8;
+  --color-purple-95: #f0eafb;
+  --color-red-38: #a3341f;
+  --color-red-42: #a72f37;
+  --color-red-44: #b03a2e;
+  --color-red-45: #b8402e;
+  --color-red-73: #fd7d76;
+  --color-red-80: #e7b9b2;
+  --color-red-90: #fbd7d1;
+  --color-red-93: #fae4df;
+  --color-red-93b: #fbe3df;
+  --color-red-94: #fbe9e5;
+  --color-red-95: #feede9;
+  --color-red-96: #fdecec;
+  --color-slate: #536373;
+  --color-slate-dark: #4b5b66;
+  --color-teal-19: #26343a;
+  --color-teal-27: #344a54;
+  --color-tint-coral-soft: #fdf0ed;
+  --color-tint-cream: #fcf7ec;
+  --color-tint-green: #e5f1ec;
+  --color-tint-green-soft: #eff6f2;
+  --color-tint-lavender-soft: #f4f0fe;
+  --color-tint-yellow-soft: #fff2c7;
+  --color-yellow-66: #b5b09a;
+  --color-yellow-80: #d8d4c2;
+  --color-yellow-84: #e1ddca;
+  --color-yellow-88: #ece8d7;
+  --color-yellow-94: #fcf7e2;
+  --palette-green-ink-a10: #15533e1a;
+  --palette-green-ink-a12: #15533e1e;
+  --palette-green-ink-a13: #15533e20;
+  --palette-green-ink-a8: #15533e14;
+  --palette-white-a10: #ffffff1a;
 }

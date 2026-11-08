@@ -6,8 +6,8 @@
   justify-content: center;
   gap: clamp(20px, 7vw, 90px);
   overflow-x: auto;
-  padding: 0 0 24px;
-  border-bottom: 1px solid #e8e5d3;
+  padding: 0 0 var(--space-6);
+  border-bottom: 1px solid var(--color-line-warm);
 }
 
 .titleCell {
@@ -28,7 +28,7 @@
 }
 
 .meta {
-  font-size: var(--text-label);
+  font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
 
@@ -64,7 +64,7 @@
 .treeGroup {
   padding: var(--space-3) var(--space-2) var(--space-1);
   font-family: var(--font-heading);
-  font-size: var(--text-overline);
+  font-size: var(--font-size-xs);
   font-weight: 800;
   text-transform: uppercase;
   color: var(--color-text-muted);
@@ -163,7 +163,7 @@
   align-items: center;
   gap: var(--space-2);
   height: var(--control-height);
-  font-size: var(--text-label);
+  font-size: var(--font-size-xs);
   white-space: nowrap;
 }
 
@@ -187,7 +187,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
   background: var(--color-sand);
-  font-size: var(--text-label);
+  font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
 
@@ -232,7 +232,7 @@
 }
 
 @media (max-width: 700px) {
-  .progress { justify-content: flex-start; gap: 32px; }
+  .progress { justify-content: flex-start; gap: var(--space-8); }
 }
 
 @media (max-width: 599px) {
@@ -241,11 +241,11 @@
   }
 }
 
-/* Teacher's own rubric and the AI answer keys { display: grid; gap: 12px; padding-top: 20px; border-top: 1px solid #e8e5d3; }
-.answerKey { color: #15533e; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+/* Teacher's own rubric and the AI answer keys { display: grid; gap: var(--space-3); padding-top: var(--space-5); border-top: 1px solid var(--color-line-warm); }
+.answerKey { color: var(--palette-green-ink); font-size: var(--font-size-sm); font-weight: 700; overflow-wrap: anywhere; }
 .answerKey[data-missing] { color: var(--color-danger); }
 
-.uploadedRubric { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.uploadedRubric { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .removeRubric { display: inline-grid; place-items: center; flex: 0 0 24px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--color-text-muted); opacity: .65; cursor: pointer; }
 .removeRubric:hover { background: var(--color-sand); color: var(--color-text); opacity: 1; }
 .removeRubric:focus-visible { outline: var(--focus-outline); outline-offset: var(--focus-offset); opacity: 1; }
