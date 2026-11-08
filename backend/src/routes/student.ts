@@ -16,6 +16,9 @@ import { runPlanifica } from '../services/agents/planifica'
 import { runBusca } from '../services/agents/busca'
 import { gradeSubmissionWithAI } from '../services/assignmentGrading'
 import { getBookPage } from '../services/bookPages'
+import { loadOpenWork, matchOpenWork, workIdFromContext } from '../services/assistant/openWork'
+import { loadAnswerKeys } from '../services/assistant/hintGuard'
+import { answerWithHints } from '../services/assistant/hints'
 
 export const studentRoutes = new Hono<AppEnv>()
 studentRoutes.use('*', authMiddleware)
@@ -141,12 +144,19 @@ studentRoutes.post('/agent', async (c) => {
     }
     const chatBody = {...body}
     body.subject = scope.subject
+    // Hints only while the work is open. The deterministic match decides; the
+    // classifier's homework flag can add hint mode but never remove it.
+    const openWork = await loadOpenWork(user)
+    const matches = matchOpenWork({prompt, history: body.conversation ?? [], workId: workIdFromContext(body.contextKey)}, openWork)
+    const hintMode = matches.length > 0 || scope.homework
     const contextualBody = { ...body, prompt: withConversationContext(prompt, body.conversation ?? []) }
-    const result = ('generalEducation' in scope && scope.generalEducation) ? await answerGeneralEducation(body,user.grade ?? 7) : scope.section ? await answerTextbookSection(scope,contextualBody) : await dispatchAgent(agent,contextualBody,user)
+    const result = hintMode
+      ? await answerWithHints({prompt, conversation: body.conversation ?? [], language: body.language, grade: user.grade ?? 7, matches, keys: await loadAnswerKeys(user, matches)})
+      : ('generalEducation' in scope && scope.generalEducation) ? await answerGeneralEducation(body,user.grade ?? 7) : scope.section ? await answerTextbookSection(scope,contextualBody) : await dispatchAgent(agent,contextualBody,user)
     const chat = await withTransaction(async () => {
       const saved = await saveChat(chatBody,user,result)
       await db.run('UPDATE prompt_logs SET subject = ?, response_preview = ?, tokens_used = ? WHERE id = ?',
-      [scope.subject, String((result as any).respuesta ?? '').slice(0, 300), (result as any).tokensUsed ?? 0, reservationId])
+      [scope.subject ?? matches[0]?.item.subject ?? null, String((result as any).respuesta ?? '').slice(0, 300), (result as any).tokensUsed ?? 0, reservationId])
       return saved
     })
     return c.json({ ...result, chat, promptsUsedToday: await countTodayPrompts(user.sub), dailyLimit: limits.dailyLimit })
