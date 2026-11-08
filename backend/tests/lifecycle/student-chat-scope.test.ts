@@ -90,6 +90,35 @@ test('polygon question can change subject despite a language section and prior c
  expect((db.query('SELECT subject FROM prompt_logs').get() as any).subject).toBeNull()
 })
 
+test('an approved question tagged with a subject the student does not have is answered, not refused',async()=>{
+ // The real model calls a 2° de secundaria math question "Matemáticas"; the class is "Saberes y Pensamiento Científico".
+ const answer='x vale 5, porque 3x = 15.'
+ const calls=installSequencedAI([JSON.stringify({allowed:true,subject:'Matemáticas',generalEducation:false}),answer])
+ const r=await ask({prompt:'Resuelve 3x + 5 = 20',language:'es'})
+ expect(r.status).toBe(200)
+ expect(await r.json()).toMatchObject({respuesta:answer,fuentes:[],promptsUsedToday:1})
+ expect(calls[1].systemPrompt).toContain('using established general knowledge')
+ expect((db.query('SELECT subject FROM prompt_logs').get() as any).subject).toBeNull()
+ // Same when the model calls it general education with that subject: dropped, not an error.
+ installSequencedAI([JSON.stringify({allowed:true,subject:'Matemáticas',generalEducation:true}),answer])
+ expect((await ask({prompt:'¿Qué es una ecuación?',language:'es'})).status).toBe(200)
+})
+
+test('a selected section still only answers its own subject',async()=>{
+ const sectionId=insertTocItem({grade:7,subject:SUBJECT_1,unitName:'Fractions',page:40,depth:1,bookTitle:'Math book',fileName:'test.pdf'})
+ insertChunk({grade:7,subject:SUBJECT_1,bookTitle:'Math book',page:40,content:'A fraction represents part of a whole.'})
+ const calls=installSequencedAI([JSON.stringify({allowed:true,subject:'Lenguajes',generalEducation:false})])
+ expect(await (await ask({prompt:'Explain this section',sectionId})).json()).toMatchObject({outOfScope:true,questionUsed:false})
+ expect(calls).toHaveLength(1);expect(used()).toBe(0)
+})
+
+test('the classifier is told that study tools and campos formativos are in scope',async()=>{
+ const calls=installRecordingAI(JSON.stringify({allowed:false,subject:null}))
+ await ask({prompt:'Hazme tarjetas sobre la célula'})
+ expect(calls[0].systemPrompt).toContain('a practice quiz, flashcards, a study plan')
+ expect(calls[0].systemPrompt).toContain('math, physics, chemistry and biology belong to "Saberes y Pensamiento Científico"')
+})
+
 test('general educational approval cannot override a rejected question',async()=>{
  const calls=installRecordingAI(JSON.stringify({allowed:false,subject:null,generalEducation:true}))
  expect(await (await ask()).json()).toMatchObject({outOfScope:true,questionUsed:false})

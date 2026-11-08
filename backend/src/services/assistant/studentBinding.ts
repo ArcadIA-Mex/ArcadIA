@@ -76,7 +76,12 @@ export function bindStudentActions(output: StudentResolverOutput, ctx: StudentBi
     ({ kind: 'clarify', clarification: { code, question, options: options.slice(0, 4) } })
 
   const actions: StudentBoundAction[] = []
-  for (const action of output.actions) {
+  for (const resolved of output.actions) {
+    // On the page of their own work, "¿Me ayudas con la primera pregunta?" is a request for help:
+    // the real model sometimes calls it open_work, which would only link back to the page they're on.
+    const sameWork = ctx.contextWork && resolved.intent === 'open_work' &&
+      (!resolved.workRef || workByRef.get(resolved.workRef.toUpperCase())?.id === ctx.contextWork.id)
+    const action = sameWork ? { ...resolved, intent: 'answer' as const, workRef: null, style: resolved.style ?? 'explain' } : resolved
     const named = action.subjectRef ? subjectByRef.get(action.subjectRef.toUpperCase()) ?? null : null
     if (action.subjectRef && !named) return clarify('subject_required', copy.subject, ctx.subjects.map(s => s.subject))
     const subject = named ?? ctx.selectedSubject ?? ctx.section?.subject ?? (ctx.subjects.length === 1 ? ctx.subjects[0]!.subject : null)

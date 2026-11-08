@@ -150,7 +150,7 @@ function parseRequest(body: unknown): StudentAssistantRequest {
 interface TurnContext {
   subjects: string[]
   section: { id: string; title: string; subject: string } | null
-  contextWork: { kind: 'quiz' | 'assignment'; id: string; title: string } | null
+  contextWork: { kind: 'quiz' | 'assignment'; id: string; title: string; subject: string } | null
   context: StudentAssistantContext
   /** Attached files with their text, for the open-work matcher. The resolver only sees their names. */
   files: FileText[]
@@ -177,12 +177,12 @@ async function checkContext(user: JWTPayload, request: Pick<StudentAssistantRequ
   let contextWork: TurnContext['contextWork'] = null
   const workId = workIdFromContext(request.contextKey)
   if (workId) {
-    const quiz = await db.query(`SELECT id, title FROM published_quizzes WHERE id = ? AND school_id = ? AND grade = ? AND group_name = ?`)
-      .get(workId, user.schoolId, user.grade, user.groupName) as { id: string; title: string } | null
-    const assignment = quiz ? null : await db.query(`SELECT id, title FROM published_assignments WHERE id = ? AND school_id = ? AND grade = ? AND group_name = ?`)
-      .get(workId, user.schoolId, user.grade, user.groupName) as { id: string; title: string } | null
+    const quiz = await db.query(`SELECT id, title, subject FROM published_quizzes WHERE id = ? AND school_id = ? AND grade = ? AND group_name = ?`)
+      .get(workId, user.schoolId, user.grade, user.groupName) as { id: string; title: string; subject: string } | null
+    const assignment = quiz ? null : await db.query(`SELECT id, title, subject FROM published_assignments WHERE id = ? AND school_id = ? AND grade = ? AND group_name = ?`)
+      .get(workId, user.schoolId, user.grade, user.groupName) as { id: string; title: string; subject: string } | null
     if (!quiz && !assignment) throw new AssistantError(404, 'work_not_found', 'Trabajo no encontrado')
-    contextWork = quiz ? { kind: 'quiz', id: quiz.id, title: quiz.title } : { kind: 'assignment', id: assignment!.id, title: assignment!.title }
+    contextWork = quiz ? { kind: 'quiz', id: quiz.id, title: quiz.title, subject: quiz.subject } : { kind: 'assignment', id: assignment!.id, title: assignment!.title, subject: assignment!.subject }
   }
   const loaded = request.fileIds?.length ? await loadFileTexts(fileOwnerOf(user), request.fileIds) : { files: [], missing: [] }
   if (loaded.missing.length) throw new AssistantError(404, 'file_not_found', 'Archivo no encontrado')
@@ -320,13 +320,21 @@ async function resolveAndRun(user: JWTPayload, turnId: string, request: StudentA
   const meter = <T>(work: () => Promise<T>) => withAIMeter(usage, work)
   try {
     // 1. The scope check first. It fails closed: an error is not an approval.
+    // Asking from the page of their own assignment or quiz ("¿Me ayudas con la primera pregunta?")
+    // is help with schoolwork the server already checked is theirs. The classifier can't tell that
+    // from the words alone and refused it, so it is skipped there. Hint mode still applies below:
+    // the work context always matches while the work is open.
     let scope: Awaited<ReturnType<typeof checkStudentChatScope>> | null
-    try {
-      scope = await meter(() => checkStudentChatScope({
-        prompt: request.message, subject: info.context.subject, sectionId: info.section?.id, conversation: history.slice(-6), language,
-      }, user))
-    } catch {
-      scope = null
+    if (info.contextWork) {
+      scope = { allowed: true, homework: false, subject: info.contextWork.subject, section: null, context: '' }
+    } else {
+      try {
+        scope = await meter(() => checkStudentChatScope({
+          prompt: request.message, subject: info.context.subject, sectionId: info.section?.id, conversation: history.slice(-6), language,
+        }, user))
+      } catch {
+        scope = null
+      }
     }
     if (!scope) return failTurn(user, turnId, request, 'scope_unavailable', copy.unavailable, info)
     if (!scope.allowed) return failTurn(user, turnId, request, 'out_of_scope', copy.outOfScope, info)
