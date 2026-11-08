@@ -663,7 +663,7 @@ WHERE released = 0 AND ai_score IS NOT NULL AND EXISTS (
   )`)
   db.run(`CREATE INDEX IF NOT EXISTS idx_lesson_plans_teacher ON lesson_plans(teacher_id, school_id, updated_at)`)
 
-  // Student study items (migration 027). Private to the student; teachers never read this table.
+  // Student study items (migration 028). Private to the student; teachers never read this table.
   db.run(`CREATE TABLE IF NOT EXISTS student_study_items (
     id TEXT PRIMARY KEY,
     student_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
