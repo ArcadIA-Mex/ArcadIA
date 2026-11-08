@@ -68,30 +68,7 @@ export function AdminDashboard() {
           ) : analytics.isError ? (
             <Card className={s.state} role="alert"><p>{t('home.loadError')}</p><Button variant="secondary" onClick={() => { void analytics.refetch(); }}>{t('ui.retry')}</Button></Card>
           ) : (
-            <>
-              <SetupChecklist activeUsers={analytics.data.totals.active_users} />
-              <div className={a.panelGrid}>
-                <Bars
-                  id="admin-groups"
-                  title={t('screens.admin.activeClasses')}
-                  caption={t('home.admin.topGroupsCaption')}
-                  empty={t('home.admin.groupsEmpty')}
-                  rows={analytics.data.topGroups.map((g) => ({
-                    key: `${g.grade}-${g.group_name}`,
-                    label: t('home.admin.gradeGroup', { grade: t(gradeKey(g.grade)), group: g.group_name }),
-                    value: g.prompts,
-                    note: `${t('home.admin.activeStudents')}: ${formatNumber(g.active_students, locale)}`,
-                  }))}
-                />
-                <Bars id="admin-agents" title={t('screens.admin.agentUse')} empty={t('home.admin.byAgentEmpty')} rows={analytics.data.byAgent.map((row) => ({ key: row.agent, label: agentLabel(row.agent), value: row.count }))} />
-              </div>
-              <Bars
-                id="admin-grades"
-                title={t('screens.admin.byGrade')}
-                empty={t('home.admin.groupsEmpty')}
-                rows={analytics.data.byGrade.map((g) => ({ key: String(g.grade), label: t(gradeKey(g.grade)), value: g.prompts, note: `${t('home.admin.activeStudents')}: ${formatNumber(g.active_students, locale)}` }))}
-              />
-            </>
+            <SetupChecklist activeUsers={analytics.data.totals.active_users} />
           )}
         </div>
         <aside className={s.side}>
@@ -115,6 +92,28 @@ export function AdminDashboard() {
             </Card>
           )}
         </aside>
+        {/* Three short columns side by side instead of a stack of long lists. */}
+        {analytics.isSuccess && <div className={a.statsRow}>
+          <Bars
+            id="admin-groups"
+            title={t('screens.admin.activeClasses')}
+            caption={t('home.admin.topGroupsCaption')}
+            empty={t('home.admin.groupsEmpty')}
+            rows={analytics.data.topGroups.map((g) => ({
+              key: `${g.grade}-${g.group_name}`,
+              label: t('home.admin.gradeGroup', { grade: t(gradeKey(g.grade)), group: g.group_name }),
+              value: g.prompts,
+              note: `${t('home.admin.activeStudents')}: ${formatNumber(g.active_students, locale)}`,
+            }))}
+          />
+          <Bars id="admin-agents" title={t('screens.admin.agentUse')} empty={t('home.admin.byAgentEmpty')} rows={analytics.data.byAgent.map((row) => ({ key: row.agent, label: agentLabel(row.agent), value: row.count }))} />
+          <Bars
+            id="admin-grades"
+            title={t('screens.admin.byGrade')}
+            empty={t('home.admin.groupsEmpty')}
+            rows={analytics.data.byGrade.map((g) => ({ key: String(g.grade), label: t(gradeKey(g.grade)), value: g.prompts, note: `${t('home.admin.activeStudents')}: ${formatNumber(g.active_students, locale)}` }))}
+          />
+        </div>}
       </div>
     </AdminLayout>
   );
