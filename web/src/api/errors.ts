@@ -74,6 +74,16 @@ const errorTranslations: Record<string, MessageKey> = {
   file_not_found: 'errors.fileNotFound',
   file_ids_invalid: 'errors.fileIdsInvalid',
   file_content_missing: 'errors.fileContentMissing',
+  study_changed: 'errors.studyChanged',
+  study_not_found: 'errors.studyNotFound',
+  study_invalid: 'errors.studyInvalid',
+  study_too_large: 'errors.studyTooLarge',
+  study_subject_not_found: 'errors.studySubjectNotFound',
+  study_section_not_found: 'errors.studySectionNotFound',
+  study_topic_required: 'errors.studyTopicRequired',
+  study_generation_failed: 'errors.studyGenerationFailed',
+  study_attempt_invalid: 'errors.studyAttemptInvalid',
+  study_attempt_unsupported: 'errors.studyAttemptUnsupported',
 };
 
 /**

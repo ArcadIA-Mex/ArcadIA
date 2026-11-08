@@ -135,6 +135,32 @@ try {
   await request('student','/api/student/agent','POST',{agent:'destaca',prompt:'Explica las fracciones',subject:SUBJECT_1})
   const stats=await request('student','/api/student/stats')
   assert.ok(stats)
+  // Mi estudio on Postgres: one reserved prompt per item, revision compare-and-swap, attempts, privacy, idempotency.
+  const study = (await request('student','/api/student/study','POST',{kind:'practice_quiz',subject:SUBJECT_1,topic:'Triángulos y ángulos'},201)).item
+  assert.ok(study.content.questions.length > 0)
+  const [{ planifica }] = await pg`SELECT count(*)::int AS planifica FROM prompt_logs WHERE user_id=${IDS.student1} AND agent='planifica'`
+  assert.equal(planifica, 1)
+  assert.equal((await request('student','/api/student/study')).items[0].id, study.id)
+  await request('outsider',`/api/student/study/${study.id}`,'GET',undefined,404)
+  await request('teacher',`/api/student/study/${study.id}`,'GET',undefined,403)
+  await request('student',`/api/student/study/${study.id}`,'PUT',{revision:1,content:study.content,title:'Práctica'})
+  await request('student',`/api/student/study/${study.id}`,'PUT',{revision:1,content:study.content},409)
+  const tried = await request('student',`/api/student/study/${study.id}/attempt`,'POST',{answers:study.content.questions.map((q: any) => q.answer)})
+  assert.equal(tried.lastAttempt.score, study.content.questions.length)
+  await request('student',`/api/student/study/${study.id}`,'DELETE')
+  const { setAIHandler } = await import('../../src/services/openai')
+  const { defaultReply } = await import('../helpers/ai')
+  const { FLASHCARDS_MARKER, createStudyItem } = await import('../../src/services/studyItems')
+  const deck = JSON.stringify({ titulo: 'Tarjetas', tarjetas: [{ frente: '¿Qué es un triángulo rectángulo?', reverso: 'Tiene un ángulo de 90 grados.', fuentes: ['F1'] }] })
+  setAIHandler(async opts => ({ text: opts.systemPrompt.includes(FLASHCARDS_MARKER) ? deck : defaultReply(opts), tokensUsed: 1, fromCache: false }))
+  const studyOwner = { sub: IDS.student1, role: 'estudiante' as const, schoolId: SCHOOL_ID, grade: 7, groupName: 'A' }
+  const deckInput = { kind: 'flashcards', subject: SUBJECT_1, topic: 'Triángulos y ángulos' }
+  const [deckA, deckB] = await Promise.all([1, 2].map(() => createStudyItem(studyOwner, deckInput, { sourceActionId: 'pg-study-action' })))
+  assert.equal(deckA!.id, deckB!.id)
+  const [{ decks }] = await pg`SELECT count(*)::int AS decks FROM student_study_items WHERE source_action_id='pg-study-action'`
+  assert.equal(decks, 1)
+  installDefaultAI()
+  console.log('PostgreSQL study items passed')
   const upload = await request('teacher', '/api/teacher/assignments', 'POST', {
     classId: IDS.class1, title: 'Retry regression', instructions: 'Explain fractions',
     assignmentType: 'upload', rubric: 'Reward reasoning', maxScore: 100,
