@@ -34,7 +34,7 @@ export function TeacherDashboard() {
       <DashboardHeroBackdrop />
     </section>
     <div className={s.content}>
-      {classes.isSuccess && assignments.isSuccess && <div className={s.attention}><AttentionPanel classes={classes.data} assignments={assignments.data} now={now} /></div>}
+      {/* The assistant comes first: it is what sets ArcadIA apart, and the demo starts there. */}
       <div className={s.primary}><DashboardChatPreview audience="teacher" /></div>
       <aside className={s.side}>
         <Card className={s.activities}>
@@ -48,6 +48,7 @@ export function TeacherDashboard() {
             </Link></li>)}</ul>}
         </Card>
       </aside>
+      {classes.isSuccess && assignments.isSuccess && <div className={s.attention}><AttentionPanel classes={classes.data} assignments={assignments.data} now={now} /></div>}
       <section aria-labelledby="teacher-classes-title" className={s.classes}>
         <div className={s.sectionHeading}><h2 id="teacher-classes-title">{t.classes}</h2>{!!classes.data?.length && <Link to="/docente/clases" className={s.all}>{t.all}<img src={arrow} alt="" /></Link>}</div>
         {classes.isPending ? <div role="status" aria-label={t.loading} className={s.classGrid}>{Array.from({length: 6}, (_, i) => <Skeleton key={i} height={205} />)}</div>

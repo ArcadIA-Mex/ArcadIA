@@ -77,7 +77,7 @@
 @media (max-width: 1100px) { .header { flex-wrap: wrap; } .navigation { order: 3; flex-basis: 100%; justify-content: flex-start; overflow-x: auto; padding: var(--space-2) 0; } .bell { margin-left: auto; } .content { grid-template-columns: minmax(0, 1fr) 310px; gap: var(--space-5); } }
 /* The nav scrolls sideways on smaller screens; each link keeps a full-size tap target. */
 @media (max-width: 1100px) { .navigation a { display: inline-flex; flex: none; align-items: center; min-height: 44px; white-space: nowrap; } }
-@media (max-width: 720px) { .hero { --dashboard-hero-height: 220px; } .greeting { padding-top: var(--space-10); } .content { grid-template-columns: 1fr; } .content > .primary, .content > .side { grid-column: auto; } .classCard { padding: var(--space-5); min-height: 0; } .classCard h2 { font-size: var(--font-size-xl); } .cardBottom { flex-wrap: wrap; } .header { padding: var(--space-4); } }
+@media (max-width: 720px) { .hero { --dashboard-hero-height: 220px; } .greeting { padding-top: var(--space-10); } .content { grid-template-columns: 1fr; } .content > .primary, .content > .side { grid-column: auto; } .content > .attention { order: 1; } .content > .side { order: 2; } .content > .classes { order: 3; } .classCard { padding: var(--space-5); min-height: 0; } .classCard h2 { font-size: var(--font-size-xl); } .cardBottom { flex-wrap: wrap; } .header { padding: var(--space-4); } }
 @media (max-width: 400px) { .classGrid { grid-template-columns: 1fr; } .identity { display: none; } }
 
 @media (max-width: 760px) { .heroText { max-width: calc(100% - 24px); } }
