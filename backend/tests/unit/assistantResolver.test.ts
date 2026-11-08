@@ -40,7 +40,7 @@ describe('bindActions', () => {
   const parsed = (extra: Record<string, unknown> = {}) => parseResolverOutput({ kind: 'actions', actions: [action(extra)] })!
 
   test('maps handles to ids from the server list', () => {
-    expect(bindActions(parsed({ classRef: 'c2' }), { language: 'es', classes, selectedClassId: 'class-a' })).toMatchObject({
+    expect(bindActions(parsed({ classRef: 'c2' }), { language: 'es', classes, selectedClassId: 'class-a', message: 'Hazlo para mi otra clase' })).toMatchObject({
       kind: 'actions', actions: [{ classId: 'class-b', classLabel: '8° B · Matemáticas' }],
     })
   })
@@ -55,7 +55,48 @@ describe('bindActions', () => {
       kind: 'clarify', clarification: { code: 'class_required', question: 'Which class is it for?', options: ['7° A · Matemáticas', '8° B · Matemáticas'] },
     })
     expect(bindActions(parsed({ classRef: 'C7' }), { language: 'es', classes, selectedClassId: 'class-a' })).toMatchObject({ clarification: { code: 'class_required' } })
-    expect(bindActions(parsed({ topic: null }), { language: 'es', classes, selectedClassId: null })).toMatchObject({ clarification: { code: 'topic_required' } })
+    expect(bindActions(parsed({ topic: null }), { language: 'es', classes, selectedClassId: 'class-a' })).toMatchObject({ clarification: { code: 'topic_required' } })
+  })
+
+  describe('which class', () => {
+    const secundaria = [
+      { ref: 'C1', id: 'saberes', label: '2° de secundaria · A · Saberes y Pensamiento Científico' },
+      { ref: 'C2', id: 'lenguajes', label: '2° de secundaria · A · Lenguajes' },
+      { ref: 'C3', id: 'etica', label: '2° de secundaria · A · Ética, Naturaleza y Sociedades' },
+      { ref: 'C4', id: 'humano', label: '2° de secundaria · A · De lo Humano y lo Comunitario' },
+      { ref: 'C5', id: 'saberes-3b', label: '3° de secundaria · B · Saberes y Pensamiento Científico' },
+    ]
+    const bind = (message: string, classRef: string | null, selectedClassId: string | null = null) =>
+      bindActions(parsed({ classRef }), { language: 'es', classes: secundaria, selectedClassId, message })
+
+    test('does not trust the model to pick a class the message never names', () => {
+      // The staging bug: no class selected, and the model sent a geometry quiz to De lo Humano.
+      expect(bind('Haz un cuestionario de 5 preguntas sobre los ángulos interiores de los polígonos', 'C4')).toEqual({
+        kind: 'clarify', clarification: { code: 'class_required', question: '¿Para qué clase?', options: secundaria.slice(0, 4).map(c => c.label) },
+      })
+      // With a class selected, the selection wins over the model's pick.
+      expect(bind('Haz un cuestionario sobre ecuaciones', 'C4', 'saberes')).toMatchObject({ actions: [{ classId: 'saberes' }] })
+    })
+
+    test('uses a class the message names, by subject, usual word or grade and group', () => {
+      expect(bind('Una tarea para Lenguajes sobre el cuento', 'C1', 'saberes')).toMatchObject({ actions: [{ classId: 'lenguajes' }] })
+      expect(bind('cuestionario de física sobre fuerzas para 3° B', null)).toMatchObject({ actions: [{ classId: 'saberes-3b' }] })
+      expect(bind('quiz de historia de México', null)).toMatchObject({ actions: [{ classId: 'etica' }] })
+      expect(bind('una actividad de educación física', null)).toMatchObject({ actions: [{ classId: 'humano' }] })
+      expect(bind('Plan de clase para ciencias sociales', null)).toMatchObject({ actions: [{ classId: 'etica' }] })
+    })
+
+    test('topic words that are also in a subject name do not pick that class', () => {
+      expect(bind('Cuestionario sobre la naturaleza de la luz', 'C3')).toMatchObject({ clarification: { code: 'class_required' } })
+      expect(bind('Tarea sobre el cuerpo humano', 'C4', 'saberes')).toMatchObject({ actions: [{ classId: 'saberes' }] })
+    })
+
+    test('asks between the classes the message names when it names several', () => {
+      expect(bind('Haz un cuestionario de matemáticas', 'C1')).toEqual({
+        kind: 'clarify', clarification: { code: 'class_required', question: '¿Para qué clase?', options: [secundaria[0]!.label, secundaria[4]!.label] },
+      })
+      expect(bind('Un cuestionario para 2° A', 'C1', 'lenguajes')).toMatchObject({ actions: [{ classId: 'lenguajes' }] })
+    })
   })
 
   test('answers do not need a class', () => {

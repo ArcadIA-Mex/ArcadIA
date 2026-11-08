@@ -245,7 +245,7 @@ async function resolveAndRun(user: JWTPayload, turnId: string, request: Assistan
     return
   }
 
-  const binding = bindActions(output, { language, classes, selectedClassId: request.classId ?? null, files, resources: recent })
+  const binding = bindActions(output, { language, classes, selectedClassId: request.classId ?? null, message: request.message, files, resources: recent })
   if (binding.kind === 'clarify') {
     await db.run(`UPDATE assistant_turns SET status = 'clarify', clarification_json = ?, updated_at = ? WHERE id = ?`,
       [JSON.stringify(binding.clarification), now(), turnId])

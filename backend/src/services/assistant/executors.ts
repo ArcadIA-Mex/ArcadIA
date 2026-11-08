@@ -63,8 +63,14 @@ async function classFor(action: BoundAction, owner: Owner) {
 function generationFailure(error: unknown, topicPrompt: (topic: string) => string): never {
   if (error instanceof ActionFailure) throw error
   if (error instanceof LessonPlanError) throw new ActionFailure(error.code === 'class_not_found' ? 'class_unavailable' : error.code)
-  if (!(error instanceof GenerationError)) throw new ActionFailure('generation_failed', { retryable: true })
+  if (!(error instanceof GenerationError)) {
+    console.error('[assistant] generation failed', { error: error instanceof Error ? error.name : 'unknown' })
+    throw new ActionFailure('generation_failed', { retryable: true })
+  }
   const code = typeof error.body.errorCode === 'string' ? error.body.errorCode : 'generation_failed'
+  // Without a code the teacher only sees "No se pudo crear", so keep the generator's reason in the log.
+  // It is the generator's own copy, never the material or the questions.
+  if (code === 'generation_failed') console.error('[assistant] generation failed', { status: error.status, reason: error.body.error.slice(0, 200) })
   const params = error.body.errorParams && typeof error.body.errorParams === 'object' ? error.body.errorParams as Record<string, string | number> : undefined
   const topics = Array.isArray(error.body.availableTopics) ? (error.body.availableTopics as unknown[]).filter((t): t is string => typeof t === 'string') : []
   throw new ActionFailure(code, { params, suggestions: topics.slice(0, 4).map(topicPrompt), retryable: isRetryable(code) })

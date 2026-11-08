@@ -36,6 +36,8 @@ export interface BindingContext {
   language: 'es' | 'en'
   classes: Array<{ ref: string; id: string; label: string }>
   selectedClassId: string | null
+  /** The teacher's message, to see which classes it names. */
+  message?: string
   /** Files attached to the message, already checked against the teacher. */
   files?: Array<{ ref: string; id: string; filename: string }>
   resources?: ResourceHandle[]
@@ -65,10 +67,70 @@ const COPY = {
   },
 } as const
 
+const normalize = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+
+/**
+ * Words teachers use for a subject that the SEP campo formativo name doesn't contain.
+ * In secundaria, math and the sciences are taught in "Saberes y Pensamiento Científico".
+ */
+const SUBJECT_ALIASES: Record<string, string[]> = {
+  'saberes y pensamiento cientifico': ['matematicas', 'mate', 'ciencias', 'fisica', 'quimica', 'biologia'],
+  'lenguajes': ['espanol', 'ingles', 'artes', 'lengua', 'literatura'],
+  'etica naturaleza y sociedades': ['historia', 'geografia', 'civica', 'cienciassociales'],
+  'de lo humano y lo comunitario': ['lo humano', 'tecnologia', 'educacionfisica', 'tutoria', 'socioemocional'],
+}
+/**
+ * Words of a subject's name that don't name it on their own: generic school words, and words
+ * that are common in topics ("la naturaleza de la luz", "el cuerpo humano").
+ */
+const NOT_A_MENTION = new Set([
+  'clase', 'grupo', 'grado', 'semestre', 'secundaria', 'preparatoria',
+  'naturaleza', 'sociedades', 'sociedad', 'pensamiento', 'cientifico', 'comunitario', 'humano',
+])
+
+/** Lowercase, no accents, words separated by single spaces, two-word subjects joined. */
+const words = (text: string) => normalize(text)
+  .replace(/educacion fisica/g, 'educacionfisica').replace(/ciencias sociales/g, 'cienciassociales')
+  .replace(/[^a-z0-9°]+/g, ' ').trim()
+
+/** "2° de secundaria · A · Lenguajes" → 2 and a. "8° B · Matemáticas" → 8 and b. */
+function gradeAndGroup(label: string): { grade: string; group: string } | null {
+  const parts = label.split('·').map(part => part.trim())
+  const grade = /^(\d{1,2})°/.exec(parts[0] ?? '')?.[1]
+  const group = parts.length >= 3 ? parts[1] : /\s([A-Z])$/.exec(parts[0] ?? '')?.[1]
+  return grade && group && /^[A-Z]$/.test(group) ? { grade, group: group.toLowerCase() } : null
+}
+
+/**
+ * The classes a message names, by subject (or a usual word for it) and by grade and group.
+ * Only what the teacher wrote counts: the model's own pick of a class is not evidence.
+ */
+export function mentionedClasses<T extends { label: string }>(message: string, classes: T[]): T[] {
+  const text = ` ${words(message)} `
+  const has = (phrase: string) => text.includes(` ${phrase} `)
+  const bySubject = classes.filter(cls => {
+    const subject = words(cls.label.split('·').pop() ?? '')
+    const own = subject.split(' ').filter(word => word.length >= 4 && !NOT_A_MENTION.has(word))
+    return has(subject) || own.some(has) || (SUBJECT_ALIASES[subject] ?? []).some(has)
+  })
+  const byGroup = classes.filter(cls => {
+    const gg = gradeAndGroup(cls.label)
+    return !!gg && new RegExp(` ${gg.grade} ?° ?(de [a-z]+ )?(grupo )?${gg.group} | ${gg.grade}${gg.group} `).test(text)
+  })
+  if (bySubject.length && byGroup.length) return bySubject.filter(cls => byGroup.includes(cls))
+  return bySubject.length ? bySubject : byGroup
+}
+
+const OTHER_CLASS = /\b(otra clase|otro grupo|other class)\b/
+
 /**
  * Deterministic rules applied after the model: map handles to ids, fill in the selected
  * class, and ask one short question when something required is missing. The model can't
  * skip these, and a handle it invented counts as missing.
+ *
+ * Which class: one the message names, else the class selected in the chat, else the only
+ * class. The model's own pick only counts for "mi otra clase", because it guesses: asked for
+ * "ángulos de polígonos" with no class selected, it chose De lo Humano y lo Comunitario.
  */
 export function bindActions(output: ResolverOutput, ctx: BindingContext): Binding {
   if (output.kind === 'clarify') return output
@@ -80,11 +142,19 @@ export function bindActions(output: ResolverOutput, ctx: BindingContext): Bindin
   const resources = ctx.resources ?? []
   const resourceByRef = new Map(resources.map(resource => [resource.ref.toUpperCase(), resource]))
   const titles = (list: ResourceHandle[]) => list.slice(0, 4).map(r => r.title)
+  const mentioned = mentionedClasses(ctx.message ?? '', ctx.classes)
+  const otherClass = OTHER_CLASS.test(normalize(ctx.message ?? ''))
   const actions: BoundAction[] = []
   for (const action of output.actions) {
     const named = action.classRef ? byRef.get(action.classRef.toUpperCase()) ?? null : null
     const unknownHandle = !!action.classRef && !named
-    const cls = unknownHandle || OWN_CLASS.has(action.intent) ? null : named ?? selected ?? (ctx.classes.length === 1 ? ctx.classes[0]! : null)
+    const fallback = selected ?? (ctx.classes.length === 1 ? ctx.classes[0]! : null)
+    const cls = unknownHandle || OWN_CLASS.has(action.intent) ? null
+      : mentioned.length === 1 ? mentioned[0]!
+      // Several named classes: the selected one if it's among them, otherwise ask between them.
+      : mentioned.length > 1 ? (selected && mentioned.includes(selected) ? selected : null)
+      : otherClass && named && named.id !== selected?.id ? named
+      : fallback
 
     // Files: the ones the model named, or every attached file when it named none it was offered.
     const picked = action.fileRefs.map(ref => fileByRef.get(ref.toUpperCase())).filter(file => !!file)
@@ -92,7 +162,8 @@ export function bindActions(output: ResolverOutput, ctx: BindingContext): Bindin
 
     if (NEEDS_CLASS.has(action.intent)) {
       if (!cls) {
-        return { kind: 'clarify', clarification: { code: 'class_required', question: copy.class, options: ctx.classes.slice(0, 4).map(c => c.label) } }
+        const options = mentioned.length > 1 ? mentioned : ctx.classes
+        return { kind: 'clarify', clarification: { code: 'class_required', question: copy.class, options: options.slice(0, 4).map(c => c.label) } }
       }
       // A file is enough of a source: the topic can come from it.
       if (!action.topic && !action.instructions && chosen.length === 0) {
