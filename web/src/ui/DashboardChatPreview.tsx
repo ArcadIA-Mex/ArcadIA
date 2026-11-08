@@ -10,8 +10,8 @@ import styles from './DashboardChatPreview.module.css';
 export function DashboardChatPreview({ audience = 'student' }: { audience?: 'student' | 'teacher' }) {
   const navigate = useNavigate();
   const [prompt, setPrompt] = useState('');
-  function send() { if (audience === 'student' && prompt.trim()) navigate('/estudiante/agentes', {state:{prompt:prompt.trim()}}); }
-  const keyboard = useComposerKeyboard(send, audience === 'teacher');
+  function send() { if (prompt.trim()) navigate(audience === 'teacher' ? '/docente/ia' : '/estudiante/agentes', {state:{prompt:prompt.trim()}}); }
+  const keyboard = useComposerKeyboard(send, false);
   const titleId = useId();
   const noteId = useId();
   const { locale } = useI18n();
@@ -44,8 +44,8 @@ export function DashboardChatPreview({ audience = 'student' }: { audience?: 'stu
           rows={2}
         />
         <div className={styles.composerFooter}>
-          <p id={noteId}>{isTeacher ? (es ? 'Próximamente podrás conversar con tu asistente.' : 'Chat with your teaching assistant is coming soon.') : (es ? 'Envía tu pregunta para abrir el asistente.' : 'Send your question to open the assistant.')}</p>
-          <button type="button" disabled={isTeacher || !prompt.trim()} onClick={send} aria-label={!isTeacher ? (es ? 'Enviar mensaje' : 'Send message') : es ? 'Enviar mensaje (próximamente)' : 'Send message (coming soon)'}><ArrowUp size={20} aria-hidden="true" /></button>
+          <p id={noteId}>{isTeacher ? (es ? 'Envía tu mensaje para abrir el asistente.' : 'Send your message to open the assistant.') : (es ? 'Envía tu pregunta para abrir el asistente.' : 'Send your question to open the assistant.')}</p>
+          <button type="button" disabled={!prompt.trim()} onClick={send} aria-label={es ? 'Enviar mensaje' : 'Send message'}><ArrowUp size={20} aria-hidden="true" /></button>
         </div>
       </div>
     </section>

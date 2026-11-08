@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MessageSquare, Plus, Sparkles } from 'lucide-react';
 import type { AssistantTurn } from '@shared/assistant/contract';
@@ -102,6 +102,21 @@ function TeacherAssistant() {
     else { setFreshId(newClientMessageId()); setParams({}); }
     input.current?.focus();
   }
+
+  // A prompt sent from the dashboard panel is sent here once, after the classes load so the
+  // chip's default applies. Clearing the navigation state keeps a reload from sending it again.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const handedOff = useRef(false);
+  const handoff = (location.state as { prompt?: string } | null)?.prompt;
+  useEffect(() => {
+    if (!handoff || handedOff.current || blocked || classes.isPending) return;
+    handedOff.current = true;
+    navigate(location.pathname + location.search, { replace: true, state: null });
+    submit(handoff);
+  // submit reads the current class; handedOff makes this run once per handed-over prompt.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [handoff, blocked, classes.isPending]);
 
   const lastEntry = entries.at(-1);
   const lastState = lastEntry?.kind === 'turn' ? `${lastEntry.turn.status}:${lastEntry.turn.actions.map(a => a.status).join()}` : lastEntry?.kind;
