@@ -138,5 +138,19 @@ export async function resolveMessage(input: ResolverInput): Promise<ResolverOutp
     maxTokens: 500,
     temperature: 0,
   })
-  return parseResolverOutput(parseJson(result.text))
+  const raw = parseJson(result.text)
+  // Asked to do something it can't ("publica todos mis borradores"), the real model answers with
+  // no actions. That isn't a broken reply: say what the assistant can do instead of failing.
+  if (isEmptyActions(raw)) return { kind: 'clarify', clarification: { question: NOTHING_TO_DO[input.language].question, options: [...NOTHING_TO_DO[input.language].options] } }
+  return parseResolverOutput(raw)
 }
+
+const isEmptyActions = (raw: unknown) => !!raw && typeof raw === 'object' &&
+  (raw as { kind?: unknown }).kind === 'actions' && Array.isArray((raw as { actions?: unknown }).actions) &&
+  (raw as { actions: unknown[] }).actions.length === 0
+
+/** The reply when a request maps to nothing the assistant does. It never publishes, grades or deletes. */
+export const NOTHING_TO_DO = {
+  es: { question: 'Eso no lo puedo hacer: preparo borradores y tú decides cuándo publicarlos. ¿Qué te preparo?', options: ['Un cuestionario', 'Una tarea', 'Un plan de clase'] },
+  en: { question: "I can't do that: I prepare drafts and you decide when to publish them. What should I prepare?", options: ['A quiz', 'An assignment', 'A lesson plan'] },
+} as const
