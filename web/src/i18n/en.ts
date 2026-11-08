@@ -47,6 +47,19 @@ export const en = {
   massRemoveRubric: 'Remove rubric',
   massSetUpRubric: 'Set up grading rubric',
   // Assignment creation wizard (NewAssignmentPage).
+  drafts: {
+    parentAssistant: "AI assistant",
+    loading: "Opening the draft…",
+    save: "Save draft",
+    saved: "Draft saved.",
+    fromAssistant: "The assistant created this draft. Review it before publishing.",
+    publishedTitle: "This draft was already published",
+    publishedText: "Your students can already see it. Open it to check their progress.",
+    openPublished: "Open what was published",
+    unavailableTitle: "This draft can't be opened",
+    classUnavailable: "This draft's class is no longer in your list. Ask your administrator to reactivate it or create the activity again.",
+    wrongKind: "This draft is for a different kind of activity.",
+  },
   assignWizard: {
     parentActivity: "Activity",
     parentAssessments: "Assessments",
