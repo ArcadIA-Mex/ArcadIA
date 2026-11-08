@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { parseResolverOutput, resourcePath } from '@shared/assistant/contract'
-import { bindActions } from '../../src/services/assistant/binding'
+import { bindActions, type ResourceHandle } from '../../src/services/assistant/binding'
 
 const action = (extra: Record<string, unknown> = {}) => ({ intent: 'create_quiz', classRef: 'C1', topic: 'Fracciones', instructions: null, questionCount: 5, questionTypes: [], ...extra })
 const classes = [{ ref: 'C1', id: 'class-a', label: '7° A · Matemáticas' }, { ref: 'C2', id: 'class-b', label: '8° B · Matemáticas' }]
@@ -56,6 +56,34 @@ describe('bindActions', () => {
     })
     expect(bindActions(parsed({ classRef: 'C7' }), { language: 'es', classes, selectedClassId: 'class-a' })).toMatchObject({ clarification: { code: 'class_required' } })
     expect(bindActions(parsed({ topic: null }), { language: 'es', classes, selectedClassId: 'class-a' })).toMatchObject({ clarification: { code: 'topic_required' } })
+  })
+
+  describe('follow-up edits', () => {
+    const plan = { ref: 'R1', resource: { type: 'lesson_plan' as const, id: 'plan-1' }, title: 'Efecto invernadero', fromThisChat: true }
+    const quiz = { ref: 'R2', resource: { type: 'assessment_draft' as const, kind: 'cuestionario' as const, id: 'quiz-1' }, title: 'Ecuaciones', fromThisChat: true }
+    const bind = (message: string, extra: Record<string, unknown>, resources: ResourceHandle[] = [plan]) =>
+      bindActions(parsed(extra), { language: 'es', classes, selectedClassId: 'class-a', message, resources })
+
+    test('"Hazlo de 45 minutos" right after a lesson plan edits it instead of making another', () => {
+      // The real model answered it with create_lesson_plan.
+      expect(bind('Hazlo de 45 minutos', { intent: 'create_lesson_plan', minutes: 45, topic: 'efecto invernadero' })).toMatchObject({
+        kind: 'actions', actions: [{ intent: 'edit_resource', resource: plan.resource, editMode: 'rewrite', minutes: 45 }],
+      })
+    })
+
+    test('"Agrégale 3 preguntas" right after a quiz adds questions to it', () => {
+      expect(bind('Agrégale 3 preguntas más difíciles', { intent: 'create_quiz', questionCount: 3 }, [quiz])).toMatchObject({
+        actions: [{ intent: 'edit_resource', resource: quiz.resource, editMode: 'add_questions', questionCount: 3 }],
+      })
+    })
+
+    test('a new request, or more than one candidate, still creates', () => {
+      expect(bind('Haz otro plan de clase sobre energía térmica', { intent: 'create_lesson_plan', topic: 'energía térmica' })).toMatchObject({ actions: [{ intent: 'create_lesson_plan' }] })
+      const second = { ...plan, ref: 'R3', resource: { type: 'lesson_plan' as const, id: 'plan-2' } }
+      expect(bind('Hazlo de 45 minutos', { intent: 'create_lesson_plan', minutes: 45 }, [plan, second])).toMatchObject({ actions: [{ intent: 'create_lesson_plan' }] })
+      // A quiz in the chat doesn't make a lesson plan request an edit.
+      expect(bind('Hazlo de 45 minutos', { intent: 'create_lesson_plan', minutes: 45 }, [quiz])).toMatchObject({ actions: [{ intent: 'create_lesson_plan' }] })
+    })
   })
 
   describe('which class', () => {

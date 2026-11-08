@@ -205,6 +205,15 @@ describe('study plans', () => {
     }
   })
 
+  test('a plan for the whole subject ("mi examen de matemáticas") is not refused as off the index', async () => {
+    // The real model passed "examen de matemáticas" as the topic, which matches no index entry.
+    const { status, json } = await create({ kind: 'study_plan', topic: 'examen de matemáticas' })
+    expect(status).toBe(201)
+    expect(json.item.kind).toBe('study_plan')
+    // Other study tools still need a topic from the book.
+    expect((await create({ kind: 'flashcards', topic: 'examen de matemáticas' })).json.errorCode).toBe('book_topic_not_in_index')
+  })
+
   test('a plan with no tasks after one retry fails and gives the prompt back', async () => {
     installStudyAI({ plan: '{"dias": []}' })
     const { status, json } = await create({ kind: 'study_plan', sectionId: sectionId('Fracciones') })

@@ -1,4 +1,5 @@
-import type { AssistantIntent, AssistantQuestionType, Clarification, EditMode, EditableRef, ResolverOutput } from '@shared/assistant/contract'
+import { namesSubject, normalize, words } from '../subjectNames'
+import type { AssistantIntent, AssistantQuestionType, Clarification, EditMode, EditableRef, ResolvedAction, ResolverOutput } from '@shared/assistant/contract'
 
 /** An action with real ids. Built only from server-side lists, never from ids the model wrote. */
 export interface BoundAction {
@@ -67,32 +68,6 @@ const COPY = {
   },
 } as const
 
-const normalize = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-
-/**
- * Words teachers use for a subject that the SEP campo formativo name doesn't contain.
- * In secundaria, math and the sciences are taught in "Saberes y Pensamiento Científico".
- */
-const SUBJECT_ALIASES: Record<string, string[]> = {
-  'saberes y pensamiento cientifico': ['matematicas', 'mate', 'ciencias', 'fisica', 'quimica', 'biologia'],
-  'lenguajes': ['espanol', 'ingles', 'artes', 'lengua', 'literatura'],
-  'etica naturaleza y sociedades': ['historia', 'geografia', 'civica', 'cienciassociales'],
-  'de lo humano y lo comunitario': ['lo humano', 'tecnologia', 'educacionfisica', 'tutoria', 'socioemocional'],
-}
-/**
- * Words of a subject's name that don't name it on their own: generic school words, and words
- * that are common in topics ("la naturaleza de la luz", "el cuerpo humano").
- */
-const NOT_A_MENTION = new Set([
-  'clase', 'grupo', 'grado', 'semestre', 'secundaria', 'preparatoria',
-  'naturaleza', 'sociedades', 'sociedad', 'pensamiento', 'cientifico', 'comunitario', 'humano',
-])
-
-/** Lowercase, no accents, words separated by single spaces, two-word subjects joined. */
-const words = (text: string) => normalize(text)
-  .replace(/educacion fisica/g, 'educacionfisica').replace(/ciencias sociales/g, 'cienciassociales')
-  .replace(/[^a-z0-9°]+/g, ' ').trim()
-
 /** "2° de secundaria · A · Lenguajes" → 2 and a. "8° B · Matemáticas" → 8 and b. */
 function gradeAndGroup(label: string): { grade: string; group: string } | null {
   const parts = label.split('·').map(part => part.trim())
@@ -107,12 +82,7 @@ function gradeAndGroup(label: string): { grade: string; group: string } | null {
  */
 export function mentionedClasses<T extends { label: string }>(message: string, classes: T[]): T[] {
   const text = ` ${words(message)} `
-  const has = (phrase: string) => text.includes(` ${phrase} `)
-  const bySubject = classes.filter(cls => {
-    const subject = words(cls.label.split('·').pop() ?? '')
-    const own = subject.split(' ').filter(word => word.length >= 4 && !NOT_A_MENTION.has(word))
-    return has(subject) || own.some(has) || (SUBJECT_ALIASES[subject] ?? []).some(has)
-  })
+  const bySubject = classes.filter(cls => namesSubject(message, cls.label.split('·').pop() ?? ''))
   const byGroup = classes.filter(cls => {
     const gg = gradeAndGroup(cls.label)
     return !!gg && new RegExp(` ${gg.grade} ?° ?(de [a-z]+ )?(grupo )?${gg.group} | ${gg.grade}${gg.group} `).test(text)
@@ -122,6 +92,34 @@ export function mentionedClasses<T extends { label: string }>(message: string, c
 }
 
 const OTHER_CLASS = /\b(otra clase|otro grupo|other class)\b/
+
+/** "Hazlo de 45 minutos", "cámbialo a fracciones", "make it shorter": a change to something already made. */
+const EDIT_PHRASE = /\b(hazlo|hazla|cambialo|cambiala|ponlo|ponla|dejalo|dejala|acortalo|acortala|alargalo|alargala|agregale|anadele|quitale|make it|change it)\b/
+/** Which existing resource a create intent would duplicate. */
+const SAME_KIND: Partial<Record<AssistantIntent, (r: EditableRef) => boolean>> = {
+  create_lesson_plan: r => r.type === 'lesson_plan',
+  create_quiz: r => r.type === 'assessment_draft' && (r.kind === 'cuestionario' || r.kind === 'examen'),
+  create_assignment: r => r.type === 'assessment_draft' && (r.kind === 'tarea' || r.kind === 'asignacion'),
+}
+
+/**
+ * The real model answered "Hazlo de 45 minutos", right after making a lesson plan, with a second
+ * plan. When the message is an edit phrase and this chat made exactly one thing of that kind,
+ * the create becomes an edit of that thing, keeping what the model read from the message.
+ */
+function asFollowUpEdit(action: ResolvedAction, ctx: BindingContext): ResolvedAction {
+  const sameKind = SAME_KIND[action.intent]
+  if (!sameKind || !EDIT_PHRASE.test(normalize(ctx.message ?? ''))) return action
+  const made = (ctx.resources ?? []).filter(r => r.fromThisChat && sameKind(r.resource))
+  if (made.length !== 1) return action
+  return {
+    ...action,
+    intent: 'edit_resource',
+    resourceRef: made[0]!.ref,
+    editMode: /\b(agregale|anadele)\b/.test(normalize(ctx.message ?? '')) && action.questionCount ? 'add_questions' : 'rewrite',
+    instructions: action.instructions ?? ctx.message ?? null,
+  }
+}
 
 /**
  * Deterministic rules applied after the model: map handles to ids, fill in the selected
@@ -145,7 +143,8 @@ export function bindActions(output: ResolverOutput, ctx: BindingContext): Bindin
   const mentioned = mentionedClasses(ctx.message ?? '', ctx.classes)
   const otherClass = OTHER_CLASS.test(normalize(ctx.message ?? ''))
   const actions: BoundAction[] = []
-  for (const action of output.actions) {
+  for (const resolved of output.actions) {
+    const action = asFollowUpEdit(resolved, ctx)
     const named = action.classRef ? byRef.get(action.classRef.toUpperCase()) ?? null : null
     const unknownHandle = !!action.classRef && !named
     const fallback = selected ?? (ctx.classes.length === 1 ? ctx.classes[0]! : null)

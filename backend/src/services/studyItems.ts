@@ -1,3 +1,4 @@
+import { namesSubject } from './subjectNames'
 import { db } from '../db/runtime'
 import type { JWTPayload } from '../utils/jwt'
 import { callAI } from './openai'
@@ -485,7 +486,8 @@ export function parseGeneratedStudyPlan(text: string, refs: Map<string, StudyLin
 
 async function generateStudyPlan(user: StudyStudent, request: StudyRequest): Promise<{ title: string; content: StudyPlanContent }> {
   const grade = user.grade ?? 7
-  await checkTopicInToc(grade, request)
+  // "Un plan para mi examen de matemáticas" is about the whole subject, not one index entry.
+  if (!namesSubject(request.topic, request.subject)) await checkTopicInToc(grade, request)
   const sections = await planSections(grade, request)
   const deadlines = await loadOpenDeadlines(user, request.subject)
   const refs = new Map<string, StudyLink>()
