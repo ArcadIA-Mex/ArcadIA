@@ -11,7 +11,7 @@ import s from './dashboard.module.css';
 
 export function TeacherLayout({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
-  const { locale } = useI18n();
+  const { locale, t: translate } = useI18n();
   const t = dashboardMessages[locale];
   const initials = `${user?.nombre.charAt(0) ?? ''}${user?.apellido.charAt(0) ?? ''}`;
   return <div className={s.shell}>
@@ -24,6 +24,7 @@ export function TeacherLayout({ children }: { children: ReactNode }) {
       <Link to="/docente" aria-label={`ArcadIA · ${t.home}`}><Logo /></Link>
       <nav className={s.navigation} aria-label={t.navigation}>
         <NavLink to="/docente" end>{t.home}</NavLink>
+        <NavLink to="/docente/calendario">{translate('calendar.nav')}</NavLink>
         <NavLink to="/docente/clases">{t.classes}</NavLink>
         <NavLink to="/docente/actividades/nueva">{t.activity}</NavLink>
         <NavLink to="/docente/calificar">{t.grading}</NavLink>
