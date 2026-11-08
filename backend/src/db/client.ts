@@ -644,7 +644,7 @@ WHERE released = 0 AND ai_score IS NOT NULL AND EXISTS (
   }
   // Attached files (migration 026) for databases created before it.
   try { db.run('ALTER TABLE assistant_turns ADD COLUMN file_ids_json TEXT') } catch { /* column already exists */ }
-  // Student assistant context (migration 028) for databases created before it.
+  // Student assistant context (migration 029) for databases created before it.
   try { db.run('ALTER TABLE assistant_turns ADD COLUMN context_json TEXT') } catch { /* column already exists */ }
 
   // Teacher lesson plans (migration 023). Students never read this table.
