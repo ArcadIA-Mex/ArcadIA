@@ -37,7 +37,7 @@ On first start with an empty SQLite database, the server imports the curriculum 
 | `bun test` / `test:watch` | Unit, integration and lifecycle tests (in-memory SQLite, stubbed AI) |
 | `bun run test:postgres` | PostgreSQL tests; needs `ARCADIA_TEST_DATABASE_URL` (a disposable local `*_test` database) |
 | `bun run seed:test` | Reset the local database to a test school with demo accounts |
-| `bun run eval:assistant` | Opt-in: run about 26 Spanish and English requests through the teacher assistant against the real model. Needs a seeded local backend running with `OPENROUTER_API_KEY`. Never point it at staging |
+| `bun run eval:assistant` | Opt-in: run about 26 teacher and 13 student requests, Spanish and English, through both assistants against the real model. Needs a seeded local backend running with `OPENROUTER_API_KEY`. Never point it at staging |
 | `bun run seed` | Create a real school and admin (needs `ADMIN_PASSWORD`) |
 | `bun run import-indices` | Re-import the curriculum indexes from `indices/` |
 | `bun run ingest` | OCR source PDFs into textbook text (needs the PDFs plus `pdfinfo`, `pdftoppm` and `tesseract`) |
