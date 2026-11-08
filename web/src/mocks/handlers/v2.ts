@@ -4,6 +4,7 @@ import type { MockClass, MockNote } from '../db';
 import { db, submissionFiles } from '../db';
 import { api, badRequest, forbidden, isResponse, latency, newId, notFound, nowS, requireRole } from './util';
 import { QUIZ_GENERATION_COUNT, validateQuizQuestions } from '@shared/assessments/quizQuestions';
+import { draftPublishedResponse, markMockDraftPublished } from './drafts';
 
 /**
  * Endpoints the redesigned screens added that the original mocks never needed:
@@ -222,7 +223,7 @@ export const v2Handlers = [
   http.post(api('/teacher/quizzes/publish'), async ({ request }) => {
     const u = requireRole(request, 'docente');
     if (isResponse(u)) return u;
-    const body = (await request.json()) as { classId: string; questions: unknown };
+    const body = (await request.json()) as { classId: string; questions: unknown; draftId?: unknown };
     if (!body.classId || !Array.isArray(body.questions) || !body.questions.length) return badRequest('Clase y preguntas son requeridos');
     const checked = validateQuizQuestions(body.questions);
     if (!checked.ok) {
@@ -240,6 +241,7 @@ export const v2Handlers = [
       title: `Cuestionario ${number}`, topic: '', time_limit_minutes: null, quiz_number: number, created_at: nowS(),
       questions: checked.questions.map((q) => ({ ...q, type: 'mcq' as const, fuentes: [] })),
     };
+    if (!markMockDraftPublished(u.id, body.draftId, 'quiz', quiz.id)) return draftPublishedResponse();
     db.quizzes.push(quiz);
     return HttpResponse.json({ id: quiz.id, title: quiz.title });
   }),

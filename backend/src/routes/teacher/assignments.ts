@@ -15,6 +15,7 @@ import { validateTypedQuestion } from '@shared/assessments/questionTypes'
 import { defaultAssignmentType, gradeSubmissionWithAI, parseQuestions, type AssignmentType } from '../../services/assignmentGrading'
 import { extractTextFromDocument } from '../../services/documentParser'
 import { generateAssignment } from '../../services/assignmentGeneration'
+import { markDraftPublished } from '../../services/assessmentDrafts'
 import { GenerationError } from '../../services/generationError'
 import { getTeacherClass } from './shared'
 
@@ -260,6 +261,10 @@ assignmentsRoutes.post('/assignments', bodyLimit({maxSize:MAX_PLAN_BYTES + 128_0
         assignmentType === 'upload' ? customTitle || `Tarea ${assignmentNumber}` : title, instructions,
         body.dueAt ?? null, assignmentType, questionsJson, maxScore, assignmentNumber,
         rubric, autoRelease, sourcesJson, unitId, rubricPlan])
+    // Publishing from a draft marks it used in the same transaction; a second publish rolls back.
+    if (body.draftId !== undefined && !(typeof body.draftId === 'string' && await markDraftPublished(user, body.draftId, 'assignment', id))) {
+      return c.json({ error: 'El borrador ya se publicó o ya no existe.', errorCode: 'draft_published' }, 409)
+    }
     return c.json({
       id, assignment_number: assignmentNumber,
       grade: cls.grade, group_name: cls.group_name, subject: cls.subject,

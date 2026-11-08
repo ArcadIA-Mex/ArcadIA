@@ -556,6 +556,27 @@ WHERE released = 0 AND ai_score IS NOT NULL AND EXISTS (
     AND substr(COALESCE(assignment_submissions.grading_audit,''),1,length(a.rubric_plan)+8) <> '{"plan":' || a.rubric_plan
 )`)
 
+  // Unpublished assessments (migration 018). Students never read this table.
+  db.run(`CREATE TABLE IF NOT EXISTS assessment_drafts (
+    id TEXT PRIMARY KEY,
+    teacher_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+    class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK(kind IN ('tarea','asignacion','cuestionario','examen')),
+    title TEXT NOT NULL,
+    content_json TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    origin TEXT NOT NULL CHECK(origin IN ('assistant','wizard')),
+    source_action_id TEXT UNIQUE,
+    status TEXT NOT NULL CHECK(status IN ('draft','published','discarded')),
+    published_kind TEXT CHECK(published_kind IN ('assignment','quiz')),
+    published_id TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    published_at INTEGER
+  )`)
+  db.run(`CREATE INDEX IF NOT EXISTS idx_assessment_drafts_teacher ON assessment_drafts(teacher_id, school_id, status, updated_at)`)
+
   db.run(`CREATE INDEX IF NOT EXISTS idx_toc_items_discipline  ON toc_items(grade, subject, discipline)`)
   db.run(`CREATE INDEX IF NOT EXISTS idx_toc_items_parent      ON toc_items(parent_id)`)
   db.run(`CREATE INDEX IF NOT EXISTS idx_pdf_chunks_discipline ON pdf_chunks(grade, subject, discipline)`)
