@@ -102,6 +102,12 @@ export function StudentDashboardPage() {
           <p>{t('home.student.aiText')}</p>
           <Link className={s.aiButton} to="/estudiante/agentes">{t('home.student.openAssistant')}</Link>
         </section>
+
+        <section className={s.studyCard} aria-labelledby="student-study">
+          <h2 id="student-study">{t('study.title')}</h2>
+          <p>{t('study.linkText')}</p>
+          <Link className={s.studyButton} to="/estudiante/estudio">{t('study.open')}</Link>
+        </section>
       </aside>
     </div>
     {grade && <span className={s.srOnly}>{grade}</span>}

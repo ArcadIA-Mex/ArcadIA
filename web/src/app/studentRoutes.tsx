@@ -18,6 +18,8 @@ export const studentRoutes: RouteObject[] = [
   page('/estudiante/trabajo', () => import('@/features/work/StudentWorkPage'), 'StudentWorkPage'),
   page('/estudiante/trabajo/tarea/:id', () => import('@/features/work/StudentAssignmentPage'), 'StudentAssignmentPage'),
   page('/estudiante/trabajo/quiz/:id', () => import('@/features/work/StudentQuizPage'), 'StudentQuizPage'),
+  page('/estudiante/estudio', () => import('@/features/study/StudyListPage'), 'StudyListPage'),
+  page('/estudiante/estudio/:id', () => import('@/features/study/StudyItemPage'), 'StudyItemPage'),
   // web/'s "Mis materias" list is Sean's /estudiante/notas.
   { path: '/estudiante/explorar', element: <Navigate to="/estudiante/notas" replace /> },
   { path: '/estudiante/explorar/materia/:subject', element: <SubjectRedirect /> },

@@ -1592,6 +1592,97 @@ export const es = {
     "conflict": "Este plan cambió en otra pestaña. Carga la versión guardada para seguir editando.",
     "loadSaved": "Cargar la versión guardada"
   },
+  "study": {
+    "title": "Mi estudio",
+    "subtitle": "Practica con tu libro. Solo tú ves este material.",
+    "linkText": "Cuestionarios de práctica, tarjetas y planes de estudio que solo tú ves.",
+    "open": "Abrir Mi estudio",
+    "kinds": {
+      "practice_quiz": "Cuestionario de práctica",
+      "flashcards": "Tarjetas de repaso",
+      "study_plan": "Plan de estudio"
+    },
+    "kindHints": {
+      "practice_quiz": "Preguntas de opción múltiple para practicar.",
+      "flashcards": "Una pregunta de un lado y la respuesta del otro.",
+      "study_plan": "Tareas por día antes de tus entregas."
+    },
+    "sizeOne": {
+      "practice_quiz": "1 pregunta",
+      "flashcards": "1 tarjeta",
+      "study_plan": "1 día"
+    },
+    "sizeMany": {
+      "practice_quiz": "{n} preguntas",
+      "flashcards": "{n} tarjetas",
+      "study_plan": "{n} días"
+    },
+    "lastResult": "Último resultado: {score} de {total}",
+    "updated": "Actualizado el {date}",
+    "listTitle": "Tu material",
+    "empty": "Aún no tienes material de estudio",
+    "emptyText": "Crea un cuestionario de práctica, unas tarjetas o un plan con el formulario.",
+    "newTitle": "Crear material",
+    "newHint": "Se hace con tu libro de texto y usa 1 de tus consultas de IA de hoy.",
+    "kindLabel": "¿Qué quieres crear?",
+    "subject": "Materia",
+    "section": "Sección del libro",
+    "sectionAny": "Sin sección específica",
+    "sectionHint": "Opcional si escribes un tema.",
+    "topic": "Tema",
+    "topicHint": "Opcional si eliges una sección.",
+    "create": "Crear con IA",
+    "creating": "Creando…",
+    "quota": "Llevas {used} de {limit} consultas de hoy.",
+    "noSubjects": "Aún no tienes materias. Cuando tu escuela agregue tus clases podrás crear material aquí.",
+    "topicRequired": "Elige una sección o escribe un tema.",
+    "created": "Material creado",
+    "back": "Mi estudio",
+    "delete": "Eliminar",
+    "deleteTitle": "¿Eliminar «{title}»?",
+    "deleteBody": "Se borra para siempre.",
+    "deleted": "Material eliminado",
+    "source": "{book}, pág. {page}",
+    "sources": "Fuentes",
+    "quiz": {
+      "intro": "Elige una respuesta en cada pregunta y revisa al final. Puedes intentarlo las veces que quieras.",
+      "answerLegend": "Respuesta de la pregunta {n}",
+      "check": "Revisar respuestas",
+      "checking": "Revisando…",
+      "score": "Obtuviste {score} de {total}",
+      "correct": "Correcta",
+      "correctAnswer": "Respuesta correcta: {answer}",
+      "yourAnswer": "Tu respuesta: {answer}",
+      "noAnswer": "Sin responder",
+      "explanation": "Explicación: {text}",
+      "retry": "Intentar de nuevo"
+    },
+    "cards": {
+      "counter": "Tarjeta {n} de {total}",
+      "front": "Pregunta",
+      "back": "Respuesta",
+      "showAnswer": "Ver respuesta",
+      "showQuestion": "Ver pregunta",
+      "known": "Me la sé",
+      "again": "Repasar otra vez",
+      "done": "Terminaste las tarjetas",
+      "score": "Te sabes {known} de {total}.",
+      "restart": "Empezar de nuevo",
+      "saved": "Resultado guardado"
+    },
+    "plan": {
+      "goal": "Meta",
+      "progress": "{done} de {total} tareas hechas",
+      "day": "Día {n}",
+      "openSection": "Abrir sección",
+      "openAssignment": "Abrir tarea",
+      "openQuiz": "Abrir cuestionario",
+      "due": "Entrega: {date}",
+      "saving": "Guardando…",
+      "conflict": "Este plan cambió en otra pestaña. Carga la versión guardada para seguir.",
+      "loadSaved": "Cargar la versión guardada"
+    }
+  },
   "agents": {
     "explica": "Explica",
     "resumia": "ResumIA",
