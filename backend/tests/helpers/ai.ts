@@ -5,6 +5,7 @@
  * network path — so tests never depend on a key and never make a request.
  */
 import { setAIHandler, type AICallOptions, type AIResult } from '../../src/services/openai'
+import { RESOLVER_MARKER } from '../../src/services/assistant/resolver'
 
 function ok(text: string): AIResult {
   return { text, tokensUsed: 42, fromCache: false }
@@ -121,18 +122,32 @@ export const GRADING_JSON = JSON.stringify({
   feedback: 'Buen procedimiento. Revisa la justificación de la desigualdad del triángulo.',
 })
 
+/**
+ * A stand-in for the assistant's resolver: a quiz for "cuestionario", a tarea for "tarea",
+ * otherwise an answer, always for the selected class. Enough for end-to-end flows.
+ */
+export function defaultResolverReply(userMessage: string): string {
+  const { message, selectedClass } = JSON.parse(userMessage) as { message: string; selectedClass: string | null }
+  const text = message.toLowerCase()
+  const intent = /cuestionario|quiz/.test(text) ? 'create_quiz' : /tarea|assignment/.test(text) ? 'create_assignment' : 'answer'
+  const topic = /tri[aá]ngulo/.test(text) ? 'Triángulos y ángulos' : message.slice(0, 100)
+  return JSON.stringify({ kind: 'actions', actions: [{ intent, classRef: selectedClass, topic, instructions: null, questionCount: intent === 'create_quiz' ? 3 : null, questionTypes: [] }] })
+}
+
+/** The default reply for a prompt, by its shape, so tests can override one kind of call and keep the rest. */
+export function defaultReply(opts: AICallOptions): string {
+  const p = opts.systemPrompt
+  if (p.includes(RESOLVER_MARKER)) return defaultResolverReply(opts.userMessage)
+  if (p.includes('curriculum scope classifier')) return JSON.stringify({allowed: !opts.userMessage.includes('blockchain'),subject:'Saberes y Pensamiento Científico'})
+  if (p.includes('tareas ancladas') || p.includes('structured school assignments')) return ASSIGNMENT_JSON
+  if (p.includes('rúbrica') || p.includes('califica')) return GRADING_JSON
+  if (p.includes('generador de exámenes') || p.includes('multiple-choice quizzes')) return QUIZ_LINES
+  return 'Respuesta de prueba.'
+}
+
 /** Route by prompt shape so one handler serves every endpoint under test. */
 export function installDefaultAI(): void {
-  setAIHandler(async (opts: AICallOptions) => {
-    const p = opts.systemPrompt
-    if (p.includes('curriculum scope classifier')) return ok(JSON.stringify({allowed: !opts.userMessage.includes('blockchain'),subject:'Saberes y Pensamiento Científico'}))
-    if (p.includes('tareas ancladas') || p.includes('structured school assignments')) return ok(ASSIGNMENT_JSON)
-    if (p.includes('rúbrica') || p.includes('califica')) return ok(GRADING_JSON)
-    if (p.includes('generador de exámenes') || p.includes('multiple-choice quizzes')) {
-      return ok(QUIZ_LINES)
-    }
-    return ok('Respuesta de prueba.')
-  })
+  setAIHandler(async (opts: AICallOptions) => ok(defaultReply(opts)))
 }
 
 /** Always fails — exercises the grading-failure path. */

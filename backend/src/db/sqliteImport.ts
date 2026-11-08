@@ -11,6 +11,7 @@ export const importTables = [
   'toc_items', 'pedagogy_cache', 'published_quizzes', 'quiz_attempts',
   'published_assignments', 'assignment_submissions', 'assignment_files', 'bulk_grading_sessions',
   'bulk_grading_documents', 'schema_meta', 'chat_conversations', 'assessment_drafts',
+  'assistant_turns', 'assistant_actions',
 ] as const
 
 type Client = Pick<SQL, 'unsafe'>

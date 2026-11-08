@@ -7,6 +7,7 @@ import type { GradingMethod, GradingState, SubmissionStatus } from '@shared/grad
 import type { RubricPlan } from '@shared/grading/rubricContract';
 import type { QuizQuestion } from '@shared/assessments/quizQuestions';
 import type { AssessmentDraft, DraftContent, DraftKind, DraftListResponse } from '@shared/assessments/draftContract';
+import type { AssistantRequest, AssistantTurnResponse, AssistantTurnsResponse } from '@shared/assistant/contract';
 
 export type { GradeStatusResponse, GradeStatusSubmission, MassGradingPaper, MassGradingProgress, MassGradingStudent } from '@shared/grading/api';
 export type { GradingMethod, GradingState, PaperStatus, SubmissionStatus } from '@shared/grading/gradingState';
@@ -112,6 +113,11 @@ export const teacher = {
   updateDraft: (id: string, body: { revision: number; content: DraftContent; classId?: string }) =>
     put<AssessmentDraft>(`/api/teacher/drafts/${encodeURIComponent(id)}`, body),
   discardDraft: (id: string) => del(`/api/teacher/drafts/${encodeURIComponent(id)}`),
+  /** Runs one assistant message. 202 means it is still working: poll assistantTurn. */
+  assistant: (body: AssistantRequest) => post<AssistantTurnResponse>('/api/teacher/assistant', body),
+  assistantTurn: (id: string) => get<AssistantTurnResponse>(`/api/teacher/assistant/turns/${encodeURIComponent(id)}`),
+  assistantTurns: (chatId: string) => get<AssistantTurnsResponse>(`/api/teacher/assistant/turns?chatId=${encodeURIComponent(chatId)}`),
+  retryAssistantTurn: (id: string) => post<AssistantTurnResponse>(`/api/teacher/assistant/turns/${encodeURIComponent(id)}/retry`, {}),
   deletePublishedQuiz: (id: string) => del(`/api/teacher/quizzes/${id}`),
   /** Deletes a student's attempt so they can take the quiz again. */
   deleteQuizAttempt: (id: string) => del(`/api/teacher/quiz-attempts/${id}`),
@@ -413,6 +419,7 @@ export interface SetConceptsData {
 
 export type { QuizQuestion };
 export type { AssessmentDraft, AssignmentDraftContent, DraftContent, DraftKind, QuizDraftContent } from '@shared/assessments/draftContract';
+export type { AssistantAction, AssistantIntent, AssistantRequest, AssistantTurn, ResourceRef } from '@shared/assistant/contract';
 
 /** A curriculum node: discipline > unit > section > subsection. */
 export interface CurriculumNode {
