@@ -12,6 +12,7 @@
     "setup": "bun run src/services/indexImport.ts && bun run src/index.ts",
     "setup:staging": "bun run src/scripts/setup-staging.ts",
     "seed:test": "bun run src/scripts/seed-test.ts",
+    "eval:assistant": "bun run src/scripts/eval-assistant.ts",
     "db:check": "bun run src/scripts/postgres.ts check",
     "db:status": "bun run src/scripts/postgres.ts status",
     "db:migrate": "bun run src/scripts/postgres.ts migrate",
