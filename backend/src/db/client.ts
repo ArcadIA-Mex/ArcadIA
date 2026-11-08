@@ -619,6 +619,25 @@ WHERE released = 0 AND ai_score IS NOT NULL AND EXISTS (
     try { db.run(`ALTER TABLE ${table} ADD COLUMN tokens_used INTEGER NOT NULL DEFAULT 0`) } catch { /* column already exists */ }
   }
 
+  // Teacher lesson plans (migration 023). Students never read this table.
+  db.run(`CREATE TABLE IF NOT EXISTS lesson_plans (
+    id TEXT PRIMARY KEY,
+    teacher_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+    class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    topic TEXT NOT NULL,
+    unit_id TEXT,
+    minutes INTEGER NOT NULL CHECK(minutes >= 30 AND minutes <= 120),
+    lesson_date TEXT,
+    content_json TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    source_action_id TEXT UNIQUE,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`)
+  db.run(`CREATE INDEX IF NOT EXISTS idx_lesson_plans_teacher ON lesson_plans(teacher_id, school_id, updated_at)`)
+
   db.run(`CREATE INDEX IF NOT EXISTS idx_toc_items_discipline  ON toc_items(grade, subject, discipline)`)
   db.run(`CREATE INDEX IF NOT EXISTS idx_toc_items_parent      ON toc_items(parent_id)`)
   db.run(`CREATE INDEX IF NOT EXISTS idx_pdf_chunks_discipline ON pdf_chunks(grade, subject, discipline)`)

@@ -63,6 +63,14 @@ const errorTranslations: Record<string, MessageKey> = {
   draft_not_found: 'errors.draftNotFound',
   draft_invalid: 'errors.draftInvalid',
   assistant_daily_limit: 'errors.assistantDailyLimit',
+  lesson_changed: 'errors.lessonChanged',
+  lesson_not_found: 'errors.lessonNotFound',
+  lesson_invalid: 'errors.lessonInvalid',
+  lesson_too_large: 'errors.lessonTooLarge',
+  lesson_topic_required: 'errors.lessonTopicRequired',
+  lesson_unit_invalid: 'errors.lessonUnitInvalid',
+  lesson_unit_content_missing: 'errors.lessonUnitContentMissing',
+  lesson_generation_failed: 'errors.lessonGenerationFailed',
 };
 
 /**
