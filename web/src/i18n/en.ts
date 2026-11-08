@@ -1090,7 +1090,10 @@ export const en = {
     "published": "Quiz published.",
     "needQuestions": "The quiz needs at least 5 questions.",
     "optionsInvalid": "Each multiple-choice question needs 4 options and a correct answer.",
-    "colPending": "To review"
+    "colPending": "To review",
+    "draftSummary": "Draft: {topic} · {count} questions",
+    "generateAgain": "Generate again",
+    "hideGenerator": "Hide"
   },
   "quizTake": {
     "back": "My work",

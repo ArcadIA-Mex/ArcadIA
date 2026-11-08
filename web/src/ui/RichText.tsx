@@ -104,6 +104,27 @@ function inline(text: string): ReactNode {
   return parts;
 }
 
+/**
+ * Inline math for short read-only text such as quiz questions and options: renders $…$ and \(…\)
+ * without the paragraph and list handling of RichText. Stricter than RichText about `$`: the math
+ * must not start or end with a space and the closing `$` must not be followed by a digit, so peso
+ * amounts like "$50 y $100" stay plain text.
+ */
+export function MathText({ text }: { text: string }) {
+  const parts: ReactNode[] = [];
+  let last = 0;
+  let i = 0;
+  const pattern = /(?<!\$)\$(?![\s$])((?:[^$\\]|\\.)*?[^\s$\\])\$(?![\d$])|\\\(([\s\S]+?)\\\)/g;
+  let m: RegExpExecArray | null;
+  while ((m = pattern.exec(text)) !== null) {
+    parts.push(<Fragment key={i++}>{bold(text.slice(last, m.index))}</Fragment>);
+    parts.push(<span key={i++} dangerouslySetInnerHTML={{ __html: latexHtml(m[1] ?? m[2] ?? '', false) }} />);
+    last = m.index + m[0].length;
+  }
+  parts.push(<Fragment key={i}>{bold(text.slice(last))}</Fragment>);
+  return <>{parts}</>;
+}
+
 function bold(text: string): ReactNode {
   const segments = text.split(/(\*\*[^*]+\*\*)/g);
   return segments.map((s, i) => (s.startsWith('**') && s.endsWith('**') ? <strong key={i}>{s.slice(2, -2)}</strong> : s));

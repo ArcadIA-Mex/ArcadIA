@@ -8,6 +8,9 @@
 .heroShape { composes: heroShape from '../../ui/WorkspaceHero.module.css'; }
 
 .breadcrumb { margin-bottom: 12px; }
+/* A breadcrumb takes the place of the top padding. */
+.heroCopy:has(> .breadcrumb) { padding-top: 20px; }
+.skeletonLine { margin-top: 12px; }
 .breadcrumb a { max-width: 100%; margin: 0; color: #15533e; font-size: 14px; }
 .breadcrumb svg { flex-shrink: 0; }
 .breadcrumb span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

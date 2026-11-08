@@ -17,9 +17,6 @@
   box-sizing: border-box;
 }
 
-/* A breadcrumb takes the place of the top padding. */
-.heroCopy:has(> :first-child:not(h1)) { padding-top: 20px; }
-
 .heroCopy h1 {
   overflow-wrap: anywhere;
   max-width: 780px;

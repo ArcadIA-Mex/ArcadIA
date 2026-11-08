@@ -6,6 +6,7 @@ import { useAuth } from '@/auth';
 import { useI18n } from '@/i18n';
 import { Button, Card, Skeleton } from '@/ui';
 import { DashboardHeroBackdrop } from '@/ui/DashboardHeroBackdrop';
+import { gradeName } from '@shared/classes/classLabel';
 import flourish from '@/assets/teacher/flourish.svg';
 import arrow from '@/assets/teacher/arrow.svg';
 import cardChevron from '@/assets/teacher/card-chevron.svg';
@@ -55,7 +56,7 @@ export function TeacherDashboard() {
           : <div className={s.classGrid}>{classes.data.slice(0, 6).map(cls => {
             const percent = cls.student_count > 0 ? Math.min(100, Math.max(0, (cls.active_week ?? 0) / cls.student_count * 100)) : 0;
             return <Link key={cls.id} to={`/docente/clases/${encodeURIComponent(cls.id)}`} className={s.classCard}>
-              <h2>{cls.subject}</h2><p>{t.grade} {cls.grade} · {t.group} {cls.group_name}</p>
+              <h2>{cls.subject}</h2><p>{gradeName(cls.grade, locale)} · {cls.group_name}</p>
               <div className={s.cardBottom}>
                 {cls.active_week !== undefined ? <progress max={100} value={percent} aria-label={`${cls.active_week} ${t.active}`} title={`${cls.active_week} ${t.active}`} /> : <span>{t.noActivity}</span>}
                 <span>{cls.student_count} {cls.student_count === 1 ? t.studentCountOne : t.studentCount}</span><img className={s.cardChevron} src={cardChevron} alt="" />

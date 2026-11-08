@@ -3,6 +3,7 @@ import { Upload } from 'lucide-react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { teacher } from '@/api';
+import { classLabel } from '@shared/classes/classLabel';
 import { useI18n } from '@/i18n';
 import { Badge, Card, EmptyState, QueryState, Select, Stack, buttonClass } from '@/ui';
 import { TeacherFrame } from './TeacherFrame';
@@ -13,7 +14,7 @@ type AssignmentClass = { subject: string; grade: number; group_name: string };
 const classKey = (item: AssignmentClass) => JSON.stringify([item.subject, item.grade, item.group_name]);
 
 export function AssessmentsPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [selectedClass, setSelectedClass] = useState('');
   const [assignmentKind, setAssignmentKind] = useState('');
   const classes = useQuery({ queryKey: ['teacher', 'classes'], queryFn: () => teacher.classes() });
@@ -31,7 +32,7 @@ export function AssessmentsPage() {
           <div className={styles.filterControls}>
             <Select label={t('teacherUiClass')} value={selectedClass} onChange={event => setSelectedClass(event.target.value)} options={[
               { value: '', label: t('teacherUiAllClasses') },
-              ...availableClasses.map(([value, item]) => ({ value, label: `${item.subject} · ${t('teacherUiGrade')} ${item.grade} · ${t('teacherUiGroup')} ${item.group_name}` })),
+              ...availableClasses.map(([value, item]) => ({ value, label: classLabel(item, locale) })),
             ]} />
           <Select label={t('teacherUiAssignmentType')} value={assignmentKind} onChange={event => setAssignmentKind(event.target.value)} options={[
             { value: '', label: t('teacherUiAllTypes') },
@@ -49,7 +50,7 @@ export function AssessmentsPage() {
         </div>
         <div className={styles.layout}>
           {rows.length ? <div className={styles.grid}>{rows.map(a => <Card key={a.id}><Stack gap={3}>
-            <h2>{a.title}</h2><p>{a.subject} · {t('teacherUiGrade')} {a.grade} · {t('teacherUiGroup')} {a.group_name}</p>
+            <h2>{a.title}</h2><p>{classLabel(a, locale)}</p>
             <Badge tone={a.pending_count ? 'warning' : 'info'}>{a.pending_count} {t('teacherUiToReview')}</Badge>
             <Link className={buttonClass('secondary')} to={`/docente/tareas/${a.id}?from=assessments`}>{t('teacherUiReviewAssignment')}</Link>
           </Stack></Card>)}</div> : <EmptyState title={selectedClass ? (t('teacherUiNoAssignmentsForThisClassYet')) : (t('teacherUiNoAssignmentsYet'))} />}

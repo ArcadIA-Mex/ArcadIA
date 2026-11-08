@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
 import { useAuth } from '@/auth';
 import { gradeKey, useI18n } from '@/i18n';
@@ -7,8 +8,9 @@ import headerBell from '@/assets/figma/student-subject/header-bell.svg';
 import headerAvatar from '@/assets/figma/student-subject/header-avatar.svg';
 import headerChevron from '@/assets/figma/student-subject/header-chevron.svg';
 import s from './studentDashboard.module.css';
+import { StudentFrameSkeleton } from './StudentFrame';
 
-export function StudentWorkspace() {
+export function StudentWorkspace({ children }: { children?: ReactNode }) {
   const { logout, user } = useAuth();
   const { locale, t } = useI18n();
   const es = locale === 'es';
@@ -36,7 +38,12 @@ export function StudentWorkspace() {
         </details>
       </div>
     </header>
-    <main id="main-content" tabIndex={-1} className={s.workspace}><Outlet /></main>
+    <main id="main-content" tabIndex={-1} className={s.workspace}>{children ?? <Outlet />}</main>
     <PrivacyNotice />
   </div>;
+}
+
+/** Header and frame with placeholder shapes while a page's code downloads. */
+export function StudentWorkspaceFallback() {
+  return <StudentWorkspace><StudentFrameSkeleton /></StudentWorkspace>;
 }

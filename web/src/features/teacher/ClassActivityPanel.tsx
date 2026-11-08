@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import type { ClassStats } from '@/api';
 import { teacher } from '@/api';
+import { classLabel } from '@shared/classes/classLabel';
 import { formatDateTime, formatNumber, useI18n } from '@/i18n';
 import { Button, Card, Select, Skeleton } from '@/ui';
 import arrow from '@/assets/teacher/arrow.svg';
@@ -50,8 +51,8 @@ export function ClassActivityPanel({ classes, className = '' }: { classes: Class
   ];
   return <Card className={`${s.activityPanel} ${className}`}>
     <div className={s.activityHeader}>
-      <div className={s.activityHeading}><h2>{t.activityTitle}</h2><p>{selected ? `${selected.subject} · ${t.grade} ${selected.grade} · ${t.group} ${selected.group_name}` : t.allClassesSummary}</p></div>
-      <Select className={s.activitySelect} label={t.selectClass} hideLabel options={[{ value: 'all', label: t.allClasses }, ...classes.map((item) => ({ value: item.id, label: `${item.subject} · ${t.grade} ${item.grade} · ${t.group} ${item.group_name}` }))]} value={selectedId} onChange={(event) => setSelectedId(event.target.value)} />
+      <div className={s.activityHeading}><h2>{t.activityTitle}</h2><p>{selected ? classLabel(selected, locale) : t.allClassesSummary}</p></div>
+      <Select className={s.activitySelect} label={t.selectClass} hideLabel options={[{ value: 'all', label: t.allClasses }, ...classes.map((item) => ({ value: item.id, label: classLabel(item, locale) }))]} value={selectedId} onChange={(event) => setSelectedId(event.target.value)} />
       {selected && <Link to={`/docente/clases/${encodeURIComponent(selected.id)}`} className={s.activityAll}>{t.all}<img src={arrow} alt="" /></Link>}
     </div>
     {query.isPending ? <Skeleton height={124} /> : query.isError ? errorState(query.refetch) : <ul className={s.statRow} aria-label={t.activityTitle}>

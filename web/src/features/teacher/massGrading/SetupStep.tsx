@@ -1,5 +1,6 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { TeacherClass } from '@/api/teacher';
+import { classLabel } from '@shared/classes/classLabel';
 import { useI18n } from '@/i18n';
 import { QueryState, Select, TextArea, TextField } from '@/ui';
 import w from '@/features/assignments/assignmentWizard.module.css';
@@ -13,7 +14,7 @@ export function SetupStep({ fields, onChange, classes, disabled }: {
   classes: UseQueryResult<TeacherClass[]>;
   disabled: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   return <div className={w.editor}>
     <TextField
       label={t('teacherUiMassGradingAssignmentTitle')}
@@ -29,7 +30,7 @@ export function SetupStep({ fields, onChange, classes, disabled }: {
       onChange={event => onChange({ classId: event.target.value })}
       options={[
         { value: '', label: t('teacherUiMassGradingChooseClass') },
-        ...rows.map(row => ({ value: row.id, label: `${row.subject} · ${row.grade} · ${row.group_name}` })),
+        ...rows.map(row => ({ value: row.id, label: classLabel(row, locale) })),
       ]}
       disabled={disabled}
     />}</QueryState>

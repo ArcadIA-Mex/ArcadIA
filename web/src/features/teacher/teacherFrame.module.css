@@ -11,6 +11,9 @@
 .heroCopy { composes: heroCopy from '../../ui/WorkspaceHero.module.css'; }
 
 .breadcrumb { margin-bottom: 12px; }
+/* A breadcrumb takes the place of the top padding. */
+.heroCopy:has(> .breadcrumb) { padding-top: 20px; }
+.skeletonLine { margin-top: 12px; }
 
 .breadcrumb a {
   max-width: 100%;

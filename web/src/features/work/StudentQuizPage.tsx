@@ -5,7 +5,8 @@ import { student, messageForError } from '@/api';
 import type { StudentQuizDetail } from '@/api';
 import { formatDateTime, useI18n } from '@/i18n';
 import { AskForHelp } from '@/features/assistant/student/AskForHelp';
-import { BackLink, Badge, Button, Card, CardHeader, FormError, Muted, PageHeader, QueryState, Stack, TextArea, useConfirm } from '@/ui';
+import { BackLink, Badge, Button, Card, CardHeader, FormError, MathText, Muted, PageHeader, QueryState, Stack, TextArea, useConfirm } from '@/ui';
+import { withoutOwnNumber } from '@/features/drafts/questionText';
 import styles from './work.module.css';
 import layout from './studentLayout.module.css';
 
@@ -75,14 +76,14 @@ function QuizForm({ detail }: { detail: StudentQuizDetail }) {
       <ol className={styles.questions}>
         {detail.questions.map((question, index) => (
           <li key={index} className={styles.question}>
-            <strong>{index + 1}. {question.pregunta}</strong>
+            <strong>{index + 1}. <MathText text={withoutOwnNumber(question.pregunta, index + 1)} /></strong>
             {question.opciones.length > 0 ? (
               <fieldset className={styles.options}>
                 <legend className="sr-only">{`${t('quizTake.yourAnswer')} (${index + 1})`}</legend>
                 {question.opciones.map((option) => (
                   <label key={option} className={styles.option}>
                     <input type="radio" name={`quiz-${index}`} value={option} checked={answers[index] === option} onChange={() => updateAnswer(index, option)} />
-                    {option}
+                    <MathText text={option} />
                   </label>
                 ))}
               </fieldset>
@@ -113,12 +114,12 @@ function QuizResult({ detail }: { detail: StudentQuizDetail }) {
           const correct = question.respuesta !== undefined && answer.trim().toLowerCase() === question.respuesta.trim().toLowerCase();
           return (
             <li key={index} className={styles.question}>
-              <strong>{index + 1}. {question.pregunta}</strong>
-              <span className={styles.given}>{answer || '—'}</span>
+              <strong>{index + 1}. <MathText text={withoutOwnNumber(question.pregunta, index + 1)} /></strong>
+              <span className={styles.given}>{answer ? <MathText text={answer} /> : '—'}</span>
               {question.respuesta !== undefined && (
                 <span className={correct ? styles.right : styles.wrong}>{correct ? t('quizTake.correct') : t('quizTake.correctAnswer', { answer: question.respuesta })}</span>
               )}
-              {question.explicacion && <Muted>{t('quizTake.explanation')}: {question.explicacion}</Muted>}
+              {question.explicacion && <Muted>{t('quizTake.explanation')}: <MathText text={question.explicacion} /></Muted>}
             </li>
           );
         })}

@@ -5,11 +5,12 @@ import { QUIZ_GENERATION_COUNT, validateQuizQuestions } from '@shared/assessment
 import type { QuizDraftContent, QuizQuestion } from '@/api';
 import { teacher, messageForError } from '@/api';
 import { useI18n, gradeKey } from '@/i18n';
-import { Button, Card, EmptyState, FormError, Grid, Muted, QueryState, Select, Stack, TextArea, TextField, buttonClass, useConfirm, useToast } from '@/ui';
+import { Button, Card, EmptyState, FormError, Grid, Muted, QueryState, Row, Select, Stack, TextArea, TextField, buttonClass, useConfirm, useToast } from '@/ui';
 import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 import { CurriculumPicker } from '@/features/assignments/CurriculumPicker';
 import type { SelectedUnit } from '@/features/assignments/CurriculumPicker';
 import { publishedPath, useAssessmentDraft, usePrefillOnce } from '@/features/drafts/useAssessmentDraft';
+import { withoutOwnNumber } from '@/features/drafts/questionText';
 
 const { min: MIN_COUNT, max: MAX_COUNT } = QUIZ_GENERATION_COUNT;
 
@@ -34,6 +35,8 @@ export function NewQuizPage() {
   const draftFileIds = saved.draft?.status === 'draft' ? saved.draft.content.generation?.fileIds ?? [] : [];
   const [draftProblem, setDraftProblem] = useState<'drafts.classUnavailable' | 'drafts.wrongKind' | null>(null);
   const [jumpToReview, setJumpToReview] = useState(false);
+  // A loaded draft folds the generator into a one-line summary; the teacher can open it to generate again.
+  const [generatorOpen, setGeneratorOpen] = useState(true);
   usePrefillOnce(saved.draft, !!classes.data, loaded => {
     if (loaded.kind !== 'cuestionario' && loaded.kind !== 'examen') return setDraftProblem('drafts.wrongKind');
     if (loaded.status !== 'draft') return;
@@ -42,7 +45,9 @@ export function NewQuizPage() {
     const content = loaded.content as QuizDraftContent;
     setClassId(loaded.classId);
     setTopic(content.generation?.topic ?? '');
-    setQuestions(content.questions);
+    setQuestions(content.questions.map((q, i) => ({ ...q, pregunta: withoutOwnNumber(q.pregunta, i + 1) })));
+    setCount(String(Math.min(MAX_COUNT, Math.max(MIN_COUNT, content.questions.length))));
+    setGeneratorOpen(false);
     setJumpToReview(true);
   });
   const review = useRef<HTMLParagraphElement>(null);
@@ -104,7 +109,10 @@ export function NewQuizPage() {
   return <TeacherFrame title={t('quizGen.new')} subtitle={t('quizGen.subtitle')} surface
     back={{ ...back, current: t('quizGen.new') }}>
     <QueryState query={classes}>{list => !list.length ? <EmptyState title={t('home.teacher.noClasses')} /> : draftNotice ?? <>
-      <Card><Stack gap={4}>
+      {!generatorOpen ? <Card><Row justify="space-between" gap={4}>
+        <span>{t('quizGen.draftSummary', { topic: topic.trim() || saved.draft?.title || active?.subject || '', count: questions.length })}</span>
+        <Button variant="secondary" aria-expanded={false} onClick={() => setGeneratorOpen(true)}>{t('quizGen.generateAgain')}</Button>
+      </Row></Card> : <Card id="quiz-generator"><Stack gap={4}>
         {/* Class, topic and count share a row on wide screens; the unit list gets the full width below. */}
         <Grid min={220} gap={4}>
           <Select label={t('assign.class')} disabled={busy} value={active?.id ?? ''}
@@ -114,8 +122,11 @@ export function NewQuizPage() {
           <TextField label={t('quizGen.count')} type="number" min={MIN_COUNT} max={MAX_COUNT} value={count} disabled={busy} onChange={e => setCount(e.target.value)} />
         </Grid>
         {active && <CurriculumPicker key={active.id} classId={active.id} value={unit} onChange={setUnit} />}
-        <div><Button loading={generate.isPending} disabled={busy} onClick={startGeneration}>{t('quizGen.generate')}</Button></div>
-      </Stack></Card>
+        <Row gap={3}>
+          <Button loading={generate.isPending} disabled={busy} onClick={startGeneration}>{t('quizGen.generate')}</Button>
+          {saved.draftId && !!questions.length && <Button variant="ghost" aria-expanded onClick={() => setGeneratorOpen(false)}>{t('quizGen.hideGenerator')}</Button>}
+        </Row>
+      </Stack></Card>}
       {!!questions.length && <>
         <p ref={review} tabIndex={-1}>{t('quizGen.reviewNote')}</p>
         {saved.draft?.origin === 'assistant' && <Muted>{t('drafts.fromAssistant')}</Muted>}

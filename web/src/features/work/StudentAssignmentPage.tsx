@@ -9,7 +9,7 @@ import { formatDate, formatDateTime, useI18n } from '@/i18n';
 import { storage } from '@/lib/storage';
 import { parseAnswers } from '@/lib/submission';
 import { AskForHelp } from '@/features/assistant/student/AskForHelp';
-import { Badge, Button, Card, CardHeader, FormError, Muted, QueryState, RichText, TextArea, useConfirm } from '@/ui';
+import { Badge, Button, Card, CardHeader, FormError, MathText, Muted, QueryState, RichText, TextArea, useConfirm } from '@/ui';
 import { AnswerInput } from './AnswerInput';
 import { SubmissionPreview } from './SubmissionPreview';
 import { StudentFrame } from './StudentFrame';
@@ -80,7 +80,7 @@ function Assignment({ d }: { d: StudentAssignmentDetail }) {
       {d.score !== null && <p className={styles.score}>{t('work.score', { score: d.score, max: d.max_score })}</p>}
       {d.feedback && <section className={styles.feedback}><h3>{t('work.feedback')}</h3><RichText text={d.feedback} /></section>}
       {d.file && <section className={styles.fileSection} aria-label={es ? 'Archivo entregado' : 'Submitted file'}><SubmissionPreview id={d.submission_id!} filename={d.file.filename} audience="student" /></section>}
-      {submittedAnswers ? <ol className={styles.answers}>{d.questions.map((q, i) => <li key={i}><strong>{q.text}</strong><p>{submittedAnswers[i] || '—'}</p></li>)}</ol> : d.content && <p className={styles.response}>{d.content}</p>}
+      {submittedAnswers ? <ol className={styles.answers}>{d.questions.map((q, i) => <li key={i}><strong><MathText text={q.text} /></strong><p>{submittedAnswers[i] || '—'}</p></li>)}</ol> : d.content && <p className={styles.response}>{d.content}</p>}
     </Card> : <>
       {d.assignment_type === 'upload' && <Card className={styles.uploadCard}>
         <label className={styles.filePicker}>
@@ -99,7 +99,7 @@ function Assignment({ d }: { d: StudentAssignmentDetail }) {
         <Muted>PDF, DOCX, TXT, PNG, JPG · {es ? 'Hasta 10 MB. El archivo se guarda al entregar.' : 'Up to 10 MB. The file is saved when you submit.'}</Muted>
         <TextArea className={styles.comment} label={es ? 'Comentario (opcional)' : 'Comment (optional)'} maxLength={10000} value={content} onChange={e => setContent(e.target.value)} disabled={submit.isPending} />
       </Card>}
-      {d.assignment_type === 'qa' ? <ol className={styles.questions}>{d.questions.map((q, i) => <li key={i} className={styles.questionCard}><h2>{q.text}</h2><AnswerInput index={i} question={q} value={answers[i] ?? ''} onChange={v => setAnswers(a => a.map((x, j) => j === i ? v : x))} /></li>)}</ol> : d.assignment_type !== 'upload' &&
+      {d.assignment_type === 'qa' ? <ol className={styles.questions}>{d.questions.map((q, i) => <li key={i} className={styles.questionCard}><h2><MathText text={q.text} /></h2><AnswerInput index={i} question={q} value={answers[i] ?? ''} onChange={v => setAnswers(a => a.map((x, j) => j === i ? v : x))} /></li>)}</ol> : d.assignment_type !== 'upload' &&
         <Card className={styles.responseCard}><TextArea label={t('work.yourAnswer')} maxLength={10000} value={content} onChange={e => setContent(e.target.value)} disabled={submit.isPending} /></Card>}
       <FormError>{error}</FormError>
       <div className={styles.submitBar}><Muted>{es ? 'Revisa tu trabajo antes de entregarlo.' : 'Review your work before submitting.'}</Muted><Button loading={submit.isPending} onClick={send}>{t('work.submit')}</Button></div>
