@@ -10,6 +10,13 @@
   box-shadow: none;
 }
 
+/* Cards usually sit inside a page surface; on phones the two paddings together left too little width. */
+@media (max-width: 600px) {
+  .card {
+    padding: var(--space-4);
+  }
+}
+
 .cardHeader {
   display: flex;
   align-items: center;

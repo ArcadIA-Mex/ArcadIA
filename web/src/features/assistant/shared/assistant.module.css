@@ -1,6 +1,7 @@
 /* The assistant shell, shared by the role pages. Layout follows the original chat page. */
-.page { padding: 32px clamp(20px, 5vw, 80px) 48px; background: linear-gradient(#b5dcd0 0 220px, transparent 220px); min-height: calc(100vh - 91px); }
-.shell { max-width: 1440px; margin: auto; display: grid; grid-template-columns: 250px minmax(0,1fr); background: #faf8f3; border: 1px solid #e8e5d3; border-radius: 20px; overflow: hidden; min-height: 560px; height: calc(100dvh - 240px); }
+/* The panel sits on the page container (lined up with the header) and fills the screen below the header. */
+.page { padding: 24px 0; background: linear-gradient(#b5dcd0 0 220px, transparent 220px); min-height: calc(100vh - 91px); }
+.shell { width: var(--layout-container); margin: 0 auto; display: grid; grid-template-columns: 250px minmax(0,1fr); background: #faf8f3; border: 1px solid #e8e5d3; border-radius: 20px; overflow: hidden; min-height: 560px; height: calc(100dvh - 91px - 48px); }
 .sidebar { background: #eef5f1; padding: 24px 16px; border-right: 1px solid #e0e5dc; overflow-y: auto; min-width: 0; }
 .sidebar h2 { font-size: 14px; margin: 28px 12px 12px; color: #536373; }
 .sidebar p { font-size: 14px; line-height: 1.5; margin: 12px; color: #536373; }
@@ -46,6 +47,8 @@
 .options > span { color: #536373; font-size: 13px; }
 .option, .starters button { border: 1px solid #c9dcd2; background: #fff; color: #175844; border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
 .option:hover, .starters button:hover { background: #eef5f1; }
+/* Full-size tap targets on phones. */
+.starters button { min-height: 44px; }
 .composerArea { padding: 12px clamp(20px,4vw,60px) 18px; }
 .composer { background: #fff; border: 1px solid #dce1d6; border-radius: 20px; padding: 14px 18px 12px; box-shadow: 0 4px 16px #174c3b08; display: grid; gap: 10px; }
 .composer:focus-within { outline: 2px solid #3e9c7b; outline-offset: 2px; }
@@ -56,9 +59,9 @@
 .shell button:disabled { opacity: .5; cursor: not-allowed; }
 .footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; margin-top: 12px; color: var(--color-text-subtle); font-size: 11px; }
 .footer a { color: inherit; }
-@media (max-width: 850px) { .page { padding: 20px; } .shell { grid-template-columns: 185px minmax(0,1fr); } .sidebar { padding: 16px 10px; } .toolbar { padding: 16px; } }
+@media (max-width: 850px) { .page { padding: 16px 0; } .shell { grid-template-columns: 185px minmax(0,1fr); } .sidebar { padding: 16px 10px; } .toolbar { padding: 16px; } }
 @media (max-width: 600px) {
-  .page { padding: 12px; }
+  .page { padding: 12px 0; }
   .shell { display: flex; flex-direction: column; height: auto; min-height: calc(100dvh - 150px); }
   .sidebar { max-height: 170px; border-right: 0; border-bottom: 1px solid #e8e5d3; }
   .sidebar h2, .sidebar p { display: none; }

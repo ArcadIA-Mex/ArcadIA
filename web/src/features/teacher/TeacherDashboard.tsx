@@ -33,26 +33,8 @@ export function TeacherDashboard() {
       <DashboardHeroBackdrop />
     </section>
     <div className={s.content}>
-      <div className={s.primary}>
-        {classes.isSuccess && assignments.isSuccess && <AttentionPanel classes={classes.data} assignments={assignments.data} now={now} />}
-        <DashboardChatPreview audience="teacher" />
-        <section aria-labelledby="teacher-classes-title">
-          <div className={s.sectionHeading}><h2 id="teacher-classes-title">{t.classes}</h2>{!!classes.data?.length && <Link to="/docente/clases" className={s.all}>{t.all}<img src={arrow} alt="" /></Link>}</div>
-          {classes.isPending ? <div role="status" aria-label={t.loading} className={s.classGrid}>{Array.from({length: 6}, (_, i) => <Skeleton key={i} height={205} />)}</div>
-            : classes.isError ? retry(() => { void classes.refetch(); })
-            : !classes.data.length ? <Card className={s.state}><h2>{t.noClasses}</h2><p>{t.noClassesBody}</p></Card>
-            : <div className={s.classGrid}>{classes.data.slice(0, 6).map(cls => {
-              const percent = cls.student_count > 0 ? Math.min(100, Math.max(0, (cls.active_week ?? 0) / cls.student_count * 100)) : 0;
-              return <Link key={cls.id} to={`/docente/clases/${encodeURIComponent(cls.id)}`} className={s.classCard}>
-                <h2>{cls.subject}</h2><p>{t.grade} {cls.grade} · {t.group} {cls.group_name}</p>
-                <div className={s.cardBottom}>
-                  {cls.active_week !== undefined ? <progress max={100} value={percent} aria-label={`${cls.active_week} ${t.active}`} title={`${cls.active_week} ${t.active}`} /> : <span>{t.noActivity}</span>}
-                  <span>{cls.student_count} {cls.student_count === 1 ? t.studentCountOne : t.studentCount}</span><img className={s.cardChevron} src={cardChevron} alt="" />
-                </div>
-              </Link>;
-            })}</div>}
-        </section>
-      </div>
+      {classes.isSuccess && assignments.isSuccess && <div className={s.attention}><AttentionPanel classes={classes.data} assignments={assignments.data} now={now} /></div>}
+      <div className={s.primary}><DashboardChatPreview audience="teacher" /></div>
       <aside className={s.side}>
         <Card className={s.activities}>
           <div className={s.sectionHeading}><h2>{t.upcoming}</h2><Link to="/docente/tareas">{t.all}<img src={arrow} alt="" /></Link></div>
@@ -65,6 +47,22 @@ export function TeacherDashboard() {
             </Link></li>)}</ul>}
         </Card>
       </aside>
+      <section aria-labelledby="teacher-classes-title" className={s.classes}>
+        <div className={s.sectionHeading}><h2 id="teacher-classes-title">{t.classes}</h2>{!!classes.data?.length && <Link to="/docente/clases" className={s.all}>{t.all}<img src={arrow} alt="" /></Link>}</div>
+        {classes.isPending ? <div role="status" aria-label={t.loading} className={s.classGrid}>{Array.from({length: 6}, (_, i) => <Skeleton key={i} height={205} />)}</div>
+          : classes.isError ? retry(() => { void classes.refetch(); })
+          : !classes.data.length ? <Card className={s.state}><h2>{t.noClasses}</h2><p>{t.noClassesBody}</p></Card>
+          : <div className={s.classGrid}>{classes.data.slice(0, 6).map(cls => {
+            const percent = cls.student_count > 0 ? Math.min(100, Math.max(0, (cls.active_week ?? 0) / cls.student_count * 100)) : 0;
+            return <Link key={cls.id} to={`/docente/clases/${encodeURIComponent(cls.id)}`} className={s.classCard}>
+              <h2>{cls.subject}</h2><p>{t.grade} {cls.grade} · {t.group} {cls.group_name}</p>
+              <div className={s.cardBottom}>
+                {cls.active_week !== undefined ? <progress max={100} value={percent} aria-label={`${cls.active_week} ${t.active}`} title={`${cls.active_week} ${t.active}`} /> : <span>{t.noActivity}</span>}
+                <span>{cls.student_count} {cls.student_count === 1 ? t.studentCountOne : t.studentCount}</span><img className={s.cardChevron} src={cardChevron} alt="" />
+              </div>
+            </Link>;
+          })}</div>}
+      </section>
     </div>
   </TeacherLayout>;
 }

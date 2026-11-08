@@ -5,6 +5,10 @@
   gap: var(--space-4);
 }
 
+/* Filters share a row on wide screens and stack on phones. */
+.filters > * { flex: 1 1 240px; min-width: 0; }
+.filters > button, .filters > label, .filters > .limitInput { flex: 0 0 auto; }
+
 .pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px 24px; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--color-border); }
 .paginationControls { display: flex; align-items: center; flex-wrap: wrap; gap: 16px 24px; }
 .pageSize { display: flex; align-items: center; gap: 10px; color: var(--color-text-muted); font-size: 14px; }

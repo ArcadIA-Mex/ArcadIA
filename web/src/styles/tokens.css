@@ -110,6 +110,21 @@
   --space-16: 4rem;
   --space-20: 5rem;
 
+  /* Page layout shared by the teacher, student and admin workspaces. The container
+   * matches the header row, so page titles, cards and the logo line up. */
+  --layout-max-width: 1280px;
+  --layout-gutter: 24px;
+  --layout-container: min(var(--layout-max-width), calc(100% - 2 * var(--layout-gutter)));
+  /* Hero band above a page: top padding, the gap under the subtitle, and how far
+   * the first card rises into the band. */
+  --hero-pad-top: 40px;
+  --hero-pad-bottom: 32px;
+  --hero-overlap: 72px;
+  /* Inner padding of the cream page surface and the gap between its sections. */
+  --surface-pad-block: 24px;
+  --surface-pad-inline: 28px;
+  --section-gap: 20px;
+
   /* 12/16px guide cards and 20px button specimen; pill is a utility. */
   --radius-sm: 0.75rem;
   --radius-md: 1rem;
@@ -150,6 +165,26 @@
   --color-warning-tint: var(--palette-beige);
   --text-label: var(--text-caption);
   --duration-fast: 120ms;
+}
+
+/* Tighter page layout on tablets and phones. */
+@media (max-width: 900px) {
+  :root {
+    --layout-gutter: 16px;
+    --hero-pad-top: 28px;
+    --hero-pad-bottom: 24px;
+    --hero-overlap: 40px;
+    --surface-pad-block: 20px;
+    --surface-pad-inline: 20px;
+  }
+}
+
+@media (max-width: 600px) {
+  :root {
+    --surface-pad-block: 16px;
+    --surface-pad-inline: 16px;
+    --section-gap: 16px;
+  }
 }
 
 /* Public/auth frames on Arcadia design systems: 356:456, 357:1026,
