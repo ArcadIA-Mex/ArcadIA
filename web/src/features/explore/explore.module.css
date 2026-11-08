@@ -41,7 +41,7 @@
 .group {
   padding: var(--space-4) var(--space-5) var(--space-2);
   font-family: var(--font-heading);
-  font-size: var(--text-overline);
+  font-size: var(--font-size-xs);
   font-weight: 800;
   text-transform: uppercase;
   color: var(--color-text-muted);
@@ -64,11 +64,11 @@
 
 .depth2 {
   padding-left: var(--space-10);
-  font-size: var(--text-button);
+  font-size: var(--font-size-xl);
 }
 
 .page {
-  font-size: var(--text-label);
+  font-size: var(--font-size-xs);
   color: var(--color-text-muted);
   white-space: nowrap;
 }

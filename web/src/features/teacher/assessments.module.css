@@ -4,8 +4,8 @@
 /* Match the assignment cards while keeping the upload action easy to find. */
 .massGrader { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-width: 0; border: 1px solid #e8e5d3; border-radius: 17px; background: #eff6f2; box-shadow: 0 8px 24px rgb(21 83 62 / 7%); }
 .massGrader > div { min-width: 0; }
-.massGrader h2 { margin: 0 0 12px; font-size: 24px; line-height: 1.25; }
-.massGrader p { margin: 0; font-size: 14px; color: var(--color-text-subtle); }
+.massGrader h2 { margin: 0 0 12px; font-size: var(--font-size-2xl); line-height: 1.25; }
+.massGrader p { margin: 0; font-size: var(--font-size-sm); color: var(--color-text-subtle); }
 .massGrader a { flex-shrink: 0; }
 .massGrader svg { flex-shrink: 0; }
 .page > div { display: grid; gap: 24px; }
@@ -16,9 +16,9 @@
 .grid > *:nth-child(4n + 3) { background: #fdf0ed; }
 .grid > *:nth-child(4n + 4) { background: #fcf7ec; }
 /* Card titles were falling back to the global 44px h2; use the mass grader title size from this page. */
-.grid h2 { margin: 0; font-size: 24px; line-height: 1.25; overflow-wrap: anywhere; }
+.grid h2 { margin: 0; font-size: var(--font-size-2xl); line-height: 1.25; overflow-wrap: anywhere; }
 .grid p { margin: 0; }
 .summary { box-sizing: border-box; padding: 24px; border: 2px solid #e8e5d3; border-radius: 17px; background: #fff2c7; }
-.summary h2 { margin: 0 0 18px; font-size: 20px; }.summary strong { display: block; font-size: 42px; line-height: 1; }.summary p { margin: 8px 0 20px; color: var(--color-text-subtle); font-size: 14px; }
+.summary h2 { margin: 0 0 18px; font-size: var(--font-size-xl); }.summary strong { display: block; font-size: var(--font-size-4xl); line-height: 1; }.summary p { margin: 8px 0 20px; color: var(--color-text-subtle); font-size: var(--font-size-sm); }
 @media (max-width: 900px) { .layout { grid-template-columns: 1fr; padding: 0; } .filters { grid-template-columns: 1fr; } .filterControls { width: min(100%, 480px); } }
-@media (max-width: 700px) { .grid { grid-template-columns: 1fr; } .massGrader { align-items: flex-start; flex-direction: column; gap: 20px; min-height: 0; } .massGrader h2 { font-size: 20px; } .massGrader a { align-self: flex-start; } }
+@media (max-width: 700px) { .grid { grid-template-columns: 1fr; } .massGrader { align-items: flex-start; flex-direction: column; gap: 20px; min-height: 0; } .massGrader h2 { font-size: var(--font-size-xl); } .massGrader a { align-self: flex-start; } }

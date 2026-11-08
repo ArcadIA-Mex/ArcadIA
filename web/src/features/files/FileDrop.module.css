@@ -34,7 +34,7 @@
   font-family: var(--font-heading);
   font-weight: 700;
   color: inherit;
-  font-size: 20px;
+  font-size: var(--font-size-xl);
   cursor: pointer;
 }
 
@@ -46,7 +46,7 @@
 
 .hint {
   margin: 0;
-  font-size: var(--text-label);
+  font-size: var(--font-size-xs);
 }
 
 .input {

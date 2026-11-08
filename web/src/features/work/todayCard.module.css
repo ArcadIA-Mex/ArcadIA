@@ -1,22 +1,22 @@
 /* "Para hoy" on the student home, in the dashboard card palette. */
 .card { padding: 24px 28px; border: 2px solid #e8e5d3; border-radius: 7px; background: #faf8f3; }
 .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 16px; }
-.head h2 { margin: 0; font-size: 24px; line-height: 1.2; letter-spacing: -.02em; }
-.day { display: inline-block; color: var(--color-text-subtle); font-size: 14px; }
+.head h2 { margin: 0; font-size: var(--font-size-2xl); line-height: 1.2; letter-spacing: -.02em; }
+.day { display: inline-block; color: var(--color-text-subtle); font-size: var(--font-size-sm); }
 .day::first-letter { text-transform: uppercase; }
 .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .columns > div { min-width: 0; }
-.columns h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; color: #15533e; font-size: 15px; }
+.columns h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; color: #15533e; font-size: var(--font-size-md); }
 .columns ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .columns a { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 2px solid #e8e5d3; border-radius: 7px; background: #fff; color: inherit; text-decoration: none; }
 .columns a:hover { border-color: #1cab7c; }
-.time { flex: none; color: #15533e; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.time { flex: none; color: #15533e; font-size: var(--font-size-sm); font-weight: 700; font-variant-numeric: tabular-nums; }
 .copy { display: grid; flex: 1; gap: 3px; min-width: 0; }
-.copy strong { overflow-wrap: anywhere; font-size: 15px; }
-.copy span { color: var(--color-text-subtle); font-size: 13px; }
-.due, .late { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.copy strong { overflow-wrap: anywhere; font-size: var(--font-size-md); }
+.copy span { color: var(--color-text-subtle); font-size: var(--font-size-sm); }
+.due, .late { flex: none; padding: 2px 8px; border-radius: 999px; font-size: var(--font-size-xs); font-weight: 700; }
 .due { background: #e5f1ec; color: #15533e; }
 .late { background: #fbe9e5; color: #a3341f; }
-.empty { margin: 0; color: var(--color-text-subtle); font-size: 14px; line-height: 1.5; }
+.empty { margin: 0; color: var(--color-text-subtle); font-size: var(--font-size-sm); line-height: 1.5; }
 .empty a { color: #15533e; font-weight: 700; }
 @media (max-width: 760px) { .columns { grid-template-columns: minmax(0, 1fr); } }

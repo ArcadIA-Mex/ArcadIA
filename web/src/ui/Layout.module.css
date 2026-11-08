@@ -36,7 +36,7 @@
   gap: 10px;
   margin-bottom: 20px;
   font-family: var(--font-heading);
-  font-size: 15px;
+  font-size: var(--font-size-md);
   font-weight: 700;
   color: var(--color-text-muted);
   text-decoration: none;

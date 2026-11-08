@@ -83,7 +83,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--text-label);
+  font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
 
@@ -96,7 +96,7 @@
 .total,
 .totalOff {
   margin: 0;
-  font-size: var(--text-label);
+  font-size: var(--font-size-xs);
 }
 
 .total {

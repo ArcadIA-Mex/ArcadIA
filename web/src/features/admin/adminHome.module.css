@@ -4,7 +4,7 @@
 
 .bars { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
 .bar { display: grid; gap: 6px; }
-.barLabel { font-size: 13px; font-weight: 700; }
+.barLabel { font-size: var(--font-size-sm); font-weight: 700; }
 .barRow { display: flex; align-items: center; gap: 12px; }
 .track { flex: 1; height: 10px; overflow: hidden; border-radius: 6px; background: #d8ece4; }
 .track > span { display: block; height: 100%; border-radius: 6px; background: #3ca07a; }
@@ -14,10 +14,10 @@
 .track[data-tone='2'] > span { background: #e0a800; }
 .track[data-tone='3'] { background: #fbe3df; }
 .track[data-tone='3'] > span { background: #ee6548; }
-.value { min-width: 40px; text-align: right; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.note { color: #575757; font-size: 12px; }
+.value { min-width: 40px; text-align: right; font-size: var(--font-size-sm); font-weight: 700; font-variant-numeric: tabular-nums; }
+.note { color: #575757; font-size: var(--font-size-xs); }
 
-.cta { display: grid; place-items: center; min-height: 125px; padding: 24px; border-radius: 7px; background: #15533e; color: #fff; font-size: 20px; font-weight: 800; line-height: 1.25; text-align: center; text-decoration: none; }
+.cta { display: grid; place-items: center; min-height: 125px; padding: 24px; border-radius: 7px; background: #15533e; color: #fff; font-size: var(--font-size-xl); font-weight: 800; line-height: 1.25; text-align: center; text-decoration: none; }
 .cta:hover { background: #11441f; }
 .cta:focus-visible { outline: 3px solid #fac32a; outline-offset: 3px; }
 
@@ -31,8 +31,8 @@
 .tile[data-tone='1'] .tileDot { background: #fbefc2; }
 .tile[data-tone='2'] .tileDot { background: #fbd7d1; }
 .tile[data-tone='3'] .tileDot { background: #e2dcf5; }
-.tileValue { font-size: 32px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.tileLabel { color: #444; font-size: 15px; font-weight: 700; }
+.tileValue { font-size: var(--font-size-3xl); font-weight: 800; font-variant-numeric: tabular-nums; }
+.tileLabel { color: #444; font-size: var(--font-size-md); font-weight: 700; }
 
 @media (max-width: 900px) {
   .panelGrid { grid-template-columns: minmax(0, 1fr); }

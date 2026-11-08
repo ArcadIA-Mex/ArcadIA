@@ -8,7 +8,7 @@
 .control:focus-within { outline: var(--focus-outline); outline-offset: var(--focus-offset); }
 .control input, .control select {
   width: 100%; min-width: 0; flex: 1; border: 0; padding: 0; background: transparent;
-  color: var(--color-text); font-size: var(--text-body); line-height: var(--line-height-body);
+  color: var(--color-text); font-size: var(--font-size-md); line-height: var(--line-height-body);
 }
 .control input:focus, .control select:focus { outline: none; }
 .control input::placeholder, .textarea::placeholder { color: var(--color-text-muted); opacity: 1; }
@@ -17,7 +17,7 @@
 .control select option { background: var(--color-dropdown-background, var(--color-select-background)); color: var(--color-text); }
 .control:has(:disabled), .textarea:disabled { background: var(--color-disabled); cursor: not-allowed; }
 .invalid .control, .invalid .textarea { border-color: var(--color-danger); }
-.hint, .error { font-size: var(--text-caption); line-height: var(--line-height-caption); letter-spacing: var(--tracking-caption); }
+.hint, .error { font-size: var(--font-size-xs); line-height: var(--line-height-caption); letter-spacing: var(--tracking-caption); }
 .hint { color: var(--color-text-muted); }
 .error { color: var(--color-danger); }
 .iconButton { display: inline-flex; align-items: center; justify-content: center; min-width: 1.75rem; min-height: 1.75rem; padding: var(--space-1); border: 0; border-radius: var(--radius-input); background: transparent; color: var(--color-text-muted); cursor: pointer; }

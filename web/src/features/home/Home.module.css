@@ -42,7 +42,7 @@
 }
 
 .itemMeta {
-  font-size: var(--text-label);
+  font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
 
@@ -60,7 +60,7 @@
   grid-template-columns: minmax(120px, 1fr) 2fr auto;
   align-items: center;
   gap: var(--space-4);
-  font-size: var(--text-button);
+  font-size: var(--font-size-xl);
 }
 
 .barValue {

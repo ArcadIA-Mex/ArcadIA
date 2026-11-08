@@ -11,7 +11,7 @@
 /* A breadcrumb takes the place of the top padding. */
 .heroCopy:has(> .breadcrumb) { padding-top: 20px; }
 .skeletonLine { margin-top: 12px; }
-.breadcrumb a { max-width: 100%; margin: 0; color: #15533e; font-size: 14px; }
+.breadcrumb a { max-width: 100%; margin: 0; color: #15533e; font-size: var(--font-size-sm); }
 .breadcrumb svg { flex-shrink: 0; }
 .breadcrumb span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

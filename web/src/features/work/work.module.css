@@ -40,7 +40,7 @@
 }
 
 .itemMeta {
-  font-size: var(--text-label);
+  font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
 
@@ -125,12 +125,12 @@
 
 .right {
   color: var(--color-primary-strong);
-  font-size: var(--text-label);
+  font-size: var(--font-size-xs);
 }
 
 .wrong {
   color: var(--color-danger);
-  font-size: var(--text-label);
+  font-size: var(--font-size-xs);
 }
 
 .criteria {

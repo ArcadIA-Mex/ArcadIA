@@ -31,14 +31,14 @@
 .copy { display: grid; gap: 6px; min-width: 0; }
 .copy h2 {
   margin: 0;
-  font-size: clamp(24px, 8cqi, 28px);
+  font-size: var(--font-size-2xl);
   line-height: 1.2;
   letter-spacing: -.16px;
   font-weight: 800;
   overflow-wrap: anywhere;
   hyphens: auto;
 }
-.copy p { margin: 0; color: #4b5b66; font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
+.copy p { margin: 0; color: #4b5b66; font-size: var(--font-size-md); line-height: 1.45; overflow-wrap: anywhere; }
 /* Keep navigation clear of the description, even when translated copy grows. */
 .chevron { color: #151515; }
 

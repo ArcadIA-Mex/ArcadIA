@@ -11,7 +11,7 @@
   border-radius: var(--radius-pill);
   background: var(--color-tint-yellow);
   color: var(--color-text);
-  font-size: var(--text-label);
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
 }
 
@@ -83,7 +83,7 @@
   border: 1px solid var(--color-primary);
   border-radius: var(--radius-button);
   color: var(--color-primary-strong);
-  font-size: var(--text-button-compact);
+  font-size: var(--font-size-md);
   font-weight: var(--font-weight-bold);
 }
 
@@ -130,7 +130,7 @@
 .feedback,
 .fileSection { display: grid; gap: 10px; padding-top: 16px; border-top: 1px solid var(--color-border); }
 .feedback h3,
-.fileSection h3 { margin: 0; font-size: var(--text-label); }
+.fileSection h3 { margin: 0; font-size: var(--font-size-xs); }
 
 .response { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 

@@ -21,7 +21,7 @@
   overflow-wrap: anywhere;
   max-width: 780px;
   margin: 0;
-  font-size: 48px;
+  font-size: var(--font-size-display);
   line-height: 1.25;
   letter-spacing: -.24px;
   font-weight: 800;
@@ -31,7 +31,7 @@
   max-width: 660px;
   margin: 8px 0 0;
   color: #4b5b66;
-  font-size: 24px;
+  font-size: var(--font-size-2xl);
   line-height: 1.25;
 }
 
@@ -46,12 +46,12 @@
 }
 
 @media (max-width: 900px) {
-  .heroCopy h1 { font-size: 40px; }
-  .heroCopy p { font-size: 20px; }
+  .heroCopy h1 { font-size: var(--font-size-4xl); }
+  .heroCopy p { font-size: var(--font-size-xl); }
   .heroShape { left: 60%; top: 24px; opacity: .55; transform: scale(.75); transform-origin: top left; }
 }
 
 @media (max-width: 600px) {
-  .heroCopy h1 { font-size: 34px; }
-  .heroCopy p { font-size: 18px; }
+  .heroCopy h1 { font-size: var(--font-size-3xl); }
+  .heroCopy p { font-size: var(--font-size-lg); }
 }

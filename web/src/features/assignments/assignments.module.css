@@ -28,7 +28,7 @@
 }
 
 .meta {
-  font-size: var(--text-label);
+  font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
 
@@ -64,7 +64,7 @@
 .treeGroup {
   padding: var(--space-3) var(--space-2) var(--space-1);
   font-family: var(--font-heading);
-  font-size: var(--text-overline);
+  font-size: var(--font-size-xs);
   font-weight: 800;
   text-transform: uppercase;
   color: var(--color-text-muted);
@@ -163,7 +163,7 @@
   align-items: center;
   gap: var(--space-2);
   height: var(--control-height);
-  font-size: var(--text-label);
+  font-size: var(--font-size-xs);
   white-space: nowrap;
 }
 
@@ -187,7 +187,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
   background: var(--color-sand);
-  font-size: var(--text-label);
+  font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
 
@@ -242,7 +242,7 @@
 }
 
 /* Teacher's own rubric and the AI answer keys { display: grid; gap: 12px; padding-top: 20px; border-top: 1px solid #e8e5d3; }
-.answerKey { color: #15533e; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+.answerKey { color: #15533e; font-size: var(--font-size-sm); font-weight: 700; overflow-wrap: anywhere; }
 .answerKey[data-missing] { color: var(--color-danger); }
 
 .uploadedRubric { display: flex; align-items: center; gap: 6px; min-width: 0; }
