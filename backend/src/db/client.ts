@@ -187,6 +187,28 @@ export function initDB() {
   db.run('CREATE INDEX IF NOT EXISTS chat_conversations_owner ON chat_conversations(user_id,school_id,updated_at)')
   db.run('CREATE INDEX IF NOT EXISTS chat_conversations_context ON chat_conversations(user_id,school_id,context_key,updated_at)')
 
+  // Private chat uploads. Only the extracted text is kept, never the original bytes.
+  db.run(`CREATE TABLE IF NOT EXISTS user_files (
+    id TEXT PRIMARY KEY,
+    client_upload_id TEXT NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+    owner_role TEXT NOT NULL CHECK(owner_role IN ('estudiante','docente','admin')),
+    filename TEXT NOT NULL,
+    mime_type TEXT NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    sha256 TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'processing' CHECK(status IN ('processing','ready','failed')),
+    error_code TEXT,
+    text_content TEXT,
+    char_count INTEGER NOT NULL DEFAULT 0,
+    expires_at INTEGER,
+    heartbeat_at INTEGER,
+    created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+    UNIQUE(user_id, client_upload_id),
+    UNIQUE(user_id, sha256)
+  )`)
+
   db.run(`CREATE TABLE IF NOT EXISTS invite_codes (
     code TEXT PRIMARY KEY,
     role TEXT NOT NULL,

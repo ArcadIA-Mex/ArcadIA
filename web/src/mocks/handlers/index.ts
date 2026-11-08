@@ -3,6 +3,7 @@ import { assistantHandlers } from './assistant';
 import { authHandlers } from './auth';
 import { contentHandlers } from './content';
 import { draftHandlers } from './drafts';
+import { fileHandlers } from './files';
 import { insightHandlers } from './insights';
 import { learningHandlers } from './learning';
 import { lessonHandlers } from './lessons';
@@ -11,4 +12,4 @@ import { studentHandlers } from './student';
 import { teacherHandlers } from './teacher';
 import { v2Handlers } from './v2';
 
-export const handlers = [...v2Handlers, ...authHandlers, ...learningHandlers, ...studentHandlers, ...quizHandlers, ...teacherHandlers, ...draftHandlers, ...assistantHandlers, ...lessonHandlers, ...adminHandlers, ...contentHandlers, ...insightHandlers];
+export const handlers = [...v2Handlers, ...authHandlers, ...learningHandlers, ...studentHandlers, ...quizHandlers, ...teacherHandlers, ...fileHandlers, ...draftHandlers, ...assistantHandlers, ...lessonHandlers, ...adminHandlers, ...contentHandlers, ...insightHandlers];
