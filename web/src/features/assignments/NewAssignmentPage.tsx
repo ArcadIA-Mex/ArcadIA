@@ -83,6 +83,7 @@ export function NewAssignmentPage() {
 
   // ?draft= opens a saved draft (for example one the assistant created) at the review step.
   const saved = useAssessmentDraft(params.get('draft'));
+  const draftFileIds = saved.draft?.status === 'draft' ? saved.draft.content.generation?.fileIds ?? [] : [];
   const [draftProblem, setDraftProblem] = useState<'drafts.classUnavailable' | 'drafts.wrongKind' | null>(null);
   usePrefillOnce(saved.draft, !!classes.data, loaded => {
     if (loaded.kind !== 'tarea' && loaded.kind !== 'asignacion') return setDraftProblem('drafts.wrongKind');
@@ -173,7 +174,8 @@ export function NewAssignmentPage() {
     setPromptError(undefined);
     const count = Number(questionCount);
     if (!Number.isInteger(count) || count < 1 || count > 40) return setPromptError(t('assignWizard.questionCountRange'));
-    generate.mutate({ prompt: prompt.trim(), classId: activeClassId!, tocItemId: unit?.tocItemId, questionCount: count, questionTypes });
+    // A draft grounded on the teacher's files regenerates from the same files.
+    generate.mutate({ prompt: prompt.trim(), classId: activeClassId!, tocItemId: unit?.tocItemId, questionCount: count, questionTypes, ...(draftFileIds.length ? { fileIds: draftFileIds } : {}) });
   }
 
   function validateContent(includeSettings = false) {
@@ -283,6 +285,7 @@ export function NewAssignmentPage() {
           <h2 ref={heading} tabIndex={-1}>{step === 1 ? t('assignWizard.basicSetup') : step === 2 ? t('assignWizard.content') : t('assignWizard.preview')}</h2>
           <p>{step === 1 ? t('assignWizard.basicDescription') : step === 2 ? t('assignWizard.contentDescription') : t('assignWizard.previewDescription')}</p>
           {saved.draft?.origin === 'assistant' && <Muted>{t('drafts.fromAssistant')}</Muted>}
+          {!!draftFileIds.length && <Muted>{t('drafts.fromFiles')}</Muted>}
         </header>
 
         {step === 1 && <div className={styles.step}>

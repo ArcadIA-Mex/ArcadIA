@@ -27,3 +27,24 @@ test('teacher asks the assistant for a quiz, reviews the draft in the wizard and
   await expect(page).toHaveURL(/\/docente\/quizzes\/[^/?]+$/);
   await expect(page.getByRole('heading', { level: 1, name: /^Cuestionario \d+$/ })).toBeVisible();
 });
+
+test('teacher asks the assistant for a lesson plan and opens it in the lesson editor', async ({ page }) => {
+  await login(page, 'docente');
+  await page.goto('/docente/ia');
+  await page.getByLabel('Clase del mensaje').selectOption('c-1');
+  await page.getByRole('textbox', { name: 'Tu mensaje' }).fill('Haz un plan de clase de triángulos de 45 minutos');
+  await page.getByRole('button', { name: 'Enviar mensaje' }).click();
+
+  const log = page.getByRole('log', { name: 'Mensajes' });
+  await expect(log.getByRole('heading', { name: 'Triángulos' })).toBeVisible();
+  await expect(log.getByText('Revísalo y ajústalo antes de la clase.')).toBeVisible();
+  await expect(log.getByText('45 min', { exact: true })).toBeVisible();
+  const a11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(seriousViolations(a11y.violations)).toEqual([]);
+  await log.getByRole('link', { name: 'Abrir plan de clase' }).click();
+
+  // The plan the assistant saved opens in the editor, at its own id.
+  await expect(page).toHaveURL(/\/docente\/lecciones\/[^/?]+$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Triángulos' })).toBeVisible();
+  await expect(page.getByLabel('Duración (minutos)')).toHaveValue('45');
+});

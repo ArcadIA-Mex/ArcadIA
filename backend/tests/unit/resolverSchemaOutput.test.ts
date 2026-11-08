@@ -7,10 +7,13 @@ import { ASSISTANT_INTENTS, ASSISTANT_QUESTION_TYPES, parseResolverOutput, type 
 import { __resetAIState, setAIHandler, type AICallOptions } from '../../src/services/openai'
 import { RESOLVER_HISTORY_MESSAGES, RESOLVER_RESPONSE_FORMAT, resolveMessage, type ResolverInput } from '../../src/services/assistant/resolver'
 
-const action: ResolvedAction = { intent: 'create_quiz', classRef: 'C1', topic: 'Fracciones', instructions: null, questionCount: 5, questionTypes: [] }
+const action: ResolvedAction = {
+  intent: 'create_quiz', classRef: 'C1', topic: 'Fracciones', instructions: null, questionCount: 5, questionTypes: [],
+  resourceRef: null, fileRefs: [], editMode: null, minutes: null, date: null,
+}
 const input = (extra: Partial<ResolverInput> = {}): ResolverInput => ({
   language: 'es', today: '2026-11-07', message: 'Haz un cuestionario de fracciones', history: [],
-  classes: [{ ref: 'C1', label: '7° A · Matemáticas' }], selectedClass: 'C1', recentResources: [], ...extra,
+  classes: [{ ref: 'C1', label: '7° A · Matemáticas' }], selectedClass: 'C1', recentResources: [], files: [], ...extra,
 })
 
 function recordReplies(...texts: string[]): AICallOptions[] {

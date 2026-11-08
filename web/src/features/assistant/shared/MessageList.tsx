@@ -3,6 +3,7 @@ import type { AssistantTurn } from '@shared/assistant/contract';
 import { useI18n } from '@/i18n';
 import { RichText, Spinner } from '@/ui';
 import { ActionCard, FailureCard, SourceList } from './ActionCard';
+import { FileChips } from './AttachFiles';
 import { ClarificationCard } from './ClarificationCard';
 import { failureMessage, requestErrorMessage } from './copy';
 import type { TimelineEntry } from './useAssistantTurns';
@@ -42,7 +43,7 @@ export function MessageList({ entries, busy, onSend, onRetrySend, onRetryTurn, r
       if (entry.kind === 'pending') {
         const { send } = entry;
         return <div key={entry.key}>
-          <Bubble role="user"><p className={s.plain}>{send.message}</p></Bubble>
+          <Bubble role="user"><p className={s.plain}>{send.message}</p><FileChips files={send.files} /></Bubble>
           <Bubble role="assistant">
             {send.status === 'sending' ? <Thinking />
               : <FailureCard message={requestErrorMessage(t, send.error, locale)} suggestions={[]} retryable onSend={onSend}
@@ -51,7 +52,7 @@ export function MessageList({ entries, busy, onSend, onRetrySend, onRetryTurn, r
         </div>;
       }
       return <div key={entry.key}>
-        <Bubble role="user"><p className={s.plain}>{entry.turn.message}</p></Bubble>
+        <Bubble role="user"><p className={s.plain}>{entry.turn.message}</p><FileChips files={entry.turn.files} /></Bubble>
         <Bubble role="assistant"><TurnBody turn={entry.turn} busy={busy} onSend={onSend} onRetry={() => onRetryTurn(entry.turn.id)} retry={retrying[entry.turn.id]} /></Bubble>
       </div>;
     })}

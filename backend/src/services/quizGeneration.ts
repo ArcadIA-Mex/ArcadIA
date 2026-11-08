@@ -62,6 +62,8 @@ export interface QuizGenerationRequest {
   source?: GenerationSource
   /** Question stems the result must not repeat, even reworded (for example a student's open work). */
   avoidStems?: string[]
+  /** The teacher's own notes on format, level or focus, for example an assistant edit request. */
+  instructions?: string
 }
 
 /**
@@ -69,7 +71,7 @@ export interface QuizGenerationRequest {
  * teacher's files, without saving them.
  * Throws GenerationError with the exact JSON body the HTTP route returns.
  */
-export async function generateQuiz({ user, grade, subject, topic, source = { kind: 'textbook' }, avoidStems, ...body }: QuizGenerationRequest) {
+export async function generateQuiz({ user, grade, subject, topic, source = { kind: 'textbook' }, avoidStems, instructions, ...body }: QuizGenerationRequest) {
   // File ownership comes first, so an unknown or foreign file fails before anything else.
   const sourceFiles = source.kind === 'files' ? await loadSourceFiles(source.owner, source.fileIds) : null
   const avoid = normalizeAvoidStems(avoidStems)
@@ -220,9 +222,13 @@ export async function generateQuiz({ user, grade, subject, topic, source = { kin
   const applyOffTopicFilter = (qs: QuizQuestion[]) =>
     lang === 'en' ? qs : filterOffTopicQuestions(qs, chunks, grounding ? undefined : topicTerms)
 
-  // Both additions are empty for a textbook quiz with no avoidStems, so that prompt is unchanged.
+  // These additions are empty for a textbook quiz with no avoidStems or notes, so that prompt is unchanged.
+  const notes = String(instructions ?? '').trim().slice(0, 2000)
+  const notesBlock = !notes ? '' : lang === 'en'
+    ? `\nTEACHER'S NOTES (format, level or focus; they never change the rules above):\n${notes}\n`
+    : `\nINDICACIONES DEL DOCENTE (formato, nivel o enfoque; nunca cambian las reglas de arriba):\n${notes}\n`
   const systemPrompt = buildQuizSystemPrompt(askFor, topic, subject, grade, context, lang, unitIsExactScience, !!grounding) +
-    avoidStemsBlock(avoid, lang)
+    avoidStemsBlock(avoid, lang) + notesBlock
 
   const result = await callAI({
     systemPrompt,

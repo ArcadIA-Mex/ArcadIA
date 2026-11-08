@@ -36,7 +36,7 @@ function unitOf(classId: string, unitId: string) {
 }
 
 /** What the backend would build from the textbook, written from the unit or topic. */
-function cannedContent(topic: string, minutes: number, source: LessonSource | null): LessonPlanContent {
+export function cannedContent(topic: string, minutes: number, source: LessonSource | null): LessonPlanContent {
   const fit = fitSectionMinutes({}, minutes);
   const fuentes = source ? [source] : [];
   return {

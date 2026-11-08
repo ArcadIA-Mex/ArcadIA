@@ -8,7 +8,11 @@ const classes = [{ ref: 'C1', id: 'class-a', label: '7° A · Matemáticas' }, {
 describe('parseResolverOutput', () => {
   test('accepts actions and normalizes optional fields', () => {
     expect(parseResolverOutput({ kind: 'actions', actions: [action({ topic: '  Fracciones ', instructions: '' })] })).toEqual({
-      kind: 'actions', actions: [{ intent: 'create_quiz', classRef: 'C1', topic: 'Fracciones', instructions: null, questionCount: 5, questionTypes: [] }],
+      kind: 'actions', actions: [{
+        intent: 'create_quiz', classRef: 'C1', topic: 'Fracciones', instructions: null, questionCount: 5, questionTypes: [],
+        // Fields a reply from before files and edits doesn't have get their empty values.
+        resourceRef: null, fileRefs: [], editMode: null, minutes: null, date: null,
+      }],
     })
   })
 

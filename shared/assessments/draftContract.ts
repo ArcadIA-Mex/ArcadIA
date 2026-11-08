@@ -59,6 +59,8 @@ export interface DraftGeneration {
   questionTypes?: QuestionType[]
   questionCount?: number
   language?: 'es' | 'en'
+  /** The assistant action that last changed the draft, so retrying that edit doesn't apply it twice. */
+  lastActionId?: string
 }
 
 export interface AssignmentDraftContent {
@@ -173,6 +175,11 @@ function parseGeneration(value: unknown): DraftGeneration | null | undefined {
   if (generation.language !== undefined) {
     if (generation.language !== 'es' && generation.language !== 'en') return null
     parsed.language = generation.language
+  }
+  if (generation.lastActionId !== undefined) {
+    const id = text(generation.lastActionId, 100)
+    if (id === null) return null
+    parsed.lastActionId = id
   }
   return parsed
 }

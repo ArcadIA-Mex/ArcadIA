@@ -5,9 +5,11 @@ import { appendAssistantExchange, getChat } from '../chatHistory'
 import { withLease } from '../workLease'
 import { withAIMeter, type AIUsage } from '../openai'
 import { mexicoDayStart } from '../../utils/calendar'
-import type { ActionStatus, AssistantAction, AssistantIntent, AssistantRequest, AssistantTurn, Clarification, TurnStatus } from '@shared/assistant/contract'
+import { fileOwnerOf, parseFileIds } from '../fileGrounding'
+import { loadFileTexts } from '../userFiles'
+import type { ActionStatus, AssistantAction, AssistantIntent, AssistantRequest, AssistantTurn, Clarification, EditableRef, TurnStatus } from '@shared/assistant/contract'
 import { ASSISTANT_LIMITS } from '@shared/assistant/contract'
-import { bindActions, type BoundAction } from './binding'
+import { bindActions, type BoundAction, type ResourceHandle } from './binding'
 import { ActionFailure, TEACHER_EXECUTORS, isRetryable, type ActionResult } from './executors'
 import { resolveMessage } from './resolver'
 
@@ -28,6 +30,7 @@ export class AssistantError extends Error {
 interface TurnRow {
   id: string; chat_id: string; client_message_id: string; message: string; class_id: string | null; language: 'es' | 'en'
   status: TurnStatus; clarification_json: string | null; error_code: string | null; created_at: number; updated_at: number
+  file_ids_json: string | null
 }
 interface ActionRow {
   id: string; ordinal: number; intent: AssistantIntent; params_json: string; status: ActionStatus
@@ -54,7 +57,10 @@ const inlineBudget = () => Number(process.env.ASSISTANT_INLINE_BUDGET_MS) || 20_
  */
 const dailyMessages = () => Number(process.env.ASSISTANT_DAILY_MESSAGES) || 150
 const dailyCreations = () => Number(process.env.ASSISTANT_DAILY_CREATIONS) || 30
-const CREATION_INTENTS: AssistantIntent[] = ['create_assignment', 'create_quiz']
+/** Everything that generates content counts, edits included: they cost as much as a creation. */
+const CREATION_INTENTS: AssistantIntent[] = ['create_assignment', 'create_quiz', 'create_lesson_plan', 'edit_resource']
+/** How many drafts and lesson plans the resolver can refer to as R1, R2… */
+const RECENT_RESOURCES = 8
 
 // ── Reading turns ────────────────────────────────────────────────────────────
 
@@ -69,6 +75,8 @@ function toAction(row: ActionRow): AssistantAction {
     assumptions: {
       ...(params.classId ? { classId: params.classId } : {}), ...(params.classLabel ? { classLabel: params.classLabel } : {}),
       ...(params.topic ? { topic: params.topic } : {}), ...(params.questionCount ? { questionCount: params.questionCount } : {}),
+      ...(params.fileNames?.length ? { files: params.fileNames } : {}), ...(params.resourceTitle ? { resourceTitle: params.resourceTitle } : {}),
+      ...(params.minutes ? { minutes: params.minutes } : {}),
     },
     ...(outcome.result ? { result: outcome.result } : {}),
     ...(row.error_code ? { errorCode: row.error_code } : {}),
@@ -78,14 +86,30 @@ function toAction(row: ActionRow): AssistantAction {
   }
 }
 
+/** The ids stored with a turn, in the order they were attached. */
+const storedFileIds = (json: string | null): string[] => {
+  if (!json) return []
+  try { const ids = JSON.parse(json); return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [] } catch { return [] }
+}
+
+/** Filenames of a turn's files that are still the teacher's; a deleted file drops out. */
+async function turnFiles(owner: Owner, ids: string[]) {
+  if (!ids.length) return []
+  const rows = await db.query(`SELECT id, filename FROM user_files WHERE user_id = ? AND school_id = ? AND id IN (${ids.map(() => '?').join(', ')})`)
+    .all(owner.sub, owner.schoolId, ...ids) as Array<{ id: string; filename: string }>
+  const byId = new Map(rows.map(row => [row.id, row.filename]))
+  return ids.flatMap(id => byId.has(id) ? [{ id, filename: byId.get(id)! }] : [])
+}
+
 async function loadTurn(owner: Owner, turnId: string): Promise<AssistantTurn | null> {
-  const turn = await db.query(`SELECT id, chat_id, client_message_id, message, class_id, language, status, clarification_json, error_code, created_at, updated_at
+  const turn = await db.query(`SELECT id, chat_id, client_message_id, message, class_id, language, status, clarification_json, error_code, created_at, updated_at, file_ids_json
     FROM assistant_turns WHERE id = ? AND user_id = ? AND school_id = ? AND role = 'docente'`).get(turnId, owner.sub, owner.schoolId) as TurnRow | null
   if (!turn) return null
   await expireStaleWork(turn)
   const fresh = await db.query('SELECT status, error_code FROM assistant_turns WHERE id = ?').get(turn.id) as Pick<TurnRow, 'status' | 'error_code'>
   const actions = await db.query(`SELECT id, ordinal, intent, params_json, status, result_json, error_code, heartbeat_at
     FROM assistant_actions WHERE turn_id = ? ORDER BY ordinal`).all(turn.id) as ActionRow[]
+  const files = await turnFiles(owner, storedFileIds(turn.file_ids_json))
   return {
     id: turn.id,
     chatId: turn.chat_id,
@@ -94,6 +118,7 @@ async function loadTurn(owner: Owner, turnId: string): Promise<AssistantTurn | n
     status: fresh.status,
     ...(turn.clarification_json ? { clarification: JSON.parse(turn.clarification_json) as Clarification } : {}),
     actions: actions.map(toAction),
+    ...(files.length ? { files } : {}),
     ...(fresh.error_code ? { errorCode: fresh.error_code } : {}),
     createdAt: Number(turn.created_at),
   }
@@ -139,11 +164,27 @@ function parseRequest(body: unknown): AssistantRequest {
   if (typeof value.chatId !== 'string' || !CHAT_ID.test(value.chatId)) throw new AssistantError(400, 'assistant_invalid', 'Conversación inválida')
   if (!message || message.length > ASSISTANT_LIMITS.messageChars) throw new AssistantError(400, 'assistant_invalid', 'Mensaje inválido')
   if (value.classId !== undefined && (typeof value.classId !== 'string' || !value.classId)) throw new AssistantError(400, 'assistant_invalid', 'Clase inválida')
+  const fileIds = parseFileIds(value.fileIds)
+  if (!fileIds || fileIds.length > ASSISTANT_LIMITS.files) throw new AssistantError(400, 'assistant_invalid', 'Archivos inválidos')
   return {
     clientMessageId: value.clientMessageId, chatId: value.chatId, message,
     ...(value.classId ? { classId: value.classId as string } : {}),
+    ...(fileIds.length ? { fileIds } : {}),
     language: value.language === 'en' ? 'en' : 'es',
   }
+}
+
+type AttachedFile = { ref: string; id: string; filename: string }
+
+/**
+ * The teacher's own ready files, as A1, A2… for the resolver. Anything else is a 404 before
+ * any model call. Only ids and filenames leave here: the text stays with the generators.
+ */
+async function attachedFiles(user: JWTPayload, ids: string[]): Promise<AttachedFile[]> {
+  if (!ids.length) return []
+  const { files, missing } = await loadFileTexts(fileOwnerOf(user), ids)
+  if (missing.length) throw new AssistantError(404, 'file_not_found', 'Archivo no encontrado')
+  return files.map((file, index) => ({ ref: `A${index + 1}`, id: file.id, filename: file.filename }))
 }
 
 async function teacherClasses(owner: Owner) {
@@ -153,11 +194,36 @@ async function teacherClasses(owner: Owner) {
   return rows.map((cls, index) => ({ ref: `C${index + 1}`, id: cls.id, label: `${cls.grade}° ${cls.group_name} · ${cls.subject}` }))
 }
 
-async function recentResources(owner: Owner) {
-  const rows = await db.query(`SELECT kind, title FROM assessment_drafts WHERE teacher_id = ? AND school_id = ? AND status = 'draft'
-    ORDER BY updated_at DESC, id DESC LIMIT 5`).all(owner.sub, owner.schoolId) as Array<{ kind: string; title: string }>
-  return rows.map((row, index) => ({ ref: `R${index + 1}`, type: row.kind, title: row.title.slice(0, 100) }))
+/**
+ * The drafts and lesson plans the teacher can refer to, as R1, R2… The ones this
+ * conversation made come first, newest first, so "agrégale cinco preguntas" finds them.
+ */
+async function recentResources(owner: Owner, chatId: string): Promise<ResourceHandle[]> {
+  const made = new Set<string>()
+  const results = await db.query(`SELECT a.result_json FROM assistant_actions a JOIN assistant_turns t ON t.id = a.turn_id
+    WHERE t.user_id = ? AND t.school_id = ? AND t.role = 'docente' AND t.chat_id = ? AND a.status = 'completed' AND a.result_json IS NOT NULL`)
+    .all(owner.sub, owner.schoolId, chatId) as Array<{ result_json: string }>
+  for (const row of results) {
+    try {
+      const resource = (JSON.parse(row.result_json) as StoredOutcome).result?.resource
+      if (resource && 'id' in resource) made.add(`${resource.type}:${resource.id}`)
+    } catch { /* an unreadable result names nothing */ }
+  }
+  const drafts = await db.query(`SELECT id, kind, title, updated_at FROM assessment_drafts WHERE teacher_id = ? AND school_id = ? AND status = 'draft'
+    ORDER BY updated_at DESC, id DESC LIMIT 20`).all(owner.sub, owner.schoolId) as Array<{ id: string; kind: string; title: string; updated_at: number }>
+  const plans = await db.query(`SELECT id, title, updated_at FROM lesson_plans WHERE teacher_id = ? AND school_id = ?
+    ORDER BY updated_at DESC, id DESC LIMIT 20`).all(owner.sub, owner.schoolId) as Array<{ id: string; title: string; updated_at: number }>
+  const items = [
+    ...drafts.map(d => ({ resource: { type: 'assessment_draft', kind: d.kind, id: d.id } as EditableRef, title: d.title, time: Number(d.updated_at) })),
+    ...plans.map(p => ({ resource: { type: 'lesson_plan', id: p.id } as EditableRef, title: p.title, time: Number(p.updated_at) })),
+  ].map(item => ({ ...item, fromThisChat: made.has(`${item.resource.type}:${item.resource.id}`) }))
+    .sort((a, b) => Number(b.fromThisChat) - Number(a.fromThisChat) || b.time - a.time)
+    .slice(0, RECENT_RESOURCES)
+  return items.map((item, index) => ({ ref: `R${index + 1}`, resource: item.resource, title: item.title.slice(0, 100), fromThisChat: item.fromThisChat }))
 }
+
+/** How the resolver names a resource's type. */
+const resourceType = (ref: EditableRef) => ref.type === 'lesson_plan' ? 'plan_de_clase' : ref.kind
 
 async function conversation(owner: JWTPayload, chatId: string) {
   const chat = await getChat(owner, chatId)
@@ -182,6 +248,7 @@ export async function runTurn(user: JWTPayload, body: unknown): Promise<Assistan
   if (chatOwner && (chatOwner.user_id !== user.sub || chatOwner.school_id !== user.schoolId)) throw new AssistantError(404, 'chat_not_found', 'Conversación no encontrada')
   const classes = await teacherClasses(user)
   if (request.classId && !classes.some(cls => cls.id === request.classId)) throw new AssistantError(404, 'class_not_found', 'Clase no encontrada')
+  const files = await attachedFiles(user, request.fileIds ?? [])
 
   const existing = await db.query('SELECT id FROM assistant_turns WHERE user_id = ? AND client_message_id = ?').get(user.sub, request.clientMessageId) as { id: string } | null
   if (existing) return (await loadTurn(user, existing.id))!
@@ -196,21 +263,22 @@ export async function runTurn(user: JWTPayload, body: unknown): Promise<Assistan
 
   const turnId = newId()
   const time = now()
-  await db.run(`INSERT INTO assistant_turns (id, user_id, school_id, role, chat_id, client_message_id, message, class_id, language, status, created_at, updated_at)
-    VALUES (?, ?, ?, 'docente', ?, ?, ?, ?, ?, 'resolving', ?, ?) ON CONFLICT (user_id, client_message_id) DO NOTHING`,
-  [turnId, user.sub, user.schoolId, request.chatId, request.clientMessageId, request.message, request.classId ?? null, request.language, time, time])
+  await db.run(`INSERT INTO assistant_turns (id, user_id, school_id, role, chat_id, client_message_id, message, class_id, language, status, created_at, updated_at, file_ids_json)
+    VALUES (?, ?, ?, 'docente', ?, ?, ?, ?, ?, 'resolving', ?, ?, ?) ON CONFLICT (user_id, client_message_id) DO NOTHING`,
+  [turnId, user.sub, user.schoolId, request.chatId, request.clientMessageId, request.message, request.classId ?? null, request.language, time, time,
+    files.length ? JSON.stringify(files.map(file => file.id)) : null])
   const stored = await db.query('SELECT id FROM assistant_turns WHERE user_id = ? AND client_message_id = ?').get(user.sub, request.clientMessageId) as { id: string }
   // A concurrent duplicate won the insert: report its turn instead of running a second one.
   if (stored.id !== turnId) return (await loadTurn(user, stored.id))!
 
-  await resolveAndRun(user, turnId, request, classes)
+  await resolveAndRun(user, turnId, request, classes, files)
   return (await loadTurn(user, turnId))!
 }
 
-async function resolveAndRun(user: JWTPayload, turnId: string, request: AssistantRequest, classes: Awaited<ReturnType<typeof teacherClasses>>) {
+async function resolveAndRun(user: JWTPayload, turnId: string, request: AssistantRequest, classes: Awaited<ReturnType<typeof teacherClasses>>, files: AttachedFile[]) {
   const language = request.language ?? 'es'
   const history = await conversation(user, request.chatId)
-  const recent = await recentResources(user)
+  const recent = await recentResources(user, request.chatId)
   let output
   const usage: AIUsage = { tokens: 0, calls: 0 }
   try {
@@ -218,7 +286,8 @@ async function resolveAndRun(user: JWTPayload, turnId: string, request: Assistan
       language, today: new Date().toISOString().slice(0, 10), message: request.message, history,
       classes: classes.map(({ ref, label }) => ({ ref, label })),
       selectedClass: classes.find(cls => cls.id === request.classId)?.ref ?? null,
-      recentResources: recent,
+      recentResources: recent.map(item => ({ ref: item.ref, type: resourceType(item.resource), title: item.title, fromThisChat: item.fromThisChat })),
+      files: files.map(({ ref, filename }) => ({ ref, filename })),
     }))
   } catch {
     output = null
@@ -231,7 +300,7 @@ async function resolveAndRun(user: JWTPayload, turnId: string, request: Assistan
     return
   }
 
-  const binding = bindActions(output, { language, classes, selectedClassId: request.classId ?? null })
+  const binding = bindActions(output, { language, classes, selectedClassId: request.classId ?? null, files, resources: recent })
   if (binding.kind === 'clarify') {
     await db.run(`UPDATE assistant_turns SET status = 'clarify', clarification_json = ?, updated_at = ? WHERE id = ?`,
       [JSON.stringify(binding.clarification), now(), turnId])
@@ -315,13 +384,21 @@ async function creationsToday(owner: Owner, exceptActionId: string) {
 export async function retryTurn(user: JWTPayload, turnId: string): Promise<AssistantTurn | null> {
   const turn = await loadTurn(user, turnId)
   if (!turn) return null
-  const row = await db.query('SELECT chat_id, message, class_id, language FROM assistant_turns WHERE id = ?').get(turnId) as Pick<TurnRow, 'chat_id' | 'message' | 'class_id' | 'language'>
+  const row = await db.query('SELECT chat_id, message, class_id, language, file_ids_json FROM assistant_turns WHERE id = ?').get(turnId) as Pick<TurnRow, 'chat_id' | 'message' | 'class_id' | 'language' | 'file_ids_json'>
   const ctx = { language: row.language, history: await conversation(user, row.chat_id), message: row.message }
   if (turn.status === 'failed' && turn.actions.length === 0) {
     const reset = await db.query(`UPDATE assistant_turns SET status = 'resolving', error_code = NULL, updated_at = ? WHERE id = ? AND status = 'failed' RETURNING id`).get(now(), turnId)
     if (reset) {
       const classes = await teacherClasses(user)
-      await resolveAndRun(user, turnId, { clientMessageId: turn.clientMessageId, chatId: row.chat_id, message: row.message, ...(row.class_id ? { classId: row.class_id } : {}), language: row.language }, classes)
+      // The same files as the first try, checked again: one deleted since then fails the retry instead of being skipped.
+      let files: AttachedFile[]
+      try {
+        files = await attachedFiles(user, storedFileIds(row.file_ids_json))
+      } catch (error) {
+        await db.run(`UPDATE assistant_turns SET status = 'failed', error_code = 'file_not_found', updated_at = ? WHERE id = ?`, [now(), turnId])
+        throw error
+      }
+      await resolveAndRun(user, turnId, { clientMessageId: turn.clientMessageId, chatId: row.chat_id, message: row.message, ...(row.class_id ? { classId: row.class_id } : {}), language: row.language }, classes, files)
     }
     return loadTurn(user, turnId)
   }

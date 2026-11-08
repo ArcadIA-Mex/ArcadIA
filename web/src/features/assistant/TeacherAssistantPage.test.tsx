@@ -21,7 +21,7 @@ const turnOf = (patch: Partial<AssistantTurn>): AssistantTurn => ({
   id: 'turn-1', chatId: 'chat-1', clientMessageId: 'client-1', message: 'Haz un cuestionario de triángulos', status: 'executing', actions: [], createdAt: 1, ...patch,
 });
 
-type Handler = (url: string, init?: RequestInit) => Response | Promise<Response> | undefined;
+type Handler = (url: string, init?: RequestInit) => Response | Promise<Response | undefined> | undefined;
 let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
 let router: ReturnType<typeof createMemoryRouter>;
 let client: QueryClient;
@@ -222,4 +222,115 @@ it('sends a prompt from the dashboard panel to the assistant exactly once', asyn
   await router.navigate(-1);
   await router.navigate(1);
   expect(sends()).toHaveLength(1);
+});
+
+const storedFile = (body: { clientUploadId: string; file: { filename: string } }, patch: Record<string, unknown> = {}) => ({
+  id: 'file-1', client_upload_id: body.clientUploadId, filename: body.file.filename, mime_type: 'text/plain', size_bytes: 14,
+  status: 'ready', error_code: null, char_count: 14, created_at: 1, expires_at: null, ...patch,
+});
+
+async function attach(file: File) {
+  await userEvent.click(await screen.findByRole('button', { name: 'Adjuntar archivos' }));
+  await userEvent.upload(screen.getByLabelText('Arrastra tus archivos aquí o elige uno'), file);
+}
+
+it('uploads an attached file, waits for it, and sends its id with the message', async () => {
+  let finishUpload!: () => void;
+  const uploaded = new Promise<void>(resolve => { finishUpload = resolve; });
+  show('/docente/ia', async (url, init) => {
+    if (url.endsWith('/teacher/files') && isPost(init)) {
+      await uploaded;
+      return json(storedFile(JSON.parse(String(init!.body))), 201);
+    }
+    if (url.endsWith('/teacher/assistant') && isPost(init)) {
+      const body = JSON.parse(String(init!.body));
+      return json({ turn: turnOf({
+        chatId: body.chatId, clientMessageId: body.clientMessageId, message: body.message, status: 'done', files: [{ id: 'file-1', filename: 'apuntes.txt' }],
+        actions: [quizAction({ status: 'completed', assumptions: { ...quizAction().assumptions, files: ['apuntes.txt'] },
+          result: { resource: { type: 'assessment_draft', kind: 'cuestionario', id: 'draft-3' }, title: 'Cuestionario: apuntes', questionCount: 3, books: ['apuntes.txt'] } })],
+      }) });
+    }
+    return undefined;
+  });
+  await attach(new File(['Notas de clase'], 'apuntes.txt', { type: 'text/plain' }));
+  // Extraction can take a while: the chip spins and sending waits for it.
+  expect(await screen.findByText('Leer un PDF escaneado puede tardar hasta un minuto.')).toBeInTheDocument();
+  expect(screen.getByText('Subiendo apuntes.txt…')).toBeInTheDocument();
+  await userEvent.type(screen.getByRole('textbox', { name: 'Tu mensaje' }), 'Haz un cuestionario con mis apuntes');
+  expect(screen.getByRole('button', { name: 'Enviar mensaje' })).toBeDisabled();
+  finishUpload();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Enviar mensaje' })).toBeEnabled());
+  await userEvent.click(screen.getByRole('button', { name: 'Enviar mensaje' }));
+
+  const card = (await screen.findByRole('link', { name: 'Revisar cuestionario' })).closest('div')!;
+  expect(within(card).getByText('apuntes.txt')).toBeInTheDocument();
+  expect(sends()[0]).toMatchObject({ message: 'Haz un cuestionario con mis apuntes', fileIds: ['file-1'] });
+  const upload = JSON.parse(String(calls('/teacher/files')[0]![1]!.body));
+  expect(upload.file).toMatchObject({ filename: 'apuntes.txt', mime_type: 'text/plain', file_data: btoa('Notas de clase') });
+  expect(upload.clientUploadId).toMatch(/^[A-Za-z0-9-]{16,80}$/);
+  // The composer starts empty again, and the sent message shows its file.
+  expect(screen.queryByRole('button', { name: 'Quitar apuntes.txt' })).not.toBeInTheDocument();
+  expect(within(screen.getByRole('log', { name: 'Mensajes' })).getByRole('list', { name: 'Archivos adjuntos' })).toHaveTextContent('apuntes.txt');
+});
+
+it('says why a file could not be used, and leaves it out of the message', async () => {
+  show('/docente/ia', (url, init) => {
+    if (url.endsWith('/teacher/files') && isPost(init)) return json(storedFile(JSON.parse(String(init!.body)), { id: 'file-2', status: 'failed', error_code: 'file_empty', char_count: 0 }), 201);
+    if (url.endsWith('/teacher/assistant') && isPost(init)) {
+      const body = JSON.parse(String(init!.body));
+      return json({ turn: turnOf({ chatId: body.chatId, clientMessageId: body.clientMessageId, message: body.message, status: 'done',
+        actions: [quizAction({ intent: 'answer', status: 'completed', result: { answer: { text: 'Con gusto.', sources: [] } } })] }) });
+    }
+    return undefined;
+  });
+  await attach(new File(['   '], 'vacio.txt', { type: 'text/plain' }));
+  expect(await screen.findByText('Este archivo no tiene texto que se pueda usar.')).toBeInTheDocument();
+  await ask('¿Cómo explico las fracciones?');
+  expect(await screen.findByText('Con gusto.')).toBeInTheDocument();
+  expect(sends()[0]).not.toHaveProperty('fileIds');
+});
+
+it('links lesson plans, edits and opened resources to their screens', async () => {
+  const chat: SavedChat = {
+    id: 'chat-1', title: 'Planeación', agent: 'explica', subject: '', classId: cls7a.id,
+    messages: ['turn-1', 'turn-2', 'turn-3', 'turn-4'].flatMap((turnId, i) => [
+      { role: 'user' as const, text: `Mensaje ${i}`, turnId }, { role: 'assistant' as const, text: 'Trabajando en ello.', sources: [], turnId },
+    ]),
+  };
+  const turns = [
+    turnOf({ id: 'turn-1', clientMessageId: 'c-1', message: 'Haz un plan de clase de triángulos de 45 minutos', status: 'done', createdAt: 1,
+      actions: [quizAction({ id: 'a-1', intent: 'create_lesson_plan', status: 'completed', assumptions: { classId: cls7a.id, classLabel: '7° A · Matemáticas', topic: 'Triángulos', minutes: 45 },
+        result: { resource: { type: 'lesson_plan', id: 'l-9' }, title: 'Ángulos del triángulo', minutes: 45, books: ['Matemáticas 1'] } })] }),
+    turnOf({ id: 'turn-2', clientMessageId: 'c-2', message: 'Agrégale dos preguntas al cuestionario', status: 'done', createdAt: 2,
+      actions: [quizAction({ id: 'a-2', intent: 'edit_resource', status: 'completed', assumptions: { resourceTitle: 'Cuestionario: Triángulos' },
+        result: { resource: { type: 'assessment_draft', kind: 'cuestionario', id: 'draft-9' }, title: 'Cuestionario: Triángulos', questionCount: 7, change: 'add_questions', added: 2 } })] }),
+    turnOf({ id: 'turn-3', clientMessageId: 'c-3', message: 'Abre el cuestionario 3', status: 'done', createdAt: 3,
+      actions: [quizAction({ id: 'a-3', intent: 'open_resource', status: 'completed', assumptions: {}, result: { resource: { type: 'quiz', id: 'quiz-3' }, title: 'Cuestionario 3' } })] }),
+    turnOf({ id: 'turn-4', clientMessageId: 'c-4', message: 'Agrégale una pregunta', status: 'done', createdAt: 4,
+      actions: [quizAction({ id: 'a-4', intent: 'edit_resource', status: 'failed', errorCode: 'draft_published', assumptions: {}, result: { resource: { type: 'quiz', id: 'quiz-3' }, title: 'Cuestionario 3' } })] }),
+  ];
+  show('/docente/ia?chat=chat-1', url => {
+    if (url.endsWith('/chats/chat-1')) return json(chat);
+    if (url.endsWith('/teacher/assistant/turns?chatId=chat-1')) return json({ turns });
+    return undefined;
+  });
+
+  const lesson = await screen.findByRole('link', { name: 'Abrir plan de clase' });
+  expect(lesson).toHaveAttribute('href', '/docente/lecciones/l-9');
+  const lessonCard = lesson.closest('div')!;
+  expect(within(lessonCard).getByRole('heading', { name: 'Ángulos del triángulo' })).toBeInTheDocument();
+  expect(within(lessonCard).getByText('45 min')).toBeInTheDocument();
+  expect(within(lessonCard).getByText('Matemáticas 1')).toBeInTheDocument();
+
+  const edit = screen.getByRole('link', { name: 'Revisar cuestionario' });
+  expect(edit).toHaveAttribute('href', '/docente/quizzes/nuevo?draft=draft-9&from=assistant');
+  const editCard = edit.closest('div')!;
+  expect(within(editCard).getByText('Cambios guardados')).toBeInTheDocument();
+  expect(within(editCard).getByText('Preguntas agregadas: 2.')).toBeInTheDocument();
+
+  const opened = screen.getAllByRole('link', { name: 'Abrir cuestionario' });
+  expect(opened.map(link => link.getAttribute('href'))).toEqual(['/docente/quizzes/quiz-3', '/docente/quizzes/quiz-3']);
+  expect(screen.getByText('Esto es lo que encontré.')).toBeInTheDocument();
+  expect(screen.getByText('Ya está publicado, así que no lo cambié. Ábrelo para revisarlo.')).toBeInTheDocument();
+  expect(sends()).toHaveLength(0);
 });

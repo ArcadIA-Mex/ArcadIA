@@ -139,13 +139,15 @@ export const GRADING_JSON = JSON.stringify({
 })
 
 /**
- * A stand-in for the assistant's resolver: a quiz for "cuestionario", a tarea for "tarea",
- * otherwise an answer, always for the selected class. Enough for end-to-end flows.
+ * A stand-in for the assistant's resolver: a lesson plan for "plan de clase", a quiz for
+ * "cuestionario", a tarea for "tarea", otherwise an answer, always for the selected class.
+ * Enough for end-to-end flows.
  */
 export function defaultResolverReply(userMessage: string): string {
   const { message, selectedClass } = JSON.parse(userMessage) as { message: string; selectedClass: string | null }
   const text = message.toLowerCase()
-  const intent = /cuestionario|quiz/.test(text) ? 'create_quiz' : /tarea|assignment/.test(text) ? 'create_assignment' : 'answer'
+  const intent = /plan de clase|planeaci|lesson plan/.test(text) ? 'create_lesson_plan'
+    : /cuestionario|quiz/.test(text) ? 'create_quiz' : /tarea|assignment/.test(text) ? 'create_assignment' : 'answer'
   const topic = /tri[aá]ngulo/.test(text) ? 'Triángulos y ángulos' : message.slice(0, 100)
   return JSON.stringify({ kind: 'actions', actions: [{ intent, classRef: selectedClass, topic, instructions: null, questionCount: intent === 'create_quiz' ? 3 : null, questionTypes: [] }] })
 }
