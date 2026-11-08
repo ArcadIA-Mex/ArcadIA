@@ -24,5 +24,6 @@ for (const width of [1440, 375]) test(`school usage dashboard at ${width}px`, as
   await expect(page.getByRole('button', { name: 'Actualizar', exact: true })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByText('Vista · Navegador', { exact: true })).toBeVisible();
-  await page.screenshot({ path: `../docs/screenshots/teacher-usage-${width}.png`, fullPage: true });
+  // The docs screenshots are only rewritten on request, so a normal run leaves the tree clean.
+  if (process.env.UPDATE_DOC_SCREENSHOTS) await page.screenshot({ path: `../docs/screenshots/teacher-usage-${width}.png`, fullPage: true });
 });

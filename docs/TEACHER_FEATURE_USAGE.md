@@ -54,7 +54,7 @@ MSW demo handlers implement the same catalog, school scoping and content rejecti
 
 Automated coverage includes rejected roles/content/scope, body and batch limits, per-account abuse limits, deduplication, school isolation, retention boundaries, successful server actions and telemetry failure during publication. The PostgreSQL suite covers migration/schema parity, actual runtime ingestion/aggregation/expiry, and verified SQLite transfer with a usage row. Browser tests cover desktop/mobile filters, keyboard use and axe checks; the real backend classroom journey verifies created/released server counts alongside browser attempts.
 
-Screenshots: `docs/screenshots/teacher-usage-1440.png` and `teacher-usage-375.png`.
+Screenshots: `docs/screenshots/teacher-usage-1440.png` and `teacher-usage-375.png`. Refresh them with `UPDATE_DOC_SCREENSHOTS=1 npx playwright test e2e/feature-usage.spec.ts` in `web/`.
 
 Small additive hooks touch `TrendsPage.tsx`, `ReviewPage.tsx`, `TeacherAssistantPage.tsx`, `LessonsPage.tsx` and `useAssessmentDraft.ts`. An assistant message resent with the same `clientMessageId` returns the saved turn and counts again on the server; that overcounts retries slightly.
 
