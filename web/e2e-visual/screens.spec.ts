@@ -19,10 +19,24 @@ async function open(page: Page, path: string) {
   await page.evaluate((to) => { history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate')); }, path);
   await expect(page.locator('main h1, main [role="region"]').first()).toBeVisible();
   await page.waitForLoadState('networkidle');
-  await expect(page.locator('[aria-busy="true"], [role="status"][aria-label="Cargando"]')).toHaveCount(0);
+  // No loading state left: busy regions, spinners or the placeholder shapes QueryState shows.
+  await expect(page.locator('[aria-busy="true"], [role="status"][aria-label="Cargando"], [class*="skeleton" i]')).toHaveCount(0);
   // Images finish decoding before the screenshot.
   await page.evaluate(() => Promise.all([...document.images].map((img) => img.decode().catch(() => undefined))));
+  await waitForStableHeight(page);
   await page.evaluate(() => window.scrollTo(0, 0));
+}
+
+/** Waits until the page height stops changing, so follow-up requests have rendered too. */
+async function waitForStableHeight(page: Page) {
+  let last = -1;
+  let stable = 0;
+  for (let i = 0; i < 40 && stable < 3; i++) {
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+    stable = height === last ? stable + 1 : 0;
+    last = height;
+    await page.waitForTimeout(250);
+  }
 }
 
 for (const screen of SCREENS) {
