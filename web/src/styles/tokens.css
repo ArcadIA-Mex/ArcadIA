@@ -113,16 +113,19 @@
   --tracking-caption: 0.005em;
   --tracking-overline: 0.08em;
 
-  /* Initial 4px spacing scale retained from web; not a finalized Figma scale. */
+  /* Spacing scale: 4px steps up to 32px, then 8px and 16px steps. Paddings, gaps and margins
+   * in modules use these; 1 to 3px hairlines and layout offsets stay literal. */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
   --space-5: 1.25rem;
   --space-6: 1.5rem;
+  --space-7: 1.75rem;
   --space-8: 2rem;
   --space-10: 2.5rem;
   --space-12: 3rem;
+  --space-14: 3.5rem;
   --space-16: 4rem;
   --space-20: 5rem;
 

@@ -3,9 +3,9 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   min-width: 0;
-  padding: 20px 16px 20px 20px;
+  padding: var(--space-5) var(--space-4) var(--space-5) var(--space-5);
   border: 1px solid #e8e5d3;
   border-radius: 17px;
   color: inherit;
@@ -23,12 +23,12 @@
   display: grid;
   grid-template-columns: clamp(56px, 18cqi, 80px) minmax(0, 1fr);
   align-items: center;
-  gap: 16px;
+  gap: var(--space-4);
   min-width: 0;
 }
 
 .image { width: 100%; aspect-ratio: 1; object-fit: contain; }
-.copy { display: grid; gap: 6px; min-width: 0; }
+.copy { display: grid; gap: var(--space-2); min-width: 0; }
 .copy h2 {
   margin: 0;
   font-size: var(--font-size-2xl);
@@ -44,6 +44,6 @@
 
 /* Respond to the card's width, including layouts with a sidebar. */
 @container (max-width: 280px) {
-  .content { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; }
+  .content { grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-3); }
   .image { width: 56px; }
 }

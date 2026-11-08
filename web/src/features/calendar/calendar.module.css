@@ -1,51 +1,51 @@
 .timezone { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-sm); }
-.filters { display: flex; align-items: end; flex-wrap: wrap; gap: 16px; }
+.filters { display: flex; align-items: end; flex-wrap: wrap; gap: var(--space-4); }
 .filters > :first-child { flex: 0 1 240px; width: 240px; }
 .jump { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-link); text-underline-offset: 3px; font-weight: 600; }
 .filters > :nth-child(2) { flex: 1; min-width: min(100%, 240px); }
 .filters > button { min-height: 44px; }
-.columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); gap: 32px; align-items: start; }
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); gap: var(--space-8); align-items: start; }
 .agenda, .reviews { min-width: 0; }
-.weekHeader { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; }
+.weekHeader { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-4); margin-bottom: var(--space-4); }
 .weekHeader h2, .reviews h2 { margin: 0; font-size: var(--text-h5); line-height: 1.3; }
-.weekControls { display: flex; flex-wrap: wrap; gap: 8px; }
+.weekControls { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .weekControls button { min-height: 44px; min-width: 44px; }
 .days, .events, .reviewList { list-style: none; padding: 0; margin: 0; }
-.day { padding: 14px 0; border-top: 1px solid var(--color-border); }
+.day { padding: var(--space-4) 0; border-top: 1px solid var(--color-border); }
 /* A day with nothing scheduled is one line: the date, then the note. */
-.day:has(> .noEvents) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.day:has(> .noEvents) { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-4); }
 .day:has(> .noEvents) > .dayHeading { margin: 0; }
-.dayHeading { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 0 0 10px; font-size: var(--font-size-md); line-height: 1.5; }
-.today { padding: 2px 10px; border-radius: 12px; background: var(--color-primary); color: var(--color-on-primary); font-size: var(--font-size-sm); }
-.events { display: grid; gap: 8px; }
-.event { display: grid; grid-template-columns: 105px minmax(0, 1fr) 18px; align-items: center; gap: 16px; padding: 12px 16px; min-height: 64px; border-radius: 12px; background: var(--color-surface); color: var(--color-text); text-decoration: none; }
+.dayHeading { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); margin: 0 0 var(--space-2); font-size: var(--font-size-md); line-height: 1.5; }
+.today { padding: 2px var(--space-2); border-radius: 12px; background: var(--color-primary); color: var(--color-on-primary); font-size: var(--font-size-sm); }
+.events { display: grid; gap: var(--space-2); }
+.event { display: grid; grid-template-columns: 105px minmax(0, 1fr) 18px; align-items: center; gap: var(--space-4); padding: var(--space-3) var(--space-4); min-height: 64px; border-radius: 12px; background: var(--color-surface); color: var(--color-text); text-decoration: none; }
 .event:hover, .reviewList a:hover { background: var(--color-tint-sage); }
 .event:focus-visible, .reviewList a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
 .eventTime { font-size: var(--font-size-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
-.eventBody { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.eventBody { display: grid; gap: var(--space-1); min-width: 0; overflow-wrap: anywhere; }
 .eventBody strong { font-size: var(--font-size-md); }
 .eventBody > :last-child, .eventKind { font-size: var(--font-size-sm); color: var(--color-text-muted); }
 .eventKind { color: var(--color-primary); font-weight: 600; }
 .event > svg { color: var(--color-primary); }
 .noEvents, .scope, .notice { color: var(--color-text-muted); font-size: var(--font-size-sm); line-height: 1.6; margin: 0; }
-.notice { margin-bottom: 16px; }
-.reviews { padding: 24px; background: var(--color-tint-sage); border-radius: 16px; }
-.scope { margin-top: 8px; }
-.reviewCount { margin: 16px 0; color: var(--color-primary); font-weight: 600; }
+.notice { margin-bottom: var(--space-4); }
+.reviews { padding: var(--space-6); background: var(--color-tint-sage); border-radius: 16px; }
+.scope { margin-top: var(--space-2); }
+.reviewCount { margin: var(--space-4) 0; color: var(--color-primary); font-weight: 600; }
 .reviewList li { border-top: 1px solid color-mix(in srgb, var(--color-primary) 18%, transparent); }
-.reviewList a { display: grid; gap: 8px; min-height: 44px; padding: 16px 0; color: var(--color-text); text-decoration: none; overflow-wrap: anywhere; }
+.reviewList a { display: grid; gap: var(--space-2); min-height: 44px; padding: var(--space-4) 0; color: var(--color-text); text-decoration: none; overflow-wrap: anywhere; }
 .reviewList a > span { font-size: var(--font-size-sm); color: var(--color-text-muted); }
 .reviewList a > .pending { color: var(--color-primary); font-weight: 600; }
-.missingDates { margin-top: 28px; padding-top: 24px; border-top: 1px solid color-mix(in srgb, var(--color-primary) 18%, transparent); }
-.missingDates h3 { margin: 8px 0; font-size: var(--font-size-md); }
+.missingDates { margin-top: var(--space-7); padding-top: var(--space-6); border-top: 1px solid color-mix(in srgb, var(--color-primary) 18%, transparent); }
+.missingDates h3 { margin: var(--space-2) 0; font-size: var(--font-size-md); }
 .missingDates p { font-size: var(--font-size-sm); line-height: 1.6; }
 .missingDates a { color: var(--color-link); text-underline-offset: 3px; }
-@media (max-width: 1050px) { .columns { grid-template-columns: minmax(0, 1fr); gap: 28px; } }
+@media (max-width: 1050px) { .columns { grid-template-columns: minmax(0, 1fr); gap: var(--space-7); } }
 @media (max-width: 600px) {
   .filters { align-items: stretch; }
   .filters > *, .filters > :first-child { width: 100%; min-width: 0; flex: 1 1 100%; }
-  .event { grid-template-columns: minmax(0, 1fr) 18px; gap: 8px; padding: 16px 12px; }
+  .event { grid-template-columns: minmax(0, 1fr) 18px; gap: var(--space-2); padding: var(--space-4) var(--space-3); }
   .eventTime { grid-column: 1 / -1; }
-  .reviews { padding: 20px 16px; }
+  .reviews { padding: var(--space-5) var(--space-4); }
   .weekHeader { align-items: start; }
 }

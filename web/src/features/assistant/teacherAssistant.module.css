@@ -1,24 +1,24 @@
 /* Teacher-only pieces of the assistant page: the class chip and the student questions panel. */
 /* Undo the teacher workspace padding, as TeacherFrame does, so the panel lines up with the other pages. */
-.page { margin: -32px -40px -64px; }
-@media (max-width: 900px) { .page { margin: -20px -16px -48px; } }
+.page { margin: calc(-1 * var(--space-8)) calc(-1 * var(--space-10)) calc(-1 * var(--space-16)); }
+@media (max-width: 900px) { .page { margin: calc(-1 * var(--space-5)) calc(-1 * var(--space-4)) calc(-1 * var(--space-12)); } }
 /* The class chip and the paperclip share the row above the text box. */
-.toolbarRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
-.chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; justify-self: start; padding: 4px 6px 4px 12px; border: 1px solid #c9dcd2; border-radius: 999px; background: #eef5f1; color: #175844; font-size: var(--font-size-sm); font-weight: 600; }
-.chip select { min-width: 0; max-width: 260px; border: 0; background: transparent; color: #175844; font: inherit; text-overflow: ellipsis; cursor: pointer; padding: 2px 4px; border-radius: 999px; }
+.toolbarRow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.chip { display: inline-flex; align-items: center; gap: var(--space-2); max-width: 100%; justify-self: start; padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); border: 1px solid #c9dcd2; border-radius: 999px; background: #eef5f1; color: #175844; font-size: var(--font-size-sm); font-weight: 600; }
+.chip select { min-width: 0; max-width: 260px; border: 0; background: transparent; color: #175844; font: inherit; text-overflow: ellipsis; cursor: pointer; padding: 2px var(--space-1); border-radius: 999px; }
 .chip select:focus-visible { outline: 2px solid #3e9c7b; outline-offset: 1px; }
-.monitoring { flex: none; margin: 12px 24px 0; border: 1px solid #e8e5d3; border-radius: 10px; background: #fffdfa; color: #26343a; }
-.monitoring summary { display: flex; align-items: center; gap: 10px; padding: 11px 14px; color: #15533e; font-size: var(--font-size-sm); font-weight: 700; cursor: pointer; list-style: none; }
+.monitoring { flex: none; margin: var(--space-3) var(--space-6) 0; border: 1px solid #e8e5d3; border-radius: 10px; background: #fffdfa; color: #26343a; }
+.monitoring summary { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); color: #15533e; font-size: var(--font-size-sm); font-weight: 700; cursor: pointer; list-style: none; }
 .monitoring summary::-webkit-details-marker { display: none; }
 .monitoring summary:after { content: '⌄'; margin-left: auto; color: #65737d; font-size: var(--font-size-lg); }
 .monitoring[open] summary { border-bottom: 1px solid #eeeade; }
-.monitoring summary span { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px; background: #e8f4ee; color: #15533e; font-size: var(--font-size-xs); }
-.monitoring > p { margin: 12px 14px; color: #697583; font-size: var(--font-size-xs); }
-.monitoringGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 12px 14px 14px; }
+.monitoring summary span { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 var(--space-1); border-radius: 999px; background: #e8f4ee; color: #15533e; font-size: var(--font-size-xs); }
+.monitoring > p { margin: var(--space-3) var(--space-4); color: #697583; font-size: var(--font-size-xs); }
+.monitoringGrid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); padding: var(--space-3) var(--space-4) var(--space-4); }
 .monitoringGrid section { min-width: 0; }
-.monitoringGrid h2 { margin: 0 0 8px; color: #63717e; font-size: var(--font-size-xs); text-transform: uppercase; letter-spacing: .04em; }
-.monitoringGrid ol, .monitoringGrid ul { display: grid; gap: 7px; padding: 0; margin: 0; list-style: none; }
-.monitoringGrid li { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; color: #26343a; font-size: var(--font-size-xs); line-height: 1.35; }
+.monitoringGrid h2 { margin: 0 0 var(--space-2); color: #63717e; font-size: var(--font-size-xs); text-transform: uppercase; letter-spacing: .04em; }
+.monitoringGrid ol, .monitoringGrid ul { display: grid; gap: var(--space-2); padding: 0; margin: 0; list-style: none; }
+.monitoringGrid li { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); color: #26343a; font-size: var(--font-size-xs); line-height: 1.35; }
 .monitoringGrid li strong { flex: none; color: #23795d; font-size: var(--font-size-xs); }
 .monitoringGrid li small { flex: none; color: #788491; font-size: var(--font-size-xs); }
-@media (max-width: 700px) { .monitoring { margin: 12px 12px 0; } .monitoringGrid { grid-template-columns: 1fr; } .chip select { max-width: 200px; } }
+@media (max-width: 700px) { .monitoring { margin: var(--space-3) var(--space-3) 0; } .monitoringGrid { grid-template-columns: 1fr; } .chip select { max-width: 200px; } }

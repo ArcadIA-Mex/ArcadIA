@@ -1,9 +1,9 @@
 /* Student-only pieces of the assistant page: the subject and section chips and the daily count. */
-.toolbarRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
-.chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 6px 4px 12px; border: 1px solid #c9dcd2; border-radius: 999px; background: #eef5f1; color: #175844; font-size: var(--font-size-sm); font-weight: 600; }
-.chip select { min-width: 0; max-width: 240px; border: 0; background: transparent; color: #175844; font: inherit; text-overflow: ellipsis; cursor: pointer; padding: 2px 4px; border-radius: 999px; }
+.toolbarRow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.chip { display: inline-flex; align-items: center; gap: var(--space-2); max-width: 100%; padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); border: 1px solid #c9dcd2; border-radius: 999px; background: #eef5f1; color: #175844; font-size: var(--font-size-sm); font-weight: 600; }
+.chip select { min-width: 0; max-width: 240px; border: 0; background: transparent; color: #175844; font: inherit; text-overflow: ellipsis; cursor: pointer; padding: 2px var(--space-1); border-radius: 999px; }
 .chip select:focus-visible, .workChip button:focus-visible { outline: 2px solid #3e9c7b; outline-offset: 1px; }
-.workChip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 6px 4px 12px; border: 1px solid #e8d9a8; border-radius: 999px; background: #fff7dc; color: #6b4b06; font-size: var(--font-size-sm); font-weight: 600; }
+.workChip { display: inline-flex; align-items: center; gap: var(--space-2); max-width: 100%; padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); border: 1px solid #e8d9a8; border-radius: 999px; background: #fff7dc; color: #6b4b06; font-size: var(--font-size-sm); font-weight: 600; }
 .workChip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workChip button { display: grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: 999px; background: transparent; color: inherit; cursor: pointer; }
 .quota { margin: 0; color: #536373; font-size: var(--font-size-sm); font-weight: 600; }

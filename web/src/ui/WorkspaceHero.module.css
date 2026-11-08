@@ -29,7 +29,7 @@
 
 .heroCopy p {
   max-width: 660px;
-  margin: 8px 0 0;
+  margin: var(--space-2) 0 0;
   color: #4b5b66;
   font-size: var(--font-size-2xl);
   line-height: 1.25;

@@ -1,13 +1,13 @@
 /* "Necesita tu atención" on the teacher dashboard, in the dashboard card palette. */
-.panel { padding: 24px 28px; border: 1px solid var(--dashboard-border); border-radius: 7px; background: #faf8f3; }
-.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.panel { padding: var(--space-6) var(--space-7); border: 1px solid var(--dashboard-border); border-radius: 7px; background: #faf8f3; }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-4); }
 .head h2 { margin: 0; font-size: var(--font-size-xl); }
-.allClear { padding: 4px 10px; border-radius: 999px; background: #e5f1ec; color: #15533e; font-size: var(--font-size-sm); font-weight: 700; }
-.columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.allClear { padding: var(--space-1) var(--space-2); border-radius: 999px; background: #e5f1ec; color: #15533e; font-size: var(--font-size-sm); font-weight: 700; }
+.columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); }
 .column { min-width: 0; }
-.column h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; color: #15533e; font-size: var(--font-size-md); }
-.column ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.column a { display: grid; gap: 3px; padding: 12px 14px; border: 1px solid #e8e5d3; border-radius: 7px; background: #fff; color: inherit; text-decoration: none; }
+.column h3 { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); color: #15533e; font-size: var(--font-size-md); }
+.column ul { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.column a { display: grid; gap: 3px; padding: var(--space-3) var(--space-4); border: 1px solid #e8e5d3; border-radius: 7px; background: #fff; color: inherit; text-decoration: none; }
 .column a:hover { border-color: #15533e; }
 .column strong { overflow-wrap: anywhere; font-size: var(--font-size-md); }
 .column span { color: var(--color-text-subtle); font-size: var(--font-size-sm); }

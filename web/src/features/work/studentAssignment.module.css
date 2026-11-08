@@ -1,13 +1,13 @@
 .assignmentBody {
   display: grid;
-  gap: 20px;
+  gap: var(--space-5);
   min-width: 0;
 }
 
 .dueDate {
   justify-self: start;
   margin: 0;
-  padding: 8px 14px;
+  padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-pill);
   background: var(--color-tint-yellow);
   color: var(--color-text);
@@ -24,16 +24,16 @@
 
 .uploadCard {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
 }
 
 .filePicker {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--space-4);
   min-width: 0;
-  padding: 20px;
+  padding: var(--space-5);
   border: 1.5px dashed var(--color-border-control);
   border-radius: var(--radius-md);
   background: var(--color-sand);
@@ -70,7 +70,7 @@
 .fileCopy {
   display: grid;
   flex: 1;
-  gap: 5px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -79,7 +79,7 @@
 
 .chooseFile {
   flex: 0 0 auto;
-  padding: 9px 14px;
+  padding: var(--space-2) var(--space-4);
   border: 1px solid var(--color-primary);
   border-radius: var(--radius-button);
   color: var(--color-primary-strong);
@@ -87,12 +87,12 @@
   font-weight: var(--font-weight-bold);
 }
 
-.comment { margin-top: 4px; }
+.comment { margin-top: var(--space-1); }
 
 .questions,
 .answers {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -102,9 +102,9 @@
 .questionCard,
 .answers li {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
   min-width: 0;
-  padding: 22px;
+  padding: var(--space-6);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-surface);
@@ -112,37 +112,37 @@
 }
 
 .questionCard h2 { margin: 0; font-size: var(--text-lead); line-height: 1.35; }
-.answers li p { margin: 8px 0 0; color: var(--color-text-muted); white-space: pre-wrap; }
+.answers li p { margin: var(--space-2) 0 0; color: var(--color-text-muted); white-space: pre-wrap; }
 
 .submitBar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding-top: 4px;
+  gap: var(--space-4);
+  padding-top: var(--space-1);
 }
 
 .submitBar p { margin: 0; }
 
-.submissionCard { display: grid; gap: 16px; }
+.submissionCard { display: grid; gap: var(--space-4); }
 .submissionCard > p { margin: 0; }
 .score { color: var(--color-primary-strong); font-family: var(--font-heading); font-size: var(--text-h3); font-weight: var(--font-weight-bold); }
 .feedback,
-.fileSection { display: grid; gap: 10px; padding-top: 16px; border-top: 1px solid var(--color-border); }
+.fileSection { display: grid; gap: var(--space-2); padding-top: var(--space-4); border-top: 1px solid var(--color-border); }
 .feedback h3,
 .fileSection h3 { margin: 0; font-size: var(--font-size-xs); }
 
 .response { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 @media (max-width: 600px) {
-  .filePicker { flex-wrap: wrap; padding: 16px; }
+  .filePicker { flex-wrap: wrap; padding: var(--space-4); }
   .fileCopy { flex-basis: calc(100% - 64px); }
-  .chooseFile { margin-left: 64px; }
+  .chooseFile { margin-left: var(--space-16); }
   .submitBar { align-items: stretch; flex-direction: column; }
   .submitBar > button { width: 100%; }
   .questionCard,
-  .answers li { padding: 18px; }
+  .answers li { padding: var(--space-4); }
 }
 
 /* "Pedir ayuda" opens the student assistant on this assignment. */
-.askForHelp { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.askForHelp { display: flex; justify-content: flex-end; margin-bottom: var(--space-3); }

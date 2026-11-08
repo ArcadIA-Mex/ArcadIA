@@ -1,14 +1,14 @@
 /* "Configura tu escuela" on the admin home, in the dashboard card palette. */
-.card { padding: 24px 28px; border: 2px solid #15533e; border-radius: 7px; background: #faf8f3; }
-.head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.card { padding: var(--space-6) var(--space-7); border: 2px solid #15533e; border-radius: 7px; background: #faf8f3; }
+.head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
 .head h2, .ready h2 { margin: 0; font-size: var(--font-size-xl); }
-.head p { margin: 4px 0 0; color: var(--color-text-subtle); font-size: var(--font-size-sm); }
-.next { display: inline-flex; align-items: center; gap: 4px; padding: 8px 14px; border-radius: 999px; background: #15533e; color: #fff; font-size: var(--font-size-sm); font-weight: 700; text-decoration: none; }
+.head p { margin: var(--space-1) 0 0; color: var(--color-text-subtle); font-size: var(--font-size-sm); }
+.next { display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-2) var(--space-4); border-radius: 999px; background: #15533e; color: #fff; font-size: var(--font-size-sm); font-weight: 700; text-decoration: none; }
 .next:hover { background: #0f3f2f; }
-.progress { overflow: hidden; height: 8px; margin: 16px 0 18px; border-radius: 999px; background: #e8e5d3; }
+.progress { overflow: hidden; height: 8px; margin: var(--space-4) 0 var(--space-4); border-radius: 999px; background: #e8e5d3; }
 .progress span { display: block; height: 100%; border-radius: inherit; background: #1cab7c; }
-.steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
-.steps a { display: flex; align-items: center; gap: 12px; height: 100%; padding: 12px 14px; border: 1px solid #e8e5d3; border-radius: 7px; background: #fff; color: inherit; text-decoration: none; }
+.steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.steps a { display: flex; align-items: center; gap: var(--space-3); height: 100%; padding: var(--space-3) var(--space-4); border: 1px solid #e8e5d3; border-radius: 7px; background: #fff; color: inherit; text-decoration: none; }
 .steps a:hover { border-color: #15533e; }
 .steps li[data-next] a { border-color: #15533e; box-shadow: 0 0 0 1px #15533e; }
 .icon { flex: none; color: #b5b09a; }
@@ -18,10 +18,10 @@
 .copy span { color: var(--color-text-subtle); font-size: var(--font-size-sm); overflow-wrap: anywhere; }
 .steps li[data-done] .copy strong { color: var(--color-text-subtle); }
 .chevron { flex: none; color: #15533e; }
-.ready summary { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 14px; color: #15533e; cursor: pointer; list-style: none; }
+.ready summary { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px var(--space-4); color: #15533e; cursor: pointer; list-style: none; }
 .ready summary svg { grid-row: span 2; }
 .readyNote { color: var(--color-text-subtle); font-size: var(--font-size-sm); }
 .ready summary::-webkit-details-marker { display: none; }
 .ready summary h2 { color: inherit; font-size: var(--font-size-lg); }
-.ready[open] summary { margin-bottom: 16px; }
+.ready[open] summary { margin-bottom: var(--space-4); }
 @media (max-width: 760px) { .steps { grid-template-columns: minmax(0, 1fr); } }

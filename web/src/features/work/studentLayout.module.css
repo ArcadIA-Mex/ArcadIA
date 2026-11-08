@@ -9,17 +9,17 @@
   composes: container;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 368px;
-  gap: 32px;
+  gap: var(--space-8);
 }
 
 .columns > * { min-width: 0; }
 
 @media (max-width: 1050px) {
-  .columns { grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; }
+  .columns { grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-6); }
 }
 
 @media (max-width: 950px) {
-  .columns { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .columns { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
 }
 
 /* Keep the first content row at the same point on the shared hero. */
@@ -27,7 +27,7 @@
   position: relative;
   z-index: 2;
   margin-top: -74px;
-  padding-bottom: 80px;
+  padding-bottom: var(--space-20);
 }
 
 @media (max-width: 760px) {

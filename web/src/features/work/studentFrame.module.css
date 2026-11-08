@@ -7,15 +7,15 @@
 
 .heroShape { composes: heroShape from '../../ui/WorkspaceHero.module.css'; }
 
-.breadcrumb { margin-bottom: 12px; }
+.breadcrumb { margin-bottom: var(--space-3); }
 /* A breadcrumb takes the place of the top padding. */
-.heroCopy:has(> .breadcrumb) { padding-top: 20px; }
-.skeletonLine { margin-top: 12px; }
+.heroCopy:has(> .breadcrumb) { padding-top: var(--space-5); }
+.skeletonLine { margin-top: var(--space-3); }
 .breadcrumb a { max-width: 100%; margin: 0; color: #15533e; font-size: var(--font-size-sm); }
 .breadcrumb svg { flex-shrink: 0; }
 .breadcrumb span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.content { composes: container from './studentLayout.module.css'; position: relative; z-index: 2; margin-top: calc(-1 * var(--hero-overlap)); padding-bottom: 64px; }
+.content { composes: container from './studentLayout.module.css'; position: relative; z-index: 2; margin-top: calc(-1 * var(--hero-overlap)); padding-bottom: var(--space-16); }
 
 .surface {
   display: grid;
