@@ -15,7 +15,7 @@ import { messageForError, teacher } from '@/api';
 import type { AssignmentSubmissionsResponse } from '@/api';
 import { useI18n } from '@/i18n';
 import { parseAnswers } from '@/lib/submission';
-import { Badge, Button, Card, CardHeader, EmptyState, FormError, Muted, QueryState, RichText, Stack, Table, TextArea, TextField, useConfirm, useToast, buttonClass } from '@/ui';
+import { Badge, Button, Card, CardHeader, EmptyState, FormError, MathText, Muted, QueryState, RichText, Stack, Table, TextArea, TextField, useConfirm, useToast, buttonClass } from '@/ui';
 import type { Column } from '@/ui';
 import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 
@@ -269,8 +269,8 @@ export function SubmissionWork({ assignment, submission: s }: { assignment: Assi
     </Stack> : <Stack gap={3}>
       <h3>{t('teacherUiStudentAnswers')}</h3>
       {assignment.questions.length > 0 ? <ol className={styles.answers}>{assignment.questions.map((q, i) => <li key={i}>
-        <strong>{q.text}</strong>
-        {q.options && <ul className={styles.options}>{q.options.map((option, j) => <li key={j}>{option}</li>)}</ul>}
+        <strong><MathText text={q.text} /></strong>
+        {q.options && <ul className={styles.options}>{q.options.map((option, j) => <li key={j}><MathText text={option} /></li>)}</ul>}
         <p className={styles.studentAnswer}><strong>{t('teacherUiAnswer')}</strong> {answers?.[i]?.trim() || (assignment.questions.length === 1 && !answers ? s.content.trim() : '') || (t('teacherUiNoAnswer'))}</p>
       </li>)}</ol> : <RichText text={s.content || (t('teacherUiNoAnswer'))} />}
       {!answers && assignment.questions.length > 1 && s.content.trim() && <section><h4>{t('teacherUiWrittenResponse')}</h4><RichText text={s.content} /></section>}

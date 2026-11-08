@@ -22,7 +22,7 @@ it('uses actual class counts and upcoming assignments with preserved route links
   show();
   expect(await screen.findByText('12 estudiantes')).toBeInTheDocument();
   expect(screen.getByRole('progressbar')).toHaveAttribute('value', '25');
-  expect(screen.getByRole('link', { name: /Lenguajes Grado/ })).toHaveAttribute('href', '/docente/clases/class-1');
+  expect(screen.getByRole('link', { name: /Lenguajes 2° de secundaria · A/ })).toHaveAttribute('href', '/docente/clases/class-1');
   expect(await screen.findByRole('link', { name: /Ensayo/ })).toHaveAttribute('href', '/docente/tareas/task-1');
   expect(screen.queryByRole('link', { name: /Calificar con una rúbrica/ })).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Calificar' })).toHaveAttribute('href', '/docente/calificar');

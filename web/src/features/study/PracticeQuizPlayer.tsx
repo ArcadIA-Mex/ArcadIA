@@ -4,7 +4,7 @@ import { CheckCircle2, RotateCcw, XCircle } from 'lucide-react';
 import { messageForError, student } from '@/api';
 import type { StudyAttempt, StudyItem } from '@/api';
 import { formatDateTime, useI18n } from '@/i18n';
-import { Button, FormError, Muted } from '@/ui';
+import { Button, FormError, MathText, Muted } from '@/ui';
 import { answerKey } from '@shared/study/studyContract';
 import { sourceLabel } from './studyFormat';
 import s from './study.module.css';
@@ -51,7 +51,7 @@ export function PracticeQuizPlayer({ item }: { item: PracticeQuizItem }) {
           const sources = question.sources.map((source) => sourceLabel(t, source)).filter(Boolean);
           return (
             <li key={index} className={s.question}>
-              <strong>{index + 1}. {question.question}</strong>
+              <strong>{index + 1}. <MathText text={question.question} /></strong>
               <fieldset className={s.options} disabled={Boolean(result) || save.isPending}>
                 <legend className="sr-only">{t('study.quiz.answerLegend', { n: index + 1 })}</legend>
                 {question.options.map((option) => {
@@ -60,7 +60,7 @@ export function PracticeQuizPlayer({ item }: { item: PracticeQuizItem }) {
                     <label key={option} className={`${s.option} ${mark}`}>
                       <input type="radio" name={`practice-${index}`} value={option} checked={given === option}
                         onChange={() => setAnswers((current) => current.map((answer, i) => (i === index ? option : answer)))} />
-                      {option}
+                      <MathText text={option} />
                     </label>
                   );
                 })}

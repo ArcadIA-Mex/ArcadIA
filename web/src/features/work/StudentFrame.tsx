@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
-import { BackLink } from '@/ui';
+import { useI18n } from '@/i18n';
+import { BackLink, Skeleton } from '@/ui';
 import styles from './studentFrame.module.css';
 
 type StudentFrameProps = {
@@ -25,6 +26,28 @@ export function StudentFrame({ title, subtitle, children, back, surface = false 
         <span className={styles.heroShape} aria-hidden="true" />
       </section>
       <div className={styles.content}>{surface ? <div className={styles.surface}>{children}</div> : children}</div>
+    </div>
+  );
+}
+
+/** The student frame with placeholder shapes, shown while a page's code is still loading. */
+export function StudentFrameSkeleton() {
+  const { t } = useI18n();
+  return (
+    <div className={styles.page} role="status" aria-busy="true" aria-label={t('ui.loading')}>
+      <section className={styles.hero}>
+        <div className={styles.heroCopy}>
+          <Skeleton width="min(380px, 70%)" height={48} />
+          <div className={styles.skeletonLine}><Skeleton width="min(480px, 90%)" height={24} /></div>
+        </div>
+        <span className={styles.heroShape} aria-hidden="true" />
+      </section>
+      <div className={styles.content}>
+        <div className={styles.surface}>
+          <Skeleton height={56} />
+          <Skeleton height={180} />
+        </div>
+      </div>
     </div>
   );
 }

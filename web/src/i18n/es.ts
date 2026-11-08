@@ -1090,7 +1090,10 @@ export const es = {
     "published": "Cuestionario publicado.",
     "needQuestions": "El cuestionario necesita al menos 5 preguntas.",
     "optionsInvalid": "Cada pregunta de opción múltiple necesita sus 4 opciones y una respuesta correcta.",
-    "colPending": "Por revisar"
+    "colPending": "Por revisar",
+    "draftSummary": "Borrador: {topic} · {count} preguntas",
+    "generateAgain": "Generar de nuevo",
+    "hideGenerator": "Ocultar"
   },
   "quizTake": {
     "back": "Mi trabajo",

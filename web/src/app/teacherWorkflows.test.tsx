@@ -152,14 +152,14 @@ it('filters assessments by subject, grade, and group and updates the review summ
   expect(within(filter).getAllByRole('option')).toHaveLength(6);
   const summary = screen.getByRole('region', {name:'Review summary'});
   expect(within(summary).getByText('18')).toBeInTheDocument();
-  await userEvent.selectOptions(filter, screen.getByRole('option', {name:'Lenguajes · Grade 7 · Group A'}));
+  await userEvent.selectOptions(filter, screen.getByRole('option', {name:'8th grade · A · Lenguajes'}));
   expect(screen.getByRole('heading', {name:'Reading project'})).toBeInTheDocument();
   expect(screen.getByRole('heading', {name:'Essay'})).toBeInTheDocument();
   expect(screen.queryByRole('heading', {name:'Older grade project'})).not.toBeInTheDocument();
   expect(screen.queryByRole('heading', {name:'Science project'})).not.toBeInTheDocument();
   expect(screen.queryByRole('heading', {name:'Group B project'})).not.toBeInTheDocument();
   expect(within(summary).getByText('3')).toBeInTheDocument();
-  await userEvent.selectOptions(filter, screen.getByRole('option', {name:'Art · Grade 7 · Group A'}));
+  await userEvent.selectOptions(filter, screen.getByRole('option', {name:'8th grade · A · Art'}));
   expect(screen.getByText('No assignments for this class yet')).toBeInTheDocument();
   expect(within(summary).getByText('0')).toBeInTheDocument();
   expect(screen.queryByRole('link', {name:'Review assignment'})).not.toBeInTheDocument();

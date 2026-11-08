@@ -16,7 +16,7 @@ export { ToastProvider, useToast } from './Toast';
 export { cx } from './cx';
 export { StatCard, StatGrid, Meter } from './StatCard';
 export { QueryState } from './QueryState';
-export { RichText } from './RichText';
+export { MathText, RichText } from './RichText';
 export { BackLink } from './BackLink';
 export { ColumnChart } from './ColumnChart';
 export type { ColumnDatum } from './ColumnChart';

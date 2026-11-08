@@ -10,11 +10,12 @@ import { gradeKey, useI18n } from '@/i18n';
 import { endOfDaySeconds } from '@/lib/time';
 import { useAuth } from '@/auth';
 import { assignmentQuestionsToPdf, openExamPrintWindow, todayMX } from '@/lib/exportPdf';
-import { Button, Checkbox, EmptyState, FormError, Muted, QueryState, Select, TextArea, TextField, buttonClass, useToast } from '@/ui';
+import { Button, Checkbox, EmptyState, FormError, MathText, Muted, QueryState, Select, TextArea, TextField, buttonClass, useToast } from '@/ui';
 import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 import { FileDrop } from '@/features/files/FileDrop';
 import { readFileAsBase64 } from '@/features/files/readFileAsBase64';
 import { dueDay, publishedPath, useAssessmentDraft, usePrefillOnce } from '@/features/drafts/useAssessmentDraft';
+import { withoutOwnNumber } from '@/features/drafts/questionText';
 import styles from './assignments.module.css';
 import w from './assignmentWizard.module.css';
 import type { SelectedUnit } from './CurriculumPicker';
@@ -98,7 +99,7 @@ export function NewAssignmentPage() {
     setDraft({
       classId: loaded.classId, unitId: content.unitId, fuentes: content.fuentes as QuestionSource[], type: content.assignmentType,
       title: content.title, instructions: content.instructions, maxScore: String(content.maxScore), due: dueDay(content.dueAt),
-      questions: content.questions as GeneratedQuestion[],
+      questions: (content.questions as GeneratedQuestion[]).map((q, i) => ({ ...q, text: withoutOwnNumber(q.text, i + 1) })),
     });
     setStep(3);
   });
@@ -344,7 +345,7 @@ export function NewAssignmentPage() {
             <TextArea label={t('assign.instructions')} rows={3} value={draft.instructions} onChange={event => update({instructions:event.target.value})} />
             {draft.type === 'qa' && <section className={w.reviewQuestions}>
               <h3>{t('assign.questions')}</h3>
-              <ol>{draft.questions.map((question, i) => <li key={i}><p>{question.text}</p>{question.options && <ul>{question.options.map((option, j) => <li key={j}>{option}</li>)}</ul>}<Muted>{t(`questionTypes.${question.type}`)} · {question.points} pts</Muted></li>)}</ol>
+              <ol>{draft.questions.map((question, i) => <li key={i}><p><MathText text={question.text} /></p>{question.options && <ul>{question.options.map((option, j) => <li key={j}><MathText text={option} /></li>)}</ul>}<Muted>{t(`questionTypes.${question.type}`)} · {question.points} pts</Muted></li>)}</ol>
               <Button variant="secondary" onClick={() => setStep(2)}>{t('assignWizard.editQuestions')}</Button>
             </section>}
             <section className={w.rubric}>
