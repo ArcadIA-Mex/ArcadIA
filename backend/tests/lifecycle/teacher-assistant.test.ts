@@ -125,7 +125,7 @@ describe('asking instead of guessing', () => {
     installAssistantAI(() => actions(quizAction({ classRef: null })))
     const { body } = await send(await asTeacher1(), { classId: undefined })
     expect(body.turn.status).toBe('clarify')
-    expect(body.turn.clarification).toMatchObject({ code: 'class_required', options: [`7° A · ${SUBJECT_1}`, `7° B · ${SUBJECT_1}`] })
+    expect(body.turn.clarification).toMatchObject({ code: 'class_required', options: [`2° de secundaria · A · ${SUBJECT_1}`, `2° de secundaria · B · ${SUBJECT_1}`] })
     expect(count('assessment_drafts')).toBe(0)
   })
 

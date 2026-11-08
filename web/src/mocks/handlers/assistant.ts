@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import type { AssistantAction, AssistantIntent, AssistantRequest, AssistantTurn, EditableRef, ResourceRef } from '@shared/assistant/contract';
 import type { DraftContent, DraftKind, QuizDraftContent } from '@shared/assessments/draftContract';
+import { classLabel } from '@shared/classes/classLabel';
 import { db, type MockLesson } from '../db';
 import { mockSourceFiles } from './files';
 import { appendDemoAssistantExchange } from './learning';
@@ -159,7 +160,7 @@ export const assistantHandlers = [
     const attached = mockSourceFiles(u.id, [...new Set(body.fileIds ?? [])]);
     if (attached.missing.length) return HttpResponse.json({ error: 'Archivo no encontrado', errorCode: 'file_not_found' }, { status: 404 });
     const files = attached.files.map(({ id, filename }) => ({ id, filename }));
-    const label = (c: typeof classes[number]) => `${c.grade}° ${c.group_name} · ${c.subject}`;
+    const label = (c: typeof classes[number]) => classLabel(c);
     const turn: StoredTurn = {
       id: newId('turn'), teacherId: u.id, chatId: body.chatId, clientMessageId: body.clientMessageId, message: body.message.trim(),
       status: 'executing', actions: [], ...(files.length ? { files } : {}), createdAt: nowS(),

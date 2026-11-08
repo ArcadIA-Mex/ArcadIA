@@ -81,7 +81,6 @@ export const es = {
       for: "Para:",
       label: "Clase del mensaje",
       none: "Sin clase específica",
-      option: "{grade}° {group} · {subject}",
     },
     sources: "Fuentes",
     source: "{book} · p. {page}",

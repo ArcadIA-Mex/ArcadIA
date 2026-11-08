@@ -1,4 +1,5 @@
 import { db } from '../../db/runtime'
+import { classLabel } from '@shared/classes/classLabel'
 import { newId } from '../../utils/id'
 import type { JWTPayload } from '../../utils/jwt'
 import { appendAssistantExchange, getChat } from '../chatHistory'
@@ -187,11 +188,11 @@ async function attachedFiles(user: JWTPayload, ids: string[]): Promise<AttachedF
   return files.map((file, index) => ({ ref: `A${index + 1}`, id: file.id, filename: file.filename }))
 }
 
-async function teacherClasses(owner: Owner) {
+async function teacherClasses(owner: Owner, language: 'es' | 'en') {
   const rows = await db.query(`SELECT id, grade, group_name, subject FROM classes
     WHERE teacher_id = ? AND school_id = ? AND is_active = 1 ORDER BY grade, group_name, subject`).all(owner.sub, owner.schoolId) as
     Array<{ id: string; grade: number; group_name: string; subject: string }>
-  return rows.map((cls, index) => ({ ref: `C${index + 1}`, id: cls.id, label: `${cls.grade}° ${cls.group_name} · ${cls.subject}` }))
+  return rows.map((cls, index) => ({ ref: `C${index + 1}`, id: cls.id, label: classLabel(cls, language) }))
 }
 
 /**
@@ -246,7 +247,7 @@ export async function runTurn(user: JWTPayload, body: unknown): Promise<Assistan
   // Ownership first, before any model call.
   const chatOwner = await db.query('SELECT user_id, school_id FROM chat_conversations WHERE id = ?').get(request.chatId) as { user_id: string; school_id: string } | null
   if (chatOwner && (chatOwner.user_id !== user.sub || chatOwner.school_id !== user.schoolId)) throw new AssistantError(404, 'chat_not_found', 'Conversación no encontrada')
-  const classes = await teacherClasses(user)
+  const classes = await teacherClasses(user, request.language ?? 'es')
   if (request.classId && !classes.some(cls => cls.id === request.classId)) throw new AssistantError(404, 'class_not_found', 'Clase no encontrada')
   const files = await attachedFiles(user, request.fileIds ?? [])
 
@@ -389,7 +390,7 @@ export async function retryTurn(user: JWTPayload, turnId: string): Promise<Assis
   if (turn.status === 'failed' && turn.actions.length === 0) {
     const reset = await db.query(`UPDATE assistant_turns SET status = 'resolving', error_code = NULL, updated_at = ? WHERE id = ? AND status = 'failed' RETURNING id`).get(now(), turnId)
     if (reset) {
-      const classes = await teacherClasses(user)
+      const classes = await teacherClasses(user, row.language)
       // The same files as the first try, checked again: one deleted since then fails the retry instead of being skipped.
       let files: AttachedFile[]
       try {

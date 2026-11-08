@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { BackLink } from '@/ui';
 import styles from './teacherFrame.module.css';
 
@@ -15,6 +15,7 @@ type TeacherFrameProps = {
 
 /** Shared full-width frame used by the primary teacher destinations. */
 export function TeacherFrame({ title, subtitle, children, className = '', back, surface = false, actions, heroFooter }: TeacherFrameProps) {
+  useEffect(() => { document.title = `ArcadIA · ${title}`; }, [title]);
   return (
     <div className={`${styles.page} ${className}`}>
       <section className={styles.hero}>

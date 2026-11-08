@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUIZ_GENERATION_COUNT, validateQuizQuestions } from '@shared/assessments/quizQuestions';
@@ -33,6 +33,7 @@ export function NewQuizPage() {
   const saved = useAssessmentDraft(params.get('draft'));
   const draftFileIds = saved.draft?.status === 'draft' ? saved.draft.content.generation?.fileIds ?? [] : [];
   const [draftProblem, setDraftProblem] = useState<'drafts.classUnavailable' | 'drafts.wrongKind' | null>(null);
+  const [jumpToReview, setJumpToReview] = useState(false);
   usePrefillOnce(saved.draft, !!classes.data, loaded => {
     if (loaded.kind !== 'cuestionario' && loaded.kind !== 'examen') return setDraftProblem('drafts.wrongKind');
     if (loaded.status !== 'draft') return;
@@ -42,7 +43,15 @@ export function NewQuizPage() {
     setClassId(loaded.classId);
     setTopic(content.generation?.topic ?? '');
     setQuestions(content.questions);
+    setJumpToReview(true);
   });
+  const review = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (!jumpToReview || !review.current) return;
+    review.current.scrollIntoView?.({ block: 'start' });
+    review.current.focus({ preventScroll: true });
+    setJumpToReview(false);
+  }, [jumpToReview]);
   const generate = useMutation({
     // A draft grounded on the teacher's files regenerates from the same files.
     mutationFn: () => teacher.quiz({ classId: active!.id, topic: topic.trim() || unit!.title, questions: Number(count), language: locale, ...(draftFileIds.length ? { fileIds: draftFileIds } : {}) }),
@@ -105,7 +114,7 @@ export function NewQuizPage() {
         <div><Button loading={generate.isPending} disabled={busy} onClick={startGeneration}>{t('quizGen.generate')}</Button></div>
       </Stack></Card>
       {!!questions.length && <>
-        <p>{t('quizGen.reviewNote')}</p>
+        <p ref={review} tabIndex={-1}>{t('quizGen.reviewNote')}</p>
         {saved.draft?.origin === 'assistant' && <Muted>{t('drafts.fromAssistant')}</Muted>}
         {!!draftFileIds.length && <Muted>{t('drafts.fromFiles')}</Muted>}
         {questions.map((q, i) => <Card key={i}><Stack gap={3}>

@@ -81,7 +81,6 @@ export const en = {
       for: "For:",
       label: "Class for this message",
       none: "No specific class",
-      option: "{grade}° {group} · {subject}",
     },
     sources: "Sources",
     source: "{book} · p. {page}",

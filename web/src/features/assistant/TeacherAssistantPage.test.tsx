@@ -15,7 +15,7 @@ const path = (input: RequestInfo | URL) => new URL(String(input)).pathname;
 
 const quizAction = (patch: Partial<AssistantAction> = {}): AssistantAction => ({
   id: 'action-1', ordinal: 0, intent: 'create_quiz', status: 'processing', retryable: false,
-  assumptions: { classId: cls7a.id, classLabel: '7° A · Matemáticas', topic: 'Triángulos' }, ...patch,
+  assumptions: { classId: cls7a.id, classLabel: '2° de secundaria · A · Matemáticas', topic: 'Triángulos' }, ...patch,
 });
 const turnOf = (patch: Partial<AssistantTurn>): AssistantTurn => ({
   id: 'turn-1', chatId: 'chat-1', clientMessageId: 'client-1', message: 'Haz un cuestionario de triángulos', status: 'executing', actions: [], createdAt: 1, ...patch,
@@ -90,7 +90,7 @@ it('shows a working card, polls the turn, and links the finished draft to the wi
   expect(link).toHaveAttribute('href', '/docente/quizzes/nuevo?draft=draft-9&from=assistant');
   const card = link.closest('div')!;
   expect(within(card).getByRole('heading', { name: 'Cuestionario: Triángulos' })).toBeInTheDocument();
-  expect(within(card).getByText('7° A · Matemáticas')).toBeInTheDocument();
+  expect(within(card).getByText('2° de secundaria · A · Matemáticas')).toBeInTheDocument();
   expect(within(card).getByText('Triángulos')).toBeInTheDocument();
   expect(within(card).getByText('5')).toBeInTheDocument();
   expect(polls).toBe(1);
@@ -148,23 +148,41 @@ it('retries a failed action on the same turn and sends a suggestion as the next 
   expect(calls('/teacher/assistant/turns/turn-1/retry')).toHaveLength(1);
 });
 
-it('sends the text of a clarification option', async () => {
+it('answers a class question by picking that class and sending the request again', async () => {
   show('/docente/ia', (url, init) => {
     if (!(url.endsWith('/teacher/assistant') && isPost(init))) return undefined;
     const body = JSON.parse(String(init!.body));
     return json({ turn: turnOf({
       id: `turn-${sends().length}`, chatId: body.chatId, clientMessageId: body.clientMessageId, message: body.message, status: 'clarify',
-      clarification: { code: 'class_required', question: '¿Para qué clase?', options: ['7° A · Matemáticas', '8° B · Ciencias'] },
+      clarification: { code: 'class_required', question: '¿Para qué clase?', options: ['2° de secundaria · A · Matemáticas', '3° de secundaria · B · Ciencias'] },
     }) });
   }, { classes: [cls7a, cls8b] });
   // Two classes and nothing remembered: no class is guessed.
-  expect(await screen.findByRole('combobox', { name: 'Clase del mensaje' })).toHaveValue('');
+  const chip = await screen.findByRole('combobox', { name: 'Clase del mensaje' });
+  expect(chip).toHaveValue('');
+  expect(screen.getByRole('option', { name: '3° de secundaria · B · Ciencias' })).toBeInTheDocument();
   await ask('Haz una tarea de fracciones');
   expect(await screen.findByText('¿Para qué clase?')).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: '8° B · Ciencias' }));
+  await userEvent.click(screen.getByRole('button', { name: '3° de secundaria · B · Ciencias' }));
   await waitFor(() => expect(sends()).toHaveLength(2));
-  expect(sends()[1]).toMatchObject({ message: '8° B · Ciencias', chatId: sends()[0]!.chatId });
+  expect(sends()[1]).toMatchObject({ message: 'Haz una tarea de fracciones', classId: cls8b.id, chatId: sends()[0]!.chatId });
   expect(sends()[0]).not.toHaveProperty('classId');
+  expect(chip).toHaveValue(cls8b.id);
+});
+
+it('sends the text of any other clarification option', async () => {
+  show('/docente/ia', (url, init) => {
+    if (!(url.endsWith('/teacher/assistant') && isPost(init))) return undefined;
+    const body = JSON.parse(String(init!.body));
+    return json({ turn: turnOf({
+      id: `turn-${sends().length}`, chatId: body.chatId, clientMessageId: body.clientMessageId, message: body.message, status: 'clarify',
+      clarification: { question: '¿Quieres una tarea o un cuestionario?', options: ['Tarea', 'Cuestionario'] },
+    }) });
+  }, { classes: [cls7a] });
+  await ask('Haz una actividad');
+  await userEvent.click(await screen.findByRole('button', { name: 'Cuestionario' }));
+  await waitFor(() => expect(sends()).toHaveLength(2));
+  expect(sends()[1]).toMatchObject({ message: 'Cuestionario', chatId: sends()[0]!.chatId });
 });
 
 it('rebuilds the cards of a saved conversation after a reload, without sending anything', async () => {
@@ -299,7 +317,7 @@ it('links lesson plans, edits and opened resources to their screens', async () =
   };
   const turns = [
     turnOf({ id: 'turn-1', clientMessageId: 'c-1', message: 'Haz un plan de clase de triángulos de 45 minutos', status: 'done', createdAt: 1,
-      actions: [quizAction({ id: 'a-1', intent: 'create_lesson_plan', status: 'completed', assumptions: { classId: cls7a.id, classLabel: '7° A · Matemáticas', topic: 'Triángulos', minutes: 45 },
+      actions: [quizAction({ id: 'a-1', intent: 'create_lesson_plan', status: 'completed', assumptions: { classId: cls7a.id, classLabel: '2° de secundaria · A · Matemáticas', topic: 'Triángulos', minutes: 45 },
         result: { resource: { type: 'lesson_plan', id: 'l-9' }, title: 'Ángulos del triángulo', minutes: 45, books: ['Matemáticas 1'] } })] }),
     turnOf({ id: 'turn-2', clientMessageId: 'c-2', message: 'Agrégale dos preguntas al cuestionario', status: 'done', createdAt: 2,
       actions: [quizAction({ id: 'a-2', intent: 'edit_resource', status: 'completed', assumptions: { resourceTitle: 'Cuestionario: Triángulos' },

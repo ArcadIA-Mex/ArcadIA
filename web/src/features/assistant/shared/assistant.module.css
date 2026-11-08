@@ -1,6 +1,6 @@
 /* The assistant shell, shared by the role pages. Layout follows the original chat page. */
 .page { padding: 32px clamp(20px, 5vw, 80px) 48px; background: linear-gradient(#b5dcd0 0 220px, transparent 220px); min-height: calc(100vh - 91px); }
-.shell { max-width: 1440px; margin: auto; display: grid; grid-template-columns: 250px minmax(0,1fr); background: #faf8f3; border: 1px solid #e8e5d3; border-radius: 20px; overflow: hidden; min-height: 680px; height: calc(100dvh - 170px); }
+.shell { max-width: 1440px; margin: auto; display: grid; grid-template-columns: 250px minmax(0,1fr); background: #faf8f3; border: 1px solid #e8e5d3; border-radius: 20px; overflow: hidden; min-height: 560px; height: calc(100dvh - 240px); }
 .sidebar { background: #eef5f1; padding: 24px 16px; border-right: 1px solid #e0e5dc; overflow-y: auto; min-width: 0; }
 .sidebar h2 { font-size: 14px; margin: 28px 12px 12px; color: #536373; }
 .sidebar p { font-size: 14px; line-height: 1.5; margin: 12px; color: #536373; }

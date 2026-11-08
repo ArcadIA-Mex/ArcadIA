@@ -1,6 +1,6 @@
 import { StudentWorkspace } from '@/features/work/StudentWorkspace';
 import { StudentDashboardPage } from '@/features/work/StudentDashboardPage';
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Navigate, Outlet, RouterProvider, createBrowserRouter, useLocation } from 'react-router';
@@ -33,7 +33,8 @@ function FeedbackProviders({children}: {children:ReactNode}) {
 function RouteEffects() {
   const location = useLocation();
   const { t } = useI18n();
-  useEffect(() => {
+  // A layout effect runs before every page's own effects, so a page that names its tab wins.
+  useLayoutEffect(() => {
     document.title = `ArcadIA · ${location.pathname === '/ingresar' ? t('auth.login.title') : location.pathname === '/registro' ? t('auth.register.title') : t('v2.home')}`;
   },[location.pathname,t]);
   useEffect(() => {

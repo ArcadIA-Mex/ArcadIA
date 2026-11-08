@@ -10,6 +10,14 @@ export const nowS = () => Math.floor(Date.now() / 1000);
 let seq = 1000;
 export const newId = (prefix: string) => `${prefix}-${++seq}`;
 
+/**
+ * Demo data survives a reload but this counter doesn't, so restored data could already hold
+ * `turn-1001` and a new turn would reuse it. Starting past every saved id prevents that.
+ */
+export function continueIdsAfter(saved: unknown) {
+  for (const match of JSON.stringify(saved).matchAll(/"[a-z][a-z-]*-(\d{4,})"/g)) seq = Math.max(seq, Number(match[1]));
+}
+
 /** Mock tokens are `mock.<email>`; real tokens are JWTs from the backend. */
 export function userFromRequest(request: Request): ApiUser | null {
   const token = request.headers.get('Authorization')?.replace(/^Bearer /, '') ?? '';
