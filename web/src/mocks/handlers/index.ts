@@ -1,3 +1,4 @@
+import { featureUsageHandlers } from './featureUsage';
 import { adminHandlers } from './admin';
 import { assistantHandlers } from './assistant';
 import { authHandlers } from './auth';
@@ -12,4 +13,4 @@ import { studentHandlers } from './student';
 import { teacherHandlers } from './teacher';
 import { v2Handlers } from './v2';
 
-export const handlers = [...v2Handlers, ...authHandlers, ...learningHandlers, ...studentHandlers, ...quizHandlers, ...teacherHandlers, ...fileHandlers, ...draftHandlers, ...assistantHandlers, ...lessonHandlers, ...adminHandlers, ...contentHandlers, ...insightHandlers];
+export const handlers = [...featureUsageHandlers, ...v2Handlers, ...authHandlers, ...learningHandlers, ...studentHandlers, ...quizHandlers, ...teacherHandlers, ...fileHandlers, ...draftHandlers, ...assistantHandlers, ...lessonHandlers, ...adminHandlers, ...contentHandlers, ...insightHandlers];

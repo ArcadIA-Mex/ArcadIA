@@ -149,7 +149,7 @@ test.skipIf(!testUrl)('compatibility schema, atomic migrations, history and Post
     initDB()
     const tables = await client`SELECT tablename FROM pg_tables WHERE schemaname = 'public'
       AND tablename <> 'arcadia_schema_migrations' ORDER BY tablename`
-    expect(tables).toHaveLength(28)
+    expect(tables).toHaveLength(29)
     for (const { tablename } of tables) {
       const sqlite = db.query(`PRAGMA table_info("${tablename}")`).all() as {
         name: string; type: string; notnull: number; pk: number; dflt_value: string | null
@@ -196,7 +196,7 @@ test.skipIf(!testUrl)('compatibility schema, atomic migrations, history and Post
       expect(pgKeys.map((key: any) => `${key.contype}:${key.columns}`).sort()).toEqual(sqliteKeys)
     }
     const indexes = await client`SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND indexname LIKE 'idx_%'`
-    expect(indexes).toHaveLength(19)
+    expect(indexes).toHaveLength(21)
     const sourceIndexes = db.query("SELECT name, sql FROM sqlite_schema WHERE type = 'index' AND name LIKE 'idx_%'").all() as { name: string; sql: string }[]
     // Partial indexes are written differently by each engine (IN vs = ANY (ARRAY[...])), so compare
     // the column list exactly and the predicate by its quoted values.
@@ -214,8 +214,14 @@ test.skipIf(!testUrl)('compatibility schema, atomic migrations, history and Post
     const checks = await client`SELECT t.relname AS table_name, pg_get_constraintdef(c.oid) AS definition
       FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid JOIN pg_namespace n ON n.oid = t.relnamespace
       WHERE n.nspname = 'public' AND c.contype = 'c'`
-    expect(checks).toHaveLength(17)
+    expect(checks).toHaveLength(21)
     const checkCases: Record<string, { column: string; values: (string | number | null)[] }[]> = {
+      feature_usage_events: [
+        { column: 'role', values: ['docente', 'admin', 'invalid', null] },
+        { column: 'feature', values: ['trends', 'assessment_creation', 'grading_review', 'grade_release', 'teaching_analysis', 'textbook_exercises', 'assistant', 'draft_review', 'lesson_plans', 'teacher_files', 'calendar', 'invalid', null] },
+        { column: 'action', values: ['attempt', 'view', 'generated', 'created', 'released', 'refreshed', 'invalid', null] },
+        { column: 'origin', values: ['ui', 'server', 'invalid', null] },
+      ],
       users: [{ column: 'role', values: ['estudiante', 'docente', 'admin', 'invalid', null] },
         { column: 'grade', values: [6, 7, 8, 10, 11, 12, 9, 0, null] }],
       prompt_logs: [{ column: 'agent', values: ['explica', 'resumia', 'destaca', 'planifica', 'busca', 'invalid', null] }],
@@ -240,9 +246,11 @@ test.skipIf(!testUrl)('compatibility schema, atomic migrations, history and Post
     for (const [table, cases] of Object.entries(checkCases)) {
       const source = (db.query('SELECT sql FROM sqlite_schema WHERE name = ?').get(table) as { sql: string }).sql
       for (const { column, values } of cases) {
-        const sourceExpression = column === 'extra_credit' || column === 'minutes'
+        const sourceExpression = table === 'feature_usage_events' && column === 'role'
+          ? "role = 'docente'"
+          : column === 'extra_credit' || column === 'minutes'
           ? source.match(new RegExp(`CHECK\\s*\\((${column} >= \\d+ AND ${column} <= \\d+)\\)`, 'i'))![1]
-          : source.match(new RegExp(`CHECK\\((${column} IN \\([^)]*\\)(?: OR ${column} IS NULL)?)\\)`, 'i'))![1]
+          : source.match(new RegExp(`CHECK\\s*\\((${column} IN \\([^)]*\\)(?: OR ${column} IS NULL)?)\\)`, 'i'))![1]
         const definition = checks.find((row: any) => row.table_name === table && row.definition.includes(column))!.definition
         const expression = definition.replace(/^CHECK /, '')
         for (const value of values) {

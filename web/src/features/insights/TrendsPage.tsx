@@ -1,3 +1,4 @@
+import { useFeatureView } from '@/features/usage/useFeatureView';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -53,6 +54,7 @@ function FrequentWords({ keywords }: { keywords: Array<{ word: string; count: nu
 }
 
 export function TrendsPage() {
+  useFeatureView('trends');
   const { t, locale } = useI18n();
   const qc = useQueryClient();
   const toast = useToast();

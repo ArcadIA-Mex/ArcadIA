@@ -3,12 +3,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AssessmentDraft, DraftContent } from '@/api';
 import { teacher } from '@/api';
 import { isoDay } from '@/lib/time';
+import { useFeatureView } from '@/features/usage/useFeatureView';
 
 /**
  * Loads the draft named in `?draft=` for a creation wizard and saves edits back to it.
  * The assistant links here with drafts it created; Sean's unified creation flow can reuse it.
  */
 export function useAssessmentDraft(draftId: string | null) {
+  useFeatureView('draft_review', draftId ?? '', !!draftId);
   const queryClient = useQueryClient();
   const queryKey = ['teacher', 'draft', draftId];
   const query = useQuery({ queryKey, queryFn: () => teacher.draft(draftId!), enabled: !!draftId, staleTime: Infinity });

@@ -126,6 +126,13 @@ test('real API: admin setup, teacher assignment, student submission, reviewed re
   await page.goto(`/estudiante/trabajo/tarea/${assignmentId}`);
   await expect(page.getByText('18 / 20')).toBeVisible();
   await expect(page.getByText('Buen trabajo; revisa la justificación.')).toBeVisible();
+  await logout(page);
+  await login(page, 'admin@test.com', '/admin', false);
+  await page.goto('/admin/uso-docente');
+  await expect(page.getByRole('heading', { name: 'Uso de funciones docentes', exact: true })).toBeVisible();
+  await expect(page.getByText('Creación completada · Servidor', { exact: true })).toBeVisible();
+  await expect(page.getByText('Publicación completada · Servidor', { exact: true })).toBeVisible();
+  await expect(page.getByText('Intento · Navegador', { exact: true }).first()).toBeVisible();
   expect(errors).toEqual([]);
   expect(crashes).toEqual([]);
 });

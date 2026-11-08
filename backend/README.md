@@ -91,3 +91,5 @@ Operations runbook: [docs/POSTGRES_OPERATIONS.md](../docs/POSTGRES_OPERATIONS.md
 ## Deploys
 
 The staging API runs on Render from the `staging` branch (`bun run start`). Secrets live in Render's environment, never in the repo.
+
+Teacher feature usage uses migration `027_feature_usage`, authenticated `POST /api/usage/events` and school-scoped `GET /api/admin/feature-usage`. Raw events expire after 30 days by default. See [the event contract and deployment notes](../docs/TEACHER_FEATURE_USAGE.md).
