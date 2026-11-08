@@ -1162,6 +1162,7 @@ export const es = {
     "draftChanged": "El borrador cambió en otra pestaña. Recarga para ver la versión más reciente.",
     "draftNotFound": "No encontramos este borrador. Puede que se haya descartado.",
     "draftInvalid": "No se pudo guardar el borrador. Revisa su contenido e inténtalo de nuevo.",
+    "assistantDailyLimit": "Llegaste al límite de hoy del asistente. Puedes seguir creando desde CrearIA, o vuelve mañana.",
     "notFoundTitle": "Página no encontrada",
     "notFoundBody": "La página que buscas no existe o cambió de lugar.",
     "backHome": "Volver al inicio",

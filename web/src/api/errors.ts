@@ -62,6 +62,7 @@ const errorTranslations: Record<string, MessageKey> = {
   draft_changed: 'errors.draftChanged',
   draft_not_found: 'errors.draftNotFound',
   draft_invalid: 'errors.draftInvalid',
+  assistant_daily_limit: 'errors.assistantDailyLimit',
 };
 
 /**

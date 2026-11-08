@@ -1162,6 +1162,7 @@ export const en = {
     "draftChanged": "The draft changed in another tab. Reload to see the latest version.",
     "draftNotFound": "We couldn't find this draft. It may have been discarded.",
     "draftInvalid": "The draft couldn't be saved. Check its content and try again.",
+    "assistantDailyLimit": "You reached today's assistant limit. You can keep creating from CrearIA, or come back tomorrow.",
     "notFoundTitle": "Page not found",
     "notFoundBody": "The page you are looking for does not exist or has moved.",
     "backHome": "Back to home",

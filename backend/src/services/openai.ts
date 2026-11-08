@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { workSignal } from './workLease'
 import { env } from '../utils/env'
 
@@ -121,7 +122,7 @@ async function postChatCompletion(key: string, body: unknown, signal?: AbortSign
   }
 }
 
-export async function callAI(opts: AICallOptions): Promise<AIResult> {
+async function requestAI(opts: AICallOptions): Promise<AIResult> {
   const signals = [opts.signal, workSignal()].filter((s): s is AbortSignal => !!s)
   const signal = signals.length ? AbortSignal.any(signals) : undefined
   signal?.throwIfAborted()
@@ -179,4 +180,26 @@ export async function callAI(opts: AICallOptions): Promise<AIResult> {
   } finally {
     releaseAISlot()
   }
+}
+
+/** Token and call counts for a piece of work, filled in by every callAI inside withAIMeter. */
+export interface AIUsage { tokens: number; calls: number }
+const meter = new AsyncLocalStorage<AIUsage>()
+
+/**
+ * Runs `task` and adds the tokens of every callAI inside it to `usage`. The caller owns
+ * `usage`, so the count survives a task that throws after spending tokens.
+ */
+export function withAIMeter<T>(usage: AIUsage, task: () => Promise<T>): Promise<T> {
+  return meter.run(usage, task)
+}
+
+export async function callAI(opts: AICallOptions): Promise<AIResult> {
+  const result = await requestAI(opts)
+  const usage = meter.getStore()
+  if (usage) {
+    usage.calls += 1
+    usage.tokens += result.tokensUsed
+  }
+  return result
 }
