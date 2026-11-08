@@ -308,16 +308,25 @@ it('shows a retry when account history fails instead of hiding it',async()=>{
  expect(screen.getByRole('button',{name:'Reintentar'})).toBeInTheDocument();
 });
 
-it('loads a textbook conversation from the account and uses its ID for the next question',async()=>{
+it('loads a textbook conversation from the account and continues it on the student assistant',async()=>{
  tokenStore.set('unit-test-session');localStorage.setItem('arcadia.user.v3',JSON.stringify(student));
- const chat={id:'textbook-chat',title:'Fracciones',agent:'explica',subject:'Math',sectionId:'section-1',book:'Math book',messages:[{role:'user',text:'Explica fracciones'},{role:'assistant',text:'Una fracción representa parte de un entero.'}]};
- fetchMock.mockImplementation(async url=>{
+ // An older section chat from the five agents: plain messages. The side panel now runs on the assistant.
+ const chat={id:'textbook-chat',title:'Fracciones',agent:'explica',subject:'Math',sectionId:'section-1',book:'Math book',contextKey:'textbook:section-1',messages:[{role:'user',text:'Explica fracciones'},{role:'assistant',text:'Una fracción representa parte de un entero.'}] as Array<Record<string, unknown>>};
+ const turns: unknown[] = [];
+ fetchMock.mockImplementation(async (url, init)=>{
   const path=String(url);
   if(path.endsWith('/auth/me')) return response(student);
-  if(path.includes('/chats/context?')) return response({id:chat.id,title:chat.title,agent:chat.agent,contextKey:`textbook:section-1`,subject:chat.subject,sectionId:chat.sectionId,book:chat.book});
+  if(path.includes('/chats/context?')) return response({id:chat.id,title:chat.title,agent:chat.agent,contextKey:chat.contextKey,subject:chat.subject,sectionId:chat.sectionId,book:chat.book});
   if(path.endsWith('/chats/textbook-chat')) return response(chat);
   if(path.endsWith('/student/limits')) return response({dailyLimit:30,promptsUsedToday:1,isEnabled:true});
-  if(path.endsWith('/student/agent')) return response({respuesta:'Por ejemplo, un medio.'});
+  if(path.endsWith('/student/schedule')) return response([{id:'c-1',subject:'Math'}]);
+  if(path.includes('/student/assistant/turns?chatId=textbook-chat')) return response({turns});
+  if(path.endsWith('/student/assistant') && init?.method === 'POST') {
+    const turn=answerTurn(init,'Por ejemplo, un medio.');
+    turns.push(turn);
+    chat.messages.push({role:'user',text:'Dame un ejemplo',turnId:'turn-1'},{role:'assistant',text:'Por ejemplo, un medio.',turnId:'turn-1'});
+    return response({turn,quota:{used:2,limit:30}});
+  }
   if(path.includes('textbook-section')) return response({section:{id:'section-1',unit_name:'Fracciones',book_title:'Math book'},pages:[]});
   return response([]);
  });
@@ -325,6 +334,9 @@ it('loads a textbook conversation from the account and uses its ID for the next 
  await screen.findByText('Una fracción representa parte de un entero.');
  await userEvent.type(screen.getByRole('textbox',{name:'Pregunta sobre esta sección'}),'Dame un ejemplo{Enter}');
  await screen.findByText('Por ejemplo, un medio.');
- const call=fetchMock.mock.calls.find(([url])=>String(url).endsWith('/student/agent'))!;
- expect(JSON.parse(call[1]!.body as string).chatId).toBe('textbook-chat');
+ const body = JSON.parse(assistantPosts()[0]![1]!.body as string);
+ // The same account chat, with the section as context and its key to find it again.
+ expect(body).toMatchObject({ chatId:'textbook-chat', sectionId:'section-1', subject:'Math', contextKey:'textbook:section-1' });
+ expect(fetchMock.mock.calls.some(([u])=>String(u).endsWith('/student/agent'))).toBe(false);
+ expect(screen.getByText('2 de 30 consultas hoy')).toBeInTheDocument();
 });

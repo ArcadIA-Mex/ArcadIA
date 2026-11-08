@@ -133,7 +133,8 @@ function parseRequest(body: unknown): StudentAssistantRequest {
   for (const key of ['subject', 'sectionId', 'contextKey'] as const) {
     if (value[key] !== undefined && value[key] !== null && (typeof value[key] !== 'string' || (value[key] as string).length > 200)) throw invalid('Contexto inválido')
   }
-  if (value.contextKey && !workIdFromContext(value.contextKey)) throw invalid('Contexto inválido')
+  // Any short key names the chat; only `work:<id>` changes what the assistant does, so it must parse.
+  if (typeof value.contextKey === 'string' && value.contextKey.startsWith('work:') && !workIdFromContext(value.contextKey)) throw invalid('Contexto inválido')
   const fileIds = parseFileIds(value.fileIds)
   if (!fileIds || fileIds.length > STUDENT_ASSISTANT_LIMITS.files) throw invalid('Archivos inválidos')
   return {
@@ -190,7 +191,7 @@ async function checkContext(user: JWTPayload, request: Pick<StudentAssistantRequ
     subjects, section, contextWork, files: loaded.files,
     context: {
       ...(subject ? { subject } : {}), ...(section ? { sectionId: section.id, sectionTitle: section.title } : {}),
-      ...(workId ? { workId } : {}),
+      ...(workId ? { workId } : {}), ...(request.contextKey ? { contextKey: request.contextKey } : {}),
     },
   }
 }
@@ -441,7 +442,7 @@ export async function retryStudentTurn(user: JWTPayload, turnId: string): Promis
   const request: StudentAssistantRequest = {
     clientMessageId: turn.clientMessageId, chatId: row.chat_id, message: row.message, language: row.language,
     ...(context.subject ? { subject: context.subject } : {}), ...(context.sectionId ? { sectionId: context.sectionId } : {}),
-    ...(context.workId ? { contextKey: `work:${context.workId}` } : {}),
+    ...(context.contextKey ?? (context.workId ? `work:${context.workId}` : undefined) ? { contextKey: context.contextKey ?? `work:${context.workId}` } : {}),
     ...(fileIds.length ? { fileIds } : {}),
   }
   if (turn.status === 'failed' && turn.actions.length === 0) {

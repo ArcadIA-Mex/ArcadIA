@@ -116,6 +116,8 @@ export interface StudentAssistantContext {
   sectionTitle?: string
   /** From an assignment or quiz page (`work:<id>`): hints only while it is open. */
   workId?: string
+  /** The chat's own key, such as `textbook:<sectionId>`, so a side panel finds its chat again. */
+  contextKey?: string
 }
 
 export interface StudentAssistantTurn {
@@ -140,7 +142,10 @@ export interface StudentAssistantRequest {
   message: string
   subject?: string
   sectionId?: string
-  /** `work:<id>` from an assignment or quiz page. */
+  /**
+   * The chat's key. `work:<id>` from an assignment or quiz page makes the turn hints only while
+   * that work is open; any other key (a textbook section, a unit) only names the chat.
+   */
   contextKey?: string
   /** The student's own uploaded photos or PDFs. Someone else's file is a 404 before any AI call. */
   fileIds?: string[]

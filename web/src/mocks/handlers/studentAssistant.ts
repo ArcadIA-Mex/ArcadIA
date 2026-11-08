@@ -18,10 +18,8 @@ import { api, isResponse, latency, newId, nowS, requireRole } from './util';
  * Each turn takes one prompt, given back on a refusal, and lands in the demo Monitor.
  */
 
-type StoredTurn = StudentAssistantTurn & { studentId: string };
-
-/** The action a turn finishes with on its first poll. Keyed by the turn object, so a reset mock db drops it. */
-const pendingActions = new WeakMap<StoredTurn, StudentAssistantAction>();
+/** `finished` is the action a turn ends with on its first poll. It lives on the record, so demo mode's saved db keeps it. */
+type StoredTurn = StudentAssistantTurn & { studentId: string; finished?: StudentAssistantAction };
 
 const OFF_TOPIC = /f[uú]tbol|videojuego|pel[ií]cula|novia|novio|tiktok|minecraft/i;
 const HOMEWORK = /tarea|despej|resuelv|3x \+ 5|2x − 4|2x - 4|cu[aá]l es el valor de x/i;
@@ -51,7 +49,7 @@ const AGENT: Record<StudentIntent, MockPrompt['agent']> = {
 };
 
 const studentClasses = (studentId: string) => db.classes.filter(c => c.student_ids.includes(studentId) && c.is_active === 1);
-const publicTurn = ({ studentId: _, ...turn }: StoredTurn): StudentAssistantTurn => structuredClone(turn);
+const publicTurn = ({ studentId: _, finished: _finished, ...turn }: StoredTurn): StudentAssistantTurn => structuredClone(turn);
 const settled = (turn: StudentAssistantTurn) => turn.status !== 'resolving' && turn.status !== 'executing';
 const quota = (studentId: string) => ({ used: db.promptCounts[studentId] ?? 0, limit: capFor(studentId).daily });
 const respond = (turn: StoredTurn) => HttpResponse.json({ turn: publicTurn(turn), quota: quota(turn.studentId) }, { status: settled(turn) ? 200 : 202 });
@@ -165,6 +163,7 @@ export const studentAssistantHandlers = [
     const section = body.sectionId ? sectionNode(u.id, body.sectionId) : null;
     if (body.sectionId && !section) return fail(404, 'section_not_found', 'Sección no encontrada');
     const workId = /^work:(.+)$/.exec(body.contextKey ?? '')?.[1];
+    if (body.contextKey && (typeof body.contextKey !== 'string' || body.contextKey.length > 200)) return fail(400, 'assistant_invalid', 'Contexto inválido');
     if (body.fileIds !== undefined && (!Array.isArray(body.fileIds) || body.fileIds.length > 3)) return fail(400, 'assistant_invalid', 'Archivos inválidos');
     const attached = mockSourceFiles(u.id, [...new Set(body.fileIds ?? [])]);
     if (attached.missing.length) return fail(404, 'file_not_found', 'Archivo no encontrado');
@@ -177,6 +176,7 @@ export const studentAssistantHandlers = [
     const subject = body.subject ?? section?.subject;
     const context: StudentAssistantContext = {
       ...(subject ? { subject } : {}), ...(section ? { sectionId: section.node.id, sectionTitle: section.node.title } : {}), ...(workId ? { workId } : {}),
+      ...(body.contextKey ? { contextKey: body.contextKey } : {}),
     };
     const turn: StoredTurn = {
       id: newId('sturn'), studentId: u.id, chatId: body.chatId, clientMessageId: body.clientMessageId, message: body.message.trim(),
@@ -198,7 +198,7 @@ export const studentAssistantHandlers = [
       const action = execute(turn, intent, hint, fileText);
       // Pending until the first poll, like a turn past the backend's inline budget.
       turn.actions.push({ ...action, status: 'processing', result: undefined, errorCode: undefined });
-      pendingActions.set(turn, action);
+      turn.finished = action;
       db.promptCounts[u.id] = used + 1;
       mockPrompts.unshift({
         id: newId('p'), student_id: u.id, agent: AGENT[intent], subject: subject ?? section?.subject ?? subjects[0] ?? '', unit: context.sectionTitle ?? action.assumptions.topic ?? '',
@@ -206,7 +206,9 @@ export const studentAssistantHandlers = [
       });
     }
     db.studentTurns.push(turn);
-    appendDemoAssistantExchange(u.id, body.chatId, { prompt: turn.message, reply, turnId: turn.id });
+    appendDemoAssistantExchange(u.id, body.chatId, { prompt: turn.message, reply, turnId: turn.id, meta: {
+      ...(subject ? { subject } : {}), ...(section ? { sectionId: section.node.id } : {}), ...(body.contextKey ? { contextKey: body.contextKey } : {}),
+    } });
     return respond(turn);
   }),
 
@@ -239,9 +241,9 @@ export const studentAssistantHandlers = [
 
 /** The first poll finishes the turn with the action computed when it was sent. */
 function finish(turn: StoredTurn) {
-  const done = pendingActions.get(turn);
+  const done = turn.finished;
   if (turn.status !== 'executing' || !done) return;
   turn.actions = [done];
-  pendingActions.delete(turn);
+  delete turn.finished;
   turn.status = 'done';
 }

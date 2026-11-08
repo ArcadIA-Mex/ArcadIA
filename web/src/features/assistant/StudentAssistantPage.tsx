@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { MessageSquare, Plus, Sparkles } from 'lucide-react';
+import { MessageSquare, Plus, Sparkles, X } from 'lucide-react';
 import { STUDENT_FILE_EXTENSIONS } from '@shared/files/contract';
 import { STUDENT_ASSISTANT_LIMITS, type StudentAssistantRequest, type StudentAssistantTurn, type StudentQuota } from '@shared/assistant/studentContract';
 import { chats as chatsApi, student } from '@/api';
@@ -33,6 +33,12 @@ function StudentAssistant() {
   const [params, setParams] = useSearchParams();
   const { agent: agentParam } = useParams();
   const requested = params.get('chat');
+  // "Pedir ayuda" on an assignment or quiz: `?work=<id>` opens that work's own chat, one per work item.
+  const workParam = params.get('work');
+  const workChat = useQuery({
+    queryKey: ['account-chat-context', user?.id, `work:${workParam}`], queryFn: () => chatsApi.byContext(`work:${workParam}`),
+    enabled: !!workParam && !requested, refetchOnWindowFocus: false, staleTime: 10_000,
+  });
   const [freshId, setFreshId] = useState(newClientMessageId);
   const chatId = requested ?? freshId;
   const persisted = !!requested;
@@ -88,12 +94,19 @@ function StudentAssistant() {
   const defaultSubject = known(savedChat?.subject) || known(params.get('subject')) || (subjects.length === 1 ? subjects[0]! : '');
   const [picked, setPicked] = useState<{ chatId: string; subject: string; sectionId: string } | null>(null);
   const subject = picked?.chatId === chatId ? picked.subject : defaultSubject;
+  // The work the chat is about: from the link, or from a saved work chat. The student can take it off.
+  const [workCleared, setWorkCleared] = useState<string | null>(null);
+  const savedWorkKey = savedChat?.contextKey?.startsWith('work:') ? savedChat.contextKey : undefined;
+  const workKey = workCleared === chatId ? undefined : workParam ? `work:${workParam}` : savedWorkKey;
+  const work = useQuery({ queryKey: ['student', 'work'], queryFn: () => student.work(), enabled: !!workKey });
+  const workId = workKey?.slice('work:'.length);
+  const workTitle = [...(work.data?.assignments ?? []), ...(work.data?.quizzes ?? [])].find(w => w.id === workId)?.title;
   const sectionId = picked?.chatId === chatId ? picked.sectionId : (savedChat?.subject === subject ? savedChat?.sectionId ?? '' : '');
   const toc = useQuery({ queryKey: ['student', 'toc', subject], queryFn: () => student.toc(subject), enabled: !!subject });
   const sections = useMemo(() => (Array.isArray(toc.data) ? toc.data : []).filter(row => row.id && (row.depth ?? 1) > 0), [toc.data]);
 
   // Old links (`/estudiante/agentes/:agent`, `?agent=`, `?topic=`) start with their prompt written, not sent.
-  const [draft, setDraft] = useState(() => starterPrompt(t, agentParam ?? params.get('agent'), params.get('topic')) ?? '');
+  const [draft, setDraft] = useState(() => starterPrompt(t, agentParam ?? params.get('agent'), params.get('topic')) ?? (workParam ? t('studentAssistant.workStarter') : ''));
   const input = useRef<HTMLTextAreaElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
   // Photos and PDFs: each new one is read when picked, and costs a prompt then.
@@ -103,7 +116,7 @@ function StudentAssistant() {
   const [picking, setPicking] = useState(false);
   const loading = persisted && (thread.isPending || turns.turnsQuery.isPending) && !turns.turns.length;
   const failed = persisted && (thread.isError || turns.turnsQuery.isError);
-  const blocked = loading || failed || turns.sending || atLimit;
+  const blocked = loading || failed || turns.sending || atLimit || (!!workParam && !requested && workChat.isPending);
 
   const entries = useMemo(
     () => loading || failed ? buildTimeline<StudentAssistantTurn>([], [], turns.sends) : buildTimeline(thread.data?.messages ?? [], turns.turns, turns.sends),
@@ -114,7 +127,7 @@ function StudentAssistant() {
     const message = text.trim();
     // A file still being read would be left out of the message, so sending waits for it.
     if (!message || blocked || attachments.uploading) return;
-    turns.send(message, undefined, attachments.ready, { ...(subject ? { subject } : {}), ...(sectionId ? { sectionId } : {}) });
+    turns.send(message, undefined, attachments.ready, { ...(subject ? { subject } : {}), ...(sectionId ? { sectionId } : {}), ...(workKey ? { contextKey: workKey } : {}) });
     attachments.clear();
     setPicking(false);
     if (text === draft) setDraft('');
@@ -129,6 +142,13 @@ function StudentAssistant() {
     else { setFreshId(newClientMessageId()); setParams({}); }
     input.current?.focus();
   }
+
+  // A work item that already has a chat opens it, so each assignment or quiz keeps one conversation.
+  const existingWorkChat = workChat.data?.id;
+  useEffect(() => {
+    if (!workParam || requested || !existingWorkChat) return;
+    setParams(current => { const next = new URLSearchParams(current); next.set('chat', existingWorkChat); return next; }, { replace: true });
+  }, [workParam, requested, existingWorkChat, setParams]);
 
   // A prompt from the dashboard panel is sent once, after the subjects load so the chip applies.
   const location = useLocation();
@@ -175,6 +195,13 @@ function StudentAssistant() {
         {sections.map(row => <option key={row.id} value={row.id}>{`${(row.depth ?? 1) > 1 ? '— ' : ''}${row.unit_name}`}</option>)}
       </select>
     </label>}
+    {workKey && <span className={s.workChip}>
+      <span>{t('studentAssistant.chip.work', { title: workTitle ?? t('studentAssistant.workFallback') })}</span>
+      <button type="button" aria-label={t('studentAssistant.chip.clearWork')} onClick={() => {
+        setWorkCleared(chatId);
+        if (workParam) setParams(current => { const next = new URLSearchParams(current); next.delete('work'); return next; }, { replace: true });
+      }}><X size={14} aria-hidden="true" /></button>
+    </span>}
     {attach}
   </div>;
 

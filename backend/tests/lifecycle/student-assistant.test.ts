@@ -326,3 +326,15 @@ test('work past the inline budget returns 202, and the quota settles when it fin
   expect(turn.actions[0]!.status).toBe('completed')
   expect(logs()).toHaveLength(1)
 })
+
+test('a side panel chat keeps its own key, so the panel finds it again; only work: keys change behavior', async () => {
+  installAI()
+  const token = await asStudent1()
+  const section = insertTocItem({ grade: 7, subject: SUBJECT_1, unitName: 'Ángulos interiores', fileName: 'test.pdf', page: 44, pageEnd: 46, depth: 2, order: 5 })
+  const { body } = await send(token, { chatId: 'panel-chat', contextKey: `textbook:${section}`, sectionId: section })
+  expect(body.turn).toMatchObject({ status: 'done', context: { contextKey: `textbook:${section}`, sectionId: section } })
+  expect(body.turn.context.workId).toBeUndefined()
+  const found = await app.request(`/api/chats/context?key=${encodeURIComponent(`textbook:${section}`)}`, authed(token))
+  expect(await found.json()).toMatchObject({ id: 'panel-chat', contextKey: `textbook:${section}`, sectionId: section })
+  expect((await send(token, { chatId: 'panel-chat-2', contextKey: 'work:../other' })).status).toBe(400)
+})

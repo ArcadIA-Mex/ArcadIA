@@ -8,6 +8,7 @@ import { useAuth } from '@/auth';
 import { formatDate, formatDateTime, useI18n } from '@/i18n';
 import { storage } from '@/lib/storage';
 import { parseAnswers } from '@/lib/submission';
+import { AskForHelp } from '@/features/assistant/student/AskForHelp';
 import { Badge, Button, Card, CardHeader, FormError, Muted, QueryState, RichText, TextArea, useConfirm } from '@/ui';
 import { AnswerInput } from './AnswerInput';
 import { SubmissionPreview } from './SubmissionPreview';
@@ -27,6 +28,7 @@ export function StudentAssignmentPage() {
   const { t } = useI18n();
   const detail = useQuery({ queryKey: ['student', 'assignment', id], queryFn: () => student.assignment(id) });
   return <QueryState query={detail}>{d => <StudentFrame title={d.title} subtitle={d.subject} back={{ to: '/estudiante/trabajo', label: t('work.back'), current: d.title }} surface>
+    <div className={styles.askForHelp}><AskForHelp workId={d.id} subject={d.subject} /></div>
     <Assignment key={`${d.id}:${d.submission_id}`} d={d} />
   </StudentFrame>}</QueryState>;
 }
