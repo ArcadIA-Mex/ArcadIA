@@ -36,6 +36,7 @@
     "src",
     "vitest.config.ts",
     "playwright.config.ts",
-    "playwright.mvp.config.ts"
+    "playwright.mvp.config.ts",
+    "playwright.visual.config.ts"
   ]
 }
