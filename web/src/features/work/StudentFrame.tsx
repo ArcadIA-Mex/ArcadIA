@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { BackLink } from '@/ui';
 import styles from './studentFrame.module.css';
 
@@ -13,6 +13,7 @@ type StudentFrameProps = {
 
 /** Hero plus content for student pages that are not one of the Figma dashboards (agents, profile). */
 export function StudentFrame({ title, subtitle, children, back, surface = false }: StudentFrameProps) {
+  useEffect(() => { document.title = `ArcadIA · ${title}`; }, [title]);
   return (
     <div className={styles.page}>
       <section className={styles.hero}>
