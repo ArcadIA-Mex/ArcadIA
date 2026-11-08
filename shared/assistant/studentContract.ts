@@ -38,6 +38,8 @@ export const STUDENT_ASSISTANT_LIMITS = {
   clarificationChars: 300,
   clarificationOptions: 4,
   optionChars: 80,
+  /** Photos or PDFs one message can attach. */
+  files: 3,
 } as const
 
 /** One action as the model proposes it. Handles (S1, W1, E1) are bound to real ids on the server. */
@@ -91,7 +93,7 @@ export interface StudentAssistantAction {
   intent: StudentIntent
   status: ActionStatus
   /** What the assistant assumed, shown on the card so the student can catch a wrong guess. */
-  assumptions: { subject?: string; sectionTitle?: string; topic?: string; itemTitle?: string; workTitle?: string; count?: number }
+  assumptions: { subject?: string; sectionTitle?: string; topic?: string; itemTitle?: string; workTitle?: string; count?: number; files?: string[] }
   result?: {
     resource?: StudentResourceRef
     title?: string
@@ -125,6 +127,8 @@ export interface StudentAssistantTurn {
   clarification?: StudentClarification
   actions: StudentAssistantAction[]
   context: StudentAssistantContext
+  /** Attachments of the message that are still the student's. */
+  files?: Array<{ id: string; filename: string }>
   /** `out_of_scope` when the scope check refused; the prompt was given back. */
   errorCode?: string
   createdAt: number
@@ -138,6 +142,8 @@ export interface StudentAssistantRequest {
   sectionId?: string
   /** `work:<id>` from an assignment or quiz page. */
   contextKey?: string
+  /** The student's own uploaded photos or PDFs. Someone else's file is a 404 before any AI call. */
+  fileIds?: string[]
   language?: 'es' | 'en'
 }
 

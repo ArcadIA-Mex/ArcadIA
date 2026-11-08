@@ -39,3 +39,21 @@ test('an old agent link opens the assistant with its prompt ready', async ({ pag
   await expect(page.getByRole('textbox', { name: 'Tu mensaje' })).toHaveValue('Resume este tema');
   await expect(page.getByRole('combobox', { name: 'Materia' })).toHaveValue('Saberes y pensamiento científico');
 });
+
+test('a photo of open homework attached in the chat gets hints only', async ({ page }) => {
+  await login(page, 'estudiante');
+  await navTo(page, 'IA');
+  await page.getByRole('button', { name: 'Adjuntar archivos' }).click();
+  await expect(page.getByText(/Cada archivo usa 1 consulta/)).toBeVisible();
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=', 'base64');
+  await page.getByLabel('Arrastra tus archivos aquí o elige uno').setInputFiles({ name: 'tarea.png', mimeType: 'image/png', buffer: png });
+  const chips = page.getByRole('list', { name: 'Archivos adjuntos' });
+  await expect(chips.getByText('tarea.png', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Enviar mensaje' })).toBeDisabled();
+  await page.getByRole('textbox', { name: 'Tu mensaje' }).fill('¿Me ayudas con esta hoja?');
+  await expect(page.getByRole('button', { name: 'Enviar mensaje' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Enviar mensaje' }).click();
+  await expect(page.getByText('Pista.')).toBeVisible();
+  // The sent message keeps its file chip.
+  await expect(page.getByRole('log').getByText('tarea.png', { exact: true })).toBeVisible();
+});

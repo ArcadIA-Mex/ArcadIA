@@ -21,6 +21,6 @@ export function ContactPage() {
 export function LegalPage({kind}: {kind:'privacy'|'terms'}) {
   const {t,locale} = useI18n();
   return <SiteLayout><div className={s.content}><h1>{t(kind === 'privacy' ? 'site.legal.privacyTitle' : 'site.legal.termsTitle')}</h1><p role="note">{t('site.legal.draft')}</p><p>{t('site.legal.updated',{date:formatDate(new Date('2026-09-29T12:00:00'),locale)})}</p>
-    <div className={s.prose}>{kind === 'privacy' ? <><h2>{t('v2.legalData')}</h2><ul>{(['legalAccount','legalQuestions','legalWork'] as const).map(key => <li key={key}>{t(`v2.${key}`)}</li>)}</ul>{(['legalProcessor','legalRetention','legalMinors','legalRights'] as const).map(key => <section key={key}><h2>{t(`v2.${key}`)}</h2><p>{t(`v2.${key}Body`)}</p></section>)}</> : <>{(['termsUse','termsAI'] as const).map(key => <section key={key}><h2>{t(`v2.${key}`)}</h2><p>{t(`v2.${key}Body`)}</p></section>)}</>}</div>
+    <div className={s.prose}>{kind === 'privacy' ? <><h2>{t('v2.legalData')}</h2><ul>{(['legalAccount','legalQuestions','legalWork','legalAttachments'] as const).map(key => <li key={key}>{t(`v2.${key}`)}</li>)}</ul>{(['legalProcessor','legalRetention','legalMinors','legalRights'] as const).map(key => <section key={key}><h2>{t(`v2.${key}`)}</h2><p>{t(`v2.${key}Body`)}</p></section>)}</> : <>{(['termsUse','termsAI'] as const).map(key => <section key={key}><h2>{t(`v2.${key}`)}</h2><p>{t(`v2.${key}Body`)}</p></section>)}</>}</div>
   </div></SiteLayout>;
 }

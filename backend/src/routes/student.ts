@@ -21,12 +21,14 @@ import { answerWithHints } from '../services/assistant/hints'
 import { countTodayPrompts, getPromptLimits, reservePrompt, type PromptAgent } from '../services/studentQuota'
 import { studyRoutes } from './studentStudy'
 import { studentAssistantRoutes } from './studentAssistant'
+import { studentFilesRoutes } from './studentFiles'
 
 export const studentRoutes = new Hono<AppEnv>()
 studentRoutes.use('*', authMiddleware)
 studentRoutes.use('*', requireRole('estudiante'))
 studentRoutes.route('/', studyRoutes)
 studentRoutes.route('/', studentAssistantRoutes)
+studentRoutes.route('/', studentFilesRoutes)
 
 async function dispatchAgent(agent: string, body: any, user: any) {
   const grade = user.grade ?? 7

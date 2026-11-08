@@ -8,6 +8,7 @@ import type { CurriculumNode } from '@/api';
 import { db } from '../db';
 import { mockPrompts, type MockPrompt } from '../prompts';
 import { appendDemoAssistantExchange, capFor } from './learning';
+import { mockSourceFiles } from './files';
 import { createMockStudyItem } from './study';
 import { api, isResponse, latency, newId, nowS, requireRole } from './util';
 
@@ -91,7 +92,7 @@ function best<T extends { name: string }>(message: string, list: T[]): T | undef
 }
 
 /** Runs the turn's action the way the backend executors do. */
-function execute(turn: StoredTurn, intent: StudentIntent, hint: boolean): StudentAssistantAction {
+function execute(turn: StoredTurn, intent: StudentIntent, hint: boolean, fileText = ''): StudentAssistantAction {
   const ctx = turn.context;
   const topic = /tri[aá]ngulo/i.test(turn.message) ? 'Triángulos' : /fracci/i.test(turn.message) ? 'Fracciones y decimales' : /proporci/i.test(turn.message) ? 'Proporcionalidad directa' : /ecuaci/i.test(turn.message) ? 'Ecuaciones lineales' : null;
   const action: StudentAssistantAction = {
@@ -135,6 +136,12 @@ function execute(turn: StoredTurn, intent: StudentIntent, hint: boolean): Studen
     if (!found) return failed('resource_not_found');
     return Object.assign(action, { result: { resource: { type: 'textbook_section', subject: found.subject, id: found.node.id }, title: found.node.title } });
   }
+  if (turn.files?.length && !hint) {
+    return Object.assign(action, {
+      assumptions: { ...action.assumptions, files: turn.files.map(f => f.filename) },
+      result: { answer: { text: `Según tu archivo: ${fileText.slice(0, 200)}`, sources: turn.files.map(f => ({ libro: f.filename, pagina: null })), mode: 'respuesta' } },
+    });
+  }
   return Object.assign(action, {
     result: { answer: hint
       ? { text: PISTA, sources: [], mode: 'pista' }
@@ -158,6 +165,9 @@ export const studentAssistantHandlers = [
     const section = body.sectionId ? sectionNode(u.id, body.sectionId) : null;
     if (body.sectionId && !section) return fail(404, 'section_not_found', 'Sección no encontrada');
     const workId = /^work:(.+)$/.exec(body.contextKey ?? '')?.[1];
+    if (body.fileIds !== undefined && (!Array.isArray(body.fileIds) || body.fileIds.length > 3)) return fail(400, 'assistant_invalid', 'Archivos inválidos');
+    const attached = mockSourceFiles(u.id, [...new Set(body.fileIds ?? [])]);
+    if (attached.missing.length) return fail(404, 'file_not_found', 'Archivo no encontrado');
     const work = studentWork(u.id);
     if (workId && !work.some(w => w.id === workId)) return fail(404, 'work_not_found', 'Trabajo no encontrado');
     const cap = capFor(u.id);
@@ -171,7 +181,9 @@ export const studentAssistantHandlers = [
     const turn: StoredTurn = {
       id: newId('sturn'), studentId: u.id, chatId: body.chatId, clientMessageId: body.clientMessageId, message: body.message.trim(),
       status: 'executing', actions: [], context, createdAt: nowS(),
+      ...(attached.files.length ? { files: attached.files.map(({ id, filename }) => ({ id, filename })) } : {}),
     };
+    const fileText = attached.files.map(f => f.text).join('\n');
     let reply = body.language === 'en' ? 'Working on it.' : 'Trabajando en ello.';
     if (OFF_TOPIC.test(turn.message)) {
       // A refusal costs nothing.
@@ -180,15 +192,17 @@ export const studentAssistantHandlers = [
     } else {
       const intent = intentFor(turn.message);
       const openStems = work.filter(w => w.open).flatMap(w => w.stems.map(s => s.toLowerCase()));
-      const hint = intent === 'answer' && (HOMEWORK.test(turn.message) || (!!workId && work.some(w => w.id === workId && w.open)) || openStems.some(s => turn.message.toLowerCase().includes(s.slice(0, 30))));
-      const action = execute(turn, intent, hint);
+      // A photo of open homework is hints only, like a message that asks it.
+      const asked = `${turn.message}\n${fileText}`.toLowerCase();
+      const hint = intent === 'answer' && (HOMEWORK.test(turn.message) || (!!workId && work.some(w => w.id === workId && w.open)) || openStems.some(s => asked.includes(s.slice(0, 30))));
+      const action = execute(turn, intent, hint, fileText);
       // Pending until the first poll, like a turn past the backend's inline budget.
       turn.actions.push({ ...action, status: 'processing', result: undefined, errorCode: undefined });
       pendingActions.set(turn, action);
       db.promptCounts[u.id] = used + 1;
       mockPrompts.unshift({
         id: newId('p'), student_id: u.id, agent: AGENT[intent], subject: subject ?? section?.subject ?? subjects[0] ?? '', unit: context.sectionTitle ?? action.assumptions.topic ?? '',
-        prompt: turn.message.slice(0, 500), response_preview: action.result?.answer?.text.slice(0, 300) ?? '', created_at: nowS(), bloom: 'understand',
+        prompt: `${turn.message.slice(0, 480)}${attached.files.length ? ' [archivo]' : ''}`, response_preview: action.result?.answer?.text.slice(0, 300) ?? '', created_at: nowS(), bloom: 'understand',
       });
     }
     db.studentTurns.push(turn);

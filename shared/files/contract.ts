@@ -15,6 +15,19 @@ export const USER_FILE_PREVIEW_CHARS = 600
 /** Extensions the upload route accepts. The server checks the bytes, not just the name. */
 export const USER_FILE_EXTENSIONS = ['pdf', 'docx', 'txt', 'md', 'png', 'jpg', 'jpeg', 'webp'] as const
 
+/** Students attach photos and PDFs only. */
+export const STUDENT_FILE_EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png'] as const
+export const STUDENT_FILE_MIME_TYPES = ['application/pdf', 'image/png', 'image/jpeg'] as const
+/** A student's attachment is purged this many days after the upload. */
+export const STUDENT_FILE_DAYS = 30
+/** New uploads a student can make per day. Each one also costs a prompt of the daily quota. */
+export const STUDENT_DAILY_UPLOADS = 5
+/**
+ * What the prompt log says for a student's upload or a message with attachments, so Monitor
+ * shows that a file was involved without its text.
+ */
+export const UPLOAD_PROMPT_LOG = '[archivo]'
+
 export type UserFileStatus = 'processing' | 'ready' | 'failed'
 
 /** Why a stored file has no usable text. Upload validation errors are separate (see UserFileRequestErrorCode). */
@@ -35,6 +48,8 @@ export type UserFileRequestErrorCode =
   | 'file_quota_exceeded'
   | 'file_upload_conflict'
   | 'file_not_found'
+  /** A student reached the daily upload cap. */
+  | 'upload_daily_limit'
 
 /** Failures worth extracting again when the same file is uploaded again. */
 export const RETRYABLE_USER_FILE_ERRORS: readonly UserFileErrorCode[] = ['file_timeout', 'file_provider_failed', 'file_interrupted']

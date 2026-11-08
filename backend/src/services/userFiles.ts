@@ -13,7 +13,7 @@ import {
 } from '@shared/files/contract'
 import { db, lockPublication, withTransaction } from '../db/runtime'
 import { newId } from '../utils/id'
-import { extractTextFromDocument, type ParseErrorCode } from './documentParser'
+import { extractTextFromDocument, type ParseErrorCode, type ParseProfileName } from './documentParser'
 import { normalizeText } from './queryExpander'
 
 export interface FileOwner {
@@ -105,12 +105,12 @@ const ERROR_BY_PARSE_CODE: Record<ParseErrorCode, UserFileErrorCode> = {
 
 type Extraction = { text: string; errorCode: null } | { text: null; errorCode: UserFileErrorCode }
 
-async function extract(upload: ValidUpload): Promise<Extraction> {
+async function extract(upload: ValidUpload, profile: ParseProfileName): Promise<Extraction> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const deadline = new Promise<'timeout'>(resolve => { timer = setTimeout(() => resolve('timeout'), EXTRACTION_DEADLINE_MS) })
   try {
     const parsed = await Promise.race([
-      extractTextFromDocument(upload.base64, upload.mimeType, upload.filename, { profile: 'material' }),
+      extractTextFromDocument(upload.base64, upload.mimeType, upload.filename, { profile }),
       deadline,
     ])
     if (parsed === 'timeout') return { text: null, errorCode: 'file_timeout' }
@@ -174,9 +174,15 @@ type Claim =
  * The same client id or the same bytes return the existing file. A failure that
  * might pass on a second try (timeout, provider error, restart) extracts again.
  */
-export async function uploadUserFile(owner: FileOwner, body: unknown, options: { expiresAt?: number | null } = {}): Promise<UploadResult> {
+export async function uploadUserFile(owner: FileOwner, body: unknown, options: {
+  expiresAt?: number | null
+  /** `student` for attachments in the student chat: fewer OCR pages and less text. */
+  profile?: ParseProfileName
+  /** Mime types this caller accepts, after the bytes were checked. Every known type otherwise. */
+  accept?: readonly string[]
+} = {}): Promise<UploadResult> {
   const upload = validateUpload(body)
-  if (!upload) return { ok: false, status: 400, errorCode: 'file_invalid' }
+  if (!upload || (options.accept && !options.accept.includes(upload.mimeType))) return { ok: false, status: 400, errorCode: 'file_invalid' }
 
   const claim = await withTransaction(async (): Promise<Claim> => {
     await lockPublication(`user-files:${owner.userId}`)
@@ -212,7 +218,7 @@ export async function uploadUserFile(owner: FileOwner, body: unknown, options: {
   if (claim.kind === 'error') return { ok: false, status: claim.status, errorCode: claim.errorCode }
 
   if (claim.kind === 'extract') {
-    const result = await extract(upload)
+    const result = await extract(upload, options.profile ?? 'material')
     // The heartbeat is the claim: a later retry of a stale row must not be overwritten by this one.
     await db.run(`UPDATE user_files SET status = ?, error_code = ?, text_content = ?, char_count = ?
       WHERE id = ? AND status = 'processing' AND heartbeat_at = ?`,
@@ -365,4 +371,16 @@ export function selectFileContext(files: FileText[], query: string, { maxChars =
     chars: passages.reduce((sum, p) => sum + p.text.length, 0),
     truncated,
   }
+}
+
+/**
+ * Whether this upload is a file the owner already has (same client id or same bytes) that
+ * won't be extracted again. Such an upload costs nothing.
+ */
+export async function isKnownUpload(owner: FileOwner, body: unknown): Promise<boolean> {
+  const upload = validateUpload(body)
+  if (!upload) return false
+  const rows = await db.query(`SELECT status, error_code FROM user_files WHERE user_id = ? AND school_id = ? AND (client_upload_id = ? OR sha256 = ?)`)
+    .all(owner.userId, owner.schoolId, upload.clientUploadId, upload.sha256) as Array<{ status: string; error_code: UserFileErrorCode | null }>
+  return rows.some(row => row.status !== 'failed' || !RETRYABLE_USER_FILE_ERRORS.includes(row.error_code!))
 }

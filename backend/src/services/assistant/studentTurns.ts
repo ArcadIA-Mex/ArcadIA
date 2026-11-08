@@ -5,6 +5,9 @@ import { appendAssistantExchange, getChat, setAssistantReply } from '../chatHist
 import { withAIMeter, type AIUsage } from '../openai'
 import { checkStudentChatScope } from '../studentChatScope'
 import { countTodayPrompts, getStudentLimits, refundPrompt, reservePrompt, type PromptAgent } from '../studentQuota'
+import { fileOwnerOf, parseFileIds } from '../fileGrounding'
+import { loadFileTexts, type FileText } from '../userFiles'
+import { UPLOAD_PROMPT_LOG } from '@shared/files/contract'
 import type { StudyKind } from '@shared/study/studyContract'
 import {
   STUDENT_ASSISTANT_LIMITS,
@@ -69,6 +72,7 @@ function toAction(row: ActionRow): StudentAssistantAction {
       ...(params.subject ? { subject: params.subject } : {}), ...(params.sectionTitle ? { sectionTitle: params.sectionTitle } : {}),
       ...(params.topic ? { topic: params.topic } : {}), ...(params.item ? { itemTitle: params.item.title } : {}),
       ...(params.work ? { workTitle: params.work.title } : {}), ...(params.count ? { count: params.count } : {}),
+      ...(params.fileNames?.length ? { files: params.fileNames } : {}),
     },
   }
 }
@@ -83,6 +87,7 @@ async function loadTurn(owner: Owner, turnId: string): Promise<StudentAssistantT
   if (!record) return null
   const { turn } = record
   const actions = record.actions.map(toAction)
+  const files = await turnFiles(owner, storedFileIds(turn.file_ids_json))
   // A turn a restart cut off, or whose actions all failed, gives its prompt back.
   if (record.status === 'failed' || (record.status === 'done' && !actions.some(a => a.status === 'completed'))) await refundPrompt(turn.id)
   return {
@@ -94,6 +99,7 @@ async function loadTurn(owner: Owner, turnId: string): Promise<StudentAssistantT
     ...(turn.clarification_json ? { clarification: JSON.parse(turn.clarification_json) as StudentClarification } : {}),
     actions,
     context: storedContext(turn.context_json),
+    ...(files.length ? { files } : {}),
     ...(record.errorCode ? { errorCode: record.errorCode } : {}),
     createdAt: Number(turn.created_at),
   }
@@ -128,11 +134,14 @@ function parseRequest(body: unknown): StudentAssistantRequest {
     if (value[key] !== undefined && value[key] !== null && (typeof value[key] !== 'string' || (value[key] as string).length > 200)) throw invalid('Contexto inválido')
   }
   if (value.contextKey && !workIdFromContext(value.contextKey)) throw invalid('Contexto inválido')
+  const fileIds = parseFileIds(value.fileIds)
+  if (!fileIds || fileIds.length > STUDENT_ASSISTANT_LIMITS.files) throw invalid('Archivos inválidos')
   return {
     clientMessageId: value.clientMessageId, chatId: value.chatId, message,
     ...(value.subject ? { subject: value.subject as string } : {}),
     ...(value.sectionId ? { sectionId: value.sectionId as string } : {}),
     ...(value.contextKey ? { contextKey: value.contextKey as string } : {}),
+    ...(fileIds.length ? { fileIds } : {}),
     language: value.language === 'en' ? 'en' : 'es',
   }
 }
@@ -142,13 +151,15 @@ interface TurnContext {
   section: { id: string; title: string; subject: string } | null
   contextWork: { kind: 'quiz' | 'assignment'; id: string; title: string } | null
   context: StudentAssistantContext
+  /** Attached files with their text, for the open-work matcher. The resolver only sees their names. */
+  files: FileText[]
 }
 
 /**
  * The subject, section and work the message is about, each checked against the student
  * before any model call. Someone else's section or work is a 404.
  */
-async function checkContext(user: JWTPayload, request: Pick<StudentAssistantRequest, 'subject' | 'sectionId' | 'contextKey'>): Promise<TurnContext> {
+async function checkContext(user: JWTPayload, request: Pick<StudentAssistantRequest, 'subject' | 'sectionId' | 'contextKey' | 'fileIds'>): Promise<TurnContext> {
   const rows = user.grade && user.groupName
     ? await db.query(`SELECT DISTINCT subject FROM classes WHERE school_id = ? AND grade = ? AND group_name = ? AND is_active = 1 ORDER BY subject`)
       .all(user.schoolId, user.grade, user.groupName) as Array<{ subject: string }>
@@ -172,9 +183,11 @@ async function checkContext(user: JWTPayload, request: Pick<StudentAssistantRequ
     if (!quiz && !assignment) throw new AssistantError(404, 'work_not_found', 'Trabajo no encontrado')
     contextWork = quiz ? { kind: 'quiz', id: quiz.id, title: quiz.title } : { kind: 'assignment', id: assignment!.id, title: assignment!.title }
   }
+  const loaded = request.fileIds?.length ? await loadFileTexts(fileOwnerOf(user), request.fileIds) : { files: [], missing: [] }
+  if (loaded.missing.length) throw new AssistantError(404, 'file_not_found', 'Archivo no encontrado')
   const subject = request.subject ?? section?.subject
   return {
-    subjects, section, contextWork,
+    subjects, section, contextWork, files: loaded.files,
     context: {
       ...(subject ? { subject } : {}), ...(section ? { sectionId: section.id, sectionTitle: section.title } : {}),
       ...(workId ? { workId } : {}),
@@ -249,12 +262,13 @@ export async function runStudentTurn(user: JWTPayload, body: unknown): Promise<S
   if (await turnsInFlight(user.sub) >= MAX_TURNS_IN_FLIGHT) throw new AssistantError(409, 'assistant_busy', 'Espera a que termine tu otra pregunta')
 
   const turnId = newId()
-  const reservation = await reservePrompt(user, limits, { id: turnId, agent: 'explica', subject: info.context.subject ?? null, prompt: request.message })
+  const reservation = await reservePrompt(user, limits, { id: turnId, agent: 'explica', subject: info.context.subject ?? null, prompt: logPrompt(request.message, info.files) })
   if (!reservation.ok) throw new AssistantError(429, 'daily_limit', reservation.body.error, { limitReached: true })
   const time = now()
-  await db.run(`INSERT INTO assistant_turns (id, user_id, school_id, role, chat_id, client_message_id, message, class_id, language, status, created_at, updated_at, context_json)
-    VALUES (?, ?, ?, 'estudiante', ?, ?, ?, NULL, ?, 'resolving', ?, ?, ?) ON CONFLICT (user_id, client_message_id) DO NOTHING`,
-  [turnId, user.sub, user.schoolId, request.chatId, request.clientMessageId, request.message, request.language, time, time, JSON.stringify(info.context)])
+  await db.run(`INSERT INTO assistant_turns (id, user_id, school_id, role, chat_id, client_message_id, message, class_id, language, status, created_at, updated_at, context_json, file_ids_json)
+    VALUES (?, ?, ?, 'estudiante', ?, ?, ?, NULL, ?, 'resolving', ?, ?, ?, ?) ON CONFLICT (user_id, client_message_id) DO NOTHING`,
+  [turnId, user.sub, user.schoolId, request.chatId, request.clientMessageId, request.message, request.language, time, time, JSON.stringify(info.context),
+    info.files.length ? JSON.stringify(info.files.map(file => file.id)) : null])
   const stored = (await turnForMessage(user.sub, request.clientMessageId))!
   if (stored !== turnId) {
     // A concurrent duplicate won the insert: give this reservation back and report its turn.
@@ -276,6 +290,26 @@ const chatMeta = (request: StudentAssistantRequest, info: TurnContext) => ({
   ...(info.section ? { sectionId: info.section.id } : {}),
   ...(request.contextKey ? { contextKey: request.contextKey } : {}),
 })
+
+/** How much of an attachment the open-work matcher reads. */
+const ATTACHMENT_MATCH_CHARS = 6_000
+
+/** The prompt log says a file was attached, never what it says. */
+const logPrompt = (message: string, files: FileText[]) => files.length ? `${message} ${UPLOAD_PROMPT_LOG}` : message
+
+const storedFileIds = (json: string | null): string[] => {
+  if (!json) return []
+  try { const ids = JSON.parse(json); return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [] } catch { return [] }
+}
+
+/** Filenames of a turn's attachments that are still the student's; a deleted or expired file drops out. */
+async function turnFiles(owner: Owner, ids: string[]) {
+  if (!ids.length) return []
+  const rows = await db.query(`SELECT id, filename FROM user_files WHERE user_id = ? AND school_id = ? AND id IN (${ids.map(() => '?').join(', ')})`)
+    .all(owner.sub, owner.schoolId, ...ids) as Array<{ id: string; filename: string }>
+  const byId = new Map(rows.map(row => [row.id, row.filename]))
+  return ids.flatMap(id => byId.has(id) ? [{ id, filename: byId.get(id)! }] : [])
+}
 
 async function resolveAndRun(user: JWTPayload, turnId: string, request: StudentAssistantRequest, info: TurnContext) {
   const language = request.language ?? 'es'
@@ -299,7 +333,10 @@ async function resolveAndRun(user: JWTPayload, turnId: string, request: StudentA
     // 2. Hints only for open work. The deterministic match and the classifier's homework
     // flag decide here, before the resolver; nothing the model says can turn it off.
     const workId = info.context.workId ?? null
-    const matches = matchOpenWork({ prompt: request.message, history, workId }, await loadOpenWork(user))
+    // A photo of an open worksheet is about that worksheet: each attachment's text is checked
+    // like a message of its own.
+    const attachmentText = info.files.map(file => ({ role: 'user', text: file.text.slice(0, ATTACHMENT_MATCH_CHARS) }))
+    const matches = matchOpenWork({ prompt: request.message, history: [...history, ...attachmentText], workId }, await loadOpenWork(user))
     const hint = matches.length > 0 || scope.homework === true
 
     // 3. Resolve, from handles and titles only.
@@ -315,6 +352,7 @@ async function resolveAndRun(user: JWTPayload, turnId: string, request: StudentA
         section: info.section ? { title: info.section.title } : null,
         work: work.map(w => ({ ref: w.ref, kind: w.kind, title: w.title, status: w.done ? 'entregado' : 'pendiente', due: w.due })),
         studyItems: items.map(i => ({ ref: i.ref, kind: i.kind, title: i.title, fromThisChat: i.fromThisChat })),
+        files: info.files.map((file, index) => ({ ref: `A${index + 1}`, filename: file.filename })),
       }))
     } catch {
       output = null
@@ -326,6 +364,7 @@ async function resolveAndRun(user: JWTPayload, turnId: string, request: StudentA
       language, subjects, selectedSubject: info.context.subject ?? null, section: info.section,
       work: work.map(w => ({ ref: w.ref, kind: w.kind, id: w.id, title: w.title })), contextWork: info.contextWork, items,
       hint, workIds: matches.map(m => m.item.id), generalEducation: 'generalEducation' in scope && scope.generalEducation === true,
+      files: info.files.map(file => ({ id: file.id, filename: file.filename })),
     })
     // Monitor sees the question under the closest agent, with a subject whenever there is one to give.
     const first = binding.kind === 'actions' ? binding.actions[0] : undefined
@@ -395,24 +434,26 @@ export async function retryStudentTurn(user: JWTPayload, turnId: string): Promis
   const turn = await loadTurn(user, turnId)
   if (!turn) return null
   if (turn.errorCode === 'out_of_scope') return turn
-  const row = await db.query('SELECT chat_id, message, language, context_json FROM assistant_turns WHERE id = ?').get(turnId) as
-    { chat_id: string; message: string; language: 'es' | 'en'; context_json: string | null }
+  const row = await db.query('SELECT chat_id, message, language, context_json, file_ids_json FROM assistant_turns WHERE id = ?').get(turnId) as
+    { chat_id: string; message: string; language: 'es' | 'en'; context_json: string | null; file_ids_json: string | null }
+  const fileIds = storedFileIds(row.file_ids_json)
   const context = storedContext(row.context_json)
   const request: StudentAssistantRequest = {
     clientMessageId: turn.clientMessageId, chatId: row.chat_id, message: row.message, language: row.language,
     ...(context.subject ? { subject: context.subject } : {}), ...(context.sectionId ? { sectionId: context.sectionId } : {}),
     ...(context.workId ? { contextKey: `work:${context.workId}` } : {}),
+    ...(fileIds.length ? { fileIds } : {}),
   }
   if (turn.status === 'failed' && turn.actions.length === 0) {
     const info = await checkContext(user, request)
-    await reserveAgain(user, turnId, row.message, context.subject ?? null)
+    await reserveAgain(user, turnId, logPrompt(row.message, info.files), context.subject ?? null)
     const reset = await db.query(`UPDATE assistant_turns SET status = 'resolving', error_code = NULL, updated_at = ? WHERE id = ? AND status = 'failed' RETURNING id`).get(now(), turnId)
     if (reset) await resolveAndRun(user, turnId, request, info)
     return loadTurn(user, turnId)
   }
   const retry = turn.actions.filter(action => action.status === 'failed' && action.retryable).map(action => action.id)
   if (!retry.length) return turn
-  await reserveAgain(user, turnId, row.message, context.subject ?? null)
+  await reserveAgain(user, turnId, fileIds.length ? `${row.message} ${UPLOAD_PROMPT_LOG}` : row.message, context.subject ?? null)
   await reopenActions(turnId, retry)
   await runActions(user, turnId, retry, { language: row.language, history: await conversation(user, row.chat_id), message: row.message, workId: context.workId ?? null, chatId: row.chat_id })
   return loadTurn(user, turnId)
