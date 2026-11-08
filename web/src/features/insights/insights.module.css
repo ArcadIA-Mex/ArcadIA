@@ -40,14 +40,14 @@
 
 .monitorPage > div { display: grid; gap: var(--space-6); }
 .monitorLinks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); padding: 0; }
-.monitorLink { min-height: 126px; display: flex; align-items: center; gap: var(--space-4); position: relative; padding: var(--space-6) var(--space-12) var(--space-6) var(--space-6); border: 1px solid #e8e5d3; border-radius: 17px; color: inherit; text-decoration: none; background: #f4f0fd; transition: transform .15s, box-shadow .15s; }
-.monitorLink:nth-child(2) { background: #eff6f2; }
-.monitorLink:hover { box-shadow: 0 8px 18px #15533e1e; transform: translateY(-2px); }
-.monitorIcon { width: 64px; height: 64px; display: grid; place-items: center; flex: 0 0 64px; border-radius: 50%; background: rgb(255 255 255 / 62%); color: #15533e; }
+.monitorLink { min-height: 126px; display: flex; align-items: center; gap: var(--space-4); position: relative; padding: var(--space-6) var(--space-12) var(--space-6) var(--space-6); border: 1px solid var(--color-line-warm); border-radius: 17px; color: inherit; text-decoration: none; background: var(--color-gray-97); transition: transform .15s, box-shadow .15s; }
+.monitorLink:nth-child(2) { background: var(--color-tint-green-soft); }
+.monitorLink:hover { box-shadow: 0 8px 18px var(--palette-green-ink-a12); transform: translateY(-2px); }
+.monitorIcon { width: 64px; height: 64px; display: grid; place-items: center; flex: 0 0 64px; border-radius: 50%; background: rgb(255 255 255 / 62%); color: var(--palette-green-ink); }
 .monitorLink > span:nth-child(2) { min-width: 0; display: grid; gap: var(--space-2); }
 .monitorLink strong { font-size: var(--font-size-xl); line-height: 1.2; }
-.monitorLink small { color: #4b5b66; line-height: 1.3; }
-.monitorLink > svg:last-child { position: absolute; right: 18px; color: #151515; }
+.monitorLink small { color: var(--color-slate-dark); line-height: 1.3; }
+.monitorLink > svg:last-child { position: absolute; right: 18px; color: var(--palette-black); }
 
 .wordFooter { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-3) var(--space-5); margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--color-border); }
 .wordSearch { flex: 0 1 220px; min-width: 0; }

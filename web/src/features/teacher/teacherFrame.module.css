@@ -2,8 +2,8 @@
   min-width: 0;
   min-height: calc(100vh - 91px);
   margin: calc(-1 * var(--space-8)) calc(-1 * var(--space-10)) calc(-1 * var(--space-16));
-  background: #faf8f3;
-  color: #151515;
+  background: var(--color-paper);
+  color: var(--palette-black);
 }
 
 .hero { composes: hero from '../../ui/WorkspaceHero.module.css'; }
@@ -18,7 +18,7 @@
 .breadcrumb a {
   max-width: 100%;
   margin: 0;
-  color: #15533e;
+  color: var(--palette-green-ink);
   font-size: var(--font-size-sm);
 }
 
@@ -41,7 +41,7 @@
   gap: var(--section-gap);
   min-width: 0;
   padding: var(--surface-pad-block) var(--surface-pad-inline) calc(var(--surface-pad-block) + 4px);
-  border: 1px solid #e8e5d3;
+  border: 1px solid var(--color-line-warm);
   border-radius: 16px;
   background: rgb(250 248 243 / 94%);
   box-shadow: 0 10px 30px rgb(21 83 62 / 7%);

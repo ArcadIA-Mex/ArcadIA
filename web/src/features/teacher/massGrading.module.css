@@ -1,12 +1,12 @@
 .files { display: grid; gap: var(--space-3); padding: 0; list-style: none; }
-.files li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); padding: var(--space-3); border-bottom: 1px solid #ddd; overflow-wrap: anywhere; }
+.files li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); padding: var(--space-3); border-bottom: 1px solid var(--color-gray-87b); overflow-wrap: anywhere; }
 
-.unassignedCard { min-width: 0; display: grid; gap: var(--space-5); border: 1px solid #e8e5d3; border-radius: 17px; }
+.unassignedCard { min-width: 0; display: grid; gap: var(--space-5); border: 1px solid var(--color-line-warm); border-radius: 17px; }
 .unassignedHeader { display: grid; gap: var(--space-2); }
 .unassignedHeader h2 { margin: 0; font-size: var(--font-size-xl); line-height: 1.35; letter-spacing: normal; overflow-wrap: anywhere; }
 .unassignedHeader p { margin: 0; max-width: 75ch; font-size: var(--font-size-sm); line-height: 1.6; color: var(--color-text-subtle); }
 .studentList { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-.studentList li { min-width: 0; padding: var(--space-3) var(--space-4); border-radius: 8px; background: #eff6f2; font-size: var(--font-size-md); line-height: 1.5; overflow-wrap: anywhere; }
+.studentList li { min-width: 0; padding: var(--space-3) var(--space-4); border-radius: 8px; background: var(--color-tint-green-soft); font-size: var(--font-size-md); line-height: 1.5; overflow-wrap: anywhere; }
 .allAssigned { margin: 0; font-size: var(--font-size-md); line-height: 1.5; color: var(--color-primary-strong); }
 
 .page { gap: var(--space-6); }
@@ -18,17 +18,17 @@
 .dropZone > div { min-height: 190px; border-radius: 14px; box-shadow: none; margin: 0; padding: var(--space-6); gap: var(--space-3); }
 .dropZone svg { width: 48px; height: 48px; }
 .dropZone label { font-size: var(--font-size-md); }
-.files { margin: 0; gap: 0; border: 1px solid #e8e5d3; border-radius: 14px; overflow: hidden; background: var(--color-surface); }
-.files li { padding: var(--space-4) var(--space-4); border-bottom-color: #e8e5d3; font-size: var(--font-size-sm); }
+.files { margin: 0; gap: 0; border: 1px solid var(--color-line-warm); border-radius: 14px; overflow: hidden; background: var(--color-surface); }
+.files li { padding: var(--space-4) var(--space-4); border-bottom-color: var(--color-line-warm); font-size: var(--font-size-sm); }
 .files li:last-child { border-bottom: 0; }
 .files li > span:first-child { flex: 1 1 240px; min-width: 0; font-weight: 600; }
 .files li > span:nth-child(2) { color: var(--color-text-subtle); }
-.notice { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-5); padding: var(--space-5) var(--space-6); border: 1px solid #e8e5d3; border-radius: 14px; background: #fcf7ec; }
+.notice { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-5); padding: var(--space-5) var(--space-6); border: 1px solid var(--color-line-warm); border-radius: 14px; background: var(--color-tint-cream); }
 .notice p { flex: 1 1 300px; margin: 0; font-size: var(--font-size-sm); line-height: 1.6; color: var(--color-text-subtle); }
 .sectionTitle { margin: 0; font-size: var(--font-size-xl); line-height: 1.35; letter-spacing: normal; }
 .paginated, .paperList { min-width: 0; display: grid; gap: var(--space-3); }
-.paperCard { min-width: 0; padding: var(--space-5) var(--space-6); border: 1px solid #e8e5d3; border-radius: 14px; background: #eff6f2; box-shadow: none; font-size: var(--font-size-sm); }
-.paperCard:nth-child(even) { background: #f4f0fd; }
+.paperCard { min-width: 0; padding: var(--space-5) var(--space-6); border: 1px solid var(--color-line-warm); border-radius: 14px; background: var(--color-tint-green-soft); box-shadow: none; font-size: var(--font-size-sm); }
+.paperCard:nth-child(even) { background: var(--color-gray-97); }
 .paperCard strong { font-size: var(--font-size-md); overflow-wrap: anywhere; }
 .paperCard span { max-width: 100%; white-space: normal; }
 .paperCard p { margin: 0; line-height: 1.6; }

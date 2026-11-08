@@ -1,7 +1,7 @@
 .scene { position: relative; min-height: calc(1024px - 82px); padding: 129px var(--space-6) 100px; isolation: isolate; }
 .backdrop { position: absolute; z-index: -1; top: 93px; left: calc(50% + 17px); width: 479px; height: 600px; background: var(--site-sage); border-radius: 30px; }
 .circle { position: absolute; z-index: -1; top: 507px; left: calc(50% - 876px); max-width: none; }
-.card { width: 480px; max-width: 100%; margin: auto; background: white; border: 1.5px solid var(--site-border); border-radius: 24px; padding: var(--space-12); box-shadow: 0 16px 20px #1d303d08; display: flex; flex-direction: column; align-items: center; gap: var(--space-8); }
+.card { width: 480px; max-width: 100%; margin: auto; background: white; border: 1.5px solid var(--site-border); border-radius: 24px; padding: var(--space-12); box-shadow: 0 16px 20px var(--color-blue-18-a3); display: flex; flex-direction: column; align-items: center; gap: var(--space-8); }
 .card > a { display: flex; }
 .heading { text-align: center; display: grid; gap: var(--space-2); }
 .heading h1 { font: 800 var(--font-size-2xl)/1.2 var(--site-label); letter-spacing: -.6px; }
@@ -21,7 +21,7 @@
 .register .circle { top: 439px; left: calc(50% - 861px); }
 .registerEmail { margin-top: var(--space-3); }
 .dialog { max-width: min(480px, calc(100vw - 32px)); padding: var(--space-8); border: 1.5px solid var(--site-border); border-radius: 24px; background: white; color: var(--site-ink); }
-.dialog::backdrop { background: #1d303d70; }
+.dialog::backdrop { background: var(--color-blue-18-a44); }
 .dialog h2 { font: 700 var(--font-size-2xl)/1.3 var(--site-label); margin-bottom: var(--space-4); }
 .dialog p { margin-bottom: var(--space-6); }
 @media (max-width: 767px) {

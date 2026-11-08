@@ -1,22 +1,22 @@
 /* "Para hoy" on the student home, in the dashboard card palette. */
-.card { padding: var(--space-6) var(--space-7); border: 2px solid #e8e5d3; border-radius: 7px; background: #faf8f3; }
+.card { padding: var(--space-6) var(--space-7); border: 2px solid var(--color-line-warm); border-radius: 7px; background: var(--color-paper); }
 .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-4); }
 .head h2 { margin: 0; font-size: var(--font-size-2xl); line-height: 1.2; letter-spacing: -.02em; }
 .day { display: inline-block; color: var(--color-text-subtle); font-size: var(--font-size-sm); }
 .day::first-letter { text-transform: uppercase; }
 .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); }
 .columns > div { min-width: 0; }
-.columns h3 { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); color: #15533e; font-size: var(--font-size-md); }
+.columns h3 { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); color: var(--palette-green-ink); font-size: var(--font-size-md); }
 .columns ul { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-.columns a { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 2px solid #e8e5d3; border-radius: 7px; background: #fff; color: inherit; text-decoration: none; }
-.columns a:hover { border-color: #1cab7c; }
-.time { flex: none; color: #15533e; font-size: var(--font-size-sm); font-weight: 700; font-variant-numeric: tabular-nums; }
+.columns a { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 2px solid var(--color-line-warm); border-radius: 7px; background: var(--palette-white); color: inherit; text-decoration: none; }
+.columns a:hover { border-color: var(--palette-green); }
+.time { flex: none; color: var(--palette-green-ink); font-size: var(--font-size-sm); font-weight: 700; font-variant-numeric: tabular-nums; }
 .copy { display: grid; flex: 1; gap: 3px; min-width: 0; }
 .copy strong { overflow-wrap: anywhere; font-size: var(--font-size-md); }
 .copy span { color: var(--color-text-subtle); font-size: var(--font-size-sm); }
 .due, .late { flex: none; padding: 2px var(--space-2); border-radius: 999px; font-size: var(--font-size-xs); font-weight: 700; }
-.due { background: #e5f1ec; color: #15533e; }
-.late { background: #fbe9e5; color: #a3341f; }
+.due { background: var(--color-tint-green); color: var(--palette-green-ink); }
+.late { background: var(--color-red-94); color: var(--color-red-38); }
 .empty { margin: 0; color: var(--color-text-subtle); font-size: var(--font-size-sm); line-height: 1.5; }
-.empty a { color: #15533e; font-weight: 700; }
+.empty a { color: var(--palette-green-ink); font-weight: 700; }
 @media (max-width: 760px) { .columns { grid-template-columns: minmax(0, 1fr); } }

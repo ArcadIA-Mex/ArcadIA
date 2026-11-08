@@ -1,10 +1,10 @@
-.activityPanel { --dashboard-bg: #faf8f3; --dashboard-border: #e8e5d3; --dashboard-mint: #b5dccf; display: grid; gap: var(--space-5); padding: var(--space-6); border-radius: 20px; border: 1px solid var(--dashboard-border); background: var(--color-surface); }
+.activityPanel { --dashboard-bg: var(--color-paper); --dashboard-border: var(--color-line-warm); --dashboard-mint: var(--palette-mint); display: grid; gap: var(--space-5); padding: var(--space-6); border-radius: 20px; border: 1px solid var(--dashboard-border); background: var(--color-surface); }
 .activityHeader { display: flex; align-items: center; gap: var(--space-6); }
 .activityHeading { min-width: 0; }
 .activityHeading h2 { margin: 0; font-size: var(--text-h5); font-weight: var(--font-weight-bold); line-height: var(--line-height-h5); white-space: nowrap; }
 .activityHeading p { margin: var(--space-2) 0 0; color: var(--color-text-muted); }
 .activitySelect { flex: 1; max-width: 440px; min-width: 0; margin: 0 0 0 auto; }
-.activitySelect select { background-color: #fdf0ed; border-color: var(--color-border-control); }
+.activitySelect select { background-color: var(--color-tint-coral-soft); border-color: var(--color-border-control); }
 .activityAll { display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0; font-size: var(--font-size-sm); font-weight: 700; color: var(--color-primary); text-decoration: none; }
 .activityAll:hover { text-decoration: underline; text-underline-offset: 4px; }
 .state, .empty { color: var(--color-text-muted); line-height: 1.6; }
@@ -25,7 +25,7 @@
 .studentBars a { justify-self: start; max-width: 100%; font-size: var(--font-size-sm); color: var(--color-text); text-decoration: underline; text-decoration-color: var(--palette-green); text-underline-offset: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .studentBars a:hover { color: var(--color-primary); }
 .barTrack { height: 10px; border-radius: var(--radius-pill); background: var(--palette-gray-light); overflow: hidden; }
-.barFill { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #3ca07a, var(--palette-green-ink)); }
+.barFill { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--color-green-mid), var(--palette-green-ink)); }
 .barValue { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); text-align: right; font-variant-numeric: tabular-nums; }
 .topicList { list-style: none; margin: 0; padding: 0; }
 .topicList li { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-3) 0; border-bottom: 1px solid var(--dashboard-border); }

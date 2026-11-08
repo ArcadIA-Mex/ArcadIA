@@ -2,7 +2,7 @@
 /* The two filters share a row so the mass grader card sets the height. */
 .filterControls { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); align-content: start; gap: var(--space-4); }
 /* Match the assignment cards while keeping the upload action easy to find. */
-.massGrader { display: flex; align-items: center; justify-content: space-between; gap: var(--space-6); min-width: 0; border: 1px solid #e8e5d3; border-radius: 17px; background: #eff6f2; box-shadow: 0 8px 24px rgb(21 83 62 / 7%); }
+.massGrader { display: flex; align-items: center; justify-content: space-between; gap: var(--space-6); min-width: 0; border: 1px solid var(--color-line-warm); border-radius: 17px; background: var(--color-tint-green-soft); box-shadow: 0 8px 24px rgb(21 83 62 / 7%); }
 .massGrader > div { min-width: 0; }
 .massGrader h2 { margin: 0 0 var(--space-3); font-size: var(--font-size-2xl); line-height: 1.25; }
 .massGrader p { margin: 0; font-size: var(--font-size-sm); color: var(--color-text-subtle); }
@@ -11,14 +11,14 @@
 .page > div { display: grid; gap: var(--space-6); }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-6); padding: 0; align-items: start; }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); }
-.grid > * { border: 1px solid #e8e5d3; border-radius: 17px; background: #f4f0fd; box-shadow: 0 8px 24px rgb(21 83 62 / 7%); }
-.grid > *:nth-child(4n + 2) { background: #eff6f2; }
-.grid > *:nth-child(4n + 3) { background: #fdf0ed; }
-.grid > *:nth-child(4n + 4) { background: #fcf7ec; }
+.grid > * { border: 1px solid var(--color-line-warm); border-radius: 17px; background: var(--color-gray-97); box-shadow: 0 8px 24px rgb(21 83 62 / 7%); }
+.grid > *:nth-child(4n + 2) { background: var(--color-tint-green-soft); }
+.grid > *:nth-child(4n + 3) { background: var(--color-tint-coral-soft); }
+.grid > *:nth-child(4n + 4) { background: var(--color-tint-cream); }
 /* Card titles were falling back to the global 44px h2; use the mass grader title size from this page. */
 .grid h2 { margin: 0; font-size: var(--font-size-2xl); line-height: 1.25; overflow-wrap: anywhere; }
 .grid p { margin: 0; }
-.summary { box-sizing: border-box; padding: var(--space-6); border: 2px solid #e8e5d3; border-radius: 17px; background: #fff2c7; }
+.summary { box-sizing: border-box; padding: var(--space-6); border: 2px solid var(--color-line-warm); border-radius: 17px; background: var(--color-tint-yellow-soft); }
 .summary h2 { margin: 0 0 var(--space-4); font-size: var(--font-size-xl); }.summary strong { display: block; font-size: var(--font-size-4xl); line-height: 1; }.summary p { margin: var(--space-2) 0 var(--space-5); color: var(--color-text-subtle); font-size: var(--font-size-sm); }
 @media (max-width: 900px) { .layout { grid-template-columns: 1fr; padding: 0; } .filters { grid-template-columns: 1fr; } .filterControls { width: min(100%, 480px); } }
 @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } .massGrader { align-items: flex-start; flex-direction: column; gap: var(--space-5); min-height: 0; } .massGrader h2 { font-size: var(--font-size-xl); } .massGrader a { align-self: flex-start; } }

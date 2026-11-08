@@ -6,18 +6,18 @@
   gap: var(--space-3);
   min-width: 0;
   padding: var(--space-5) var(--space-4) var(--space-5) var(--space-5);
-  border: 1px solid #e8e5d3;
+  border: 1px solid var(--color-line-warm);
   border-radius: 17px;
   color: inherit;
   text-decoration: none;
   transition: transform .15s, box-shadow .15s;
 }
 
-.card:hover { transform: translateY(-2px); box-shadow: 0 8px 18px #15533e1e; }
-.mint { background: #eff6f2; }
-.lavender { background: #f4f0fd; }
-.coral { background: #fdf0ed; }
-.yellow { background: #fcf7ec; }
+.card:hover { transform: translateY(-2px); box-shadow: 0 8px 18px var(--palette-green-ink-a12); }
+.mint { background: var(--color-tint-green-soft); }
+.lavender { background: var(--color-gray-97); }
+.coral { background: var(--color-tint-coral-soft); }
+.yellow { background: var(--color-tint-cream); }
 
 .content {
   display: grid;
@@ -38,9 +38,9 @@
   overflow-wrap: anywhere;
   hyphens: auto;
 }
-.copy p { margin: 0; color: #4b5b66; font-size: var(--font-size-md); line-height: 1.45; overflow-wrap: anywhere; }
+.copy p { margin: 0; color: var(--color-slate-dark); font-size: var(--font-size-md); line-height: 1.45; overflow-wrap: anywhere; }
 /* Keep navigation clear of the description, even when translated copy grows. */
-.chevron { color: #151515; }
+.chevron { color: var(--palette-black); }
 
 /* Respond to the card's width, including layouts with a sidebar. */
 @container (max-width: 280px) {

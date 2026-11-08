@@ -5,7 +5,7 @@
   position: relative;
   overflow: hidden;
   border-radius: 7px;
-  background: #b5dccf;
+  background: var(--palette-mint);
 }
 
 .heroCopy {
@@ -30,7 +30,7 @@
 .heroCopy p {
   max-width: 660px;
   margin: var(--space-2) 0 0;
-  color: #4b5b66;
+  color: var(--color-slate-dark);
   font-size: var(--font-size-2xl);
   line-height: 1.25;
 }
@@ -42,7 +42,7 @@
   width: 300px;
   height: 200px;
   border-radius: 120px;
-  background: #98c5b6;
+  background: var(--color-mint-dark);
 }
 
 @media (max-width: 900px) {

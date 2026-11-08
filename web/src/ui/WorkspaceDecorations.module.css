@@ -1,8 +1,8 @@
 /* One backdrop treatment for student and teacher workspaces. */
 .decorations { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 .decorations span { position: absolute; display: block; }
-.decorationMint { top: 721px; left: -48px; width: 392px; height: 372px; border-radius: 186px; background: linear-gradient(135deg, #b5dccf 0%, #98c5b6 100%); opacity: .85; }
-.decorationYellow { top: 540px; right: -48px; width: 392px; height: 372px; border-radius: 186px; background: linear-gradient(135deg, #fff2c7 0%, #f7e7b0 100%); opacity: .9; }
+.decorationMint { top: 721px; left: -48px; width: 392px; height: 372px; border-radius: 186px; background: linear-gradient(135deg, var(--palette-mint) 0%, var(--color-mint-dark) 100%); opacity: .85; }
+.decorationYellow { top: 540px; right: -48px; width: 392px; height: 372px; border-radius: 186px; background: linear-gradient(135deg, var(--color-tint-yellow-soft) 0%, var(--palette-beige) 100%); opacity: .9; }
 @media (max-width: 720px) {
   .decorationMint, .decorationYellow { opacity: .35; transform: scale(.65); }
   .decorationMint { left: -130px; }

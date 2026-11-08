@@ -1,8 +1,8 @@
 .preview { display: grid; gap: var(--space-4); min-width: 0; }
 .preview > button { justify-self: start; }
-.document { min-width: 0; max-height: 700px; overflow: auto; padding: var(--space-4); border: 1px solid #e8e5d3; border-radius: 12px; background: #faf8f3; }
+.document { min-width: 0; max-height: 700px; overflow: auto; padding: var(--space-4); border: 1px solid var(--color-line-warm); border-radius: 12px; background: var(--color-paper); }
 .document img { display: block; max-width: 100%; max-height: 660px; margin: auto; object-fit: contain; }
-.document iframe { display: block; width: 100%; height: min(78vh, 900px); min-height: 680px; border: 0; background: #fff; }
+.document iframe { display: block; width: 100%; height: min(78vh, 900px); min-height: 680px; border: 0; background: var(--palette-white); }
 .document pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--font-size-md)/1.6 var(--font-body); }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .toolbar strong { overflow-wrap: anywhere; min-width: 0; }

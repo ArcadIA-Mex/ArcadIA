@@ -7,7 +7,7 @@
   gap: clamp(20px, 7vw, 90px);
   overflow-x: auto;
   padding: 0 0 var(--space-6);
-  border-bottom: 1px solid #e8e5d3;
+  border-bottom: 1px solid var(--color-line-warm);
 }
 
 .titleCell {
@@ -241,8 +241,8 @@
   }
 }
 
-/* Teacher's own rubric and the AI answer keys { display: grid; gap: var(--space-3); padding-top: var(--space-5); border-top: 1px solid #e8e5d3; }
-.answerKey { color: #15533e; font-size: var(--font-size-sm); font-weight: 700; overflow-wrap: anywhere; }
+/* Teacher's own rubric and the AI answer keys { display: grid; gap: var(--space-3); padding-top: var(--space-5); border-top: 1px solid var(--color-line-warm); }
+.answerKey { color: var(--palette-green-ink); font-size: var(--font-size-sm); font-weight: 700; overflow-wrap: anywhere; }
 .answerKey[data-missing] { color: var(--color-danger); }
 
 .uploadedRubric { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }

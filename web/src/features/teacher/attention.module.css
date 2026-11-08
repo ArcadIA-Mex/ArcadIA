@@ -1,16 +1,16 @@
 /* "Necesita tu atención" on the teacher dashboard, in the dashboard card palette. */
-.panel { padding: var(--space-6) var(--space-7); border: 1px solid var(--dashboard-border); border-radius: 7px; background: #faf8f3; }
+.panel { padding: var(--space-6) var(--space-7); border: 1px solid var(--dashboard-border); border-radius: 7px; background: var(--color-paper); }
 .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-4); }
 .head h2 { margin: 0; font-size: var(--font-size-xl); }
-.allClear { padding: var(--space-1) var(--space-2); border-radius: 999px; background: #e5f1ec; color: #15533e; font-size: var(--font-size-sm); font-weight: 700; }
+.allClear { padding: var(--space-1) var(--space-2); border-radius: 999px; background: var(--color-tint-green); color: var(--palette-green-ink); font-size: var(--font-size-sm); font-weight: 700; }
 .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); }
 .column { min-width: 0; }
-.column h3 { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); color: #15533e; font-size: var(--font-size-md); }
+.column h3 { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); color: var(--palette-green-ink); font-size: var(--font-size-md); }
 .column ul { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-.column a { display: grid; gap: 3px; padding: var(--space-3) var(--space-4); border: 1px solid #e8e5d3; border-radius: 7px; background: #fff; color: inherit; text-decoration: none; }
-.column a:hover { border-color: #15533e; }
+.column a { display: grid; gap: 3px; padding: var(--space-3) var(--space-4); border: 1px solid var(--color-line-warm); border-radius: 7px; background: var(--palette-white); color: inherit; text-decoration: none; }
+.column a:hover { border-color: var(--palette-green-ink); }
 .column strong { overflow-wrap: anywhere; font-size: var(--font-size-md); }
 .column span { color: var(--color-text-subtle); font-size: var(--font-size-sm); }
-.column em { color: #b8402e; font-size: var(--font-size-sm); font-style: normal; font-weight: 700; }
+.column em { color: var(--color-red-45); font-size: var(--font-size-sm); font-style: normal; font-weight: 700; }
 .empty { margin: 0; color: var(--color-text-subtle); font-size: var(--font-size-sm); }
 @media (max-width: 760px) { .columns { grid-template-columns: minmax(0, 1fr); } }

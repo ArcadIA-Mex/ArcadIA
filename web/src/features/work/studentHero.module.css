@@ -4,7 +4,7 @@
   position: relative;
   overflow: hidden;
   border-radius: 7px;
-  background: #b5dccf;
+  background: var(--palette-mint);
 }
 
 @media (max-width: 760px) {

@@ -1,9 +1,9 @@
 .workspace { max-width: 1440px; margin: 0 auto; display: grid; grid-template-columns: 482px minmax(0, 1fr); gap: 0; padding: 0 0 var(--space-16); }
 .workspaceFull { display: block; padding: var(--space-8) var(--space-10) var(--space-16); }
 .tools { display: flex; flex-direction: column; align-self: start; gap: var(--space-2); position: sticky; top: 24px; padding: var(--space-16) 0 var(--space-20) 68px; }
-.tools a { width: 414px; max-width: calc(100vw - 68px); padding: var(--space-5) var(--space-8); border-radius: 24px; font-size: var(--font-size-3xl); line-height: 1.25; font-weight: 700; color: #575757; text-decoration: none; overflow-wrap: anywhere; }
-.tools a:hover { background: rgb(181 220 207 / 36%); color: #15533e; }
-.tools a[aria-current] { background: #15533e; color: #fff; }
+.tools a { width: 414px; max-width: calc(100vw - 68px); padding: var(--space-5) var(--space-8); border-radius: 24px; font-size: var(--font-size-3xl); line-height: 1.25; font-weight: 700; color: var(--palette-gray); text-decoration: none; overflow-wrap: anywhere; }
+.tools a:hover { background: rgb(181 220 207 / 36%); color: var(--palette-green-ink); }
+.tools a[aria-current] { background: var(--palette-green-ink); color: var(--palette-white); }
 .content { min-width: 0; padding: var(--space-8) var(--space-10) 0; }
 .workspaceFull .content { padding: 0; }
 @media (max-width: 1250px) { .workspace { grid-template-columns: 320px minmax(0, 1fr); } .tools { padding-left: var(--space-8); } .tools a { width: 288px; max-width: calc(100vw - 32px); font-size: var(--font-size-2xl); padding: var(--space-4) var(--space-6); } }
