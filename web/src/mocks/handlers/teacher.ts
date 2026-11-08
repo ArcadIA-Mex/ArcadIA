@@ -20,6 +20,7 @@ import type { MockAssignment } from '../db';
 import { db, submissionFiles } from '../db';
 import { draftGrade } from './grading';
 import { draftPublishedResponse, markMockDraftPublished } from './drafts';
+import { mockFileSource, mockFileSourceRef } from './files';
 import { api, badRequest, forbidden, isResponse, latency, newId, notFound, nowS, requireRole } from './util';
 
 const now = nowS();
@@ -350,21 +351,27 @@ export const teacherHandlers = [
     await latency(1200);
     const body = (await request.json()) as GenerateAssignmentData;
     if (!body.prompt?.trim()) return badRequest('Describe la tarea que quieres crear');
+    const sourceFiles = mockFileSource(u.id, body.fileIds);
+    if (isResponse(sourceFiles)) return sourceFiles;
     const cur = body.classId ? db.curriculum[body.classId] : undefined;
     const units = cur?.books.flatMap((b) => b.disciplines.flatMap((d) => d.units.flatMap((n) => [n, ...n.children]))) ?? [];
     const unit = units.find((n) => n.id === body.tocItemId) ?? units[0];
     const questions = generateQuestions(body.prompt, unit?.title ?? 'el tema');
+    // Grounded on files, every question cites the first file, as the server's M1 handle would.
+    const subject = db.classes.find((c) => c.id === body.classId)?.subject ?? '';
+    const fileRefs = sourceFiles.map((file) => mockFileSourceRef(file, subject));
     const result: GenerateAssignmentResult = {
       assignmentType: 'qa',
       title: unit ? `${unit.title}: práctica guiada` : 'Tarea',
       instructions: 'Lee con atención cada pregunta. Responde con tus palabras y usa tu libro como apoyo.',
       suggestedMaxScore: 100,
-      questions: questions.map((q) => ({ ...q, points: q.points ?? 10, type: q.type ?? 'open' })),
-      fuentes: questions.flatMap((q) => q.fuentes ?? []),
-      books: cur ? cur.books.map((b) => b.title) : [],
+      questions: questions.map((q) => ({ ...q, points: q.points ?? 10, type: q.type ?? 'open', ...(fileRefs.length ? { fuentes: [fileRefs[0]!] } : {}) })),
+      fuentes: fileRefs.length ? fileRefs : questions.flatMap((q) => q.fuentes ?? []),
+      books: fileRefs.length ? sourceFiles.map((f) => f.filename) : cur ? cur.books.map((b) => b.title) : [],
       unitId: unit?.id ?? null,
       unitName: unit?.title ?? null,
       discipline: 'Matemáticas',
+      ...(fileRefs.length ? { files: sourceFiles.map(({ id, filename }) => ({ id, filename })), truncated: false } : {}),
     };
     return HttpResponse.json(result);
   }),

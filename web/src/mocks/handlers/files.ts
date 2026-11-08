@@ -51,6 +51,32 @@ function decode(base64: string): string {
   }
 }
 
+/**
+ * A teacher's ready files for generation, like the server's loadFileTexts. Anything
+ * else (someone else's file, a failed one, an unknown id) is reported as missing.
+ */
+export function mockSourceFiles(ownerId: string, ids: string[]) {
+  const ready = ids.map((id) => files.find((f) => f.id === id && f.owner === ownerId && f.status === 'ready'));
+  return {
+    files: ready.filter((f): f is MockUserFile => !!f).map(({ id, filename, text }) => ({ id, filename, text })),
+    missing: ids.filter((_, i) => !ready[i]),
+  };
+}
+
+/** The 404 or 400 the generate routes return for bad `fileIds`, or the files to ground on. */
+export function mockFileSource(ownerId: string, fileIds: unknown): Response | ReturnType<typeof mockSourceFiles>['files'] {
+  if (fileIds === undefined || fileIds === null) return [];
+  if (!Array.isArray(fileIds) || fileIds.length > 10 || !fileIds.every((id) => typeof id === 'string' && id)) {
+    return fail(400, 'file_ids_invalid', 'Lista de archivos no válida.');
+  }
+  const { files: found, missing } = mockSourceFiles(ownerId, [...new Set(fileIds as string[])]);
+  return missing.length ? notFound() : found;
+}
+
+/** A file passage in the shape of a textbook source; `libro` holds the filename. */
+export const mockFileSourceRef = (file: { id: string; filename: string; text: string }, subject: string) =>
+  ({ fileId: file.id, libro: file.filename, materia: subject, pagina: null, excerpt: file.text.slice(0, 400) });
+
 export const fileHandlers = [
   http.post(api('/teacher/files'), async ({ request }) => {
     const user = requireRole(request, 'docente');

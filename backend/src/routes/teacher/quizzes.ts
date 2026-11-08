@@ -6,6 +6,7 @@ import { newId } from '../../utils/id'
 import { renumberPublishedQuizzes } from '../../services/publishedQuizzes'
 import { GenerationError } from '../../services/generationError'
 import { generateQuiz } from '../../services/quizGeneration'
+import { fileOwnerOf, parseFileIds } from '../../services/fileGrounding'
 import { markDraftPublished } from '../../services/assessmentDrafts'
 import { validateQuizQuestions } from '@shared/assessments/quizQuestions'
 import { getTeacherClass } from './shared'
@@ -24,11 +25,18 @@ quizzesRoutes.post('/quiz', async (c) => {
   if (!body?.topic || (!cls && (!body?.grade || !body?.subject))) {
     return c.json({ error: 'Tema, grado y materia son requeridos' }, 400)
   }
+  // Optional teacher files to ground on instead of the textbook.
+  const fileIds = parseFileIds(body.fileIds)
+  if (!fileIds) return c.json({ error: 'Lista de archivos no válida.', errorCode: 'file_ids_invalid' }, 400)
   const topic = String(body.topic).trim()
   const grade = cls?.grade ?? Number(body.grade)
   const subject = cls?.subject ?? String(body.subject).trim()
   try {
-    return c.json(await generateQuiz({ user, grade, subject, topic, questions: body.questions, language: body.language }))
+    return c.json(await generateQuiz({
+      user, grade, subject, topic, questions: body.questions, language: body.language,
+      // Files are checked inside the service before any AI call: someone else's file is a 404.
+      ...(fileIds.length ? { source: { kind: 'files' as const, owner: fileOwnerOf(user), fileIds } } : {}),
+    }))
   } catch (error) {
     if (error instanceof GenerationError) return c.json(error.body, error.status)
     throw error

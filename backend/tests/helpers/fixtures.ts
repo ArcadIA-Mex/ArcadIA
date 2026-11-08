@@ -308,6 +308,30 @@ export function seedCurriculum(): void {
   bindChunk(bioChunk, bioUnit, DISCIPLINE_BIO)
 }
 
+/** A private chat file as if it had been uploaded and extracted. Returns its id. */
+export function insertUserFile(opts: {
+  text: string
+  filename?: string
+  userId?: string
+  schoolId?: string
+  role?: 'estudiante' | 'docente' | 'admin'
+  status?: 'processing' | 'ready' | 'failed'
+}): string {
+  const id = `file-${Math.random().toString(36).slice(2, 10)}`
+  const status = opts.status ?? 'ready'
+  db.run(
+    `INSERT INTO user_files (id, client_upload_id, user_id, school_id, owner_role, filename, mime_type, size_bytes,
+       sha256, status, error_code, text_content, char_count, heartbeat_at)
+     VALUES (?, ?, ?, ?, ?, ?, 'text/plain', ?, ?, ?, ?, ?, ?, unixepoch())`,
+    [
+      id, `upload-${id}-0000000000`, opts.userId ?? IDS.teacher1, opts.schoolId ?? SCHOOL_ID, opts.role ?? 'docente',
+      opts.filename ?? 'material.txt', opts.text.length, `sha-${id}`, status, status === 'failed' ? 'file_unreadable' : null,
+      status === 'ready' ? opts.text : null, status === 'ready' ? opts.text.length : 0,
+    ],
+  )
+  return id
+}
+
 /** Full per-test reset: data, rate limiter and AI stub. */
 export function resetAll(): void {
   seedTestData()

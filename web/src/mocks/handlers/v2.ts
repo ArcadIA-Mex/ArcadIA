@@ -5,6 +5,7 @@ import { db, submissionFiles } from '../db';
 import { api, badRequest, forbidden, isResponse, latency, newId, notFound, nowS, requireRole } from './util';
 import { QUIZ_GENERATION_COUNT, validateQuizQuestions } from '@shared/assessments/quizQuestions';
 import { draftPublishedResponse, markMockDraftPublished } from './drafts';
+import { mockFileSource, mockFileSourceRef } from './files';
 
 /**
  * Endpoints the redesigned screens added that the original mocks never needed:
@@ -212,12 +213,22 @@ export const v2Handlers = [
     const u = requireRole(request, 'docente');
     if (isResponse(u)) return u;
     await latency(1200);
-    const body = (await request.json()) as { classId?: string; topic: string; questions?: number; language?: 'es' | 'en' };
+    const body = (await request.json()) as { classId?: string; topic: string; questions?: number; language?: 'es' | 'en'; fileIds?: unknown };
     const cls = db.classes.find((c) => c.id === body.classId && c.teacher_ids.includes(u.id));
     if (!cls) return notFound();
+    const sourceFiles = mockFileSource(u.id, body.fileIds);
+    if (isResponse(sourceFiles)) return sourceFiles;
     const count = Math.min(Math.max(Number(body.questions) || 5, QUIZ_GENERATION_COUNT.min), QUIZ_GENERATION_COUNT.max);
     const questions = Array.from({ length: count }, (_, i) => QUIZ_BANK[i % QUIZ_BANK.length]!);
-    return HttpResponse.json({ questions, topic: body.topic, grade: cls.grade, subject: cls.subject, language: body.language ?? 'es' });
+    return HttpResponse.json({
+      questions, topic: body.topic, grade: cls.grade, subject: cls.subject, language: body.language ?? 'es',
+      ...(sourceFiles.length ? {
+        books: sourceFiles.map((f) => f.filename),
+        fuentes: sourceFiles.map((file) => mockFileSourceRef(file, cls.subject)),
+        files: sourceFiles.map(({ id, filename }) => ({ id, filename })),
+        truncated: false,
+      } : {}),
+    });
   }),
 
   http.post(api('/teacher/quizzes/publish'), async ({ request }) => {

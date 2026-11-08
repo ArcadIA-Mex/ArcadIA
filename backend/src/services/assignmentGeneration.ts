@@ -1,7 +1,8 @@
 import { db } from '../db/runtime'
 import { callAI } from './openai'
 import { GenerationError } from './generationError'
-import { isExactScience } from './quizPipeline'
+import { avoidStemsBlock, dropSimilarStems, isExactScience, normalizeAvoidStems } from './quizPipeline'
+import { buildFileGrounding, fileSource, loadSourceFiles, type FileGrounding, type GenerationSource } from './fileGrounding'
 import { normalizeQuestionType, validateTypedQuestion, type QuestionType } from '@shared/assessments/questionTypes'
 
 export interface AssignmentGenerationRequest {
@@ -14,13 +15,22 @@ export interface AssignmentGenerationRequest {
   tocItemId?: unknown
   questionCount?: unknown
   questionTypes?: unknown
+  /** The SEP textbook by default, or the teacher's own files. */
+  source?: GenerationSource
+  /** Question stems the result must not repeat, even reworded (for example a student's open work). */
+  avoidStems?: string[]
 }
 
 /**
- * Generates an assignment grounded in the SEP textbook, without saving it.
+ * Generates an assignment grounded in the SEP textbook, or in the teacher's files,
+ * without saving it.
  * Throws GenerationError with the exact JSON body the HTTP route returns.
  */
-export async function generateAssignment({ grade, subject, prompt, ...body }: AssignmentGenerationRequest) {
+export async function generateAssignment({ grade, subject, prompt, source = { kind: 'textbook' }, avoidStems, ...body }: AssignmentGenerationRequest) {
+  // File ownership comes first, so an unknown or foreign file fails before anything else.
+  const sourceFiles = source.kind === 'files' ? await loadSourceFiles(source.owner, source.fileIds) : null
+  const avoid = normalizeAvoidStems(avoidStems)
+
   // Resolve the curriculum unit, when one was chosen.
   let unit: { id: string; unit_name: string; discipline: string | null; is_exact_science: number | null } | null = null
   if (body.tocItemId) {
@@ -36,7 +46,8 @@ export async function generateAssignment({ grade, subject, prompt, ...body }: As
   const { searchChunksForSubjectQuiz, buildCitedContext, resolveCitations, getSubjectChunkCount } =
     await import('./rag')
 
-  if ((await getSubjectChunkCount(grade, subject)) === 0) {
+  // The book checks only apply to the book. A teacher's files stand on their own.
+  if (!sourceFiles && (await getSubjectChunkCount(grade, subject)) === 0) {
     throw new GenerationError(400, {
       error: `No hay contenido del libro para ${subject} en este grado. Pide al administrador que ingrese los PDF de la materia.`,
       errorCode: 'book_content_missing',
@@ -59,12 +70,13 @@ export async function generateAssignment({ grade, subject, prompt, ...body }: As
   // The unit name carries the topic; the teacher's prompt describes the format.
   const retrievalQuery = [unit?.unit_name, prompt].filter(Boolean).join(' ')
   const chunkLimit = requestedCount ? Math.min(Math.max(requestedCount + 5, 10), 40) : 10
-  const chunks = await searchChunksForSubjectQuiz(retrievalQuery, grade, subject, chunkLimit, {
+  const grounding: FileGrounding | null = sourceFiles ? buildFileGrounding(sourceFiles, retrievalQuery) : null
+  const chunks = grounding ? [] : await searchChunksForSubjectQuiz(retrievalQuery, grade, subject, chunkLimit, {
     unitId: unit?.id,
     discipline: unit?.discipline ?? undefined,
   })
 
-  if (chunks.length === 0) {
+  if (!grounding && chunks.length === 0) {
     throw new GenerationError(422, {
       error: unit
         ? `El libro no tiene contenido sobre "${unit.unit_name}". No se puede generar una tarea verificada para esta unidad.`
@@ -75,13 +87,17 @@ export async function generateAssignment({ grade, subject, prompt, ...body }: As
     })
   }
 
-  const { context, byHandle } = buildCitedContext(chunks)
+  const cited = grounding ? null : buildCitedContext(chunks)
+  const context = grounding ? grounding.context : cited!.context
+  // How the prompt names its source. The textbook values are the original wording.
+  const h = grounding ? 'M' : 'F'
+  const contextName = grounding ? 'MATERIAL DEL DOCENTE' : 'CONTEXTO DEL LIBRO'
   const topicLine = unit ? `UNIDAD: ${unit.unit_name}` : 'UNIDAD: (no especificada)'
   const exactScience = unit?.is_exact_science === 1 || isExactScience(subject, unit?.unit_name)
 
   const exactScienceBlock = exactScience ? `
 CIENCIAS EXACTAS — EJERCICIOS OBLIGATORIOS:
-- Cada pregunta debe plantear un ejercicio con valores numéricos concretos tomados o derivados del libro.
+- Cada pregunta debe plantear un ejercicio con valores numéricos concretos tomados o derivados ${grounding ? 'del material' : 'del libro'}.
 - PROHIBIDO: "¿Qué es…?", "Describe…", "Explica…". Usa: Calcula, Resuelve, Encuentra, Determina.
 - NIVEL SECUNDARIA: nunca aritmética elemental (7+5, 9×6). Usa fracciones, álgebra, geometría o varios pasos.
 ` : ''
@@ -107,15 +123,15 @@ FORMATO SOLICITADO POR EL DOCENTE:
     : ''
 
   const systemPrompt = `Eres un asistente para maestros de secundaria en México.
-Generas tareas ancladas EXCLUSIVAMENTE en el libro de texto SEP proporcionado.
+Generas tareas ancladas EXCLUSIVAMENTE en ${grounding ? 'el material del docente proporcionado' : 'el libro de texto SEP proporcionado'}.
 
 MATERIA: ${subject}
 ${topicLine}
 ${exactScienceBlock}
 REGLAS OBLIGATORIAS:
-1. Usa ÚNICAMENTE información del CONTEXTO DEL LIBRO. No uses conocimiento externo.
+1. Usa ÚNICAMENTE información del ${contextName}. No uses conocimiento externo.
 2. Cada pregunta debe poder responderse con el contenido del contexto.
-3. Cada pregunta debe indicar en "fuentes" las etiquetas (F1, F2, …) de donde proviene.
+3. Cada pregunta debe indicar en "fuentes" las etiquetas (${h}1, ${h}2, …) de donde proviene.
 4. Si el contexto no alcanza para el número pedido, genera MENOS preguntas —
    NUNCA inventes contenido, pero TAMPOCO devuelvas "questions": [] cuando el
    contexto SÍ tiene contenido aprovechable. Menos preguntas siempre es mejor
@@ -129,7 +145,7 @@ REGLAS OBLIGATORIAS:
    sustituyas el formato pedido por otro — en particular, no conviertas una
    solicitud de preguntas abiertas, de completar espacios o de comprensión
    lectora en preguntas de opción múltiple.
-${questionTypeBlock}
+${questionTypeBlock}${avoidStemsBlock(avoid, 'es')}
 
 TIPO DE TAREA — elige "assignmentType" ANTES de escribir las preguntas:
 
@@ -171,25 +187,25 @@ tipos: por ejemplo "2 de opción múltiple y 1 abierta" produce dos preguntas
 "mcq" y una "open".
 
 - "open" (abierta / de análisis / ensayo / "completa los espacios" narrativo):
-  { "type": "open", "text": "…", "points": N, "fuentes": ["F1"] }
+  { "type": "open", "text": "…", "points": N, "fuentes": ["${h}1"] }
 
 - "short" (respuesta corta de una o dos frases, sin opciones):
-  { "type": "short", "text": "…", "points": N, "fuentes": ["F1"] }
+  { "type": "short", "text": "…", "points": N, "fuentes": ["${h}1"] }
 
 - "mcq" (opción múltiple): EXACTAMENTE 4 opciones. "answer" debe copiar
   textualmente una de las opciones, sin cambiar ni una letra. Las 3 opciones
   incorrectas deben ser del mismo tema y verosímiles — NUNCA datos inventados
   que contradigan el libro, y nunca "Opción A/B/C/D" como texto de relleno.
-  { "type": "mcq", "text": "…", "options": ["…","…","…","…"], "answer": "…", "points": N, "fuentes": ["F1"] }
+  { "type": "mcq", "text": "…", "options": ["…","…","…","…"], "answer": "…", "points": N, "fuentes": ["${h}1"] }
 
 - "true_false" (verdadero/falso): la afirmación completa va en "text".
   "options" es siempre ["Verdadero","Falso"] y "answer" es una de esas dos
   palabras, exactamente.
-  { "type": "true_false", "text": "La suma de los ángulos internos de un triángulo es 180°.", "options": ["Verdadero","Falso"], "answer": "Verdadero", "points": N, "fuentes": ["F1"] }
+  { "type": "true_false", "text": "La suma de los ángulos internos de un triángulo es 180°.", "options": ["Verdadero","Falso"], "answer": "Verdadero", "points": N, "fuentes": ["${h}1"] }
 
 - "fill_blank" (completar espacios en blanco): escribe "___" en "text" donde
   va el espacio; "answer" es la palabra o frase exacta que lo completa.
-  { "type": "fill_blank", "text": "La fórmula del perímetro del cuadrado es P = 4 × ___.", "answer": "lado", "points": N, "fuentes": ["F1"] }
+  { "type": "fill_blank", "text": "La fórmula del perímetro del cuadrado es P = 4 × ___.", "answer": "lado", "points": N, "fuentes": ["${h}1"] }
 
 Devuelve SOLO JSON válido, sin markdown:
 {
@@ -200,7 +216,7 @@ Devuelve SOLO JSON válido, sin markdown:
   "questions": [ /* ver TIPOS DE PREGUNTA arriba — mezcla los tipos que pidió el maestro */ ]
 }
 
-CONTEXTO DEL LIBRO (${subject}${unit ? `, ${unit.unit_name}` : ''}):
+${contextName} (${subject}${unit ? `, ${unit.unit_name}` : ''}):
 ${context}`
 
   const maxTok = Math.max(1800, (requestedCount ?? 8) * 220)
@@ -230,7 +246,11 @@ ${context}`
         const typed = validateTypedQuestion(q)
         if (!typed) return null
 
-        const fuentes = resolveCitations(q?.fuentes, byHandle)
+        const fuentes = grounding
+          ? resolveCitations(q?.fuentes, grounding.byHandle).map((f) => ({ source: fileSource(f, subject), excerpt: f.excerpt }))
+          : resolveCitations(q?.fuentes, cited!.byHandle).map((f) => ({
+              source: { chunkId: f.chunkId, libro: f.libro, materia: f.materia, pagina: f.pagina }, excerpt: f.excerpt,
+            }))
         const points = Number(q?.points)
         return {
           type: typed.type,
@@ -238,9 +258,7 @@ ${context}`
           points: Number.isFinite(points) && points > 0 ? points : 5,
           ...(typed.options ? { options: typed.options } : {}),
           ...(typed.answer !== undefined ? { answer: typed.answer } : {}),
-          fuentes: fuentes.map((f) => ({
-            chunkId: f.chunkId, libro: f.libro, materia: f.materia, pagina: f.pagina,
-          })),
+          fuentes: fuentes.map((f) => f.source),
           _excerpts: fuentes.map((f) => f.excerpt),
         }
       })
@@ -249,7 +267,9 @@ ${context}`
         (q: any): q is NonNullable<typeof q> =>
           q !== null && q.text.length > 0 && (assignmentType === 'comprehension' || q.fuentes.length > 0),
       )
-    return { assignmentType, questions, title: parsed.title, instructions: parsed.instructions, suggestedMaxScore: parsed.suggestedMaxScore }
+    // Never repeat a question the caller must avoid, even reworded.
+    const kept = dropSimilarStems(questions, avoid, (q: { text: string }) => q.text)
+    return { assignmentType, questions: kept, title: parsed.title, instructions: parsed.instructions, suggestedMaxScore: parsed.suggestedMaxScore }
   }
 
   const result = await callAI({
@@ -267,7 +287,8 @@ ${context}`
     // reproducing the request by hand.
     console.error(
       `[assignments/generate] JSON parse failed for prompt="${prompt.slice(0, 80)}":`,
-      '\nRaw model output:', result.text.slice(0, 2000),
+      // A reply to a file-grounded prompt can quote the teacher's files, which never go in logs.
+      '\nRaw model output:', grounding ? `(${result.text.length} characters, not logged for file sources)` : result.text.slice(0, 2000),
     )
     throw new GenerationError(422, { error: 'La IA no pudo generar una tarea válida. Intenta con una descripción más específica.' })
   }
@@ -281,7 +302,7 @@ ${context}`
       systemPrompt: `${systemPrompt}
 
 IMPORTANTE: tu intento anterior devolvió "questions": [] — eso NO es aceptable
-cuando el CONTEXTO DEL LIBRO tiene contenido relevante al tema, como en este
+cuando el ${contextName} tiene contenido relevante al tema, como en este
 caso. Genera TANTAS preguntas distintas y verificables como el contexto
 permita, aunque sean muchas menos de las pedidas. Incluso 1 pregunta es mejor
 que un arreglo vacío.`,
@@ -302,13 +323,17 @@ que un arreglo vacío.`,
     throw new GenerationError(422, {
       error: tooMany
         ? `La IA no pudo generar ${requestedCount} preguntas verificables contra el libro. Pide un número menor (10-15) o inténtalo de nuevo.`
-        : 'La IA no generó preguntas verificables contra el libro. Intenta de nuevo o elige otra unidad.',
+        : grounding
+          ? 'La IA no generó preguntas verificables contra los archivos. Intenta de nuevo o elige otros archivos.'
+          : 'La IA no generó preguntas verificables contra el libro. Intenta de nuevo o elige otra unidad.',
     })
   }
 
-  const allSources = [...byHandle.values()].map((f) => ({
-    chunkId: f.chunkId, libro: f.libro, materia: f.materia, pagina: f.pagina, excerpt: f.excerpt,
-  }))
+  const allSources = grounding
+    ? [...grounding.byHandle.values()].map((f) => ({ ...fileSource(f, subject), excerpt: f.excerpt }))
+    : [...cited!.byHandle.values()].map((f) => ({
+        chunkId: f.chunkId, libro: f.libro, materia: f.materia, pagina: f.pagina, excerpt: f.excerpt,
+      }))
 
   return {
     assignmentType,
@@ -319,10 +344,11 @@ que un arreglo vacío.`,
     // Everything the generation drew on, so the teacher can verify without
     // opening the book — the guarantee the student side already provides.
     fuentes: allSources,
-    books: [...new Set(chunks.map((ch) => ch.bookTitle))],
+    books: grounding ? [...new Set(grounding.files.map((f) => f.filename))] : [...new Set(chunks.map((ch) => ch.bookTitle))],
     unitId: unit?.id ?? null,
     unitName: unit?.unit_name ?? null,
     discipline: unit?.discipline ?? null,
+    ...(grounding ? { files: grounding.files, truncated: grounding.truncated } : {}),
   }
 }
 

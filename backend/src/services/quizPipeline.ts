@@ -199,6 +199,8 @@ export function buildQuizSystemPrompt(
   context: string,
   lang: QuizLang,
   unitIsExactScience?: boolean,
+  /** The context is the teacher's own files (fenced as <material>), not the textbook. */
+  material = false,
 ): string {
   const exactScience = isExactScience(subject, topic, unitIsExactScience)
 
@@ -218,10 +220,10 @@ EXACT SCIENCES — OPERATIONAL EXERCISES REQUIRED:
     return `You create multiple-choice quizzes for Mexican secondary school (grades 6-8).
 SUBJECT LOCK: ${subject} — every question MUST be about this subject only. Do NOT generate questions about any other subject, even if other topics appear in the source text.
 ${exactScienceBlock}
-The SOURCE below is in Spanish from the official textbook. Generate exactly ${numQ} questions in ENGLISH only.
+${material ? `The SOURCE below is the teacher's own material.` : 'The SOURCE below is in Spanish from the official textbook.'} Generate exactly ${numQ} questions in ENGLISH only.
 
 RULES:
-- Use ONLY facts from the Spanish SOURCE (translate faithfully; do not invent).
+- Use ONLY facts from the ${material ? 'SOURCE (translate faithfully if needed' : 'Spanish SOURCE (translate faithfully'}; do not invent).
 - Every question must be directly about ${subject}. Reject any question that belongs to a different subject area.
 - The topic "${topic}" is a hint only — NEVER use the topic alone as the question text.
 - Each question must be a complete English interrogative sentence ending with ?
@@ -229,7 +231,7 @@ RULES:
 - Column 1: question text in English
 - Columns 2-5: four distinct English options
 - Column 6: exact text of the correct option (copied from columns 2-5)
-- Column 7: brief explanation citing the book${exactScience ? ' (include the calculation steps)' : ''}
+- Column 7: brief explanation citing the ${material ? 'material' : 'book'}${exactScience ? ' (include the calculation steps)' : ''}
 
 ${exactScience
   ? 'Valid example line:\nIf a triangle has angles of 47° and 83°, what is the third angle?|30°|50°|70°|90°|50°|Interior angles sum to 180°. 180 − 47 − 83 = 50°.'
@@ -237,7 +239,7 @@ ${exactScience
 
 Format: question|optionA|optionB|optionC|optionD|correct_answer|explanation
 
-SPANISH TEXTBOOK SOURCE (${subject}, grade ${grade}):
+${material ? 'TEACHER MATERIAL' : 'SPANISH TEXTBOOK SOURCE'} (${subject}, grade ${grade}):
 ${context}`
   }
 
@@ -259,18 +261,18 @@ ${exactScienceBlockEs}
 Genera exactamente ${numQ} preguntas de opción múltiple en español.
 
 REGLAS OBLIGATORIAS:
-- Usa ÚNICAMENTE información del CONTEXTO del libro (no inventes datos ajenos al texto).
+- Usa ÚNICAMENTE información del ${material ? 'MATERIAL DEL DOCENTE' : 'CONTEXTO del libro'} (no inventes datos ajenos al texto).
 - Cada pregunta debe ser claramente sobre ${subject}. Descarta cualquier pregunta que pertenezca a otra materia.
 - El tema "${topic}" es solo referencia: NUNCA lo pongas como pregunta.${exactScience ? '' : ' Cada pregunta debe ser una oración interrogativa completa en español (ej. ¿Qué es la comprensión lectora según el texto?).'}
 - Una línea por pregunta, campos separados por |
 - Columna 1: enunciado de la pregunta${exactScience ? ' (con valores numéricos específicos)' : ' (con signos ¿? o forma interrogativa clara)'}
 - Columnas 2-5: cuatro opciones DISTINTAS${exactScience ? ', todas valores numéricos o expresiones matemáticas' : ' y plausibles'}
 - Columna 6: texto EXACTO de la opción correcta (copiado de columnas 2-5)
-- Columna 7: ${exactScience ? 'procedimiento de cálculo paso a paso' : 'explicación breve en español según el libro'}
+- Columna 7: ${exactScience ? 'procedimiento de cálculo paso a paso' : `explicación breve en español según el ${material ? 'material' : 'libro'}`}
 
 Formato: pregunta|opciónA|opciónB|opciónC|opciónD|respuesta_correcta|${exactScience ? 'procedimiento' : 'explicación'}
 
-CONTEXTO DEL LIBRO (${subject}, grado ${grade}):
+${material ? 'MATERIAL DEL DOCENTE' : 'CONTEXTO DEL LIBRO'} (${subject}, grado ${grade}):
 ${context}`
 }
 
@@ -348,7 +350,7 @@ export type QuizQuestion = { pregunta: string; opciones: string[]; respuesta: st
  * exactly match the book's (e.g., "ángulo recto" vs. chunks that say "ángulos").
  */
 function buildContextVocabulary(
-  chunks: RagChunk[],
+  chunks: Array<Pick<RagChunk, 'content'>>,
   _topicTerms?: string[],
 ): Set<string> {
   const vocab = new Set<string>()
@@ -369,7 +371,7 @@ function buildContextVocabulary(
  */
 export function filterOffTopicQuestions(
   questions: QuizQuestion[],
-  chunks: RagChunk[],
+  chunks: Array<Pick<RagChunk, 'content'>>,
   topicTerms?: string[],
 ): QuizQuestion[] {
   if (chunks.length === 0) return questions
@@ -432,4 +434,67 @@ export function dropDuplicateStems(
 ): QuizQuestion[] {
   if (stems.size === 0) return questions
   return questions.filter((q) => !stems.has(duplicateSignature(q.pregunta)))
+}
+
+// Question words and verbs that say how to answer, not what the question is about.
+const STEM_STOP_WORDS = new Set([
+  ...VOCAB_STOP_WORDS,
+  'cual', 'cuales', 'cuanto', 'cuanta', 'cuantos', 'cuantas', 'como', 'donde', 'quien', 'quienes', 'porque',
+  'calcula', 'resuelve', 'encuentra', 'determina', 'explica', 'describe', 'menciona', 'escribe', 'indica',
+  'respuesta', 'pregunta', 'correcta', 'siguiente', 'siguientes', 'valor', 'vale',
+  'does', 'calculate', 'solve', 'find', 'explain', 'describe', 'write', 'value', 'question', 'answer', 'correct',
+])
+
+const stemWords = (text: string) => new Set(
+  normalizeText(text.replace(/^\s*\d+[.):]\s*/, ''))
+    .split(/\s+/)
+    .filter((w) => w.length >= 4 && !STEM_STOP_WORDS.has(w))
+    .map((w) => (w.length > 4 ? w.replace(/(es|s)$/, '') : w)),
+)
+
+const operandCount = (stem: string) => (stem.replace(/^\s*\d+[.):]\s*/, '').match(/\d+(?:\.\d+)?/g) ?? []).length
+
+/**
+ * Whether two question stems ask the same thing: the same operands (see
+ * duplicateSignature), or at least 60% of their content words in common, so a
+ * reworded copy of a question counts as the same question. Two exercises that
+ * both carry numbers but different ones are different questions, however alike
+ * the wording ("47° y 83°" against "25° y 115°").
+ */
+export function isSimilarStem(a: string, b: string): boolean {
+  if (duplicateSignature(a) === duplicateSignature(b)) return true
+  if (operandCount(a) >= 2 && operandCount(b) >= 2) return false
+  const wordsA = stemWords(a)
+  const wordsB = stemWords(b)
+  if (wordsA.size === 0 || wordsB.size === 0) return false
+  const shared = [...wordsA].filter((w) => wordsB.has(w)).length
+  return shared / (wordsA.size + wordsB.size - shared) >= 0.6
+}
+
+/** Cleans a caller's avoidStems: strings only, trimmed, at most 50 of 400 characters. */
+export function normalizeAvoidStems(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return value
+    .filter((stem): stem is string => typeof stem === 'string')
+    .map((stem) => stem.trim().slice(0, 400))
+    .filter((stem) => stem.length > 0)
+    .slice(0, 50)
+}
+
+/** Drops items whose question text is too similar to any of `stems`. */
+export function dropSimilarStems<T>(items: T[], stems: string[], textOf: (item: T) => string): T[] {
+  if (stems.length === 0) return items
+  return items.filter((item) => !stems.some((stem) => isSimilarStem(textOf(item), stem)))
+}
+
+/**
+ * The prompt lines that ask the model not to repeat `stems`. Empty when there are
+ * none, so prompts without avoidStems stay exactly as they were.
+ */
+export function avoidStemsBlock(stems: string[], lang: QuizLang): string {
+  if (stems.length === 0) return ''
+  const list = stems.slice(0, 20).map((stem) => `- ${stem.replace(/\s+/g, ' ').slice(0, 300)}`).join('\n')
+  return lang === 'en'
+    ? `\nDO NOT REPEAT THESE QUESTIONS, not even reworded or with the same numbers. Write different ones:\n${list}\n`
+    : `\nNO REPITAS ESTAS PREGUNTAS, ni con otras palabras ni con los mismos datos. Escribe otras distintas:\n${list}\n`
 }

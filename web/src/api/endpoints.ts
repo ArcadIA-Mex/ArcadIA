@@ -102,7 +102,8 @@ export const teacher = {
   curriculum: (classId: string) =>
     get<CurriculumResponse>(`/api/teacher/curriculum?classId=${encodeURIComponent(classId)}`),
   /** Generates questions for one of the teacher's classes; the class sets the grade and subject. */
-  quiz: (body: { classId: string; topic: string; questions?: number; language?: QuizLanguage }) =>
+  /** `fileIds` grounds the quiz on the teacher's own files instead of the textbook. */
+  quiz: (body: { classId: string; topic: string; questions?: number; language?: QuizLanguage; fileIds?: string[] }) =>
     post<QuizResponse>('/api/teacher/quiz', body),
   quizHistory: (params?: TeacherQuizHistoryParams) =>
     get<TeacherQuizHistoryResponse>(`/api/teacher/quiz-history${toQuery(params as Record<string, unknown>)}`),
@@ -479,6 +480,10 @@ export interface QuizResponse {
   books?: string[];
   chunkCount?: number;
   language?: QuizLanguage;
+  /** Only for a quiz grounded on files: every passage it drew on. */
+  fuentes?: QuestionSource[];
+  files?: Array<{ id: string; filename: string }>;
+  truncated?: boolean;
 }
 
 export interface TeacherQuizHistoryParams {
@@ -546,9 +551,13 @@ export type AssignmentType = 'comprehension' | 'qa' | 'upload';
  */
 export type QuestionType = 'open' | 'short' | 'mcq' | 'true_false' | 'fill_blank';
 
-/** Where a generated item came from, resolved from the chunk row server-side. */
+/**
+ * Where a generated item came from, resolved server-side. A textbook passage has a
+ * `chunkId`; a passage from the teacher's own file has a `fileId`, and `libro` holds its filename.
+ */
 export interface QuestionSource {
-  chunkId: string;
+  chunkId?: string;
+  fileId?: string;
   libro: string;
   materia: string;
   pagina: number | null;
@@ -583,6 +592,8 @@ export interface GenerateAssignmentData {
   questionCount?: number;
   /** Question formats to distribute across the generated questions. */
   questionTypes?: QuestionType[];
+  /** The teacher's own files to ground on instead of the textbook. Someone else's file is a 404. */
+  fileIds?: string[];
 }
 
 export interface GeneratedQuestion {
@@ -606,6 +617,10 @@ export interface GenerateAssignmentResult {
   unitId: string | null;
   unitName: string | null;
   discipline: string | null;
+  /** Only for an assignment grounded on files. */
+  files?: Array<{ id: string; filename: string }>;
+  /** True when a long file didn't fit and only the best matching passages were used. */
+  truncated?: boolean;
 }
 
 export interface ClassNoteFile {
