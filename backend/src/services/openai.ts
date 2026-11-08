@@ -71,6 +71,16 @@ export interface AIResult {
   fromCache: boolean
 }
 
+/** The model for every call that doesn't name one: reading requests, answers, checks. Cheap and fast. */
+export const defaultModel = () => env('AI_MODEL') || 'openai/gpt-4o-mini'
+
+/**
+ * The model that writes quizzes and tasks together with their answer keys. Tested on the same
+ * 8-question linear systems quiz from the 2° book: gpt-4o-mini got 2 answers right, gpt-4.1-mini
+ * 2 or 3, DeepSeek V3.1 4, Gemini 2.5 Flash 7, at about $0.006 a quiz against $0.0013.
+ */
+export const generationModel = () => env('AI_GENERATION_MODEL') || 'google/gemini-2.5-flash'
+
 const PLACEHOLDER = `⚠️ Funcionalidad de IA no disponible — configura OPENROUTER_API_KEY en el archivo .env del servidor para activar las respuestas inteligentes.`
 
 /** Receives the caller's options unchanged, `messages` and `responseFormat` included. */
@@ -231,7 +241,7 @@ async function requestAI(opts: AICallOptions): Promise<AIResult> {
 
     const body = {
       ...(opts.pdf ? { plugins: [{ id: 'file-parser', pdf: { engine: 'mistral-ocr' } }] } : {}),
-      model: opts.model ?? 'openai/gpt-4o-mini',
+      model: opts.model ?? defaultModel(),
       max_tokens: opts.maxTokens ?? 600,
       temperature: opts.temperature ?? 0.3,
       messages: [

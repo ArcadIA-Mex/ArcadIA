@@ -1,5 +1,5 @@
 import { db } from '../db/runtime'
-import { callAI } from './openai'
+import { callAI, generationModel } from './openai'
 import { GenerationError } from './generationError'
 import { normalizeText } from './queryExpander'
 import { avoidStemsBlock, buildQuizSystemPrompt, dropDuplicateStems, dropSimilarStems, duplicateSignature, filterOffTopicQuestions, normalizeAvoidStems, parseQuizLines, sanitizeQuizQuestions, type QuizLang, type QuizQuestion } from './quizPipeline'
@@ -237,6 +237,7 @@ export async function generateQuiz({ user, grade, subject, topic, source = { kin
       : `${grounding ? 'Tema' : 'Tema o unidad del libro'}: ${topic}`,
     maxTokens: maxTok,
     temperature: 0.35,
+    model: generationModel(),
   })
 
   let questions = deduplicateAgainstPublished(applyOffTopicFilter(
@@ -254,6 +255,7 @@ Generate ${askFor} distinct questions. Output language: ${retryLang} only.`,
         : `Genera ${askFor} preguntas sobre: ${topic}`,
       maxTokens: maxTok,
       temperature: 0.3,
+      model: generationModel(),
     })
     const retryQuestions = deduplicateAgainstPublished(applyOffTopicFilter(
       sanitizeQuizQuestions(parseQuizLines(retry.text), topic, lang, subject, unitIsExactScience),

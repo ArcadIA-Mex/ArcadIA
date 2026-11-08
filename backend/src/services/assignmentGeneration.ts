@@ -1,5 +1,5 @@
 import { db } from '../db/runtime'
-import { callAI } from './openai'
+import { callAI, generationModel } from './openai'
 import { GenerationError } from './generationError'
 import { avoidStemsBlock, dropSimilarStems, isExactScience, normalizeAvoidStems } from './quizPipeline'
 import { buildFileGrounding, fileSource, loadSourceFiles, type FileGrounding, type GenerationSource } from './fileGrounding'
@@ -277,6 +277,7 @@ ${context}`
     userMessage: generationPrompt,
     maxTokens: maxTok,
     temperature: 0.4,
+    model: generationModel(),
   })
 
   let attempt = parseAssignment(result.text)
@@ -309,6 +310,7 @@ que un arreglo vacío.`,
       userMessage: generationPrompt,
       maxTokens: maxTok,
       temperature: 0.5,
+      model: generationModel(),
     })
     const retryAttempt = parseAssignment(retryResult.text)
     if (retryAttempt && retryAttempt.questions.length > 0) {

@@ -3,11 +3,12 @@
  * is covered by the api, grounding and assignment loop tests; these call the
  * services directly, the way the assistant will.
  */
-import { beforeEach, describe, expect, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { generateAssignment } from '../../src/services/assignmentGeneration'
 import { GenerationError } from '../../src/services/generationError'
 import { generateQuiz } from '../../src/services/quizGeneration'
-import { installDefaultAI, installRecordingAI } from '../helpers/ai'
+import { defaultReply, installDefaultAI, installRecordingAI } from '../helpers/ai'
+import { defaultModel, generationModel, setAIHandler } from '../../src/services/openai'
 import { IDS, SUBJECT_1, resetAll, seedCurriculum } from '../helpers/fixtures'
 
 async function failure(promise: Promise<unknown>) {
@@ -43,6 +44,31 @@ describe('generateQuiz', () => {
     expect(error.status).toBe(422)
     expect(error.body.errorCode).toBe('book_topic_not_in_index')
     expect(Array.isArray(error.body.availableTopics)).toBe(true)
+  })
+})
+
+describe('the model that writes answer keys', () => {
+  // gpt-4o-mini got 2 of 8 linear-systems answers right in a real-model test; quizzes and tasks
+  // carry answer keys, so they use the generation model. Everything else stays on the default.
+  async function modelsUsed(run: () => Promise<unknown>) {
+    const models: Array<string | undefined> = []
+    setAIHandler(async opts => { models.push(opts.model); return { text: defaultReply(opts), tokensUsed: 1, fromCache: false } })
+    await run()
+    return models
+  }
+  afterEach(() => { delete process.env.AI_GENERATION_MODEL })
+
+  test('quizzes and tasks are generated with the generation model', async () => {
+    expect(await modelsUsed(() => generateQuiz({ user: { sub: IDS.teacher1 }, grade: 7, subject: SUBJECT_1, topic: 'Triángulos y ángulos', questions: 3 })))
+      .toEqual(expect.arrayContaining(['google/gemini-2.5-flash']))
+    const task = await modelsUsed(() => generateAssignment({ grade: 7, subject: SUBJECT_1, prompt: 'Practicar triángulos' }))
+    expect(task).toContain('google/gemini-2.5-flash')
+  })
+
+  test('the generation model can be changed without a deploy of new code', async () => {
+    process.env.AI_GENERATION_MODEL = 'openai/gpt-4.1-mini'
+    expect(generationModel()).toBe('openai/gpt-4.1-mini')
+    expect(defaultModel()).toBe('openai/gpt-4o-mini')
   })
 })
 
