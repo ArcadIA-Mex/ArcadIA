@@ -84,6 +84,7 @@ const errorTranslations: Record<string, MessageKey> = {
   study_generation_failed: 'errors.studyGenerationFailed',
   study_attempt_invalid: 'errors.studyAttemptInvalid',
   study_attempt_unsupported: 'errors.studyAttemptUnsupported',
+  study_full: 'errors.studyFull',
 };
 
 /**

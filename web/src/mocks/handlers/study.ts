@@ -14,7 +14,7 @@ import { api, isResponse, latency, newId, nowS, requireRole } from './util';
 const fail = (status: number, errorCode: string, error: string, item?: MockStudyItem) =>
   HttpResponse.json({ error, errorCode, ...(item ? { item: publicItem(item) } : {}) }, { status });
 
-function publicItem({ studentId: _, ...item }: MockStudyItem): StudyItem {
+export function publicItem({ studentId: _, ...item }: MockStudyItem): StudyItem {
   return structuredClone(item) as StudyItem;
 }
 
@@ -97,46 +97,62 @@ function generate(kind: StudyKind, topic: string, subject: string, source: Study
   return { title: `Plan: ${topic}`, content: { version: 1, goal: `Dominar ${topic.toLowerCase()} con ayuda del libro.`, days } };
 }
 
+export type MockStudyResult = { item: MockStudyItem } | { status: number; body: { error: string; errorCode?: string; errorParams?: Record<string, string> } };
+
+/**
+ * Makes an item the way POST /student/study and the student assistant both do, without
+ * touching the quota. Errors come back as the status and body the backend would send.
+ */
+export function createMockStudyItem(studentId: string, input: { kind: unknown; subject: unknown; sectionId?: unknown; topic?: unknown }): MockStudyResult {
+  const failure = (status: number, errorCode: string, error: string): MockStudyResult => ({ status, body: { error, errorCode } });
+  if (!isStudyKind(input.kind)) return failure(400, 'study_invalid', 'Elige qué quieres crear');
+  const cls = studentClasses(studentId).find(c => c.subject === input.subject);
+  if (!cls) return failure(404, 'study_subject_not_found', 'No encontramos esa materia');
+  const section = typeof input.sectionId === 'string' && input.sectionId ? sectionOf(cls.id, input.sectionId) : null;
+  if (input.sectionId && !section) return failure(404, 'study_section_not_found', 'No encontramos esa sección del libro');
+  const topic = (typeof input.topic === 'string' ? input.topic.trim().slice(0, STUDY_LIMITS.topicChars) : '') || section?.node.title || '';
+  if (!topic) return failure(400, 'study_topic_required', 'Elige una sección o escribe un tema');
+  // Topics outside the book are refused like the backend's index check.
+  if (/cripto|blockchain|f[uú]tbol/i.test(topic)) {
+    return { status: 422, body: { error: `"${topic}" no está en el índice del libro de ${cls.subject}. Elige un tema de la lista.`, errorCode: 'book_topic_not_in_index', errorParams: { topic, subject: cls.subject } } };
+  }
+  const book = section?.book ?? db.curriculum[cls.id]?.books[0]?.title ?? 'Libro de texto';
+  const source: StudySource = { chunkId: `mock-${section?.node.id ?? cls.id}`, libro: book, materia: cls.subject, pagina: section?.node.pageStart ?? null, excerpt: `${topic}: explicación y ejemplos del libro de texto.` };
+  const work = openWork(studentId, cls.subject);
+  const links: StudyLink[] = [
+    ...(section ? [section.node, ...section.following].map(n => ({ type: 'textbook_section' as const, subject: cls.subject, id: n.id, title: n.title })) : []).slice(0, 1),
+    ...work.map(w => ({ type: 'student_work' as const, kind: w.kind, id: w.id, title: w.title, dueAt: w.dueAt })),
+  ];
+  const generated = generate(input.kind, topic, cls.subject, source, links, new Set(work.flatMap(w => w.stems.map(normalize))));
+  if (!generated) return { status: 422, body: { error: 'No se pudieron generar preguntas válidas desde el libro. Prueba otro tema o regenera.' } };
+  const time = nowS();
+  const item = {
+    id: newId('st'), studentId, kind: input.kind, subject: cls.subject, sectionId: section?.node.id ?? null,
+    title: generated.title.slice(0, STUDY_LIMITS.titleChars), revision: 1, content: generated.content, lastAttempt: null, createdAt: time, updatedAt: time,
+  } as MockStudyItem;
+  db.studyItems.push(item);
+  return { item };
+}
+
 export const studyHandlers = [
   http.post(api('/student/study'), async ({ request }) => {
     const u = requireRole(request, 'estudiante');
     if (isResponse(u)) return u;
     const body = await request.json().catch(() => null) as { kind?: unknown; subject?: unknown; sectionId?: unknown; topic?: unknown } | null;
-    if (!isStudyKind(body?.kind)) return fail(400, 'study_invalid', 'Elige qué quieres crear');
-    const cls = studentClasses(u.id).find(c => c.subject === body.subject);
-    if (!cls) return fail(404, 'study_subject_not_found', 'No encontramos esa materia');
-    const section = typeof body.sectionId === 'string' && body.sectionId ? sectionOf(cls.id, body.sectionId) : null;
-    if (body.sectionId && !section) return fail(404, 'study_section_not_found', 'No encontramos esa sección del libro');
-    const topic = (typeof body.topic === 'string' ? body.topic.trim().slice(0, STUDY_LIMITS.topicChars) : '') || section?.node.title || '';
-    if (!topic) return fail(400, 'study_topic_required', 'Elige una sección o escribe un tema');
-
+    // Invalid requests never reach the quota, like the backend's validation before reserving.
+    const probe = { kind: body?.kind, subject: body?.subject, sectionId: body?.sectionId, topic: body?.topic };
+    if (!isStudyKind(probe.kind) || !studentClasses(u.id).some(c => c.subject === probe.subject)) {
+      const result = createMockStudyItem(u.id, probe);
+      if ('status' in result) return HttpResponse.json(result.body, { status: result.status });
+    }
     const cap = capFor(u.id);
     const used = db.promptCounts[u.id] ?? 0;
     if (used >= cap.daily) return HttpResponse.json({ error: `Alcanzaste el límite diario de ${cap.daily} consultas. Intenta mañana.`, limitReached: true }, { status: 429 });
     await latency(1200);
-    // Topics outside the book are refused like the backend's index check, and the prompt is given back.
-    if (/cripto|blockchain|f[uú]tbol/i.test(topic)) {
-      return HttpResponse.json({ error: `"${topic}" no está en el índice del libro de ${cls.subject}. Elige un tema de la lista.`, errorCode: 'book_topic_not_in_index', errorParams: { topic, subject: cls.subject } }, { status: 422 });
-    }
-
-    const book = section?.book ?? db.curriculum[cls.id]?.books[0]?.title ?? 'Libro de texto';
-    const source: StudySource = { chunkId: `mock-${section?.node.id ?? cls.id}`, libro: book, materia: cls.subject, pagina: section?.node.pageStart ?? null, excerpt: `${topic}: explicación y ejemplos del libro de texto.` };
-    const work = openWork(u.id, cls.subject);
-    const links: StudyLink[] = [
-      ...(section ? [section.node, ...section.following].map(n => ({ type: 'textbook_section' as const, subject: cls.subject, id: n.id, title: n.title })) : []).slice(0, 1),
-      ...work.map(w => ({ type: 'student_work' as const, kind: w.kind, id: w.id, title: w.title, dueAt: w.dueAt })),
-    ];
-    const generated = generate(body.kind, topic, cls.subject, source, links, new Set(work.flatMap(w => w.stems.map(normalize))));
-    if (!generated) return HttpResponse.json({ error: 'No se pudieron generar preguntas válidas desde el libro. Prueba otro tema o regenera.' }, { status: 422 });
-
+    const result = createMockStudyItem(u.id, probe);
+    if ('status' in result) return HttpResponse.json(result.body, { status: result.status });
     db.promptCounts[u.id] = used + 1;
-    const time = nowS();
-    const item = {
-      id: newId('st'), studentId: u.id, kind: body.kind, subject: cls.subject, sectionId: section?.node.id ?? null,
-      title: generated.title.slice(0, STUDY_LIMITS.titleChars), revision: 1, content: generated.content, lastAttempt: null, createdAt: time, updatedAt: time,
-    } as MockStudyItem;
-    db.studyItems.push(item);
-    return HttpResponse.json({ item: publicItem(item), promptsUsedToday: used + 1, dailyLimit: cap.daily }, { status: 201 });
+    return HttpResponse.json({ item: publicItem(result.item), promptsUsedToday: used + 1, dailyLimit: cap.daily }, { status: 201 });
   }),
 
   http.get(api('/student/study'), async ({ request }) => {

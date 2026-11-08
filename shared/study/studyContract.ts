@@ -43,6 +43,8 @@ export interface PracticeQuestion {
 
 export interface PracticeQuizContent {
   version: 1
+  /** The assistant action that last changed this item, so a retried edit is applied once. */
+  lastActionId?: string
   topic: string
   questions: PracticeQuestion[]
 }
@@ -55,6 +57,8 @@ export interface Flashcard {
 
 export interface FlashcardsContent {
   version: 1
+  /** The assistant action that last changed this item, so a retried edit is applied once. */
+  lastActionId?: string
   topic: string
   cards: Flashcard[]
 }
@@ -84,6 +88,8 @@ export interface StudyPlanDay {
 
 export interface StudyPlanContent {
   version: 1
+  /** The assistant action that last changed this item, so a retried edit is applied once. */
+  lastActionId?: string
   goal: string
   days: StudyPlanDay[]
 }
@@ -191,6 +197,9 @@ function text(value: unknown, max: number, allowEmpty = false): string | null {
   return trimmed
 }
 
+const lastAction = (content: JsonObject) =>
+  typeof content.lastActionId === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(content.lastActionId) ? { lastActionId: content.lastActionId } : {}
+
 function list<T>(value: unknown, min: number, max: number, parse: (item: unknown, index: number) => T | null): T[] | null {
   if (!Array.isArray(value) || value.length < min || value.length > max) return null
   const out: T[] = []
@@ -224,7 +233,7 @@ export function parsePracticeQuizContent(value: unknown): PracticeQuizContent | 
   const topic = text(content.topic ?? '', STUDY_LIMITS.topicChars, true)
   const questions = list(content.questions, 1, STUDY_LIMITS.questions, parsePracticeQuestion)
   if (topic === null || !questions) return null
-  return { version: 1, topic, questions }
+  return { version: 1, topic, questions, ...lastAction(content) }
 }
 
 function parseFlashcard(value: unknown): Flashcard | null {
@@ -243,7 +252,7 @@ export function parseFlashcardsContent(value: unknown): FlashcardsContent | null
   const topic = text(content.topic ?? '', STUDY_LIMITS.topicChars, true)
   const cards = list(content.cards, 1, STUDY_LIMITS.cards, parseFlashcard)
   if (topic === null || !cards) return null
-  return { version: 1, topic, cards }
+  return { version: 1, topic, cards, ...lastAction(content) }
 }
 
 /** A real calendar day written as `YYYY-MM-DD`. */
@@ -299,7 +308,7 @@ export function parseStudyPlanContent(value: unknown): StudyPlanContent | null {
   const goal = text(content.goal, STUDY_LIMITS.goalChars)
   const days = list(content.days, 1, STUDY_LIMITS.days, parseStudyPlanDay)
   if (goal === null || !days) return null
-  return { version: 1, goal, days }
+  return { version: 1, goal, days, ...lastAction(content) }
 }
 
 /**

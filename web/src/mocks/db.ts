@@ -1,5 +1,6 @@
 import type { AssessmentDraft } from '@shared/assessments/draftContract';
 import type { AssistantTurn } from '@shared/assistant/contract';
+import type { StudentAssistantTurn } from '@shared/assistant/studentContract';
 import type { LessonPlan } from '@shared/lessons/lessonPlanContract';
 import type { StudyItem } from '@shared/study/studyContract';
 import type { AssignmentQuestion, AssignmentType, CurriculumNode, CurriculumResponse, SubmissionFile } from '@/api';
@@ -418,7 +419,9 @@ function seed() {
   const lessons: MockLesson[] = seedLessons();
   /** Mi estudio items, stored with their owner the way the backend's student_study_items table does. */
   const studyItems: MockStudyItem[] = seedStudyItems();
-  return { students, teachers, invites, aiSettings, classes, assignments, submissions, audit, curriculum, quizzes, attempts, concepts, promptCounts, notes, teacherLimits, drafts, assistantTurns, lessons, studyItems };
+  /** Student assistant turns, like the backend's assistant_turns rows with role estudiante. */
+  const studentTurns: Array<StudentAssistantTurn & { studentId: string }> = [];
+  return { students, teachers, invites, aiSettings, classes, assignments, submissions, audit, curriculum, quizzes, attempts, concepts, promptCounts, notes, teacherLimits, drafts, assistantTurns, lessons, studyItems, studentTurns };
 }
 
 export type MockLesson = LessonPlan & { teacherId: string };

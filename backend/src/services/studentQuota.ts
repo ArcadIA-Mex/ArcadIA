@@ -64,9 +64,9 @@ export type PromptReservation =
 export async function reservePrompt(
   user: JWTPayload,
   limits: PromptLimits,
-  entry: { agent: PromptAgent; subject: string | null; prompt: string },
+  entry: { agent: PromptAgent; subject: string | null; prompt: string; id?: string },
 ): Promise<PromptReservation> {
-  const id = newId()
+  const id = entry.id ?? newId()
   return withTransaction(async (): Promise<PromptReservation> => {
     if (isPostgres) await db.query('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))').get(`quota:${user.sub}`)
     const dailyTotal = await countTodayPrompts(user.sub)

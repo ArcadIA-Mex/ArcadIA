@@ -7,7 +7,9 @@
 import { setAIHandler, type AICallOptions, type AIResult } from '../../src/services/openai'
 import { HINT_PROMPT_MARKER } from '../../src/services/assistant/hints'
 import { RESOLVER_MARKER } from '../../src/services/assistant/resolver'
+import { STUDENT_RESOLVER_MARKER } from '../../src/services/assistant/studentResolver'
 import { LESSON_PLAN_MARKER } from '../../src/services/lessonPlanGeneration'
+import { FLASHCARDS_MARKER, STUDY_PLAN_MARKER } from '../../src/services/studyItems'
 
 function ok(text: string): AIResult {
   return { text, tokensUsed: 42, fromCache: false }
@@ -134,6 +136,24 @@ export const LESSON_PLAN_JSON = JSON.stringify({
   evaluacion: 'Pregunta de salida: un triángulo tiene ángulos de 47 y 83 grados, ¿cuánto mide el tercero?',
 })
 
+/** Four flashcards citing the seeded chunk, for Mi estudio. */
+export const FLASHCARDS_JSON = JSON.stringify({
+  titulo: 'Ángulos del triángulo',
+  tarjetas: [
+    { frente: '¿Qué es un triángulo rectángulo?', reverso: 'El que tiene un ángulo de 90 grados.', fuentes: ['F1'] },
+    { frente: '¿Qué dice la desigualdad del triángulo?', reverso: 'La suma de dos lados es mayor que el tercero.', fuentes: ['F1'] },
+    { frente: '¿Cómo se calcula el ángulo faltante?', reverso: 'Se restan los ángulos conocidos de 180 grados.', fuentes: ['F1'] },
+    { frente: '¿Cuántos ángulos interiores tiene un triángulo?', reverso: 'Tres.', fuentes: ['F1'] },
+  ],
+})
+
+/** A two-day plan that links the first section handle. */
+export const STUDY_PLAN_JSON = JSON.stringify({
+  titulo: 'Repaso de triángulos',
+  meta: 'Resolver problemas de ángulos',
+  dias: [{ dia: 1, tareas: [{ texto: 'Lee la sección', ref: 'S1' }] }, { dia: 2, tareas: [{ texto: 'Repasa con tarjetas', ref: null }] }],
+})
+
 export const GRADING_JSON = JSON.stringify({
   score: 17,
   feedback: 'Buen procedimiento. Revisa la justificación de la desigualdad del triángulo.',
@@ -153,13 +173,29 @@ export function defaultResolverReply(userMessage: string): string {
   return JSON.stringify({ kind: 'actions', actions: [{ intent, classRef: selectedClass, topic, instructions: null, questionCount: intent === 'create_quiz' ? 3 : null, questionTypes: [] }] })
 }
 
+/** A stand-in for the student resolver: study tools by keyword, otherwise an explanation. */
+export function defaultStudentResolverReply(userMessage: string): string {
+  const { message } = JSON.parse(userMessage) as { message: string }
+  const text = message.toLowerCase()
+  const intent = /tarjetas|flashcards/.test(text) ? 'create_flashcards'
+    : /cuestionario de pr[aá]ctica|practicar/.test(text) ? 'create_practice_quiz'
+      : /plan de estudio/.test(text) ? 'create_study_plan' : 'answer'
+  const topic = /tri[aá]ngulo/.test(text) ? 'Triángulos y ángulos' : /fracci/.test(text) ? 'Fracciones' : null
+  return JSON.stringify({ kind: 'actions', clarification: null, actions: [{
+    intent, subjectRef: null, topic, instructions: null, style: intent === 'answer' ? 'explain' : null, workRef: null, itemRef: null, editMode: null, count: null,
+  }] })
+}
+
 /** The default reply for a prompt, by its shape, so tests can override one kind of call and keep the rest. */
 export function defaultReply(opts: AICallOptions): string {
   const p = opts.systemPrompt
   if (p.includes(RESOLVER_MARKER)) return defaultResolverReply(opts.userMessage)
+  if (p.includes(STUDENT_RESOLVER_MARKER)) return defaultStudentResolverReply(opts.userMessage)
   if (p.includes('curriculum scope classifier')) return JSON.stringify({allowed: !opts.userMessage.includes('blockchain'),subject:'Saberes y Pensamiento Científico'})
   if (p.includes('tareas ancladas') || p.includes('structured school assignments')) return ASSIGNMENT_JSON
   if (p.includes(LESSON_PLAN_MARKER)) return LESSON_PLAN_JSON
+  if (p.includes(FLASHCARDS_MARKER)) return FLASHCARDS_JSON
+  if (p.includes(STUDY_PLAN_MARKER)) return STUDY_PLAN_JSON
   if (p.includes('rúbrica') || p.includes('califica')) return GRADING_JSON
   if (p.includes('generador de exámenes') || p.includes('multiple-choice quizzes')) return QUIZ_LINES
   return 'Respuesta de prueba.'

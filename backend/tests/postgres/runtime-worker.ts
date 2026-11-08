@@ -161,6 +161,17 @@ try {
   assert.equal(decks, 1)
   installDefaultAI()
   console.log('PostgreSQL study items passed')
+  // Student assistant on Postgres: one prompt per turn under the turn's id, the context column, and idempotency.
+  const studentAsk = { clientMessageId: 'pg-student-assistant-1', chatId: 'pg-student-chat', message: 'Explica los triángulos', subject: SUBJECT_1, language: 'es' }
+  const studentTurn = (await request('student', '/api/student/assistant', 'POST', studentAsk)).turn
+  assert.equal(studentTurn.status, 'done')
+  assert.equal(studentTurn.actions[0].status, 'completed')
+  assert.equal(studentTurn.context.subject, SUBJECT_1)
+  assert.equal((await request('student', '/api/student/assistant', 'POST', studentAsk)).turn.id, studentTurn.id)
+  const [{ turnLogs }] = await pg`SELECT count(*)::int AS "turnLogs" FROM prompt_logs WHERE id = ${studentTurn.id} AND agent = 'explica' AND subject = ${SUBJECT_1}`
+  assert.equal(turnLogs, 1)
+  await request('teacher', `/api/student/assistant/turns/${studentTurn.id}`, 'GET', undefined, 403)
+  console.log('PostgreSQL student assistant passed')
   const upload = await request('teacher', '/api/teacher/assignments', 'POST', {
     classId: IDS.class1, title: 'Retry regression', instructions: 'Explain fractions',
     assignmentType: 'upload', rubric: 'Reward reasoning', maxScore: 100,

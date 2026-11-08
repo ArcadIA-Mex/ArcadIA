@@ -7,7 +7,7 @@ import { generateQuiz } from './quizGeneration'
 import { isSimilarStem } from './quizPipeline'
 import { normalizeText as normalizeTopic } from './queryExpander'
 import { loadOpenWork, refersTo, terms, type OpenWorkItem } from './assistant/openWork'
-import { StudyItemError, findStudyItemBySource, insertStudyItem } from './studyItemStore'
+import { StudyItemError, findStudyItemBySource, getStudyItem, insertStudyItem, studyNotFound, updateStudyItem } from './studyItemStore'
 import type { Citation } from './rag'
 import {
   STUDY_GENERATION_COUNT, STUDY_LIMITS, isStudyKind, parseFlashcardsContent, parsePracticeQuizContent,
@@ -15,6 +15,7 @@ import {
   type StudyLink, type StudyPlanContent, type StudyPlanDay, type StudySource, type StudyTask,
 } from '@shared/study/studyContract'
 import { QUIZ_GENERATION_COUNT } from '@shared/assessments/quizQuestions'
+import type { StudyEditMode } from '@shared/assistant/studentContract'
 
 /**
  * Generators for Mi estudio: practice quizzes, flashcards and study plans, each grounded in
@@ -129,6 +130,71 @@ export async function createStudyItem(user: StudyStudent, input: StudyGeneration
   return generateStudyItem(user, await prepareStudyRequest(user, input), options)
 }
 
+// ── Editing ──────────────────────────────────────────────────────────────────
+
+export interface StudyEditInput {
+  mode: StudyEditMode
+  /** Questions or cards to add, or how many the remade item should have. */
+  count?: number | null
+  /** A new topic; the item's own topic otherwise. */
+  topic?: string | null
+  language?: unknown
+}
+
+/**
+ * Changes a saved item for the assistant: adds questions or cards without repeating the
+ * ones it has, or makes it again (on a new topic, if one is given). Saved with the item's
+ * revision, so an edit in another tab is never overwritten, and marked with the action id,
+ * so a retried action is applied once. Study plans can only be made again.
+ */
+export async function editStudyItem(user: StudyStudent, id: string, input: StudyEditInput, options: { actionId: string }): Promise<{ item: StudyItem; added: number | null }> {
+  const item = await getStudyItem(user, id)
+  if (!item) throw studyNotFound()
+  if (item.content.lastActionId === options.actionId) return { item, added: null }
+  const newTopic = clip(input.topic, STUDY_LIMITS.topicChars)
+  const section = !newTopic && item.sectionId
+    ? (await db.query(`SELECT id, unit_name, subject, discipline, item_order FROM toc_items WHERE id = ? AND grade = ? AND subject = ? AND depth > 0`)
+      .get(item.sectionId, user.grade, item.subject)) as Section | null
+    : null
+  const ownTopic = 'topic' in item.content ? item.content.topic : ''
+  const request: StudyRequest = {
+    kind: item.kind, subject: item.subject, section, topic: newTopic || ownTopic || section?.unit_name || item.title,
+    language: input.language === 'en' ? 'en' : 'es',
+  }
+  let content: StudyItem['content']
+  let added: number | null = null
+  if (input.mode === 'add' && item.kind === 'practice_quiz') {
+    const current = item.content as PracticeQuizContent
+    const room = STUDY_LIMITS.questions - current.questions.length
+    if (room <= 0) throw new StudyItemError(400, 'study_full', 'Este material ya tiene el máximo de preguntas')
+    const more = await generatePracticeQuiz(user, request, { count: Math.min(input.count ?? 5, room), avoid: current.questions.map(q => q.question) })
+    const extra = more.content.questions.slice(0, Math.min(input.count ?? 5, room))
+    added = extra.length
+    content = { ...current, questions: [...current.questions, ...extra] }
+  } else if (input.mode === 'add' && item.kind === 'flashcards') {
+    const current = item.content as FlashcardsContent
+    const room = STUDY_LIMITS.cards - current.cards.length
+    if (room <= 0) throw new StudyItemError(400, 'study_full', 'Este material ya tiene el máximo de tarjetas')
+    const more = await generateFlashcards(user, request, { count: Math.min(input.count ?? 5, room), avoid: current.cards.map(c => c.front) })
+    const extra = more.content.cards.slice(0, Math.min(input.count ?? 5, room))
+    added = extra.length
+    content = { ...current, cards: [...current.cards, ...extra] }
+  } else {
+    const remade = item.kind === 'practice_quiz'
+      ? await generatePracticeQuiz(user, request, { count: input.count })
+      : item.kind === 'flashcards'
+        ? await generateFlashcards(user, request, { count: input.count })
+        : await generateStudyPlan(user, request)
+    content = remade.content
+  }
+  const saved = await updateStudyItem(user, id, {
+    revision: item.revision,
+    content: { ...content, lastActionId: options.actionId },
+    ...(newTopic && input.mode === 'rewrite' ? { title: newTopic } : {}),
+  })
+  return { item: saved, added }
+}
+
 // ── Open work guard ──────────────────────────────────────────────────────────
 
 /** The question text of the student's open work, the stems generation must not reproduce. */
@@ -160,8 +226,15 @@ export function openWorkGuard(items: OpenWorkItem[]) {
  * open-work questions go in as `avoidStems`: the generator tells the model not to repeat them
  * and drops any question too similar to one.
  */
-async function generatePracticeQuiz(user: StudyStudent, request: StudyRequest): Promise<{ title: string; content: PracticeQuizContent }> {
-  const count = STUDY_GENERATION_COUNT.practice_quiz
+interface GenerateOptions {
+  /** How many questions or cards; the default for the kind otherwise. */
+  count?: number | null
+  /** Stems already in the item, so an edit that adds more doesn't repeat them. */
+  avoid?: string[]
+}
+
+async function generatePracticeQuiz(user: StudyStudent, request: StudyRequest, opts: GenerateOptions = {}): Promise<{ title: string; content: PracticeQuizContent }> {
+  const count = Math.min(opts.count ?? STUDY_GENERATION_COUNT.practice_quiz, QUIZ_GENERATION_COUNT.max)
   // A section is a TOC unit, so its name always passes the generator's topic check.
   const topic = request.section?.unit_name ?? request.topic
   const quiz = await generateQuiz({
@@ -171,7 +244,7 @@ async function generatePracticeQuiz(user: StudyStudent, request: StudyRequest): 
     topic,
     questions: Math.min(count + 3, QUIZ_GENERATION_COUNT.max),
     language: request.language,
-    avoidStems: openWorkStems(await loadOpenWork(user)),
+    avoidStems: [...openWorkStems(await loadOpenWork(user)), ...(opts.avoid ?? [])],
   })
   const sources: StudySource[] = quiz.books.slice(0, 2).map(libro => ({ libro, materia: request.subject }))
   const questions: PracticeQuestion[] = []
@@ -258,7 +331,7 @@ export function parseGeneratedFlashcards(text: string, byHandle: Map<string, Cit
   return { title: clip(parsed.titulo ?? parsed.title, STUDY_LIMITS.titleChars), cards }
 }
 
-async function generateFlashcards(user: StudyStudent, request: StudyRequest): Promise<{ title: string; content: FlashcardsContent }> {
+async function generateFlashcards(user: StudyStudent, request: StudyRequest, opts: GenerateOptions = {}): Promise<{ title: string; content: FlashcardsContent }> {
   const grade = user.grade ?? 7
   await checkTopicInToc(grade, request)
   const { searchChunksForSubjectQuiz, buildCitedContext, getSubjectChunkCount } = await import('./rag')
@@ -271,10 +344,12 @@ async function generateFlashcards(user: StudyStudent, request: StudyRequest): Pr
   }
   const { context, byHandle } = buildCitedContext(chunks)
   const guard = openWorkGuard(await loadOpenWork(user))
-  const count = STUDY_GENERATION_COUNT.flashcards
+  const avoid = opts.avoid ?? []
+  const reproduces = (text: string) => guard.reproduces(text) || avoid.some(stem => isSimilarStem(text, stem))
+  const count = Math.min(opts.count ?? STUDY_GENERATION_COUNT.flashcards, STUDY_LIMITS.cards)
   const prompt = flashcardsPrompt({ subject: request.subject, grade, topic: request.topic, count, language: request.language, context })
   const userMessage = request.language === 'en' ? `Flashcards about: ${request.topic}` : `Tarjetas de repaso sobre: ${request.topic}`
-  let deck = parseGeneratedFlashcards((await callAI({ systemPrompt: prompt, userMessage, maxTokens: 1800, temperature: 0.4 })).text, byHandle, guard.reproduces, count)
+  let deck = parseGeneratedFlashcards((await callAI({ systemPrompt: prompt, userMessage, maxTokens: 1800, temperature: 0.4 })).text, byHandle, reproduces, count)
   if (!deck) {
     // One retry, for malformed JSON or cards that cite nothing the book offered.
     const retry = await callAI({
@@ -283,7 +358,7 @@ async function generateFlashcards(user: StudyStudent, request: StudyRequest): Pr
       maxTokens: 1800,
       temperature: 0.3,
     })
-    deck = parseGeneratedFlashcards(retry.text, byHandle, guard.reproduces, count)
+    deck = parseGeneratedFlashcards(retry.text, byHandle, reproduces, count)
   }
   if (!deck) {
     throw new GenerationError(422, { error: 'La IA no pudo crear tarjetas basadas en el libro. Intenta de nuevo o elige otra sección.', errorCode: 'study_generation_failed' })

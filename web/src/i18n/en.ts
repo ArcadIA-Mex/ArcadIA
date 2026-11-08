@@ -1391,6 +1391,7 @@ export const en = {
     "studyTopicRequired": "Choose a section or type a topic.",
     "studyGenerationFailed": "The AI couldn't create your study item. Try again. No question was used.",
     "studyAttemptInvalid": "Your attempt couldn't be saved. Try again.",
+    "studyFull": "This item already has the most questions or cards it can hold.",
     "studyAttemptUnsupported": "This item doesn't keep results.",
     "notFoundTitle": "Page not found",
     "notFoundBody": "The page you are looking for does not exist or has moved.",

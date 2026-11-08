@@ -12,6 +12,7 @@ import type { AssessmentDraft, DraftContent, DraftKind, DraftListResponse } from
 import type { AssistantRequest, AssistantTurnResponse, AssistantTurnsResponse } from '@shared/assistant/contract';
 import type { LessonPlan, LessonPlanListResponse, LessonPlanRequest, LessonPlanUpdate } from '@shared/lessons/lessonPlanContract';
 import type { UploadUserFileRequest, UserFile, UserFileDetail, UserFileList } from '@shared/files/contract';
+import type { StudentAssistantRequest, StudentAssistantTurnResponse, StudentAssistantTurnsResponse } from '@shared/assistant/studentContract';
 import type { StudyAttemptRequest, StudyCreateRequest, StudyCreateResponse, StudyItem, StudyListResponse, StudyUpdate } from '@shared/study/studyContract';
 
 export type { UploadUserFileRequest, UserFile, UserFileDetail, UserFileErrorCode, UserFileList, UserFileStatus } from '@shared/files/contract';
@@ -79,6 +80,11 @@ export const student = {
   updateStudyItem: (id: string, body: StudyUpdate) => put<StudyItem>(studyPath(id), body),
   studyAttempt: (id: string, body: StudyAttemptRequest) => post<StudyItem>(studyPath(id, '/attempt'), body),
   deleteStudyItem: (id: string) => del(studyPath(id)),
+  /** Runs one student assistant message. 202 means it is still working: poll assistantTurn. */
+  assistant: (body: StudentAssistantRequest) => post<StudentAssistantTurnResponse>('/api/student/assistant', body),
+  assistantTurn: (id: string) => get<StudentAssistantTurnResponse>(`/api/student/assistant/turns/${encodeURIComponent(id)}`),
+  assistantTurns: (chatId: string) => get<StudentAssistantTurnsResponse>(`/api/student/assistant/turns?chatId=${encodeURIComponent(chatId)}`),
+  retryAssistantTurn: (id: string) => post<StudentAssistantTurnResponse>(`/api/student/assistant/turns/${encodeURIComponent(id)}/retry`, {}),
 };
 
 // Teacher endpoints
@@ -455,6 +461,7 @@ export type { QuizQuestion };
 export type { AssessmentDraft, AssignmentDraftContent, DraftContent, DraftKind, QuizDraftContent } from '@shared/assessments/draftContract';
 export type { LessonPlan, LessonPlanContent, LessonPlanSummary, LessonSection, LessonSectionKey } from '@shared/lessons/lessonPlanContract';
 export type { AssistantAction, AssistantIntent, AssistantRequest, AssistantTurn, ResourceRef } from '@shared/assistant/contract';
+export type { StudentAssistantAction, StudentAssistantRequest, StudentAssistantTurn, StudentIntent, StudentResourceRef } from '@shared/assistant/studentContract';
 export type { Flashcard, PracticeQuestion, StudyAttempt, StudyContent, StudyItem, StudyItemSummary, StudyKind, StudyLink, StudyPlanDay, StudyTask } from '@shared/study/studyContract';
 
 /** A curriculum node: discipline > unit > section > subsection. */

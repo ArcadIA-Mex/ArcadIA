@@ -3,16 +3,21 @@ import { classLabel } from '@shared/classes/classLabel'
 import { newId } from '../../utils/id'
 import type { JWTPayload } from '../../utils/jwt'
 import { appendAssistantExchange, getChat } from '../chatHistory'
-import { withLease } from '../workLease'
 import { withAIMeter, type AIUsage } from '../openai'
 import { mexicoDayStart } from '../../utils/calendar'
 import { fileOwnerOf, parseFileIds } from '../fileGrounding'
 import { loadFileTexts } from '../userFiles'
-import type { ActionStatus, AssistantAction, AssistantIntent, AssistantRequest, AssistantTurn, Clarification, EditableRef, TurnStatus } from '@shared/assistant/contract'
+import type { AssistantAction, AssistantIntent, AssistantRequest, AssistantTurn, Clarification, EditableRef } from '@shared/assistant/contract'
 import { ASSISTANT_LIMITS } from '@shared/assistant/contract'
 import { bindActions, type BoundAction, type ResourceHandle } from './binding'
-import { ActionFailure, TEACHER_EXECUTORS, isRetryable, type ActionResult } from './executors'
+import { TEACHER_EXECUTORS, type ActionResult } from './executors'
 import { resolveMessage } from './resolver'
+import {
+  AssistantError, CHAT_ID, ID, insertActions, loadTurnRecord, now, reopenActions, runActionsWithinBudget, runClaimedAction,
+  storedAction, turnForMessage, turnIdsForChat, turnsInFlight, type ActionRow, type StoredOutcome, type TurnRow,
+} from './turnCore'
+
+export { AssistantError } from './turnCore'
 
 /**
  * Runs teacher assistant turns: one message, resolved into up to three actions that each
@@ -21,36 +26,7 @@ import { resolveMessage } from './resolver'
 
 type Owner = Pick<JWTPayload, 'sub' | 'schoolId'>
 
-export class AssistantError extends Error {
-  constructor(readonly status: 400 | 404 | 409 | 429, readonly code: string, message: string) {
-    super(message)
-    this.name = 'AssistantError'
-  }
-}
-
-interface TurnRow {
-  id: string; chat_id: string; client_message_id: string; message: string; class_id: string | null; language: 'es' | 'en'
-  status: TurnStatus; clarification_json: string | null; error_code: string | null; created_at: number; updated_at: number
-  file_ids_json: string | null
-}
-interface ActionRow {
-  id: string; ordinal: number; intent: AssistantIntent; params_json: string; status: ActionStatus
-  result_json: string | null; error_code: string | null; heartbeat_at: number | null
-}
-interface StoredOutcome {
-  result?: ActionResult
-  errorParams?: Record<string, string | number>
-  suggestions?: string[]
-  retryable?: boolean
-}
-
-const ID = /^[A-Za-z0-9_-]{8,100}$/
-const CHAT_ID = /^[a-zA-Z0-9_-]{1,100}$/
-/** A turn or action untouched for this long was cut off by a restart. */
-const STALE_SECONDS = 180
 const MAX_TURNS_IN_FLIGHT = 2
-const now = () => Math.floor(Date.now() / 1000)
-const inlineBudget = () => Number(process.env.ASSISTANT_INLINE_BUDGET_MS) || 20_000
 
 /**
  * Cost guards, per teacher per Mexico City day. Every message costs one resolver call;
@@ -67,23 +43,15 @@ const RECENT_RESOURCES = 8
 
 function toAction(row: ActionRow): AssistantAction {
   const params = JSON.parse(row.params_json) as BoundAction
-  const outcome = row.result_json ? JSON.parse(row.result_json) as StoredOutcome : {}
   return {
-    id: row.id,
-    ordinal: Number(row.ordinal),
-    intent: row.intent,
-    status: row.status,
+    ...storedAction<ActionResult>(row),
+    intent: row.intent as AssistantIntent,
     assumptions: {
       ...(params.classId ? { classId: params.classId } : {}), ...(params.classLabel ? { classLabel: params.classLabel } : {}),
       ...(params.topic ? { topic: params.topic } : {}), ...(params.questionCount ? { questionCount: params.questionCount } : {}),
       ...(params.fileNames?.length ? { files: params.fileNames } : {}), ...(params.resourceTitle ? { resourceTitle: params.resourceTitle } : {}),
       ...(params.minutes ? { minutes: params.minutes } : {}),
     },
-    ...(outcome.result ? { result: outcome.result } : {}),
-    ...(row.error_code ? { errorCode: row.error_code } : {}),
-    ...(outcome.errorParams ? { errorParams: outcome.errorParams } : {}),
-    ...(outcome.suggestions?.length ? { suggestions: outcome.suggestions } : {}),
-    retryable: row.status === 'failed' && !!outcome.retryable,
   }
 }
 
@@ -103,42 +71,22 @@ async function turnFiles(owner: Owner, ids: string[]) {
 }
 
 async function loadTurn(owner: Owner, turnId: string): Promise<AssistantTurn | null> {
-  const turn = await db.query(`SELECT id, chat_id, client_message_id, message, class_id, language, status, clarification_json, error_code, created_at, updated_at, file_ids_json
-    FROM assistant_turns WHERE id = ? AND user_id = ? AND school_id = ? AND role = 'docente'`).get(turnId, owner.sub, owner.schoolId) as TurnRow | null
-  if (!turn) return null
-  await expireStaleWork(turn)
-  const fresh = await db.query('SELECT status, error_code FROM assistant_turns WHERE id = ?').get(turn.id) as Pick<TurnRow, 'status' | 'error_code'>
-  const actions = await db.query(`SELECT id, ordinal, intent, params_json, status, result_json, error_code, heartbeat_at
-    FROM assistant_actions WHERE turn_id = ? ORDER BY ordinal`).all(turn.id) as ActionRow[]
+  const record = await loadTurnRecord(owner, 'docente', turnId)
+  if (!record) return null
+  const { turn } = record
   const files = await turnFiles(owner, storedFileIds(turn.file_ids_json))
   return {
     id: turn.id,
     chatId: turn.chat_id,
     clientMessageId: turn.client_message_id,
     message: turn.message,
-    status: fresh.status,
+    status: record.status,
     ...(turn.clarification_json ? { clarification: JSON.parse(turn.clarification_json) as Clarification } : {}),
-    actions: actions.map(toAction),
+    actions: record.actions.map(toAction),
     ...(files.length ? { files } : {}),
-    ...(fresh.error_code ? { errorCode: fresh.error_code } : {}),
+    ...(record.errorCode ? { errorCode: record.errorCode } : {}),
     createdAt: Number(turn.created_at),
   }
-}
-
-/** Work cut off by a restart becomes a retryable failure instead of spinning forever. */
-async function expireStaleWork(turn: TurnRow) {
-  const cutoff = now() - STALE_SECONDS
-  const outcome = JSON.stringify({ retryable: true } satisfies StoredOutcome)
-  await db.run(`UPDATE assistant_actions SET status = 'failed', error_code = 'interrupted', result_json = ?, claim_token = NULL, updated_at = ?
-    WHERE turn_id = ? AND status = 'processing' AND COALESCE(heartbeat_at, 0) < ?`, [outcome, now(), turn.id, cutoff])
-  await db.run(`UPDATE assistant_turns SET status = 'failed', error_code = 'interrupted', updated_at = ?
-    WHERE id = ? AND status = 'resolving' AND updated_at < ?`, [now(), turn.id, cutoff])
-  await finishTurnIfSettled(turn.id)
-}
-
-async function finishTurnIfSettled(turnId: string) {
-  await db.run(`UPDATE assistant_turns SET status = 'done', updated_at = ? WHERE id = ? AND status = 'executing'
-    AND NOT EXISTS (SELECT 1 FROM assistant_actions WHERE turn_id = ? AND status IN ('pending', 'processing'))`, [now(), turnId, turnId])
 }
 
 export async function getTurn(owner: Owner, turnId: string) {
@@ -146,11 +94,9 @@ export async function getTurn(owner: Owner, turnId: string) {
 }
 
 export async function listTurns(owner: Owner, chatId: string) {
-  const rows = await db.query(`SELECT id FROM assistant_turns WHERE user_id = ? AND school_id = ? AND role = 'docente' AND chat_id = ?
-    ORDER BY created_at, id LIMIT 100`).all(owner.sub, owner.schoolId, chatId) as Array<{ id: string }>
   const turns: AssistantTurn[] = []
-  for (const row of rows) {
-    const turn = await loadTurn(owner, row.id)
+  for (const id of await turnIdsForChat(owner, 'docente', chatId)) {
+    const turn = await loadTurn(owner, id)
     if (turn) turns.push(turn)
   }
   return turns
@@ -251,16 +197,14 @@ export async function runTurn(user: JWTPayload, body: unknown): Promise<Assistan
   if (request.classId && !classes.some(cls => cls.id === request.classId)) throw new AssistantError(404, 'class_not_found', 'Clase no encontrada')
   const files = await attachedFiles(user, request.fileIds ?? [])
 
-  const existing = await db.query('SELECT id FROM assistant_turns WHERE user_id = ? AND client_message_id = ?').get(user.sub, request.clientMessageId) as { id: string } | null
-  if (existing) return (await loadTurn(user, existing.id))!
+  const existing = await turnForMessage(user.sub, request.clientMessageId)
+  if (existing) return (await loadTurn(user, existing))!
 
   const today = await db.query('SELECT COUNT(*) AS n FROM assistant_turns WHERE user_id = ? AND school_id = ? AND created_at >= ?')
     .get(user.sub, user.schoolId, mexicoDayStart()) as { n: number }
   if (Number(today.n) >= dailyMessages()) throw new AssistantError(429, 'assistant_daily_limit', 'Llegaste al límite diario del asistente')
 
-  const inFlight = await db.query(`SELECT COUNT(*) AS n FROM assistant_turns WHERE user_id = ? AND status IN ('resolving', 'executing') AND updated_at > ?`)
-    .get(user.sub, now() - STALE_SECONDS) as { n: number }
-  if (Number(inFlight.n) >= MAX_TURNS_IN_FLIGHT) throw new AssistantError(409, 'assistant_busy', 'Espera a que terminen tus otras peticiones')
+  if (await turnsInFlight(user.sub) >= MAX_TURNS_IN_FLIGHT) throw new AssistantError(409, 'assistant_busy', 'Espera a que terminen tus otras peticiones')
 
   const turnId = newId()
   const time = now()
@@ -268,9 +212,9 @@ export async function runTurn(user: JWTPayload, body: unknown): Promise<Assistan
     VALUES (?, ?, ?, 'docente', ?, ?, ?, ?, ?, 'resolving', ?, ?, ?) ON CONFLICT (user_id, client_message_id) DO NOTHING`,
   [turnId, user.sub, user.schoolId, request.chatId, request.clientMessageId, request.message, request.classId ?? null, request.language, time, time,
     files.length ? JSON.stringify(files.map(file => file.id)) : null])
-  const stored = await db.query('SELECT id FROM assistant_turns WHERE user_id = ? AND client_message_id = ?').get(user.sub, request.clientMessageId) as { id: string }
+  const stored = (await turnForMessage(user.sub, request.clientMessageId))!
   // A concurrent duplicate won the insert: report its turn instead of running a second one.
-  if (stored.id !== turnId) return (await loadTurn(user, stored.id))!
+  if (stored !== turnId) return (await loadTurn(user, stored))!
 
   await resolveAndRun(user, turnId, request, classes, files)
   return (await loadTurn(user, turnId))!
@@ -309,63 +253,24 @@ async function resolveAndRun(user: JWTPayload, turnId: string, request: Assistan
     return
   }
 
-  const time = now()
-  const actionIds: string[] = []
-  for (const [ordinal, action] of binding.actions.entries()) {
-    const id = newId()
-    actionIds.push(id)
-    await db.run(`INSERT INTO assistant_actions (id, turn_id, ordinal, intent, params_json, status, attempts, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, 'pending', 0, ?, ?)`, [id, turnId, ordinal, action.intent, JSON.stringify(action), time, time])
-  }
+  const actionIds = await insertActions(turnId, binding.actions.map(action => ({ intent: action.intent, params: action })))
   await db.run(`UPDATE assistant_turns SET status = 'executing', updated_at = ? WHERE id = ?`, [now(), turnId])
   await appendAssistantExchange(user, request.chatId, { prompt: request.message, reply: REPLY[language].working, turnId, classId: request.classId ?? null })
-  await runActionsWithinBudget(user, turnId, actionIds, { language, history, message: request.message })
+  await runActions(user, turnId, actionIds, { language, history, message: request.message })
 }
 
-async function runActionsWithinBudget(user: JWTPayload, turnId: string, actionIds: string[], ctx: { language: 'es' | 'en'; history: Array<{ role: 'user' | 'assistant'; text: string }>; message: string }) {
-  // Actions run one at a time: the AI queue is shared with students.
-  const work = (async () => {
-    for (const id of actionIds) await runAction(user, id, ctx)
-    await finishTurnIfSettled(turnId)
-  })().catch(error => console.error('[assistant] turn failed', { turnId, error: error instanceof Error ? error.message : 'unknown' }))
-  let timer: ReturnType<typeof setTimeout> | undefined
-  await Promise.race([work, new Promise(resolve => { timer = setTimeout(resolve, inlineBudget()) })])
-  clearTimeout(timer)
+type RunContext = { language: 'es' | 'en'; history: Array<{ role: 'user' | 'assistant'; text: string }>; message: string }
+
+async function runActions(user: JWTPayload, turnId: string, actionIds: string[], ctx: RunContext) {
+  await runActionsWithinBudget(turnId, actionIds, id => runAction(user, id, ctx))
 }
 
-async function runAction(user: JWTPayload, actionId: string, ctx: { language: 'es' | 'en'; history: Array<{ role: 'user' | 'assistant'; text: string }>; message: string }) {
-  const claim = newId()
-  const claimed = await db.query(`UPDATE assistant_actions SET status = 'processing', claim_token = ?, attempts = attempts + 1, heartbeat_at = ?, updated_at = ?
-    WHERE id = ? AND status = 'pending' RETURNING intent, params_json`).get(claim, now(), now(), actionId) as Pick<ActionRow, 'intent' | 'params_json'> | null
-  if (!claimed) return
-  const action = JSON.parse(claimed.params_json) as BoundAction
-  const renew = async () => !!await db.query(`UPDATE assistant_actions SET heartbeat_at = ? WHERE id = ? AND claim_token = ? RETURNING id`).get(now(), actionId, claim)
-  const usage: AIUsage = { tokens: 0, calls: 0 }
-  const settle = (status: ActionStatus, errorCode: string | null, outcome: StoredOutcome) =>
-    db.run(`UPDATE assistant_actions SET status = ?, error_code = ?, result_json = ?, claim_token = NULL, updated_at = ?, tokens_used = tokens_used + ?
-      WHERE id = ? AND claim_token = ?`, [status, errorCode, JSON.stringify(outcome), now(), usage.tokens, actionId, claim])
-  if (CREATION_INTENTS.includes(claimed.intent) && await creationsToday(user, actionId) >= dailyCreations()) {
-    await settle('failed', 'assistant_daily_limit', { errorParams: { limit: dailyCreations() }, retryable: false })
-    return
-  }
-  await withLease(renew, async () => {
-    try {
-      const result = await withAIMeter(usage, () =>
-        TEACHER_EXECUTORS[claimed.intent](action, { owner: user, actionId, language: ctx.language, history: ctx.history, message: ctx.message }))
-      await settle('completed', null, { result })
-    } catch (error) {
-      if (error instanceof ActionFailure) {
-        await settle(error.options.unavailable ? 'unavailable' : 'failed', error.code, {
-          ...(error.options.result ? { result: error.options.result } : {}),
-          ...(error.options.params ? { errorParams: error.options.params } : {}),
-          ...(error.options.suggestions ? { suggestions: error.options.suggestions } : {}),
-          retryable: error.options.retryable ?? isRetryable(error.code),
-        })
-      } else {
-        console.error('[assistant] action failed', { actionId, intent: claimed.intent, error: error instanceof Error ? error.name : 'unknown' })
-        await settle('failed', 'generation_failed', { retryable: true })
-      }
-    }
+async function runAction(user: JWTPayload, actionId: string, ctx: RunContext) {
+  await runClaimedAction<BoundAction>(actionId, {
+    precheck: async intent => CREATION_INTENTS.includes(intent as AssistantIntent) && await creationsToday(user, actionId) >= dailyCreations()
+      ? { code: 'assistant_daily_limit', outcome: { errorParams: { limit: dailyCreations() }, retryable: false } }
+      : null,
+    execute: (intent, action) => TEACHER_EXECUTORS[intent as AssistantIntent](action, { owner: user, actionId, language: ctx.language, history: ctx.history, message: ctx.message }),
   })
 }
 
@@ -405,10 +310,7 @@ export async function retryTurn(user: JWTPayload, turnId: string): Promise<Assis
   }
   const retry = turn.actions.filter(action => action.status === 'failed' && action.retryable).map(action => action.id)
   if (!retry.length) return turn
-  for (const id of retry) {
-    await db.run(`UPDATE assistant_actions SET status = 'pending', error_code = NULL, result_json = NULL, updated_at = ? WHERE id = ? AND status = 'failed'`, [now(), id])
-  }
-  await db.run(`UPDATE assistant_turns SET status = 'executing', updated_at = ? WHERE id = ?`, [now(), turnId])
-  await runActionsWithinBudget(user, turnId, retry, ctx)
+  await reopenActions(turnId, retry)
+  await runActions(user, turnId, retry, ctx)
   return loadTurn(user, turnId)
 }
