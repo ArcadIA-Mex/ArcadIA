@@ -35,8 +35,8 @@ export const ASSISTANT_LIMITS = {
   questionCount: 20,
 } as const
 
-const QUESTION_TYPES = ['open', 'short', 'mcq', 'true_false', 'fill_blank'] as const
-export type AssistantQuestionType = typeof QUESTION_TYPES[number]
+export const ASSISTANT_QUESTION_TYPES = ['open', 'short', 'mcq', 'true_false', 'fill_blank'] as const
+export type AssistantQuestionType = typeof ASSISTANT_QUESTION_TYPES[number]
 
 /** One action as the model proposes it. Handles (C1, R1) are bound to real ids on the server. */
 export interface ResolvedAction {
@@ -147,7 +147,7 @@ function parseAction(value: unknown): ResolvedAction | null {
     questionCount = Math.min(action.questionCount as number, ASSISTANT_LIMITS.questionCount)
   }
   const types = action.questionTypes ?? []
-  if (!Array.isArray(types) || !types.every(type => (QUESTION_TYPES as readonly unknown[]).includes(type))) return null
+  if (!Array.isArray(types) || !types.every(type => (ASSISTANT_QUESTION_TYPES as readonly unknown[]).includes(type))) return null
   return {
     intent: action.intent as AssistantIntent, classRef, topic, instructions, questionCount,
     questionTypes: [...new Set(types as AssistantQuestionType[])],
