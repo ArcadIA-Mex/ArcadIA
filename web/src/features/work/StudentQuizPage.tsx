@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { student, messageForError } from '@/api';
 import type { StudentQuizDetail } from '@/api';
 import { formatDateTime, useI18n } from '@/i18n';
+import { AskForHelp } from '@/features/assistant/student/AskForHelp';
 import { BackLink, Badge, Button, Card, CardHeader, FormError, Muted, PageHeader, QueryState, Stack, TextArea, useConfirm } from '@/ui';
 import styles from './work.module.css';
 
@@ -25,7 +26,8 @@ function QuizContent({ detail }: { detail: StudentQuizDetail }) {
   const { t } = useI18n();
   return (
     <>
-      <PageHeader overline={detail.subject} title={detail.title} subtitle={t('quizTake.questions', { n: detail.questions.length })} />
+      <PageHeader overline={detail.subject} title={detail.title} subtitle={t('quizTake.questions', { n: detail.questions.length })}
+        actions={<AskForHelp workId={detail.id} subject={detail.subject} />} />
       {detail.attempt ? <QuizResult detail={detail} /> : <QuizForm detail={detail} />}
     </>
   );

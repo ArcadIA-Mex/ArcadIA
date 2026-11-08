@@ -183,6 +183,9 @@ export const es = {
   },
   // Assignment creation wizard (NewAssignmentPage).
   studentAssistant: {
+    askForHelp: "Pedir ayuda",
+    workStarter: "¿Me ayudas con este trabajo? Dame una pista para empezar.",
+    workFallback: "este trabajo",
     filesHint: "Una foto (JPG o PNG) o un PDF de hasta 10 MB. Solo tú los ves, se borran en 30 días y la IA los lee para responderte. Cada archivo usa 1 consulta.",
     placeholder: "Pregunta algo o pide tarjetas, un cuestionario de práctica o un plan…",
     title: "Asistente IA",

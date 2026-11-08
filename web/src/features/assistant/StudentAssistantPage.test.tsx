@@ -135,3 +135,33 @@ it('keeps a send refused at the limit with the reason, and Shift+Enter does not 
   expect(await screen.findByText('Llegaste a tu límite de consultas de hoy. Se reinicia a medianoche.', { selector: 'p:not([role])' })).toBeInTheDocument();
   expect(posts()).toHaveLength(1);
 });
+
+it('"Pedir ayuda" opens a new chat for the work, with its chip, and every message carries work:<id>', async () => {
+  show('/estudiante/agentes?work=a-1&subject=Matem%C3%A1ticas', (url, init) => {
+    if (url.includes('/chats/context?')) return json(null);
+    if (url.endsWith('/student/work')) return json({ assignments: [{ id: 'a-1', title: 'Ecuaciones: práctica', subject: 'Matemáticas' }], quizzes: [] });
+    if (url.endsWith('/student/assistant') && init?.method === 'POST') {
+      const body = JSON.parse(String(init.body));
+      return json({ turn: turnOf({ chatId: body.chatId, clientMessageId: body.clientMessageId, status: 'done', context: { workId: 'a-1' },
+        actions: [action({ intent: 'answer', status: 'completed', result: { answer: { text: 'Piensa en la operación inversa.', sources: [], mode: 'pista' } } })] }), quota: { used: 3, limit: 30 } });
+    }
+    return undefined;
+  });
+  expect(await screen.findByText('Sobre: Ecuaciones: práctica')).toBeInTheDocument();
+  const input = screen.getByRole('textbox', { name: 'Tu mensaje' });
+  expect(input).toHaveValue('¿Me ayudas con este trabajo? Dame una pista para empezar.');
+  await userEvent.click(screen.getByRole('button', { name: 'Enviar mensaje' }));
+  expect(await screen.findByText('Pista.')).toBeInTheDocument();
+  expect(posts()[0]).toMatchObject({ contextKey: 'work:a-1', subject: 'Matemáticas' });
+});
+
+it('"Pedir ayuda" on work that already has a chat reopens that chat', async () => {
+  const router = show('/estudiante/agentes?work=a-1', url => {
+    if (url.includes('/chats/context?')) return json({ id: 'work-chat-1', title: 'Ayuda', agent: 'explica', subject: 'Matemáticas', contextKey: 'work:a-1' });
+    if (url.endsWith('/chats/work-chat-1')) return json({ id: 'work-chat-1', title: 'Ayuda', agent: 'explica', subject: 'Matemáticas', contextKey: 'work:a-1', messages: [{ role: 'user', text: '¿Cómo empiezo?' }, { role: 'assistant', text: 'Lee la primera pregunta con calma.' }] });
+    if (url.includes('/student/assistant/turns?chatId=')) return json({ turns: [] });
+    return undefined;
+  });
+  expect(await screen.findByText('Lee la primera pregunta con calma.')).toBeInTheDocument();
+  await waitFor(() => expect(router.state.location.search).toContain('chat=work-chat-1'));
+});

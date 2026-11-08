@@ -143,3 +143,6 @@
   .questionCard,
   .answers li { padding: 18px; }
 }
+
+/* "Pedir ayuda" opens the student assistant on this assignment. */
+.askForHelp { display: flex; justify-content: flex-end; margin-bottom: 12px; }

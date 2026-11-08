@@ -100,9 +100,9 @@ export function BookPage() {
                 }}
               </QueryState>
             ) : tab === 'summary' ? (
-              <AgentChat key="summary" agent="resumia" options={{ subject: subject || undefined, topic: title }} storageKey={`arcadia.chat.book.${title}.resumia`} presets={presetsFor('resumia', title, locale)} />
+              <AgentChat key="summary" agent="resumia" subject={subject || undefined} storageKey={`arcadia.chat.book.${title}.resumia`} presets={presetsFor('resumia', title, locale)} />
             ) : (
-              <AgentChat key="practice" agent="explica" options={{ subject: subject || undefined, topic: title }} storageKey={`arcadia.chat.book.${title}.practice`} presets={practice} />
+              <AgentChat key="practice" agent="explica" subject={subject || undefined} storageKey={`arcadia.chat.book.${title}.practice`} presets={practice} />
             )}
           </section>
         </div>
