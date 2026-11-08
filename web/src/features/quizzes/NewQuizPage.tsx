@@ -5,7 +5,7 @@ import { QUIZ_GENERATION_COUNT, validateQuizQuestions } from '@shared/assessment
 import type { QuizDraftContent, QuizQuestion } from '@/api';
 import { teacher, messageForError } from '@/api';
 import { useI18n, gradeKey } from '@/i18n';
-import { Button, Card, EmptyState, FormError, Muted, QueryState, Select, Stack, TextArea, TextField, buttonClass, useConfirm, useToast } from '@/ui';
+import { Button, Card, EmptyState, FormError, Grid, Muted, QueryState, Select, Stack, TextArea, TextField, buttonClass, useConfirm, useToast } from '@/ui';
 import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 import { CurriculumPicker } from '@/features/assignments/CurriculumPicker';
 import type { SelectedUnit } from '@/features/assignments/CurriculumPicker';
@@ -105,12 +105,15 @@ export function NewQuizPage() {
     back={{ ...back, current: t('quizGen.new') }}>
     <QueryState query={classes}>{list => !list.length ? <EmptyState title={t('home.teacher.noClasses')} /> : draftNotice ?? <>
       <Card><Stack gap={4}>
-        <Select label={t('assign.class')} disabled={busy} value={active?.id ?? ''}
-          onChange={e => { setClassId(e.target.value); setUnit(null); setTopic(''); setQuestions([]); }}
-          options={list.map(c => ({ value: c.id, label: `${t(gradeKey(c.grade))} · ${c.group_name} · ${c.subject}` }))} />
+        {/* Class, topic and count share a row on wide screens; the unit list gets the full width below. */}
+        <Grid min={220} gap={4}>
+          <Select label={t('assign.class')} disabled={busy} value={active?.id ?? ''}
+            onChange={e => { setClassId(e.target.value); setUnit(null); setTopic(''); setQuestions([]); }}
+            options={list.map(c => ({ value: c.id, label: `${t(gradeKey(c.grade))} · ${c.group_name} · ${c.subject}` }))} />
+          <TextField label={t('quizGen.topic')} value={topic} disabled={busy} onChange={e => setTopic(e.target.value)} />
+          <TextField label={t('quizGen.count')} type="number" min={MIN_COUNT} max={MAX_COUNT} value={count} disabled={busy} onChange={e => setCount(e.target.value)} />
+        </Grid>
         {active && <CurriculumPicker key={active.id} classId={active.id} value={unit} onChange={setUnit} />}
-        <TextField label={t('quizGen.topic')} value={topic} disabled={busy} onChange={e => setTopic(e.target.value)} />
-        <TextField label={t('quizGen.count')} type="number" min={MIN_COUNT} max={MAX_COUNT} value={count} disabled={busy} onChange={e => setCount(e.target.value)} />
         <div><Button loading={generate.isPending} disabled={busy} onClick={startGeneration}>{t('quizGen.generate')}</Button></div>
       </Stack></Card>
       {!!questions.length && <>

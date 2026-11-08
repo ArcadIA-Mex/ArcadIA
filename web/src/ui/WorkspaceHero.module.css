@@ -1,6 +1,7 @@
-/* Shared dashboard hero geometry, color, and responsive typography. */
+/* Shared hero band for workspace pages. Its height follows the copy (breadcrumb, title,
+ * subtitle) instead of a fixed 398px, and the first card rises --hero-overlap into it.
+ * The copy sits on the same container as the header and the page content. */
 .hero {
-  min-height: 398px;
   position: relative;
   overflow: hidden;
   border-radius: 7px;
@@ -10,11 +11,14 @@
 .heroCopy {
   position: relative;
   z-index: 1;
-  max-width: 1284px;
+  width: var(--layout-container);
   margin: 0 auto;
-  padding: 73px 48px 125px;
+  padding: var(--hero-pad-top) 0 calc(var(--hero-overlap) + var(--hero-pad-bottom));
   box-sizing: border-box;
 }
+
+/* A breadcrumb takes the place of the top padding. */
+.heroCopy:has(> :first-child:not(h1)) { padding-top: 20px; }
 
 .heroCopy h1 {
   overflow-wrap: anywhere;
@@ -28,7 +32,7 @@
 
 .heroCopy p {
   max-width: 660px;
-  margin: 12px 0;
+  margin: 8px 0 0;
   color: #4b5b66;
   font-size: 24px;
   line-height: 1.25;
@@ -37,23 +41,17 @@
 .heroShape {
   position: absolute;
   left: 52.6%;
-  top: 49px;
-  width: 346px;
-  height: 248px;
-  border-radius: 137px;
+  top: 28px;
+  width: 300px;
+  height: 200px;
+  border-radius: 120px;
   background: #98c5b6;
 }
 
-@media (max-width: 1250px) {
-  .heroCopy { padding-left: 32px; padding-right: 32px; }
-}
-
 @media (max-width: 900px) {
-  .hero { min-height: 290px; }
-  .heroCopy { padding: 64px 24px 72px; }
   .heroCopy h1 { font-size: 40px; }
   .heroCopy p { font-size: 20px; }
-  .heroShape { left: 60%; top: 70px; opacity: .55; transform: scale(.75); transform-origin: top left; }
+  .heroShape { left: 60%; top: 24px; opacity: .55; transform: scale(.75); transform-origin: top left; }
 }
 
 @media (max-width: 600px) {

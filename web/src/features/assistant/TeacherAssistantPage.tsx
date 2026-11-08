@@ -158,7 +158,7 @@ function TeacherAssistant() {
     </select>
   </label>;
 
-  return <div className={shell.page}><div className={shell.shell}>
+  return <div className={`${shell.page} ${s.page}`}><div className={shell.shell}>
     <aside className={shell.sidebar} aria-label={t('assistant.conversations')}>
       <button className={shell.newChat} onClick={() => openChat(null)} disabled={turns.sending}><Plus size={18} aria-hidden="true" />{t('assistant.newChat')}</button>
       {savedChats.isPending && <p role="status">{t('assistant.loadingChats')}</p>}

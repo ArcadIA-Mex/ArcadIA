@@ -70,7 +70,7 @@ export function CurriculumPicker({
                 {groups.map((g) => (
                   <li key={g.name}>
                     <p className={styles.treeGroup}>{g.name}</p>
-                    <ul className={styles.questions}>{g.items.map(item)}</ul>
+                    <ul className={styles.treeList}>{g.items.map(item)}</ul>
                   </li>
                 ))}
               </ul>

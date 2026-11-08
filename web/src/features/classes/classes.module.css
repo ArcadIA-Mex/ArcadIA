@@ -7,7 +7,7 @@
 .classLayout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); gap: 28px; align-items: start; }
 .main { display: grid; gap: 24px; min-width: 0; }
 
-.activityPanel { margin: 0; gap: 20px; padding: 24px; }
+.activityPanel { gap: 20px; }
 
 .activityPanel > :global(div:first-child) { flex-wrap: wrap; align-items: center; }
 
@@ -96,3 +96,24 @@
   .scheduleTitle { font-size: 24px; }
   .dayTab, .dayActive { font-size: 14px; }
 }
+
+/* Question feed (Monitor and the class page) and student spotlight. Restored: these rules
+ * were dropped in the My classes redesign while PromptFeed and ClassSpotlight still use them. */
+.feed { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.feedItem { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) 0; border-bottom: 1px solid var(--color-border); }
+.feedItem:last-child { border-bottom: 0; }
+.feedHead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--text-label); color: var(--color-text-muted); }
+.feedHead strong { color: var(--color-text); }
+.prompt { font-weight: 500; }
+.preview { font-size: var(--text-label); color: var(--color-text-muted); }
+.nameLink { font-weight: 600; color: var(--color-text); text-decoration: none; }
+.nameLink:hover { color: var(--color-primary-strong); text-decoration: underline; }
+
+.spotGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5, 20px); }
+.spotHeading { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 15px; }
+.spotList { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.spotList li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.spotLow, .spotHigh { padding: 1px 8px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+.spotLow { background: #fbe9e5; color: #a3341f; }
+.spotHigh { background: #e5f1ec; color: #15533e; }
+@media (max-width: 640px) { .spotGrid { grid-template-columns: minmax(0, 1fr); } }

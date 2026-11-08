@@ -2,7 +2,7 @@
 .decorations { composes: decorations from '../../ui/WorkspaceDecorations.module.css'; }
 .decorationMint { composes: decorationMint from '../../ui/WorkspaceDecorations.module.css'; }
 .decorationYellow { composes: decorationYellow from '../../ui/WorkspaceDecorations.module.css'; }
-.header { position: relative; z-index: 10; min-height: 91px; box-sizing: border-box; padding: 20px max(24px, calc((100vw - 1280px) / 2)); display: flex; align-items: center; gap: 32px; border-bottom: 1px solid var(--dashboard-border); background: color-mix(in srgb, #faf8f3 94%, transparent); }
+.header { position: relative; z-index: 10; min-height: 91px; box-sizing: border-box; padding: 20px max(var(--layout-gutter), calc((100% - var(--layout-max-width)) / 2)); display: flex; align-items: center; gap: 32px; border-bottom: 1px solid var(--dashboard-border); background: color-mix(in srgb, #faf8f3 94%, transparent); }
 .logoLink { display: flex; align-items: center; flex-shrink: 0; }
 .navigation { display: flex; gap: 32px; align-items: center; flex: 1; justify-content: center; }
 .navigation a { color: #575757; font-size: 20px; font-weight: 700; text-decoration: none; white-space: nowrap; }

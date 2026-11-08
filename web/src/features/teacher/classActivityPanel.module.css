@@ -1,9 +1,9 @@
-.activityPanel { --dashboard-bg: #faf8f3; --dashboard-border: #e8e5d3; --dashboard-mint: #b5dccf; display: grid; gap: 24px; margin-top: 32px; padding: 32px; border-radius: 20px; border: 1px solid var(--dashboard-border); background: var(--color-surface); }
+.activityPanel { --dashboard-bg: #faf8f3; --dashboard-border: #e8e5d3; --dashboard-mint: #b5dccf; display: grid; gap: 20px; padding: 24px; border-radius: 20px; border: 1px solid var(--dashboard-border); background: var(--color-surface); }
 .activityHeader { display: flex; align-items: center; gap: 24px; }
 .activityHeading { min-width: 0; }
 .activityHeading h2 { margin: 0; font-size: var(--text-h5); font-weight: var(--font-weight-bold); line-height: var(--line-height-h5); white-space: nowrap; }
 .activityHeading p { margin: 8px 0 0; color: var(--color-text-muted); }
-.activitySelect { flex: 1; max-width: 440px; min-width: 0; margin: 0 auto; }
+.activitySelect { flex: 1; max-width: 440px; min-width: 0; margin: 0 0 0 auto; }
 .activitySelect select { background-color: #fdf0ed; border-color: var(--color-border-control); }
 .activityAll { display: flex; align-items: center; gap: 6px; flex-shrink: 0; font-size: 14px; font-weight: 700; color: var(--color-primary); text-decoration: none; }
 .activityAll:hover { text-decoration: underline; text-underline-offset: 4px; }

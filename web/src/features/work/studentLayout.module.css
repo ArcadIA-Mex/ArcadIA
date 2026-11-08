@@ -1,6 +1,6 @@
 /* Shared content bounds for the student workspace and its drilldowns. */
 .container {
-  width: min(1280px, calc(100% - 48px));
+  width: var(--layout-container);
   min-width: 0;
   margin-inline: auto;
 }
@@ -20,10 +20,6 @@
 
 @media (max-width: 950px) {
   .columns { grid-template-columns: minmax(0, 1fr); gap: 24px; }
-}
-
-@media (max-width: 600px) {
-  .container { width: calc(100% - 32px); }
 }
 
 /* Keep the first content row at the same point on the shared hero. */

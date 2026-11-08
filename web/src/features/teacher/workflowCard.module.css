@@ -1,11 +1,11 @@
 .card {
   container-type: inline-size;
   display: grid;
-  grid-template-rows: 1fr auto;
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
   min-width: 0;
-  min-height: 268px;
-  padding: 32px 24px 20px;
+  padding: 20px 16px 20px 20px;
   border: 1px solid #e8e5d3;
   border-radius: 17px;
   color: inherit;
@@ -21,14 +21,14 @@
 
 .content {
   display: grid;
-  grid-template-columns: clamp(72px, 26cqi, 104px) minmax(0, 1fr);
+  grid-template-columns: clamp(56px, 18cqi, 80px) minmax(0, 1fr);
   align-items: center;
-  gap: 20px;
+  gap: 16px;
   min-width: 0;
 }
 
 .image { width: 100%; aspect-ratio: 1; object-fit: contain; }
-.copy { display: grid; gap: 12px; min-width: 0; }
+.copy { display: grid; gap: 6px; min-width: 0; }
 .copy h2 {
   margin: 0;
   font-size: clamp(24px, 8cqi, 28px);
@@ -40,10 +40,10 @@
 }
 .copy p { margin: 0; color: #4b5b66; font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
 /* Keep navigation clear of the description, even when translated copy grows. */
-.chevron { justify-self: end; color: #151515; }
+.chevron { color: #151515; }
 
 /* Respond to the card's width, including layouts with a sidebar. */
 @container (max-width: 280px) {
-  .content { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; }
-  .image { width: 72px; }
+  .content { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; }
+  .image { width: 56px; }
 }
