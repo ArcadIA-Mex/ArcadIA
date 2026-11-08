@@ -168,6 +168,27 @@ it('filters assessments by subject, grade, and group and updates the review summ
   expect(within(summary).getByText('18')).toBeInTheDocument();
 });
 
+it('pages the grading list nine at a time, with work to review first', async () => {
+  const base = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (input, init) => {
+    if (path(input).endsWith('/teacher/assignments')) return json(Array.from({length: 12}, (_, i) => ({
+      ...cls, id: `a${i}`, title: `Task ${i}`, assignment_type: 'qa', created_at: 1_000 + i, pending_count: i === 3 ? 7 : i === 10 ? 2 : 0,
+    })));
+    return base(input, init);
+  });
+  show('/docente/calificar');
+  await screen.findByRole('heading', {name:'Task 3'});
+  const headings = () => screen.getAllByRole('heading', {level: 2}).map(h => h.textContent).filter(text => text?.startsWith('Task '));
+  // Most papers to review first, then the newest.
+  expect(headings().slice(0, 3)).toEqual(['Task 3', 'Task 10', 'Task 11']);
+  expect(headings()).toHaveLength(9);
+  expect(screen.getByText('Page 1 of 2 · 12 total')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', {name:'Next'}));
+  expect(headings()).toEqual(['Task 2', 'Task 1', 'Task 0']);
+  // The summary still counts every task, not just the page.
+  expect(within(screen.getByRole('region', {name:'Review summary'})).getByText('9')).toBeInTheDocument();
+});
+
 it('publishes a description-only file assignment without generating questions', async () => {
   const base=fetchMock.getMockImplementation()!;
   fetchMock.mockImplementation(async (input,init)=> {
