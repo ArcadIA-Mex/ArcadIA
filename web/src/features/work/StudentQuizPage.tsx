@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { student, messageForError } from '@/api';
@@ -7,6 +7,7 @@ import { formatDateTime, useI18n } from '@/i18n';
 import { AskForHelp } from '@/features/assistant/student/AskForHelp';
 import { BackLink, Badge, Button, Card, CardHeader, FormError, Muted, PageHeader, QueryState, Stack, TextArea, useConfirm } from '@/ui';
 import styles from './work.module.css';
+import layout from './studentLayout.module.css';
 
 export function StudentQuizPage() {
   const { id = '' } = useParams();
@@ -14,7 +15,7 @@ export function StudentQuizPage() {
   const detail = useQuery({ queryKey: ['student', 'quiz', id], queryFn: () => student.quiz(id) });
 
   return (
-    <Stack>
+    <Stack className={layout.container}>
       <QueryState query={detail}>
         {(value) => <><BackLink to="/estudiante/trabajo" current={value.title}>{t('quizTake.back')}</BackLink><QuizContent key={`${value.id}:${value.attempt?.submitted_at ?? 'new'}`} detail={value} /></>}
       </QueryState>
@@ -24,6 +25,7 @@ export function StudentQuizPage() {
 
 function QuizContent({ detail }: { detail: StudentQuizDetail }) {
   const { t } = useI18n();
+  useEffect(() => { document.title = `ArcadIA · ${detail.title}`; }, [detail.title]);
   return (
     <>
       <PageHeader overline={detail.subject} title={detail.title} subtitle={t('quizTake.questions', { n: detail.questions.length })}

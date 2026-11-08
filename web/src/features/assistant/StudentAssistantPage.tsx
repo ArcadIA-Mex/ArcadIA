@@ -29,6 +29,7 @@ export function StudentAssistantPage() {
 function StudentAssistant() {
   const { user } = useAuth();
   const { t, locale } = useI18n();
+  useEffect(() => { document.title = `ArcadIA · ${t('studentAssistant.title')}`; }, [t]);
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
   const { agent: agentParam } = useParams();
