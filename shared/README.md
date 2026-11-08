@@ -1,0 +1,10 @@
+# shared
+
+Plain TypeScript used by both `backend/` and `web/`. It has no dependencies and no runtime types (no Bun, Node or DOM), so it runs anywhere.
+
+- `grading/rubricContract.ts`: the `RubricPlan` shape and its validator
+- `grading/gradingState.ts`: grading statuses and the eligibility rules for release, retry and regrade
+
+Import it as `@shared/...` from either app. The alias is set in `backend/tsconfig.json`, `web/tsconfig.json`, `web/rsbuild.config.ts` and `web/vitest.config.ts`. Web lint blocks imports from `backend/`, so anything both sides need goes here.
+
+`cd backend && bun run typecheck` also checks this folder on its own.

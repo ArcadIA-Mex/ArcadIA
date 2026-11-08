@@ -1,5 +1,5 @@
 import type { InputHTMLAttributes, ReactNode } from 'react';
-import { forwardRef, useId, useState } from 'react';
+import { forwardRef, useId, useRef, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { cx } from './cx';
 import styles from './Field.module.css';
@@ -20,19 +20,31 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
 ) {
   const autoId = useId();
   const inputId = id ?? autoId;
+  const inputRef = useRef<HTMLInputElement>(null);
   const [revealed, setRevealed] = useState(false);
   const isPassword = type === 'password';
   const describedBy = error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined;
 
   return (
-    <div className={cx(styles.field, error && styles.invalid, className)}>
+    <div
+      className={cx(styles.field, error && styles.invalid, className)}
+      onClick={(event) => {
+        if (type === 'date' && event.target !== inputRef.current && !(event.target instanceof HTMLLabelElement)) {
+          try { inputRef.current?.showPicker?.(); } catch { /* The native input remains usable when showPicker is unavailable. */ }
+        }
+      }}
+    >
       <label className={styles.label} htmlFor={inputId}>
         {label}
       </label>
       <div className={styles.control}>
         {icon}
         <input
-          ref={ref}
+          ref={(node) => {
+            inputRef.current = node;
+            if (typeof ref === 'function') ref(node);
+            else if (ref) ref.current = node;
+          }}
           id={inputId}
           type={isPassword && revealed ? 'text' : type}
           aria-invalid={error ? true : externalInvalid}

@@ -1,0 +1,18 @@
+{
+  // Shared code runs in both Bun and the browser, so it gets no runtime types and no dependencies.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "types": [],
+    "noEmit": true
+  },
+  "include": ["**/*.ts"]
+}

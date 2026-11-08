@@ -30,6 +30,7 @@ export type PdfQuestion = PdfMcqQuestion | PdfOpenQuestion;
 
 export interface ExamPdfOptions {
   /** Header label, e.g. "EXAMEN", "TAREA", "PRÁCTICA" */
+  locale?: 'en' | 'es';
   docType: string;
   schoolName: string;
   teacherName: string;
@@ -66,9 +67,9 @@ function esc(s: string | null | undefined): string {
  * true/false through a 4-slot version of this used to manufacture two fake
  * "Opción C" / "Opción D" answers that were never part of the question.
  */
-function normalizeOptions(opts: string[]): string[] {
+function normalizeOptions(opts: string[], en: boolean): string[] {
   const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
-  return opts.map((o, i) => (o?.trim() ? o : `Opción ${letters[i] ?? i + 1}`));
+  return opts.map((o, i) => (o?.trim() ? o : `${en ? 'Option' : 'Opción'} ${letters[i] ?? i + 1}`));
 }
 
 /** Find which letter (A-D) matches the correct answer. */
@@ -86,8 +87,8 @@ function totalPoints(questions: PdfQuestion[]): number {
 
 // ── HTML Builders ─────────────────────────────────────────────────────────────
 
-function buildMcqQuestion(q: PdfMcqQuestion, num: number, showPts: boolean): string {
-  const opts = normalizeOptions(q.options);
+function buildMcqQuestion(q: PdfMcqQuestion, num: number, showPts: boolean, en:boolean): string {
+  const opts = normalizeOptions(q.options,en);
   const optLetters = ['A', 'B', 'C', 'D', 'E', 'F'];
   const optionsHtml = opts.map((o, i) => `
     <div class="option">
@@ -123,7 +124,7 @@ function buildOpenQuestion(q: PdfOpenQuestion, num: number, showPts: boolean): s
     </div>`;
 }
 
-function buildAnswerKey(questions: PdfQuestion[]): string {
+function buildAnswerKey(questions: PdfQuestion[], en:boolean): string {
   const mcqItems = questions
     .map((q, i) => ({ q, num: i + 1 }))
     .filter(({ q }) => q.type === 'mcq') as { q: PdfMcqQuestion; num: number }[];
@@ -137,34 +138,35 @@ function buildAnswerKey(questions: PdfQuestion[]): string {
 
   return `
     <div class="answer-key">
-      <div class="key-title">CLAVE DE RESPUESTAS</div>
+      <div class="key-title">${en ? 'ANSWER KEY' : 'CLAVE DE RESPUESTAS'}</div>
       <div class="key-grid">${keyItems}</div>
     </div>`;
 }
 
 // ── Main HTML template ────────────────────────────────────────────────────────
 
-function buildExamHtml(opts: ExamPdfOptions): string {
+export function buildExamHtml(opts: ExamPdfOptions): string {
   const {
     docType, schoolName, teacherName, subject, grade, group, date,
     title, instructions, questions, showAnswerKey, showPoints,
   } = opts;
 
+  const en = opts.locale === 'en';
   const total = totalPoints(questions);
   const hasMcq = questions.some(q => q.type === 'mcq');
   const hasOpen = questions.some(q => q.type === 'open');
 
   const questionsHtml = questions.map((q, i) =>
     q.type === 'mcq'
-      ? buildMcqQuestion(q, i + 1, showPoints)
+      ? buildMcqQuestion(q, i + 1, showPoints,en)
       : buildOpenQuestion(q as PdfOpenQuestion, i + 1, showPoints)
   ).join('');
 
-  const answerKeyHtml = showAnswerKey && hasMcq ? buildAnswerKey(questions) : '';
+  const answerKeyHtml = showAnswerKey && hasMcq ? buildAnswerKey(questions,en) : '';
 
   const instructionsHtml = instructions.trim()
     ? `<div class="instructions">
-         <div class="inst-label">INSTRUCCIONES</div>
+         <div class="inst-label">${en ? 'INSTRUCTIONS' : 'INSTRUCCIONES'}</div>
          <div class="inst-text">${esc(instructions)}</div>
        </div>`
     : '';
@@ -175,17 +177,17 @@ function buildExamHtml(opts: ExamPdfOptions): string {
 
   const studentRows = hasOpen
     ? `<div class="student-fields">
-         <div class="sf-item sf-wide"><div class="sf-label">Nombre del alumno</div><div class="sf-line"></div></div>
-         <div class="sf-item sf-medium"><div class="sf-label">Fecha</div><div class="sf-line"></div></div>
-         <div class="sf-item sf-narrow"><div class="sf-label">Calificación</div><div class="sf-line"></div></div>
+         <div class="sf-item sf-wide"><div class="sf-label">${en ? 'Student name' : 'Nombre del alumno'}</div><div class="sf-line"></div></div>
+         <div class="sf-item sf-medium"><div class="sf-label">${en ? 'Date' : 'Fecha'}</div><div class="sf-line"></div></div>
+         <div class="sf-item sf-narrow"><div class="sf-label">${en ? 'Score' : 'Calificación'}</div><div class="sf-line"></div></div>
        </div>`
     : `<div class="student-fields">
-         <div class="sf-item sf-wide"><div class="sf-label">Nombre del alumno</div><div class="sf-line"></div></div>
-         <div class="sf-item sf-narrow"><div class="sf-label">Calificación &nbsp;/ ${total}</div><div class="sf-line"></div></div>
+         <div class="sf-item sf-wide"><div class="sf-label">${en ? 'Student name' : 'Nombre del alumno'}</div><div class="sf-line"></div></div>
+         <div class="sf-item sf-narrow"><div class="sf-label">${en ? 'Score' : 'Calificación'} &nbsp;/ ${total}</div><div class="sf-line"></div></div>
        </div>`;
 
   return `<!DOCTYPE html>
-<html lang="es">
+<html lang="${en ? 'en' : 'es'}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -364,32 +366,32 @@ function buildExamHtml(opts: ExamPdfOptions): string {
 </head>
 <body>
   <div class="print-toolbar">
-    <button class="btn btn-secondary" onclick="window.close()">✕ Cerrar</button>
-    <button class="btn btn-primary" onclick="window.print()">🖨️ Imprimir / Guardar PDF</button>
+    <button class="btn btn-secondary" onclick="window.close()">✕ ${en ? 'Close' : 'Cerrar'}</button>
+    <button class="btn btn-primary" onclick="window.print()">🖨️ ${en ? 'Print / Save PDF' : 'Imprimir / Guardar PDF'}</button>
   </div>
 
   <div class="page">
 
     <!-- Header -->
     <div class="exam-header">
-      <div class="school-name">${esc(schoolName) || 'INSTITUCIÓN EDUCATIVA'}</div>
+      <div class="school-name">${esc(schoolName) || (en ? 'SCHOOL' : 'INSTITUCIÓN EDUCATIVA')}</div>
       <div class="doc-type">${esc(docType)}</div>
       ${subtitleHtml}
     </div>
 
     <!-- Meta -->
     <div class="meta-grid">
-      <span class="ml">Materia:</span>
+      <span class="ml">${en ? 'Subject' : 'Materia'}:</span>
       <span class="mv">${esc(subject)}</span>
-      <span class="ml">Grado:</span>
+      <span class="ml">${en ? 'Grade' : 'Grado'}:</span>
       <span class="mv">${esc(grade)}</span>
-      <span class="ml">Grupo:</span>
+      <span class="ml">${en ? 'Group' : 'Grupo'}:</span>
       <span class="mv">${esc(group)}</span>
-      <span class="ml">Docente:</span>
+      <span class="ml">${en ? 'Teacher' : 'Docente'}:</span>
       <span class="mv">${esc(teacherName)}</span>
-      <span class="ml">Fecha:</span>
+      <span class="ml">${en ? 'Date' : 'Fecha'}:</span>
       <span class="mv">${esc(date)}</span>
-      <span class="ml">Puntaje máx.:</span>
+      <span class="ml">${en ? 'Max. points' : 'Puntaje máx.'}:</span>
       <span class="mv">${total} pts</span>
     </div>
 
@@ -469,8 +471,8 @@ export function assignmentQuestionsToPdf(
 }
 
 /** Today's date formatted for Mexico: DD/MM/YYYY */
-export function todayMX(): string {
-  return new Date().toLocaleDateString('es-MX', {
+export function todayMX(locale: 'es' | 'en' = 'es'): string {
+  return new Date().toLocaleDateString(locale === 'en' ? 'en-US' : 'es-MX', {
     day: '2-digit', month: '2-digit', year: 'numeric',
   });
 }

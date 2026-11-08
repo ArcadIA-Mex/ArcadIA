@@ -659,7 +659,7 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
   let released = false
 
   const assignment = (await db.query(`
-    SELECT instructions, assignment_type, max_score, subject, questions, rubric
+    SELECT instructions, assignment_type, max_score, subject, questions, rubric, rubric_plan, rubric_version
     FROM published_assignments WHERE id = ?
   `).get(assignmentId)) as any
 
@@ -670,6 +670,7 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
     }
 
     const gradeResult = await gradeSubmissionWithAI({
+      rubricPlan: assignment.rubric_plan,
       assignmentType: assignment.assignment_type ?? 'comprehension',
       instructions: assignment.instructions ?? '',
       questions,
@@ -693,22 +694,23 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
     await db.run(`
       UPDATE assignment_submissions
       SET ai_score = ?, ai_feedback = ?, grading_method = 'ai', status = 'graded',
-          released = ?, score = ?, feedback = ?, question_breakdown = ?,
+          released = ?, score = ?, feedback = ?, question_breakdown = ?, grading_audit = ?, draft_version = ?,
           grading_attempts = grading_attempts + 1, grading_error = NULL,
           graded_at = ${db.now}
-      WHERE id = ?
+      WHERE id = ? AND released = 0 AND (SELECT rubric_version FROM published_assignments WHERE id = assignment_submissions.assignment_id) = ?
     `, [
       aiScore, aiFeedback,
       released ? 1 : 0,
       released ? aiScore : null,
       released ? aiFeedback : null,
       breakdownJson,
-      id,
+      gradeResult.rubricAudit ?? null, assignment.rubric_version,
+      id, assignment.rubric_version,
     ])
   } catch (err) {
     // Leave the row pending for the teacher, but record WHY. Swallowing this
     // made a provider outage indistinguishable from nobody having submitted.
-    gradingError = err instanceof Error ? err.message : String(err)
+    gradingError = 'grade_evaluation_failed'
     console.error(
       `[student/submit] auto-grade failed assignment=${assignmentId} student=${user.sub}:`,
       err,
@@ -752,4 +754,5 @@ studentRoutes.post('/assignments/:id/submit-file', bodyLimit({ maxSize: 15 * 102
     VALUES (?, ?, ?, ?, ?)`, [id, file.filename, file.mime_type, file.size_bytes, file.file_data])
   return c.json({ id, status: 'pending' }, 201)
 }))
+studentRoutes.get('/submissions/:id/preview', c => downloadAssignmentFile(c, 'estudiante', true))
 studentRoutes.get('/submissions/:id/file', c => downloadAssignmentFile(c, 'estudiante'))

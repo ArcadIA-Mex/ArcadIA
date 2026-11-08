@@ -4,19 +4,32 @@ import styles from './profile.module.css';
 
 const WEEK = [1, 2, 3, 4, 5] as const;
 
-/** Monday–Friday grid of classes (stacks by day on narrow screens). */
-export function WeeklySchedule({ classes, caption, empty, detail }: { classes: ClassRow[]; caption: string; empty: string; detail?: (c: ClassRow) => string | null }) {
-  const { t } = useI18n();
+/** Weekly schedule, or a compact yesterday/today/tomorrow preview. */
+export function WeeklySchedule({ classes, caption, empty, detail, preview = 'week' }: { classes: ClassRow[]; caption: string; empty: string; detail?: (c: ClassRow) => string | null; preview?: 'week' | 'three-day' }) {
+  const { t, locale } = useI18n();
   const scheduled = classes.filter((c) => c.day_of_week !== null && c.day_of_week !== undefined && c.start_time);
   if (scheduled.length === 0) return <p className={styles.empty}>{empty}</p>;
+  const days = preview === 'three-day'
+    ? (() => {
+      const today = new Date();
+      today.setHours(12, 0, 0, 0);
+      const relative = new Intl.RelativeTimeFormat(locale === 'es' ? 'es' : 'en', { numeric: 'auto' });
+      const weekday = new Intl.DateTimeFormat(locale === 'es' ? 'es-MX' : 'en-US', { weekday: 'long' });
+      return [-1, 0, 1].map((offset) => {
+        const date = new Date(today);
+        date.setDate(today.getDate() + offset);
+        return { day: date.getDay(), label: `${relative.format(offset, 'day')} · ${weekday.format(date)}` };
+      });
+    })()
+    : WEEK.map((day) => ({ day, label: t(`days.${day}`) }));
   return (
-    <div className={styles.week} role="table" aria-label={caption}>
-      {WEEK.map((day) => {
+    <div className={`${styles.week} ${preview === 'three-day' ? styles.threeDay : ''}`} role="table" aria-label={caption}>
+      {days.map(({ day, label }, index) => {
         const items = scheduled.filter((c) => c.day_of_week === day).sort((a, b) => (a.start_time ?? '').localeCompare(b.start_time ?? ''));
         return (
-          <div key={day} className={styles.day} role="row">
+          <div key={`${day}-${index}`} className={styles.day} role="row">
             <p className={styles.dayName} role="rowheader">
-              {t(`days.${day}`)}
+              {label}
             </p>
             <div role="cell" className={styles.slots}>
               {items.length === 0 ? (

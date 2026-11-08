@@ -435,7 +435,10 @@ export function initDB() {
     `ALTER TABLE assignment_submissions ADD COLUMN grading_started_at INTEGER`,
     `ALTER TABLE assignment_submissions ADD COLUMN grading_token TEXT`,
     `ALTER TABLE users ADD COLUMN google_subject TEXT`,
-  ]) { try { db.run(col) } catch {} }
+  ]) {
+    try { db.run(col) } catch { /* column already exists */ }
+  }
+
 
   repairInvisibleGrades()
 
@@ -479,7 +482,24 @@ export function initDB() {
 
   // Add low_confidence column to bulk_grading_documents (vision transcription flag)
   try { db.run(`ALTER TABLE bulk_grading_documents ADD COLUMN low_confidence INTEGER NOT NULL DEFAULT 0`) } catch {}
+  if (db.query("SELECT 1 FROM pragma_table_info('bulk_grading_documents') WHERE name='grading_audit'").get()) {
+    db.run('ALTER TABLE bulk_grading_documents DROP COLUMN grading_audit')
+  }
 
+  const hasDocumentLink = db.query("SELECT 1 FROM pragma_table_info('assignment_files') WHERE name='bulk_document_id'").get()
+  if (!hasDocumentLink) db.transaction(() => {
+    db.run('ALTER TABLE assignment_files ADD COLUMN bulk_document_id TEXT')
+    db.run(`UPDATE assignment_files AS f SET file_data = '', bulk_document_id = d.id
+      FROM bulk_grading_documents d JOIN bulk_grading_sessions b ON b.id = d.session_id
+      JOIN assignment_submissions s ON s.assignment_id = b.assignment_id AND s.student_id = d.student_name
+      WHERE d.status = 'graded' AND s.id = f.submission_id AND CASE WHEN json_valid(d.content_text)
+        THEN f.filename = json_extract(d.content_text,'$.file.filename')
+          AND f.file_data = json_extract(d.content_text,'$.file.file_data') ELSE 0 END`)
+  })()
+  // Same order as migrations 013 and 016.
+  try { db.run('ALTER TABLE bulk_grading_documents ADD COLUMN transcript TEXT') } catch {}
+  try { db.run('ALTER TABLE bulk_grading_documents ADD COLUMN heartbeat_at INTEGER') } catch {}
+  db.run("CREATE INDEX IF NOT EXISTS idx_bulk_matching_jobs ON bulk_grading_documents(created_at,id) WHERE status IN ('pending','grading')")
   // ── High-school migrations ──────────────────────────────────────────────────
   // Add school_type to pdf_chunks and toc_items if not present
   for (const col of [
@@ -512,6 +532,29 @@ export function initDB() {
     `ALTER TABLE published_assignments ADD COLUMN unit_id TEXT`,
     `ALTER TABLE published_quizzes     ADD COLUMN unit_id TEXT`,
   ]) { try { db.run(col) } catch {} }
+
+  // Grading workflow columns come after every older column, in Postgres migration order
+  // (011, 012, 015), so a fresh SQLite database lists columns the same way as Postgres.
+  let addedDraftVersion = false
+  for (const col of [
+    `ALTER TABLE published_assignments ADD COLUMN rubric_plan TEXT`,
+    `ALTER TABLE assignment_submissions ADD COLUMN grading_audit TEXT`,
+    `ALTER TABLE published_assignments ADD COLUMN rubric_version INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE assignment_submissions ADD COLUMN draft_version INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE assignment_submissions ADD COLUMN regrade_guidance TEXT`,
+  ]) {
+    try {
+      db.run(col)
+      if (col.includes('ADD COLUMN draft_version')) addedDraftVersion = true
+    } catch { /* column already exists */ }
+  }
+  if (addedDraftVersion) db.run(`UPDATE assignment_submissions SET ai_score = NULL, ai_feedback = NULL, grading_audit = NULL,
+  question_breakdown = NULL, status = 'pending', grading_attempts = 0, grading_started_at = NULL,
+  grading_token = NULL, grading_error = 'Rubric changed. Regrading required.'
+WHERE released = 0 AND ai_score IS NOT NULL AND EXISTS (
+  SELECT 1 FROM published_assignments a WHERE a.id = assignment_submissions.assignment_id AND a.rubric_plan IS NOT NULL
+    AND substr(COALESCE(assignment_submissions.grading_audit,''),1,length(a.rubric_plan)+8) <> '{"plan":' || a.rubric_plan
+)`)
 
   db.run(`CREATE INDEX IF NOT EXISTS idx_toc_items_discipline  ON toc_items(grade, subject, discipline)`)
   db.run(`CREATE INDEX IF NOT EXISTS idx_toc_items_parent      ON toc_items(parent_id)`)

@@ -46,22 +46,28 @@ export async function restoreChat(body: any, user: JWTPayload) {
   if (row.user_id !== user.sub || row.school_id !== user.schoolId) throw new ChatRequestError('Conversación no encontrada',404)
   const chat = decode(row)
   body.conversation = chat.messages.slice(-6).map((m:any)=>({role:m.role,text:m.text.slice(0,6000)}))
-  for (const key of ['subject','sectionId','book','classId','topic','contextKey']) body[key] = chat[key] || undefined
+  for (const key of ['classId','topic','contextKey']) body[key] = chat[key] || undefined
+  for (const key of ['subject','book']) if (body[key] === undefined) body[key] = chat[key] || undefined
+  // The section may be changed while a conversation is open. Keep the stored
+  // value as the default, but honor an explicit sectionId (including empty).
+  if (body.sectionId === undefined) body.sectionId = chat.sectionId || undefined
 }
 
 /** Append the complete exchange atomically, before returning the generated answer. */
 export async function saveChat(body: any, user: JWTPayload, result: any) {
   if (!body.chatId) return undefined
   return withTransaction(async()=>{
-    const metadata = {title:body.prompt.slice(0,70),agent:body.agent,contextKey:body.contextKey,subject:body.subject ?? '',sectionId:body.sectionId,book:typeof body.book === 'string' ? body.book.slice(0,500) : undefined,classId:body.classId,topic:typeof body.topic === 'string' ? body.topic.slice(0,300) : undefined}
-    await db.run(`INSERT INTO chat_conversations (id,user_id,school_id,metadata_json,context_key,messages_json,updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT (id) DO NOTHING`,[body.chatId,user.sub,user.schoolId,JSON.stringify(metadata),body.contextKey ?? null,'[]',Date.now()])
+    const requestedMetadata = {title:body.prompt.slice(0,70),agent:body.agent,contextKey:body.contextKey,subject:body.subject ?? '',sectionId:body.sectionId,book:typeof body.book === 'string' ? body.book.slice(0,500) : undefined,classId:body.classId,topic:typeof body.topic === 'string' ? body.topic.slice(0,300) : undefined}
+    await db.run(`INSERT INTO chat_conversations (id,user_id,school_id,metadata_json,context_key,messages_json,updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT (id) DO NOTHING`,[body.chatId,user.sub,user.schoolId,JSON.stringify(requestedMetadata),body.contextKey ?? null,'[]',Date.now()])
     const row = await db.query(`SELECT * FROM chat_conversations WHERE id = ?${isPostgres ? ' FOR UPDATE' : ''}`).get(body.chatId)
     if (row.user_id !== user.sub || row.school_id !== user.schoolId) throw new ChatRequestError('Conversación no encontrada',404)
-    const chat = decode(row)
+    const previous = decode(row)
+    const metadata = {...requestedMetadata,title:previous.title ?? requestedMetadata.title}
+    const chat = {...previous, ...metadata}
     chat.messages.push({role:'user',text:body.prompt},{role:'assistant',text:String(result.respuesta ?? ''),sources:result.fuentes ?? (result.fuente ? [result.fuente] : [])})
     if (chat.messages.length > CHAT_MESSAGE_LIMIT) chat.messages = chat.messages.slice(-CHAT_MESSAGE_LIMIT)
     chat.updatedAt = Date.now()
-    await db.run('UPDATE chat_conversations SET messages_json = ?, updated_at = ? WHERE id = ? AND user_id = ? AND school_id = ?',[JSON.stringify(chat.messages),chat.updatedAt,body.chatId,user.sub,user.schoolId])
+    await db.run('UPDATE chat_conversations SET metadata_json = ?, context_key = ?, messages_json = ?, updated_at = ? WHERE id = ? AND user_id = ? AND school_id = ?',[JSON.stringify(metadata),body.contextKey ?? null,JSON.stringify(chat.messages),chat.updatedAt,body.chatId,user.sub,user.schoolId])
     return chat
   })
 }

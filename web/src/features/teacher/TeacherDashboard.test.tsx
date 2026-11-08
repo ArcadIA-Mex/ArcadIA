@@ -25,7 +25,7 @@ it('uses actual class counts and upcoming assignments with preserved route links
   expect(screen.getByRole('link', { name: /Lenguajes Grado/ })).toHaveAttribute('href', '/docente/clases/class-1');
   expect(await screen.findByRole('link', { name: /Ensayo/ })).toHaveAttribute('href', '/docente/tareas/task-1');
   expect(screen.queryByRole('link', { name: /Calificar con una rúbrica/ })).not.toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Evaluaciones' })).toHaveAttribute('href', '/docente/calificar');
+  expect(screen.getByRole('link', { name: 'Calificar' })).toHaveAttribute('href', '/docente/calificar');
 });
 
 it('shows English empty states instead of invented classroom data', async () => {

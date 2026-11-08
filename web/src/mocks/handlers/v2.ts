@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import type { AdminClass, ClassNote, PromptLimit, QuizQuestion, SetLimitsData, StudentQuizHistoryItem, SubmissionFile, TocItem } from '@/api';
 import type { MockClass, MockNote } from '../db';
-import { db } from '../db';
+import { db, submissionFiles } from '../db';
 import { api, badRequest, forbidden, isResponse, latency, newId, notFound, nowS, requireRole } from './util';
 
 /**
@@ -11,9 +11,6 @@ import { api, badRequest, forbidden, isResponse, latency, newId, notFound, nowS,
  */
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
-
-/** Uploaded submission files by submission id (kept for the session, like the rest of the mock db). */
-const submissionFiles = new Map<string, SubmissionFile>();
 
 /** A tiny text file so downloads work in mock mode without real storage. */
 const sampleFile = (filename: string): SubmissionFile => ({
@@ -141,6 +138,18 @@ export const v2Handlers = [
     return HttpResponse.json({ id: sub.id, status: 'pending', released: false, score: null, feedback: null, grade_pending: true });
   }),
 
+  http.get(api('/student/submissions/:id/preview'), ({ request, params }) => {
+    const u = requireRole(request, 'estudiante');
+    if (isResponse(u)) return u;
+    const sub = db.submissions.find((s) => s.id === params.id && s.student_id === u.id);
+    if (!sub) return notFound();
+    const file = submissionFiles.get(sub.id) ?? sampleFile('entrega.txt');
+    const preview_text = file.mime_type === 'text/plain'
+      ? new TextDecoder().decode(Uint8Array.from(atob(file.file_data), character => character.charCodeAt(0)))
+      : undefined;
+    return HttpResponse.json({ ...file, preview_text });
+  }),
+
   http.get(api('/student/submissions/:id/file'), ({ request, params }) => {
     const u = requireRole(request, 'estudiante');
     if (isResponse(u)) return u;
@@ -150,13 +159,13 @@ export const v2Handlers = [
   }),
 
   // ── Teacher ────────────────────────────────────────────────────────────────
-  http.get(api('/teacher/submissions/:id/file'), ({ request, params }) => {
+  http.get(api('/teacher/submissions/:id/:action'), ({ request, params }) => {
     const u = requireRole(request, 'docente');
     if (isResponse(u)) return u;
+    if (params.action !== 'file' && params.action !== 'preview') return notFound();
     const sub = db.submissions.find((s) => s.id === params.id);
     const a = sub && db.assignments.find((x) => x.id === sub.assignment_id);
-    const c = a && db.classes.find((x) => x.id === a.class_id);
-    if (!sub || !c?.teacher_ids.includes(u.id)) return notFound();
+    if (!sub || a?.teacher_id !== u.id) return notFound();
     return HttpResponse.json(submissionFiles.get(sub.id) ?? sampleFile('entrega.txt'));
   }),
 

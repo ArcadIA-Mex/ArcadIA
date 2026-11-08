@@ -151,8 +151,8 @@ describe('assignment lifecycle', () => {
     const assignmentId = await publishAssignment()
     await submitAs(await asStudent1(), assignmentId)
 
-    // The rubric is injected into the user message, inside the RÚBRICA block.
-    const gradingCall = calls.find((c) => c.userMessage.includes('RÚBRICA DEL MAESTRO'))
+    // The rubric is injected into the user message, inside the teacher_context JSON field.
+    const gradingCall = calls.find((c) => c.userMessage.includes('teacher_context'))
     expect(gradingCall).toBeDefined()
     expect(gradingCall!.userMessage).toContain(RUBRIC)
     // And the generic default it used to substitute is gone.
@@ -183,7 +183,7 @@ describe('assignment lifecycle', () => {
       authed(await asStudent1(), { method: 'POST', body: { content: 'Mi análisis del texto.' } }),
     )
 
-    const gradingCall = calls.find((c) => c.userMessage.includes('RÚBRICA DEL MAESTRO'))
+    const gradingCall = calls.find((c) => c.userMessage.includes('teacher_context'))
     expect(gradingCall!.userMessage).toContain('Sé justo')
   })
 
@@ -199,7 +199,7 @@ describe('assignment lifecycle', () => {
     expect(row.released).toBe(0)
     expect(row.score).toBeNull()
     expect(row.status).toBe('pending')
-    expect(row.grading_error).toContain('provider down')
+    expect(row.grading_error).toBe('grade_evaluation_failed')
 
     // The student is not shown a fabricated zero.
     const detail = await app.request(
@@ -227,6 +227,14 @@ describe('assignment lifecycle', () => {
     // Previously this matched only status='pending', so an AI-drafted row was
     // invisible here and the teacher was told "0 entregas evaluadas".
     expect((await body(regrade)).graded).toBe(1)
+    const draft = db.query('SELECT id, graded_at FROM assignment_submissions WHERE assignment_id = ?').get(assignmentId) as any
+    expect(draft.graded_at).toBeGreaterThan(0)
+    db.run('UPDATE assignment_submissions SET graded_at = NULL WHERE id = ?', [draft.id])
+    const release = await app.request(`/api/teacher/assignments/${assignmentId}/release-selected`, authed(await asTeacher1(), {
+      method:'POST', body:{submissionIds:[draft.id]},
+    }))
+    expect(await body(release)).toMatchObject({published:1})
+    expect((db.query('SELECT graded_at FROM assignment_submissions WHERE id = ?').get(draft.id) as any).graded_at).toBeGreaterThan(0)
   })
 
   test('a teacher override wins over the AI draft', async () => {
@@ -545,3 +553,22 @@ describe('assignment titles', () => {
     expect(row(untitled)).toMatchObject({ title: 'Preguntas y respuestas 1', assignment_number: 1 })
   })
 })
+
+for (const fail of [false,true]) {
+  test(`release during teacher Q&A grading fences the ${fail ? 'error' : 'result'}`, async () => {
+    const id = await publishAssignment()
+    await submitAs(await asStudent1(), id)
+    const token = await asTeacher1()
+    const {setAIHandler} = await import('../../src/services/openai')
+    const sub = db.query('SELECT id FROM assignment_submissions WHERE assignment_id = ?').get(id) as any
+    setAIHandler(async () => {
+      const response = await app.request(`/api/teacher/assignments/${id}/release-selected`,authed(token,{method:'POST',body:{submissionIds:[sub.id]}}))
+      expect(await body(response)).toMatchObject({published:1})
+      if (fail) throw new Error('late provider error')
+      return {text:JSON.stringify({score:0,feedback:'late grade'}),tokensUsed:1,fromCache:false}
+    })
+    const response = await app.request(`/api/teacher/assignments/${id}/ai-grade`,authed(token,{method:'POST',body:{}}))
+    expect(await body(response)).toMatchObject({graded:0,failed:0})
+    expect(submissionRow(id,IDS.student1)).toMatchObject({released:1,grading_error:null})
+  })
+}

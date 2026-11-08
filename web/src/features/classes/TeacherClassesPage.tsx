@@ -7,6 +7,7 @@ import { teacher } from '@/api';
 import { gradeKey, useI18n } from '@/i18n';
 import { EmptyState, QueryState } from '@/ui';
 import { TeacherFrame } from '@/features/teacher/TeacherFrame';
+import { ClassActivityPanel } from '@/features/teacher/ClassActivityPanel';
 import styles from './classes.module.css';
 
 const WEEK = [1, 2, 3, 4, 5] as const;
@@ -32,32 +33,35 @@ export function TeacherClassesPage() {
           rows.length === 0 ? (
             <EmptyState title={t('tclass.empty')} text={t('tclass.emptyText')} />
           ) : (
-            <div className={styles.classLayout}>
-              <div className={styles.main}>
-                <ul className={styles.cards}>
-                  {rows.map((c) => (
-                    <li key={c.id}>
-                      <Link to={`/docente/clases/${c.id}`} className={styles.classCard}>
-                        <span className={styles.cardTop}>
-                          <span className={styles.bookIcon} aria-hidden="true"><BookOpen size={26} strokeWidth={1.8} /></span>
-                          <span className={styles.cardCopy}>
-                            <span className={styles.cardMeta}>{t(gradeKey(c.grade))} · {c.group_name}</span>
-                            <span className={styles.classTitle}>{c.subject}</span>
+            <>
+              <ClassActivityPanel classes={rows} className={styles.activityPanel} />
+              <div className={styles.classLayout}>
+                <div className={styles.main}>
+                  <ul className={styles.cards}>
+                    {rows.map((c) => (
+                      <li key={c.id}>
+                        <Link to={`/docente/clases/${c.id}`} className={styles.classCard}>
+                          <span className={styles.cardTop}>
+                            <span className={styles.bookIcon} aria-hidden="true"><BookOpen size={26} strokeWidth={1.8} /></span>
+                            <span className={styles.cardCopy}>
+                              <span className={styles.cardMeta}>{t(gradeKey(c.grade))} · {c.group_name}</span>
+                              <span className={styles.classTitle}>{c.subject}</span>
+                            </span>
+                            <span className={styles.chevron} aria-hidden="true"><ChevronRight size={18} /></span>
                           </span>
-                          <span className={styles.chevron} aria-hidden="true"><ChevronRight size={18} /></span>
-                        </span>
-                        <span className={styles.cardFooter}>
-                          <span><Users size={18} aria-hidden="true" />{c.student_count === 1 ? t('tclass.cardOne') : t('tclass.card', { students: c.student_count })}</span>
-                          <span className={styles.footerDivider} aria-hidden="true" />
-                          <span><CalendarDays size={18} aria-hidden="true" />{isScheduled(c) ? `${dayShort(c.day_of_week)} ${c.start_time} – ${c.end_time}` : t('classesAdmin.noSchedule')}</span>
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                          <span className={styles.cardFooter}>
+                            <span><Users size={18} aria-hidden="true" />{c.student_count === 1 ? t('tclass.cardOne') : t('tclass.card', { students: c.student_count })}</span>
+                            <span className={styles.footerDivider} aria-hidden="true" />
+                            <span><CalendarDays size={18} aria-hidden="true" />{isScheduled(c) ? `${dayShort(c.day_of_week)} ${c.start_time} – ${c.end_time}` : t('classesAdmin.noSchedule')}</span>
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <DaySchedule classes={rows} dayShort={dayShort} />
               </div>
-              <DaySchedule classes={rows} dayShort={dayShort} />
-            </div>
+            </>
           )
         }
       </QueryState>

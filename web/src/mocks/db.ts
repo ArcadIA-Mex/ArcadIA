@@ -1,4 +1,4 @@
-import type { AssignmentQuestion, AssignmentType, CurriculumNode, CurriculumResponse } from '@/api';
+import type { AssignmentQuestion, AssignmentType, CurriculumNode, CurriculumResponse, SubmissionFile } from '@/api';
 import type { GradeAuditEntry, OpenAnswerGrade, ReviewStatus, Rubric, SubmissionReview } from '@/api/proposed';
 
 /**
@@ -69,6 +69,10 @@ export interface MockAssignment {
   created_at: number;
   assignment_number: number;
   rubric: Rubric | null;
+  rubricSource?: string;
+  rubricPlan?: import('@/api/rubric').RubricPlan;
+  rubricVersion?: number;
+  papers?: Array<{id:string; file:SubmissionFile; studentId?:string; submissionId?:string; status:'pending'|'error'|'graded'}>;
 }
 
 export interface MockQuizQuestion {
@@ -141,6 +145,8 @@ export interface MockLimit {
 }
 
 export interface MockSubmission {
+  gradingError?: string;
+  regradeGuidance?: string;
   id: string;
   assignment_id: string;
   student_id: string;
@@ -449,7 +455,10 @@ function curriculumFor(classId: string, grade: number): CurriculumResponse {
 }
 
 export let db = seed();
+/** Mock uploaded files share the session lifetime of the rest of the in-memory database. */
+export const submissionFiles = new Map<string, SubmissionFile>();
 
 export function resetDb() {
   db = seed();
+  submissionFiles.clear();
 }

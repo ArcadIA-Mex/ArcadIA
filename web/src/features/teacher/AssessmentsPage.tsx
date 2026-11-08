@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Upload } from 'lucide-react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { teacher } from '@/api';
@@ -12,36 +13,52 @@ type AssignmentClass = { subject: string; grade: number; group_name: string };
 const classKey = (item: AssignmentClass) => JSON.stringify([item.subject, item.grade, item.group_name]);
 
 export function AssessmentsPage() {
-  const { locale } = useI18n();
-  const es = locale === 'es';
+  const { t } = useI18n();
   const [selectedClass, setSelectedClass] = useState('');
+  const [assignmentKind, setAssignmentKind] = useState('');
   const classes = useQuery({ queryKey: ['teacher', 'classes'], queryFn: () => teacher.classes() });
   const list = useQuery({ queryKey: ['teacher', 'assignments'], queryFn: () => teacher.assignments() });
-  const createLink = <Link className={buttonClass()} to="/docente/tareas/nueva?from=assessments">{es ? 'Crear tarea' : 'Create assignment'}</Link>;
+  const createLink = <Link className={buttonClass()} to="/docente/tareas/nueva?from=assessments">{t('teacherUiCreateAssignment')}</Link>;
 
-  return <TeacherFrame surface title={es ? 'Evaluaciones' : 'Assessments'} subtitle={es ? 'Revisa entregas y publica calificaciones desde cada tarea.' : 'Review submissions and release grades within each assignment.'} className={styles.page}>
+  return <TeacherFrame surface title={t('teacherUiAssessments')} subtitle={t('teacherUiAssessmentsSubtitle')} className={styles.page}>
     <QueryState query={classes}>{classRows => <QueryState query={list}>{assignments => {
       // Retain classes with past assignments as well as classes with no work yet.
       const availableClasses = [...new Map([...classRows, ...assignments].map(item => [classKey(item), item])).entries()];
-      const rows = selectedClass ? assignments.filter(item => classKey(item) === selectedClass) : assignments;
+      const rows = assignments.filter(item => (!selectedClass || classKey(item) === selectedClass) &&
+        (!assignmentKind || (assignmentKind === 'upload' ? item.assignment_type === 'upload' : item.assignment_type !== 'upload')));
       return <>
         <div className={styles.filters}>
-          <Select label={es ? 'Clase' : 'Class'} value={selectedClass} onChange={event => setSelectedClass(event.target.value)} options={[
-            { value: '', label: es ? 'Todas las clases' : 'All classes' },
-            ...availableClasses.map(([value, item]) => ({ value, label: `${item.subject} · ${es ? 'Grado' : 'Grade'} ${item.grade} · ${es ? 'Grupo' : 'Group'} ${item.group_name}` })),
+          <div className={styles.filterControls}>
+            <Select label={t('teacherUiClass')} value={selectedClass} onChange={event => setSelectedClass(event.target.value)} options={[
+              { value: '', label: t('teacherUiAllClasses') },
+              ...availableClasses.map(([value, item]) => ({ value, label: `${item.subject} · ${t('teacherUiGrade')} ${item.grade} · ${t('teacherUiGroup')} ${item.group_name}` })),
+            ]} />
+          <Select label={t('teacherUiAssignmentType')} value={assignmentKind} onChange={event => setAssignmentKind(event.target.value)} options={[
+            { value: '', label: t('teacherUiAllTypes') },
+            { value: 'regular', label: t('teacherUiQuestionAndAnswerAssignments') },
+            { value: 'upload', label: t('teacherUiUploadAssignments') },
           ]} />
+          </div>
+          <Card className={styles.massGrader}>
+            <div><h2>{t('teacherUiMassGrader')}</h2><p>{t('teacherUiMassGraderDescription')}</p></div>
+            <Link className={buttonClass('primary')} to="/docente/calificar/subir">
+              <Upload size={20} aria-hidden="true" />
+              <span>{t('teacherUiMassGraderUpload')}</span>
+            </Link>
+          </Card>
         </div>
         <div className={styles.layout}>
           {rows.length ? <div className={styles.grid}>{rows.map(a => <Card key={a.id}><Stack gap={3}>
-            <h2>{a.title}</h2><p>{a.subject} · {es ? 'Grado' : 'Grade'} {a.grade} · {es ? 'Grupo' : 'Group'} {a.group_name}</p>
-            <Badge tone={a.pending_count ? 'warning' : 'info'}>{a.pending_count} {es ? 'por revisar' : 'to review'}</Badge>
-            <Link className={buttonClass('secondary')} to={`/docente/tareas/${a.id}?from=assessments`}>{es ? 'Revisar tarea' : 'Review assignment'}</Link>
-          </Stack></Card>)}</div> : <EmptyState title={selectedClass ? (es ? 'Esta clase todavía no tiene tareas' : 'No assignments for this class yet') : (es ? 'Todavía no hay tareas' : 'No assignments yet')} />}
-          <aside className={styles.summary} aria-label={es ? 'Resumen de revisión' : 'Review summary'}>
-            <h2>{es ? 'Resumen de revisión' : 'Review summary'}</h2>
+            <h2>{a.title}</h2><p>{a.subject} · {t('teacherUiGrade')} {a.grade} · {t('teacherUiGroup')} {a.group_name}</p>
+            <Badge tone={a.pending_count ? 'warning' : 'info'}>{a.pending_count} {t('teacherUiToReview')}</Badge>
+            <Link className={buttonClass('secondary')} to={`/docente/tareas/${a.id}?from=assessments`}>{t('teacherUiReviewAssignment')}</Link>
+          </Stack></Card>)}</div> : <EmptyState title={selectedClass ? (t('teacherUiNoAssignmentsForThisClassYet')) : (t('teacherUiNoAssignmentsYet'))} />}
+          <aside>
+            <section className={styles.summary} aria-label={t('teacherUiReviewSummary')}><h2>{t('teacherUiReviewSummary')}</h2>
             <strong aria-live="polite">{rows.reduce((total, item) => total + item.pending_count, 0)}</strong>
-            <p>{es ? 'entregas pendientes' : 'submissions waiting for review'}</p>
+            <p>{t('teacherUiSubmissionsWaitingForReview')}</p>
             {createLink}
+            </section>
           </aside>
         </div>
       </>;

@@ -1,6 +1,16 @@
 // Endpoint wrappers and response types for the backend API (first ported from the Expo app on main).
 // Keep shapes in sync with the route handlers in backend/src/routes.
 import { del, get, patch, post, put } from './client';
+import { ApiError } from './errors';
+import type { GradeStatusResponse, MassGradingProgress, QueuedResponse } from '@shared/grading/api';
+import type { GradingMethod, GradingState, SubmissionStatus } from '@shared/grading/gradingState';
+import type { RubricPlan } from '@shared/grading/rubricContract';
+
+export type { GradeStatusResponse, GradeStatusSubmission, MassGradingPaper, MassGradingProgress, MassGradingStudent } from '@shared/grading/api';
+export type { GradingMethod, GradingState, PaperStatus, SubmissionStatus } from '@shared/grading/gradingState';
+
+const massGrading = (assignmentId: string, path = '') => `/api/teacher/mass-grading/${encodeURIComponent(assignmentId)}${path}`;
+const massPaper = (paperId: string, path = '') => `/api/teacher/mass-grading/papers/${encodeURIComponent(paperId)}${path}`;
 
 // Auth endpoints
 export const auth = {
@@ -45,6 +55,7 @@ export const student = {
     post<QuizSubmitResult>(`/api/student/quizzes/${id}/submit`, { answers }),
   assignment: (id: string) => get<StudentAssignmentDetail>(`/api/student/assignments/${id}`),
   submitFile: (id: string, file: { filename: string; file_data: string }, content: string) => post(`/api/student/assignments/${id}/submit-file`, { file, content }),
+  submissionPreview: (id: string) => get<SubmissionFile & { preview_text?: string }>(`/api/student/submissions/${encodeURIComponent(id)}/preview`),
   submissionFile: (id: string) => get<SubmissionFile>(`/api/student/submissions/${id}/file`),
   submitAssignment: (id: string, data: { content?: string; answers?: string[] }) =>
     post<AssignmentSubmitResult>(`/api/student/assignments/${id}/submit`, data),
@@ -55,12 +66,22 @@ export const teacher = {
   agent: (agent: AgentName, prompt: string, opts?: AgentOptions & { classId?: string }) =>
     post<AgentResponse>('/api/teacher/agent', { agent, prompt, ...opts }),
   uploadRubric: (file: { filename: string; file_data: string }) =>
-    post<{ filename: string; text: string }>('/api/teacher/assignments/rubric', { file }),
+    post<{ filename: string; text: string; lowConfidence?: boolean }>('/api/teacher/assignments/rubric', { file }),
   submissionPreview: (id: string) =>
     get<SubmissionFile & { preview_text?: string }>(`/api/teacher/submissions/${encodeURIComponent(id)}/preview`),
   submissionFile: (id: string) => get<SubmissionFile>(`/api/teacher/submissions/${id}/file`),
   classes: () => get<ClassRow[]>('/api/teacher/classes'),
   classById: (id: string) => get<ClassRow>(`/api/teacher/classes/${id}`),
+  monitorPage: async (params: MonitorParams) => {
+    const result = await get<unknown>(`/api/teacher/monitor${toQuery({ ...params, paged: true })}`);
+    // Older servers return an array and cannot guarantee the requested pagination.
+    if (!result || typeof result !== 'object' || !('items' in result) || !Array.isArray(result.items)
+      || !('nextCursor' in result) || (result.nextCursor !== null && typeof result.nextCursor !== 'string')) {
+      throw new ApiError('Invalid monitor response', 502, { errorCode: 'monitor_response_invalid' });
+    }
+    return result as { items: MonitorRow[]; nextCursor: string | null };
+  },
+  allClassStats: () => get<Array<ClassStats & { grade: number; group_name: string }>>('/api/teacher/class-stats-all'),
   monitor: (params?: MonitorParams) =>
     get<MonitorRow[]>(`/api/teacher/monitor${toQuery(params as Record<string, unknown>)}`),
   classActivity: (grade: number, group: string) =>
@@ -99,9 +120,30 @@ export const teacher = {
     post<AIGradeAssignmentResult>(`/api/teacher/assignments/${assignmentId}/ai-grade`, { rubric, maxScore }),
   assignmentCsv: (id: string) =>
     get<{ csv: string; filename: string }>(`/api/teacher/assignments/${id}/csv`),
-  confirmSubmission: (id: string, data: { score: number; feedback: string; extraCredit?: number }) =>
+  confirmSubmission: (id: string, data: { score: number; feedback: string; extraCredit?: number; rubricVersion?: number; manualOverride?: boolean }) =>
     post<{ ok: boolean; score: number; released: boolean }>(`/api/teacher/assignments/submissions/${id}/confirm`, data),
   deletePublishedAssignment: (id: string) => del(`/api/teacher/assignments/${id}`),
+  releaseSelected: (assignmentId: string, submissionIds: string[], rubricVersion: number) =>
+    post<{ published: number }>(`/api/teacher/assignments/${encodeURIComponent(assignmentId)}/release-selected`, { submissionIds, rubricVersion }),
+  interpretRubric: (source: string, maxScore: number) =>
+    post<RubricPlan>('/api/teacher/assignments/rubric/interpret', { source, maxScore }),
+  generateRubric: (instructions: string, maxScore: number) =>
+    post<{ source: string }>('/api/teacher/assignments/rubric/generate', { instructions, maxScore }),
+
+  // ── Mass grading ──────────────────────────────────────────────────────────
+  massGradingProgress: (assignmentId: string) => get<MassGradingProgress>(massGrading(assignmentId)),
+  /** Uploads one paper. The client id makes a repeated upload a no-op. */
+  uploadPaper: (assignmentId: string, paper: { id: string; filename: string; file_data: string }) =>
+    post<{ id: string }>(massGrading(assignmentId, '/files'), { id: paper.id, file: { filename: paper.filename, file_data: paper.file_data } }),
+  retryMatching: (assignmentId: string) => post<QueuedResponse>(massGrading(assignmentId, '/retry'), {}),
+  matchPaper: (paperId: string, studentId: string) => post(massPaper(paperId, '/match'), { studentId }),
+  unmatchPaper: (paperId: string) => post(massPaper(paperId, '/unmatch'), {}),
+  removePaper: (paperId: string) => del(massPaper(paperId)),
+  gradeStatus: (assignmentId: string) => get<GradeStatusResponse>(massGrading(assignmentId, '/grade-status')),
+  retryGrading: (assignmentId: string, submissionId?: string) =>
+    post<QueuedResponse>(massGrading(assignmentId, '/retry-grading'), { submissionId }),
+  regradePaper: (assignmentId: string, submissionId: string, guidance: string) =>
+    post<QueuedResponse>(massGrading(assignmentId, `/papers/${encodeURIComponent(submissionId)}/regrade`), { guidance }),
 
   // ── Bulk grading ──────────────────────────────────────────────────────────
   classNotes: (classId: string, date?: string) =>
@@ -264,6 +306,7 @@ export interface MonitorParams {
   group?: string;
   agent?: string;
   limit?: number;
+  cursor?: string;
 }
 
 export interface MonitorRow {
@@ -557,6 +600,7 @@ export interface ClassNote {
 }
 
 export interface CreateAssignmentData {
+  rubricPlan?: import('./rubric').RubricPlan | null;
   unitId?: string;
   fuentes?: QuestionSource[];
   classId: string;
@@ -612,7 +656,11 @@ export interface AssignmentSubmissionsResponse {
     questions: AssignmentQuestion[];
     max_score: number;
     rubric: string | null;
+    rubric_plan?: string | null;
+    rubric_version?: number;
+    due_at: number | null;
   };
+  students: Array<{ id: string; nombre: string; apellido: string }>;
   submissions: Array<{
     filename?: string | null;
     mime_type?: string | null;
@@ -621,14 +669,21 @@ export interface AssignmentSubmissionsResponse {
     content: string;
     score: number | null;
     feedback: string | null;
-    status: 'pending' | 'graded';
+    status: SubmissionStatus;
     submitted_at: number;
     graded_at: number | null;
     ai_score: number | null;
     ai_feedback: string | null;
-    grading_method: 'manual' | 'ai' | null;
+    grading_method: GradingMethod | null;
     grading_error?: string | null;
+    // Eligibility flags from the shared gradingState rules.
+    state: GradingState;
+    canRelease: boolean;
+    canRegrade: boolean;
+    canRetry: boolean;
+    reviewRequired: boolean;
     grading_attempts?: number;
+    grading_token?: string | null;
     extra_credit?: number;
     released: number;
     nombre: string;

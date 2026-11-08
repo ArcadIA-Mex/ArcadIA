@@ -7,6 +7,8 @@ import { validateAssignmentFile, MAX_ASSIGNMENT_FILE_BYTES } from '../../src/ser
 beforeEach(() => resetAll())
 const file = { filename: 'homework.txt', file_data: Buffer.from('My work').toString('base64') }
 async function publish() {
+  const {installFixedAI} = await import('../helpers/ai')
+  installFixedAI('Project accuracy: 100 points.')
   const r = await app.request('/api/teacher/assignments', authed(await asTeacher1(), { method: 'POST', body: {
     classId: IDS.class1, assignmentType: 'upload', title: 'My project', instructions: 'Upload your project.', maxScore: 100,
   } }))
@@ -32,7 +34,7 @@ test('file submission ownership, manual release, custom titles and deletion', as
     expect(r.status).toBe(status)
     if (status === 200) expect((await r.json() as any).file_data).toBe(file.file_data)
   }
-  expect((await app.request(`/api/teacher/assignments/${id}/ai-grade`, authed(t1, { method: 'POST', body: { rubric: 'Grade it' } }))).status).toBe(400)
+  expect((await app.request(`/api/teacher/assignments/${id}/ai-grade`, authed(t1, { method: 'POST', body: { rubric: 'Grade it' } }))).status).toBe(200)
   const review = await (await app.request(`/api/teacher/assignments/${id}/submissions`, authed(t1))).json() as any
   expect(review.submissions[0].filename).toBe(file.filename)
   expect((await app.request(`/api/teacher/assignments/submissions/${sub}`, authed(t1, { method: 'PATCH', body: { score: 90, feedback: 'Good work', release: true } }))).status).toBe(200)

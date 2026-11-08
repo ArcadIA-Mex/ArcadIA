@@ -74,7 +74,7 @@ export function AssignmentsPage() {
 
   return (
     <TeacherFrame surface
-      back={{ to: '/docente/actividades/nueva', label: locale === 'es' ? 'Actividad' : 'Activity', current: t('assign.title') }}
+      back={{ to: '/docente/actividades/nueva', label: t('assignWizard.parentActivity'), current: t('assign.title') }}
         title={t('assign.title')}
         subtitle={t('assign.subtitle')}
         actions={

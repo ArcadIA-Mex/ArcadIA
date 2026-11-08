@@ -7,6 +7,12 @@
 .classLayout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); gap: 28px; align-items: start; }
 .main { display: grid; gap: 24px; min-width: 0; }
 
+.activityPanel { margin: 0; gap: 20px; padding: 24px; }
+
+.activityPanel > :global(div:first-child) { flex-wrap: wrap; align-items: center; }
+
+.activityPanel :global(select) { max-width: 100%; }
+
   display: inline-flex; align-items: center; min-height: 44px; padding: 0 28px;
   border: 1px solid #d8d4c2; border-radius: var(--radius-pill);
   font-size: 16px; font-weight: 600; text-decoration: none; color: var(--color-text); background: #fff;
@@ -80,6 +86,7 @@
 }
 
 @media (max-width: 720px) {
+  .activityPanel { padding: 18px; }
   .page { padding-top: 8px; gap: 24px; }
   .cardTop { gap: 14px; padding: 22px 18px 18px 20px; }
   .bookIcon { width: 52px; height: 52px; }

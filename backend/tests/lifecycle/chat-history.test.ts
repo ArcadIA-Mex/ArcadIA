@@ -110,3 +110,23 @@ test('each conversation retains at most 100 recent messages',async()=>{
  expect(saved.messages[0].text).toBe('Question 5')
  expect(saved.messages.at(-1).text).toBe('Answer 54')
 })
+
+test('saved conversations accept changed and cleared textbook references', async () => {
+ const { restoreChat, saveChat } = await import('../../src/services/chatHistory')
+ const { SCHOOL_ID } = await import('../helpers/fixtures')
+ const user = {sub:IDS.student1,schoolId:SCHOOL_ID,role:'estudiante' as const}
+ await saveChat({chatId:'reference-change',prompt:'First',agent:'explica',subject:SUBJECT_1,book:'Book A',sectionId:'section-a'},user,{respuesta:'Answer'})
+ const changed:any={chatId:'reference-change',prompt:'Next',agent:'explica',book:'Book B',sectionId:'section-b'}
+ await restoreChat(changed,user)
+ expect(changed.book).toBe('Book B')
+ expect(changed.sectionId).toBe('section-b')
+ await saveChat(changed,user,{respuesta:'Next answer'})
+ const cleared:any={chatId:'reference-change',prompt:'Clear',agent:'explica',book:'',sectionId:''}
+ await restoreChat(cleared,user)
+ await saveChat(cleared,user,{respuesta:'Cleared'})
+ const restored:any={chatId:'reference-change'}
+ await restoreChat(restored,user)
+ expect(restored.book).toBeUndefined()
+ expect(restored.sectionId).toBeUndefined()
+ expect(restored.conversation).toHaveLength(6)
+})

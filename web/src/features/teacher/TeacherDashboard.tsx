@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import type { ClassActivity, ClassStats, StudentStat } from '@/api';
-import { teacher as apiTeacher } from '@/api';
 import { teacher, upcomingAssignments } from '@/api/teacher';
 import { useAuth } from '@/auth';
-import { formatDateTime, formatNumber, useI18n } from '@/i18n';
-import { Button, Card, Select, Skeleton } from '@/ui';
+import { useI18n } from '@/i18n';
+import { Button, Card, Skeleton } from '@/ui';
 import { DashboardHeroBackdrop } from '@/ui/DashboardHeroBackdrop';
 import flourish from '@/assets/teacher/flourish.svg';
 import arrow from '@/assets/teacher/arrow.svg';
@@ -24,25 +22,8 @@ export function TeacherDashboard() {
   const { user } = useAuth();
   const { locale } = useI18n();
   const t = dashboardMessages[locale];
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const classes = useQuery({ queryKey: ['teacher', user?.id, 'classes'], queryFn: teacher.classes });
   const assignments = useQuery({ queryKey: ['teacher', user?.id, 'assignments'], queryFn: teacher.assignments });
-  const selected = classes.data?.find((item) => item.id === selectedId) ?? classes.data?.[0];
-  const stats = useQuery({
-    queryKey: ['teacher', user?.id, 'class-stats', selected?.grade, selected?.group_name],
-    queryFn: () => apiTeacher.classStats(selected!.grade, selected!.group_name),
-    enabled: Boolean(selected),
-  });
-  const students = useQuery({
-    queryKey: ['teacher', user?.id, 'students', selected?.grade, selected?.group_name],
-    queryFn: () => apiTeacher.students(selected!.grade, selected!.group_name),
-    enabled: Boolean(selected),
-  });
-  const activity = useQuery({
-    queryKey: ['teacher', user?.id, 'class-activity', selected?.grade, selected?.group_name],
-    queryFn: () => apiTeacher.classActivity(selected!.grade, selected!.group_name),
-    enabled: Boolean(selected),
-  });
   const upcoming = upcomingAssignments(assignments.data ?? []);
   const [now] = useState(nowSeconds);
   const retry = (action: () => void) => <div role="alert" className={s.state}><p>{t.loadError}</p><Button variant="secondary" onClick={action}>{t.retry}</Button></div>;
@@ -70,7 +51,6 @@ export function TeacherDashboard() {
                 </div>
               </Link>;
             })}</div>}
-          {selected && <ClassActivityPanel selected={selected} stats={stats} students={students} activity={activity} locale={locale} t={t} onSelect={setSelectedId} classes={classes.data ?? []} />}
         </section>
       </div>
       <aside className={s.side}>
@@ -87,84 +67,4 @@ export function TeacherDashboard() {
       </aside>
     </div>
   </TeacherLayout>;
-}
-
-type QueryLike<T> = { data?: T; isPending: boolean; isError: boolean; refetch: () => unknown };
-
-function FolderIcon() {
-  return <svg width="24" height="18" viewBox="0 0 27.83 20.08" fill="none" aria-hidden="true" focusable="false">
-    <path d="M1 19.08V1h9.04l2.59 2.58h14.2v15.5H1Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M6.17 10.04h15.5M6.17 13.92H16.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>;
-}
-
-function ClassActivityPanel({
-  selected,
-  stats,
-  students,
-  activity,
-  locale,
-  t,
-  onSelect,
-  classes,
-}: {
-  selected: { id: string; grade: number; group_name: string; subject: string };
-  stats: QueryLike<ClassStats>;
-  students: QueryLike<StudentStat[]>;
-  activity: QueryLike<ClassActivity>;
-  locale: 'es' | 'en';
-  t: typeof dashboardMessages.es;
-  onSelect: (id: string) => void;
-  classes: Array<{ id: string; grade: number; group_name: string; subject: string }>;
-}) {
-  const errorState = (refetch: () => unknown) => <div role="alert" className={s.state}><p>{t.loadError}</p><Button variant="secondary" size="sm" onClick={() => { void refetch(); }}>{t.retry}</Button></div>;
-  const ranked = [...(students.data ?? [])].sort((a, b) => b.prompts_today - a.prompts_today).slice(0, 5);
-  const maxPrompts = Math.max(1, ...ranked.map((student) => student.prompts_today));
-  const topics = (activity.data?.topSubjects ?? []).filter((item) => item.subject).slice(0, 3);
-  const statItems = [
-    { value: stats.data?.totalStudents ?? 0, label: t.totalStudents },
-    { value: stats.data?.activeToday ?? 0, label: t.activeToday },
-    { value: stats.data?.promptsToday ?? 0, label: t.promptsToday },
-  ];
-  return <Card className={s.activityPanel}>
-    <div className={s.activityHeader}>
-      <h2 id="class-activity-title">{t.activityTitle}</h2>
-      <Select className={s.activitySelect} label={t.selectClass} hideLabel options={classes.map((item) => ({ value: item.id, label: `${item.subject} · ${t.grade} ${item.grade} · ${t.group} ${item.group_name}` }))} value={selected.id} onChange={(event) => onSelect(event.target.value)} />
-      <Link to={`/docente/clases/${encodeURIComponent(selected.id)}`} className={s.activityAll}>{t.all}<img src={arrow} alt="" /></Link>
-    </div>
-    {stats.isPending ? <Skeleton height={124} /> : stats.isError ? errorState(stats.refetch) : <ul className={s.statRow} aria-label={t.activityTitle}>
-      {statItems.map((item) => <li key={item.label} className={s.statTile}>
-        <span className={s.statIcon}><FolderIcon /></span>
-        <span className={s.statCopy}><strong>{formatNumber(item.value, locale)}</strong><span>{item.label}</span></span>
-      </li>)}
-    </ul>}
-    <div className={s.activityDetail}>
-      <section className={s.detailCard} aria-labelledby="class-activity-students">
-        <h3 id="class-activity-students">{t.byStudent}</h3>
-        {students.isPending ? <Skeleton height={190} /> : students.isError ? errorState(students.refetch)
-          : ranked.length === 0 ? <p className={s.empty}>{t.studentsEmpty}</p>
-          : <ul className={s.studentBars}>{ranked.map((student) => {
-            const percent = student.prompts_today / maxPrompts * 100;
-            return <li key={student.id}>
-              <span className={s.studentName}>
-                <Link to={`/docente/alumnos/${student.id}`}>{student.nombre} {student.apellido}</Link>
-                <small><span className="sr-only">{t.lastActivity}: </span>{student.last_activity ? formatDateTime(student.last_activity, locale) : t.never}</small>
-              </span>
-              <span className={s.barTrack} aria-hidden="true"><span className={s.barFill} style={{ width: `${percent}%`, opacity: student.prompts_today === 0 ? 0 : 0.45 + 0.55 * (percent / 100) }} /></span>
-              <span className={s.barValue} aria-label={`${formatNumber(student.prompts_today, locale)} ${t.prompts}`}>{formatNumber(student.prompts_today, locale)}</span>
-            </li>;
-          })}</ul>}
-      </section>
-      <section className={s.detailCard} aria-labelledby="class-activity-topics">
-        <h3 id="class-activity-topics">{t.topTopics}</h3>
-        {activity.isPending ? <Skeleton height={150} /> : activity.isError ? errorState(activity.refetch)
-          : topics.length === 0 ? <p className={s.empty}>{t.noTopics}</p>
-          : <ol className={s.topicList}>{topics.map((topic, index) => <li key={topic.subject}>
-            <span className={s.topicRank} aria-hidden="true">{index + 1}</span>
-            <span className={s.topicName}>{topic.subject}</span>
-            <span className={s.topicCount}>({formatNumber(topic.count, locale)})</span>
-          </li>)}</ol>}
-      </section>
-    </div>
-  </Card>;
 }

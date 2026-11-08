@@ -38,7 +38,10 @@ function ChatWorkspace() {
     const all=update(data.pages.flatMap(page=>page.items));
     return {...data,pages:data.pages.map((page,index)=>({...page,items:all.slice(index*25,(index+1)*25)}))};
   }),[qc,cacheKey]);
-  const [active,setActive] = useState<string | null | undefined>(()=>route.agent || params.size || (location.state as {prompt?:string} | null)?.prompt ? null : undefined);
+  const [active,setActive] = useState<string | null | undefined>(()=>{
+    const hasIncomingContext = route.agent || params.size || (location.state as {prompt?:string} | null)?.prompt;
+    return isTeacher && !hasIncomingContext ? undefined : null;
+  });
   const [draft,setDraft] = useState('');
   const [agent,setAgent] = useState<AgentName>(() => resolveAgent(route.agent ?? params.get('agent')));
   const [subject,setSubject] = useState(params.get('subject') ?? '');
@@ -47,19 +50,26 @@ function ChatWorkspace() {
   const [classId,setClassId] = useState('');
   const classes = useQuery({queryKey:['teacher','classes'],queryFn:teacher.classes,enabled:isTeacher});
   const books = useQuery({queryKey:['student','books'],queryFn:student.books,enabled:!isTeacher});
-  const sections = useQuery({queryKey:['student','book-sections',book],queryFn:()=>student.tocByBook(book),enabled:!!book});
   const chatSummary = active === undefined ? chats[0] : chats.find(c => c.id === active);
   const threadQuery=useQuery({queryKey:['account-chat',user?.id,chatSummary?.id],queryFn:()=>chatsApi.get(chatSummary!.id),enabled:!!chatSummary?.id&&chatSummary.persisted!==false,refetchOnWindowFocus:false,staleTime:10_000});
   const chat = chatSummary ? (threadQuery.data?.id===chatSummary.id ? threadQuery.data : {...chatSummary,messages:[]}) : undefined;
   const currentAgent = chat?.agent ?? agent;
-  const currentSubject = chat?.subject ?? subject;
-  const currentBook = chat?.book ?? book;
-  const currentSectionId = chat?.sectionId ?? sectionId;
+  const currentSubject = subject;
+  const currentBook = book;
+  const currentSectionId = sectionId;
   const currentClassId = chat?.classId ?? classId;
+  const sections = useQuery({queryKey:['student','book-sections',currentBook],queryFn:()=>student.tocByBook(currentBook),enabled:!!currentBook});
   const input = useRef<HTMLTextAreaElement>(null); const bottom = useRef<HTMLDivElement>(null);
   const handedOff = useRef(false); const sending = useRef(false);
   const limits = useQuery({queryKey:['student','limits'],queryFn:student.limits,enabled:!isTeacher});
   const history = useQuery({queryKey:['student','history'],queryFn:student.history,enabled:!isTeacher});
+  const [referenceChatId, setReferenceChatId] = useState<string>();
+  if (chatSummary && referenceChatId !== chatSummary.id) {
+    setReferenceChatId(chatSummary.id);
+    setSectionId(chatSummary.sectionId ?? '');
+    setBook(chatSummary.book ?? '');
+    setSubject(chatSummary.subject ?? '');
+  }
   const monitoring = useQuery({queryKey:['teacher','monitor','assistant',currentClassId],queryFn:()=>teacher.monitor({classId:currentClassId,limit:100}),enabled:isTeacher&&!!currentClassId,refetchInterval:30_000});
   const commonQuestions = useMemo(() => {
     const groups = new Map<string,{prompt:string;count:number}>();
@@ -75,7 +85,7 @@ function ChatWorkspace() {
   const unavailable = savedChats.isPending || savedChats.isError || !!chatSummary && chatSummary.persisted!==false && (threadQuery.isPending || threadQuery.isError) || (!isTeacher && limits.data?.isEnabled === false);
   const send = useMutation({
     mutationFn: ({prompt,thread}:{prompt:string;thread:Chat}) => {
-      const options = {chatId:thread.id,contextKey:thread.contextKey,book:thread.book,subject:thread.subject || undefined,sectionId:thread.sectionId || undefined,language:locale,conversation:thread.messages.slice(-6).map(m=>({role:m.role,text:m.text.slice(0,6000)})),topic:thread.topic || undefined,classId:thread.classId || undefined};
+      const options = {chatId:thread.id,contextKey:thread.contextKey,book:thread.book,subject:thread.subject,sectionId:thread.sectionId,language:locale,conversation:thread.messages.slice(-6).map(m=>({role:m.role,text:m.text.slice(0,6000)})),topic:thread.topic || undefined,classId:thread.classId || undefined};
       return isTeacher ? teacher.agent(thread.agent,prompt,options) : student.agent(thread.agent,prompt,options);
     },
     onSuccess: async (response,{prompt,thread}) => {
@@ -96,7 +106,7 @@ function ChatWorkspace() {
     const prompt = value.trim();
     if (!prompt || sending.current || unavailable || (isTeacher && !currentClassId)) return;
     sending.current = true;
-    const thread = chat ?? {id:crypto.randomUUID(),title:prompt.slice(0,70),agent:currentAgent,subject:currentSubject,sectionId:currentSectionId,book:currentBook,classId:currentClassId,topic:params.get('topic') || undefined,messages:[]};
+    const thread = chat ? {...chat,subject:currentSubject,sectionId:currentSectionId,book:currentBook} : {id:crypto.randomUUID(),title:prompt.slice(0,70),agent:currentAgent,subject:currentSubject,sectionId:currentSectionId,book:currentBook,classId:currentClassId,topic:params.get('topic') || undefined,messages:[]};
     if(!chatSummary) setChats(all=>[{...thread,persisted:false},...all]);
     setActive(thread.id); setDraft(''); send.mutate({prompt,thread});
   }
@@ -124,8 +134,8 @@ function ChatWorkspace() {
     <section className={s.main} aria-label={es ? (isTeacher?'Asistente docente':'Asistente de aprendizaje') : (isTeacher?'Teacher assistant':'Learning assistant')}>
       <header className={s.toolbar}><strong><Sparkles size={20}/> ArcadIA</strong><label>{es ? 'Asistente' : 'Assistant'}<select aria-label={es ? 'Asistente' : 'Assistant'} value={currentAgent} disabled={send.isPending || !!chat} onChange={e=>setAgent(e.target.value as AgentName)}>{agents.map(a=><option key={a.id} value={a.id}>{es?a.es:a.en}</option>)}</select></label></header>
       <div className={s.reference}>
-        {isTeacher ? <label>{es?'Clase':'Class'}<select aria-label={es?'Clase':'Class'} value={currentClassId} disabled={send.isPending || !!chat} onChange={e=>{const cls=classes.data?.find(c=>c.id===e.target.value);setClassId(e.target.value);setSubject(cls?.subject ?? '');}}><option value="">{es?'Selecciona una clase':'Choose a class'}</option>{classes.data?.map(c=><option key={c.id} value={c.id}>{c.subject} · {c.grade}° · {c.group_name}</option>)}</select></label> : <><label>{es?'Libro de texto':'Textbook'}<select aria-label={es?'Libro de texto':'Textbook'} value={currentBook} disabled={send.isPending || !!chat} onChange={e=>{setBook(e.target.value);setSectionId('');setSubject(books.data?.find(b=>b.book_title===e.target.value)?.subject ?? '');}}><option value="">{es?'Selecciona un libro (opcional)':'Choose a textbook (optional)'}</option>{books.data?.map(b=><option key={b.file_name} value={b.book_title}>{b.book_title}</option>)}</select></label>
-        <label>{es?'Sección del libro':'Textbook section'}<select aria-label={es?'Sección del libro':'Textbook section'} value={currentSectionId} disabled={!currentBook || sections.isPending || send.isPending || !!chat} onChange={e=>setSectionId(e.target.value)}><option value="">{es?'Selecciona una sección':'Choose a section'}</option>{sections.data?.filter(unit=>unit.id).map(unit=><option key={unit.id} value={unit.id}>{unit.unit_name}{unit.page_number ? ` · p. ${unit.page_number}` : ''}</option>)}</select></label>
+        {isTeacher ? <label>{es?'Clase':'Class'}<select aria-label={es?'Clase':'Class'} value={currentClassId} disabled={send.isPending || !!chat} onChange={e=>{const cls=classes.data?.find(c=>c.id===e.target.value);setClassId(e.target.value);setSubject(cls?.subject ?? '');}}><option value="">{es?'Selecciona una clase':'Choose a class'}</option>{classes.data?.map(c=><option key={c.id} value={c.id}>{c.subject} · {c.grade}° · {c.group_name}</option>)}</select></label> : <><label>{es?'Libro de texto':'Textbook'}<select aria-label={es?'Libro de texto':'Textbook'} value={currentBook} disabled={send.isPending} onChange={e=>{setBook(e.target.value);setSectionId('');setSubject(books.data?.find(b=>b.book_title===e.target.value)?.subject ?? '');}}><option value="">{es?'Selecciona un libro (opcional)':'Choose a textbook (optional)'}</option>{books.data?.map(b=><option key={b.file_name} value={b.book_title}>{b.book_title}</option>)}</select></label>
+        <label>{es?'Sección del libro':'Textbook section'}<select aria-label={es?'Sección del libro':'Textbook section'} value={currentSectionId} disabled={!currentBook || sections.isPending || send.isPending} onChange={e=>setSectionId(e.target.value)}><option value="">{es?'Selecciona una sección':'Choose a section'}</option>{sections.data?.filter(unit=>unit.id).map(unit=><option key={unit.id} value={unit.id}>{unit.unit_name}{unit.page_number ? ` · p. ${unit.page_number}` : ''}</option>)}</select></label>
         {(books.error || sections.error) && <FormError>{es?'No se pudieron cargar las referencias. Intenta de nuevo.':'Could not load textbook references. Try again.'}</FormError>}
         {currentBook && !currentSectionId && <small>{es?'Elige una sección para adjuntarla a tu pregunta.':'Choose a section to reference it in your question.'}</small>}</>}
       </div>

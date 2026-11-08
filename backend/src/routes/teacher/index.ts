@@ -1,3 +1,4 @@
+import { massGradingRoutes } from './massGrading'
 import { Hono } from 'hono'
 import { authMiddleware, requireRole, type AppEnv } from '../../middleware/auth'
 import { quizzesRoutes } from './quizzes'
@@ -22,3 +23,5 @@ teacherRoutes.route('/', insightsRoutes)
 teacherRoutes.route('/', notesRoutes)
 teacherRoutes.route('/', curriculumRoutes)
 teacherRoutes.route('/', assignmentsRoutes)
+
+teacherRoutes.route('/', massGradingRoutes)

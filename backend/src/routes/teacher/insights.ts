@@ -314,7 +314,8 @@ function extractKeywords(prompts: string[]): Array<{ word: string; count: number
 
   return sorted
     .filter(r => r.word.includes(' ') || !bigramWords.has(r.word))
-    .slice(0, 20)
+    .sort((a, b) => b.count - a.count || a.word.localeCompare(b.word))
+    .slice(0, 100)
 }
 
 /** Match historical subject labels with the same rules as the teacher views.

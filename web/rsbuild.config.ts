@@ -26,7 +26,7 @@ export default defineConfig(() => {
     // server. Compile everything up front.
     dev: { lazyCompilation: false },
     resolve: {
-      alias: { '@': './src' },
+      alias: { '@': './src', '@shared': '../shared' },
     },
     html: {
       title: 'ArcadIA',

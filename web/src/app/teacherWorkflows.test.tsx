@@ -38,8 +38,8 @@ beforeEach(()=>{
 afterEach(()=>{cleanup();routers.splice(0).forEach(r=>r.dispose());clients.splice(0).forEach(c=>c.clear());tokenStore.clear();vi.unstubAllGlobals();});
 
 it('maps every teacher URL to its own screen',()=>{
-  expect(teacherRoutes).toHaveLength(20);
-  expect(new Set(teacherRoutes.map(r=>r.path)).size).toBe(20);
+  expect(teacherRoutes).toHaveLength(21);
+  expect(new Set(teacherRoutes.map(r=>r.path)).size).toBe(21);
 });
 it('loads teacher classes and preserves class detail URLs',async()=>{
   show('/docente/clases');
@@ -90,7 +90,7 @@ it('keeps assessments in the teacher workspace and opens assignment review', asy
   const base=fetchMock.getMockImplementation()!;
   fetchMock.mockImplementation(async (input,init)=> {
     if (path(input).endsWith('/teacher/assignments')) return json([{id:'a1', title:'Project',subject:'Science',group_name:'A',pending_count:2}]);
-    if (path(input).endsWith('/assignments/a1/submissions')) return json({assignment:{id:'a1',title:'Project',subject:'Science',group_name:'A',instructions:'Submit your project.',assignment_type:'upload',questions:[]},submissions:[]});
+    if (path(input).endsWith('/assignments/a1/submissions')) return json({assignment:{id:'a1',title:'Project',subject:'Science',group_name:'A',instructions:'Submit your project.',assignment_type:'upload',questions:[]},students:[],submissions:[]});
     return base(input,init);
   });
   show('/docente/calificar');
@@ -125,7 +125,7 @@ it('filters assessments by subject, grade, and group and updates the review summ
   show('/docente/calificar');
   const filter = await screen.findByRole('combobox', {name:'Class'});
   expect(within(filter).getAllByRole('option')).toHaveLength(6);
-  const summary = screen.getByRole('complementary', {name:'Review summary'});
+  const summary = screen.getByRole('region', {name:'Review summary'});
   expect(within(summary).getByText('18')).toBeInTheDocument();
   await userEvent.selectOptions(filter, screen.getByRole('option', {name:'Lenguajes · Grade 7 · Group A'}));
   expect(screen.getByRole('heading', {name:'Reading project'})).toBeInTheDocument();
@@ -145,7 +145,15 @@ it('filters assessments by subject, grade, and group and updates the review summ
 
 it('publishes a description-only file assignment without generating questions', async () => {
   const base=fetchMock.getMockImplementation()!;
-  fetchMock.mockImplementation(async (input,init)=> path(input).endsWith('/teacher/assignments') && init?.method==='POST' ? json({id:'new-file'}) : base(input,init));
+  fetchMock.mockImplementation(async (input,init)=> {
+    const url=path(input);
+    if(url.endsWith('/rubric/generate')) return json({source:'Project accuracy.'});
+    if(url.endsWith('/rubric/interpret')) {
+      const {source,maxScore} = JSON.parse(String(init?.body));
+      return json({version:1,source,maxScore,mode:'holistic',criteria:[],rules:[],questions:[]});
+    }
+    return url.endsWith('/teacher/assignments') && init?.method==='POST' ? json({id:'new-file'}) : base(input,init);
+  });
   show('/docente/tareas/nueva');
   await userEvent.type(await screen.findByLabelText('Title'), 'File project');
   await userEvent.click(screen.getByRole('button',{name:'Continue'}));
@@ -157,6 +165,10 @@ it('publishes a description-only file assignment without generating questions', 
   await userEvent.type(screen.getByLabelText('Instructions for students'), 'Submit your project as a document.');
   expect(screen.queryByRole('button',{name:/^Publish/})).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('button',{name:'Continue'}));
+  await userEvent.click(screen.getByRole('button',{name:'Generate from instructions'}));
+  await waitFor(()=>expect(screen.getByLabelText('Criteria')).toHaveValue('Project accuracy.'));
+  await userEvent.click(screen.getByRole('button',{name:'Interpret rubric'}));
+  await userEvent.click(await screen.findByRole('button',{name:'Confirm interpretation'}));
   await userEvent.click(screen.getByRole('button',{name:/^Publish/}));
   await waitFor(()=>expect(routers[0]?.state.location.pathname).toBe('/docente/tareas/new-file'));
   const call=fetchMock.mock.calls.find(([input,init])=>path(input).endsWith('/teacher/assignments')&&init?.method==='POST');
@@ -222,6 +234,10 @@ it('spells out answer keys and sends the teacher rubric with the assignment', as
       questions:[{text:'Pick one.', points:10, type:'mcq', options:['A','B','C','D'], answer:'B', fuentes:[]},{text:'Fill it in.', points:10, type:'fill_blank', answer:'', fuentes:[]}],
       fuentes:[], books:[], unitId:null, unitName:null, discipline:null,
     });
+    if(url.endsWith('/teacher/assignments/rubric/interpret')) {
+      const body = JSON.parse(String(init?.body));
+      return json({version:1, source:body.source, maxScore:body.maxScore, mode:'points', criteria:[{id:'questions',label:'Questions',source:body.source,maxPoints:body.maxScore,levels:[]}],rules:[],questions:[]});
+    }
     if(url.endsWith('/teacher/assignments') && init?.method==='POST') return json({id:'new-qa'});
     return base(input,init);
   });
@@ -235,8 +251,11 @@ it('spells out answer keys and sends the teacher rubric with the assignment', as
   expect(await screen.findByText('Correct answer: B')).toBeInTheDocument();
   expect(screen.getByText('Correct answer missing')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button',{name:'Continue'}));
-  await userEvent.click(screen.getByRole('button',{name:'Start from the questions'}));
+  await userEvent.click(screen.getByRole('button',{name:'Generate from questions'}));
   expect(screen.getByLabelText('Criteria')).toHaveValue('Question 1: Pick one. (10)\nQuestion 2: Fill it in. (10)');
+  await userEvent.click(screen.getByRole('button',{name:'Interpret rubric'}));
+  await userEvent.click(await screen.findByRole('button',{name:'Confirm interpretation'}));
+  expect(screen.getByRole('button',{name:'Interpret rubric'})).toBeDisabled();
   await userEvent.click(screen.getByRole('button',{name:'Publish assignment'}));
   await waitFor(()=>expect(fetchMock.mock.calls.some(([input,init])=>path(input).endsWith('/teacher/assignments')&&init?.method==='POST')).toBe(true));
   const call=fetchMock.mock.calls.find(([input,init])=>path(input).endsWith('/teacher/assignments')&&init?.method==='POST');
@@ -321,7 +340,7 @@ it('submits a student file only after confirmation and renders the saved submiss
     return json({},404);
   });
   show('/estudiante/trabajo/tarea/a1');
-  await userEvent.upload(await screen.findByLabelText('Submission file'),new File(['My work'],'work.txt',{type:'text/plain'}));
+  await userEvent.upload(await screen.findByLabelText(/^Submission file/),new File(['My work'],'work.txt',{type:'text/plain'}));
   await userEvent.click(screen.getByRole('button',{name:/^Submit/}));
   expect(submitted).toBe(false);
   await userEvent.click(within(screen.getByRole('dialog')).getByRole('button',{name:/Submit/}));
@@ -347,4 +366,98 @@ it('shows submissions to review and inactive students on the dashboard', async (
   expect(within(panel).queryByText('Done')).not.toBeInTheDocument();
   expect(await within(panel).findByRole('link',{name:/Luis Paz.*Never used ArcadIA/})).toHaveAttribute('href','/docente/alumnos/s1');
   expect(within(panel).queryByText(/Eva Sol/)).not.toBeInTheDocument();
+});
+
+it('returns from an upload assignment to its saved student matching progress', async () => {
+  const base = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (input, init) => {
+    const url = path(input);
+    if (url.endsWith('/assignments/a1/submissions')) return json({
+      assignment: { id: 'a1', title: 'Uploaded papers', subject: 'Science', instructions: 'Review papers.', assignment_type: 'upload', rubric: 'Accuracy', rubric_plan: null, max_score: 100, questions: [] },
+      students: [], submissions: [],
+    });
+    if (url.endsWith('/mass-grading/a1')) return json({ documents: [], unassigned: [] });
+    return base(input, init);
+  });
+  show('/docente/tareas/a1?from=assessments');
+  const resume = await screen.findByRole('link', { name: 'Match students and manage uploads' });
+  expect(resume).toHaveAttribute('href', '/docente/calificar/subir?assignment=a1');
+  await userEvent.click(resume);
+  expect(await screen.findByRole('heading', { name: 'Upload progress' })).toBeInTheDocument();
+  await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => path(input).endsWith('/mass-grading/a1'))).toBe(true));
+  expect(fetchMock.mock.calls.some(([input, init]) => path(input).endsWith('/ai-grade') && init?.method === 'POST')).toBe(false);
+});
+
+it('keeps a typed score while filling untouched feedback when a grade arrives', async () => {
+  const assignment = {id:'a1', title:'Essay', subject:'Science', instructions:'Explain.', assignment_type:'comprehension', rubric:'Accuracy', max_score:100, questions:[]};
+  const submission = {id:'paper',student_id:'s1',nombre:'Ana',apellido:'Ruiz',content:'Essay text',status:'pending',released:0,score:null,extra_credit:0,feedback:null,ai_score:null,ai_feedback:null};
+  const detail = {assignment,students:[],submissions:[submission]};
+  const base = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (input,init) => path(input).endsWith('/assignments/a1/submissions') ? json(detail) : base(input,init));
+  show('/docente/tareas/a1?student=s1');
+  const score = await screen.findByRole('spinbutton',{name:/Score/});
+  await userEvent.type(score,'75');
+  clients[0]!.setQueryData(['teacher','assignment-submissions','a1'],{...detail,submissions:[{...submission,status:'graded',ai_score:90,ai_feedback:'New AI feedback'}]});
+  await waitFor(()=>expect(screen.getByLabelText('Feedback for the student')).toHaveValue('New AI feedback'));
+  expect(screen.getByRole('spinbutton',{name:/Score/})).toHaveValue(75);
+});
+
+it.each([
+  ['en','AI · 81 / 100','Select all drafts','Failed: 1','Retry failed grading'],
+  ['es','IA · 81 / 100','Seleccionar todos los borradores','Fallidos: 1','Reintentar calificación fallida'],
+])('renders grading controls in %s',async (language,score,all,count,retry)=>{
+  localStorage.setItem('arcadia.lang',language!);
+  const base=fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async(input,init)=>{
+    const url=path(input);
+    if(url.endsWith('/assignments/a1/submissions')) return json({
+      assignment:{id:'a1',title:'Essay',assignment_type:'upload',instructions:'Explain',rubric:'Accuracy',questions:[],max_score:100},
+      students:[],submissions:[{id:'p1',student_id:'s1',nombre:'Ana',apellido:'Ruiz',status:'graded',released:0,ai_score:81,grading_method:'ai',state:'pending',canRelease:true}],
+    });
+    if(url.endsWith('/grade-status')) return json({matchingActive:false,submissions:[{id:'p2',status:'pending',released:0,graded_at:null,active:0,state:'failed',reviewRequired:false,canRetry:true,canRelease:false,canRegrade:false}]});
+    return base(input,init);
+  });
+  show('/docente/tareas/a1');
+  expect(await screen.findByText(score!)).toBeInTheDocument();
+  expect(screen.getByRole('checkbox',{name:all!})).toBeInTheDocument();
+  expect(await screen.findByRole('button',{name:retry!})).toBeEnabled();
+  expect(screen.getByText(new RegExp(count!))).toBeInTheDocument();
+});
+
+it('collects optional regrade guidance and hides empty instructions', async () => {
+  const base=fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async(input,init)=>{
+    const url=path(input);
+    if(url.endsWith('/assignments/a1/submissions')) return json({
+      assignment:{id:'a1',title:'Essay',assignment_type:'upload',instructions:'  ',rubric:'Accuracy',questions:[],max_score:100},
+      students:[],submissions:[{id:'p1',student_id:'s1',nombre:'Ana',apellido:'Ruiz',content:'',status:'graded',released:0,ai_score:81,ai_feedback:'Good',grading_method:'ai',state:'pending',canRelease:true}],
+    });
+    if(url.endsWith('/grade-status')) return json({matchingActive:false,submissions:[{id:'p1',state:'pending',released:0,canRegrade:true}]});
+    if(url.endsWith('/regrade')) return json({queued:1});
+    return base(input,init);
+  });
+  show('/docente/tareas/a1?student=s1');
+  await userEvent.click(await screen.findByRole('button',{name:'Request regrade'}));
+  expect(screen.queryByRole('heading',{name:'Instructions'})).not.toBeInTheDocument();
+  expect(fetchMock.mock.calls.some(([input])=>path(input).endsWith('/regrade'))).toBe(false);
+  await userEvent.type(screen.getByLabelText('Regrade guidance (optional)'),'Check the strategic example.');
+  await userEvent.click(screen.getByRole('button',{name:'Start regrade'}));
+  await waitFor(()=>expect(fetchMock.mock.calls.some(([input,init])=>path(input).endsWith('/regrade') && JSON.parse(String(init?.body)).guidance==='Check the strategic example.')).toBe(true));
+});
+
+it('requires reconciliation of manual edits after a rubric change',async()=>{
+ const assignment={id:'a1',title:'Essay',assignment_type:'upload',instructions:'',rubric:'Accuracy',rubric_version:1,questions:[],max_score:100};
+ const submission={id:'p1',student_id:'s1',nombre:'Ana',apellido:'Ruiz',content:'',status:'graded',released:0,ai_score:81,ai_feedback:'Good',grading_method:'ai',canRelease:true};
+ const detail={assignment,students:[],submissions:[submission]};
+ const base=fetchMock.getMockImplementation()!;
+ fetchMock.mockImplementation(async(input,init)=>path(input).endsWith('/assignments/a1/submissions')?json(detail):base(input,init));
+ show('/docente/tareas/a1?student=s1');
+ const score=await screen.findByRole('spinbutton',{name:/Score/});
+ await userEvent.clear(score);await userEvent.type(score,'75');
+ clients[0]!.setQueryData(['teacher','assignment-submissions','a1'],{...detail,assignment:{...assignment,rubric_version:2}});
+ const reset=await screen.findByRole('button',{name:'Discard edits and review the current rubric'});
+ expect(screen.getByRole('button',{name:'Review and publish grade'})).toBeDisabled();
+ expect(score).toHaveValue(75);
+ await userEvent.click(reset);
+ expect(score).toHaveValue(81);
 });
