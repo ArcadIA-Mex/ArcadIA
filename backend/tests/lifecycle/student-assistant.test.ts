@@ -177,6 +177,34 @@ describe('hints only for open work', () => {
     expect(body.turn.actions[0]!.result!.answer!.mode).toBe('pista')
   })
 
+  test('help asked from their own work page skips the classifier, which refused it with the real model', async () => {
+    const quizId = insertOpenQuiz(QUESTION)
+    // The real classifier said no to "¿Me ayudas con la primera pregunta?": the words alone don't show it is schoolwork.
+    installAI({ scope: { allowed: false, subject: null }, resolver: () => actions(act('answer', { style: 'explain' })) })
+    const { body } = await send(await asStudent1(), { message: '¿Me ayudas con la primera pregunta?', contextKey: `work:${quizId}` })
+    expect(body.turn.status).toBe('done')
+    expect(body.turn.actions[0]!.result!.answer!.mode).toBe('pista')
+    expect(calls.filter(c => c.systemPrompt.includes('curriculum scope classifier'))).toHaveLength(0)
+    expect(logs()[0]).toMatchObject({ subject: SUBJECT_1 })
+    expect(JSON.stringify(calls)).not.toContain('EXPLICACION-SECRETA')
+  })
+
+  test('on their own work page, opening that same work becomes help with it', async () => {
+    const quizId = insertOpenQuiz(QUESTION)
+    // The real resolver called "¿Me ayudas con la primera pregunta?" open_work, a link to the page they're on.
+    installAI({ resolver: () => actions(act('open_work')) })
+    const { body } = await send(await asStudent1(), { message: '¿Me ayudas con la primera pregunta?', contextKey: `work:${quizId}` })
+    expect(body.turn.actions[0]).toMatchObject({ intent: 'answer', status: 'completed', result: { answer: { mode: 'pista' } } })
+  })
+
+  test('without a work page the classifier still decides', async () => {
+    insertOpenQuiz(QUESTION)
+    installAI({ scope: { allowed: false, subject: null }, resolver: () => actions(act('answer', { style: 'explain' })) })
+    const { body } = await send(await asStudent1(), { message: 'Cuéntame un chiste' })
+    expect(body.turn).toMatchObject({ status: 'failed', errorCode: 'out_of_scope' })
+    expect(callsWith(STUDENT_RESOLVER_MARKER)).toHaveLength(0)
+  })
+
   test('after the attempt the same question gets a full answer', async () => {
     const quizId = insertOpenQuiz(QUESTION)
     db.run(`INSERT INTO quiz_attempts (id, quiz_id, student_id, answers, score, total) VALUES (?, ?, ?, '["5"]', 1, 1)`, [newId(), quizId, IDS.student1])
