@@ -35,7 +35,7 @@ export function TeacherDashboard() {
     </section>
     <div className={s.content}>
       {/* The assistant comes first: it is what sets ArcadIA apart, and the demo starts there. */}
-      <div className={s.primary}><DashboardChatPreview audience="teacher" /></div>
+      <div className={`${s.primary} ${s.assistantColumn}`}><DashboardChatPreview audience="teacher" /></div>
       <aside className={s.side}>
         <Card className={s.activities}>
           <div className={s.sectionHeading}><h2>{t.upcoming}</h2><Link to="/docente/tareas">{t.all}<img src={arrow} alt="" /></Link></div>

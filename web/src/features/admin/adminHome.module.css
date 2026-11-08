@@ -1,11 +1,12 @@
 /* Admin home pieces on top of the teacher dashboard layout (Figma 358:1329). */
 .panelGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); }
-.panel { padding: var(--space-7) var(--space-8); border: 1px solid var(--color-line-warm); border-radius: 7px; background: var(--color-paper); }
+.statsRow { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: var(--space-6); }
+.panel { padding: var(--space-6); border: 1px solid var(--color-line-warm); border-radius: 7px; background: var(--color-paper); }
 
 .bars { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
-.bar { display: grid; gap: var(--space-2); }
-.barLabel { font-size: var(--font-size-sm); font-weight: 700; }
-.barRow { display: flex; align-items: center; gap: var(--space-3); }
+.bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: var(--space-1) var(--space-3); }
+.barLabel { grid-column: 1; font-size: var(--font-size-sm); font-weight: 700; }
+.barRow { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-3); }
 .track { flex: 1; height: 10px; overflow: hidden; border-radius: 6px; background: var(--color-green-89); }
 .track > span { display: block; height: 100%; border-radius: 6px; background: var(--color-green-mid); }
 .track[data-tone='1'] { background: var(--color-purple-94); }
@@ -15,7 +16,7 @@
 .track[data-tone='3'] { background: var(--color-red-93b); }
 .track[data-tone='3'] > span { background: var(--palette-coral); }
 .value { min-width: 40px; text-align: right; font-size: var(--font-size-sm); font-weight: 700; font-variant-numeric: tabular-nums; }
-.note { color: var(--palette-gray); font-size: var(--font-size-xs); }
+.note { grid-column: 2; grid-row: 1; color: var(--palette-gray); font-size: var(--font-size-xs); text-align: right; }
 
 .cta { display: grid; place-items: center; min-height: 125px; padding: var(--space-6); border-radius: 7px; background: var(--palette-green-ink); color: var(--palette-white); font-size: var(--font-size-xl); font-weight: 800; line-height: 1.25; text-align: center; text-decoration: none; }
 .cta:hover { background: var(--palette-green-dark); }
@@ -34,6 +35,9 @@
 .tileValue { font-size: var(--font-size-3xl); font-weight: 800; font-variant-numeric: tabular-nums; }
 .tileLabel { color: var(--color-gray-27b); font-size: var(--font-size-md); font-weight: 700; }
 
+@media (max-width: 1100px) {
+  .statsRow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 900px) {
-  .panelGrid { grid-template-columns: minmax(0, 1fr); }
+  .panelGrid, .statsRow { grid-template-columns: minmax(0, 1fr); }
 }

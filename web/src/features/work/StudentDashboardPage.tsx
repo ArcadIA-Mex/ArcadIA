@@ -98,12 +98,6 @@ export function StudentDashboardPage() {
           </QueryState>
         </section>
 
-        <section className={s.aiCard}>
-          <h2>{t('home.student.aiTitle')}</h2>
-          <p>{t('home.student.aiText')}</p>
-          <Link className={s.aiButton} to="/estudiante/agentes">{t('home.student.openAssistant')}</Link>
-        </section>
-
         <section className={s.studyCard} aria-labelledby="student-study">
           <h2 id="student-study">{t('study.title')}</h2>
           <p>{t('study.linkText')}</p>
