@@ -36,7 +36,9 @@ The backend runs one teacher message as a **turn** at `POST /api/teacher/assista
 - `tokens_used` on `assistant_turns` (the resolver call) and `assistant_actions` (migration 020) records what each one spent, for the usage dashboard.
 - The hard ceiling is the spending limit on the OpenRouter API key, set in the OpenRouter dashboard.
 
-**Not built yet:** the teacher chat page, file sources, lesson plans, follow-up edits and opening existing resources. The resolver asks for JSON in its prompt; once `callAI` supports schema output it should pass the resolver schema too.
+**Chat page.** `/docente/ia` is `TeacherAssistantPage` (`web/src/features/assistant/`). It sends each message as a turn, polls turns that answer 202, shows one card per action with a link to the draft, and rebuilds the cards after a reload from the chat's `turnId`s. The message list, composer, cards and `useAssistantTurns` live in `features/assistant/shared/` for the student assistant to reuse. `StudentChatPage` is students only.
+
+**Not built yet:** file sources, lesson plans, follow-up edits and opening existing resources. The resolver asks for JSON in its prompt; once `callAI` supports schema output it should pass the resolver schema too.
 
 ## Required behavior
 
@@ -73,7 +75,7 @@ Task/assignment, quiz, study plan, and lesson plan are distinct intents. Compoun
 
 ## Current integration considerations
 
-- `web/src/app/teacherRoutes.ts` currently routes `/docente/ia` to the shared `StudentChatPage`. Teacher action handling must be role-aware and must not expose teacher tools to students.
+- `/docente/ia` and `/estudiante/agentes` are separate pages. Teacher action handling must stay role-aware and must not expose teacher tools to students.
 - Assignment and quiz routes exist, but their generation/save contracts and draft behavior must be checked before adding chat execution. A route alone does not establish end-to-end support.
 - The [roadmap](ROADMAP.md) tracks lesson plans, slide decks, teacher materials, and supporting uploads/jobs as future work. The earlier presentation prototype should not be assumed to be an available destination. Study-plan persistence and UI also need a defined contract before enabling that action.
 - [Chat history](CHAT_HISTORY.md) already documents account-owned conversations. Extend that design for action/job/result references and retries rather than relying only on natural-language history to determine whether an action succeeded.

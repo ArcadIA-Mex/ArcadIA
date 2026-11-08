@@ -251,7 +251,8 @@ export interface AgentOptions {
   conversation?: Array<{ role: 'user' | 'assistant'; text: string }>;
 }
 
-export type SavedChat = ChatSummary & {messages:Array<{role:'user'|'assistant';text:string;sources?:AgentResponse['fuentes']}>};
+/** `turnId` marks messages written by the assistant; its turn record says what was created. */
+export type SavedChat = ChatSummary & {messages:Array<{role:'user'|'assistant';text:string;sources?:AgentResponse['fuentes'];turnId?:string}>};
 export interface ChatSummary {
   id: string; title: string; subject: string; sectionId?: string; book?: string; classId?: string; topic?: string;
   agent: AgentName; contextKey?: string; updatedAt?: number;
