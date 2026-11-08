@@ -28,6 +28,18 @@ it('uses actual class counts and upcoming assignments with preserved route links
   expect(screen.getByRole('link', { name: 'Calificar' })).toHaveAttribute('href', '/docente/calificar');
 });
 
+it('puts the assistant first, before what needs attention and the classes', async () => {
+  vi.mocked(teacher.classes).mockResolvedValue([{ id: 'class-1', subject: 'Lenguajes', grade: 7, group_name: 'A', student_count: 12, active_week: 3 }]);
+  vi.mocked(teacher.assignments).mockResolvedValue([]);
+  show();
+  await screen.findByText('12 estudiantes');
+  const assistant = screen.getByRole('region', { name: '¿Qué te gustaría enseñar hoy?' });
+  expect(assistant).toHaveTextContent('Asistente IA');
+  expect(screen.getByRole('textbox', { name: 'Tu pregunta' })).toHaveAttribute('placeholder', 'Pide un cuestionario, una tarea, un plan de clase o una explicación…');
+  const classes = screen.getByRole('heading', { name: 'Mis clases' });
+  expect(assistant.compareDocumentPosition(classes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
 it('shows English empty states instead of invented classroom data', async () => {
   vi.mocked(teacher.classes).mockResolvedValue([]);
   vi.mocked(teacher.assignments).mockResolvedValue([]);

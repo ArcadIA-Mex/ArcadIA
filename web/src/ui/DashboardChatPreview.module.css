@@ -23,7 +23,13 @@
 .composerFooter p { margin: 0; color: var(--color-text-subtle); font-size: var(--font-size-xs); line-height: 1.5; }
 .composerFooter button { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--color-green-91); color: var(--color-green-41); cursor: not-allowed; }
 
+/* First on the page on phones too, so keep it short: the work cards below stay in view. */
 @media (max-width: 600px) {
   .panel { padding: var(--space-5); }
-  .panel h2 { font-size: var(--font-size-2xl); }
+  .header { margin-bottom: var(--space-3); }
+  .character, .composerFooter p { display: none; }
+  .composerFooter { justify-content: flex-end; margin-top: var(--space-2); }
+  .panel h2 { margin-bottom: var(--space-4); font-size: var(--font-size-xl); }
+  .composer { padding: var(--space-3); }
+  .composer textarea { min-height: 44px; }
 }

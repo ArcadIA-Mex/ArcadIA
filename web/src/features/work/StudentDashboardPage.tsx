@@ -66,9 +66,10 @@ export function StudentDashboardPage() {
     <div className={s.layout}>
       <div className={s.primary}>
         <h2 className={s.srOnly}>{locale === 'es' ? 'Inicio' : 'Home'}</h2>
+        {/* The assistant comes first, then what's due today. */}
+        <DashboardChatPreview />
         <TodayCard />
         <ContinueCard schoolId={user?.schoolId} userId={user?.id} locale={locale} />
-        <DashboardChatPreview />
 
         <section className={s.subjectSection} aria-labelledby="student-subjects">
           <div className={s.sectionHeading}>

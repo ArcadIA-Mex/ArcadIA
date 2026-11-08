@@ -21,7 +21,7 @@ export function DashboardChatPreview({ audience = 'student' }: { audience?: 'stu
     ? (es ? '¿Qué te gustaría enseñar hoy?' : 'What would you like to teach today?')
     : (es ? '¿Qué te gustaría aprender hoy?' : 'What would you like to learn about today?');
   const placeholder = isTeacher
-    ? (es ? 'Pregunta sobre una lección, actividad o tema…' : 'Ask about a lesson, activity, or topic…')
+    ? (es ? 'Pide un cuestionario, una tarea, un plan de clase o una explicación…' : 'Ask for a quiz, an assignment, a lesson plan or an explanation…')
     : (es ? 'Escribe un tema o algo que te dé curiosidad…' : 'Ask about a topic or something you’re curious about…');
   return (
     <section className={styles.panel} aria-labelledby={titleId}>
@@ -30,7 +30,7 @@ export function DashboardChatPreview({ audience = 'student' }: { audience?: 'stu
           ? <span className={styles.identity}><span className={styles.icon}><FilledSparkles /></span><img className={styles.logo} src={arcadiaLogo} alt="ArcadIA" width={88} height={22} /></span>
           : <span className={styles.identity}><span className={styles.icon}><Sparkles size={20} aria-hidden="true" /></span>ArcadIA</span>}
         <span className={styles.headerEnd}>
-          <span className={styles.preview}>{isTeacher ? (es ? 'Vista previa' : 'Chat preview') : (es ? 'Asistente de aprendizaje' : 'Learning assistant')}</span>
+          <span className={styles.preview}>{isTeacher ? (es ? 'Asistente IA' : 'AI assistant') : (es ? 'Asistente de aprendizaje' : 'Learning assistant')}</span>
           {isTeacher && <img className={styles.character} src={arcadiaCharacter} alt="" width={45} height={56} />}
         </span>
       </div>
