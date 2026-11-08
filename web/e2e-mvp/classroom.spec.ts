@@ -76,7 +76,8 @@ test('real API: admin setup, teacher assignment, student submission, reviewed re
   await page.getByRole('link', { name: /Saberes y Pensamiento Científico/ }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'Saberes y Pensamiento Científico' })).toBeVisible();
   await page.goto('/estudiante/agentes/explica');
-  await page.getByLabel('Tu pregunta').fill('¿Cómo construyo un triángulo?');
+  // The student assistant: the old agent link opens it with a starter prompt, replaced here.
+  await page.getByRole('textbox', { name: 'Tu mensaje' }).fill('¿Cómo construyo un triángulo?');
   await translateButton(page.getByRole('button', { name: 'Enviar mensaje' }));
   await page.getByRole('button', { name: 'Enviar mensaje' }).click();
   await expect(page.getByText('Respuesta de prueba.')).toBeVisible();

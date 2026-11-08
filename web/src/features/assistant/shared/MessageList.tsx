@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { AssistantTurn } from '@shared/assistant/contract';
+import type { TurnLike } from './useAssistantTurns';
 import { useI18n } from '@/i18n';
 import { RichText, Spinner } from '@/ui';
 import { ActionCard, FailureCard, SourceList } from './ActionCard';
@@ -9,8 +10,14 @@ import { failureMessage, requestErrorMessage } from './copy';
 import type { TimelineEntry } from './useAssistantTurns';
 import s from './assistant.module.css';
 
-interface Props {
-  entries: TimelineEntry[];
+/** A turn the list can draw: its message and any attached files. */
+export type ListTurn = TurnLike & { message: string; files?: Array<{ id: string; filename: string }> };
+
+/** What a turn's body gets to answer, retry or send a suggestion. */
+export interface TurnControls { busy: boolean; onSend: (text: string) => void; onRetry: () => void; retry?: unknown }
+
+interface Props<T extends ListTurn> {
+  entries: TimelineEntry<T>[];
   /** True while a message is on its way; option and suggestion buttons wait. */
   busy: boolean;
   onSend: (text: string) => void;
@@ -19,6 +26,10 @@ interface Props {
   onRetrySend: (clientMessageId: string) => void;
   onRetryTurn: (turnId: string) => void;
   retrying: Record<string, unknown>;
+  /** Draws a turn's assistant side. The teacher's cards by default. */
+  renderTurn?: (turn: T, controls: TurnControls) => ReactNode;
+  /** Copy for a send that never became a turn. The teacher's codes by default. */
+  requestError?: (error: unknown) => string;
 }
 
 function Bubble({ role, children }: { role: 'user' | 'assistant'; children: ReactNode }) {
@@ -35,8 +46,9 @@ function Thinking() {
 }
 
 /** The conversation: plain messages, and each turn drawn from its record with one card per action. */
-export function MessageList({ entries, busy, onSend, onClarify, onRetrySend, onRetryTurn, retrying }: Props) {
+export function MessageList<T extends ListTurn = AssistantTurn>({ entries, busy, onSend, onClarify, onRetrySend, onRetryTurn, retrying, renderTurn, requestError }: Props<T>) {
   const { t, locale } = useI18n();
+  const draw = renderTurn ?? ((turn: T, controls: TurnControls) => <TurnBody turn={turn as unknown as AssistantTurn} onClarify={onClarify} {...controls} />);
   return <div role="log" aria-label={t('assistant.messages')} className={s.log}>
     {entries.map(entry => {
       if (entry.kind === 'message') {
@@ -48,14 +60,14 @@ export function MessageList({ entries, busy, onSend, onClarify, onRetrySend, onR
           <Bubble role="user"><p className={s.plain}>{send.message}</p><FileChips files={send.files} /></Bubble>
           <Bubble role="assistant">
             {send.status === 'sending' ? <Thinking />
-              : <FailureCard message={requestErrorMessage(t, send.error, locale)} suggestions={[]} retryable onSend={onSend}
+              : <FailureCard message={requestError ? requestError(send.error) : requestErrorMessage(t, send.error, locale)} suggestions={[]} retryable onSend={onSend}
                   onRetry={() => onRetrySend(send.clientMessageId)} busy={busy} />}
           </Bubble>
         </div>;
       }
       return <div key={entry.key}>
         <Bubble role="user"><p className={s.plain}>{entry.turn.message}</p><FileChips files={entry.turn.files} /></Bubble>
-        <Bubble role="assistant"><TurnBody turn={entry.turn} busy={busy} onSend={onSend} onClarify={onClarify} onRetry={() => onRetryTurn(entry.turn.id)} retry={retrying[entry.turn.id]} /></Bubble>
+        <Bubble role="assistant">{draw(entry.turn, { busy, onSend, onRetry: () => onRetryTurn(entry.turn.id), retry: retrying[entry.turn.id] })}</Bubble>
       </div>;
     })}
   </div>;

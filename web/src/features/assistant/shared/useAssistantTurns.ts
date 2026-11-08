@@ -1,14 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AssistantRequest, AssistantTurn, AssistantTurnResponse, AssistantTurnsResponse } from '@shared/assistant/contract';
+import type { AssistantRequest, AssistantTurn, TurnStatus } from '@shared/assistant/contract';
 import type { SavedChat } from '@/api';
 
+/** What the hook needs of a turn, whichever role's assistant it belongs to. */
+export interface TurnLike {
+  id: string;
+  chatId: string;
+  clientMessageId: string;
+  status: TurnStatus;
+  createdAt: number;
+}
+
 /** The calls one role's assistant makes. The teacher and student assistants pass their own. */
-export interface AssistantApi {
-  send: (body: AssistantRequest) => Promise<AssistantTurnResponse>;
-  turn: (id: string) => Promise<AssistantTurnResponse>;
-  turns: (chatId: string) => Promise<AssistantTurnsResponse>;
-  retry: (id: string) => Promise<AssistantTurnResponse>;
+export interface AssistantApi<T extends TurnLike = AssistantTurn, R = AssistantRequest> {
+  send: (body: R) => Promise<{ turn: T }>;
+  turn: (id: string) => Promise<{ turn: T }>;
+  turns: (chatId: string) => Promise<{ turns: T[] }>;
+  retry: (id: string) => Promise<{ turn: T }>;
 }
 
 /** A message the server hasn't answered yet, or that failed before it became a turn. */
@@ -19,17 +28,19 @@ export interface PendingSend {
   classId?: string;
   /** Uploaded files sent with the message, for its chips and the request's `fileIds`. */
   files?: Array<{ id: string; filename: string }>;
+  /** Fields of one role's request, such as the student's subject and section. */
+  extra?: Record<string, string>;
   status: 'sending' | 'failed';
   error?: unknown;
 }
 
-export type TimelineEntry =
+export type TimelineEntry<T extends TurnLike = AssistantTurn> =
   | { kind: 'message'; key: string; role: 'user' | 'assistant'; text: string; sources: Array<{ libro: string; pagina: number | null }> }
-  | { kind: 'turn'; key: string; turn: AssistantTurn }
+  | { kind: 'turn'; key: string; turn: T }
   | { kind: 'pending'; key: string; send: PendingSend };
 
 export const POLL_MS = 1500;
-export const isSettled = (turn: AssistantTurn) => turn.status !== 'resolving' && turn.status !== 'executing';
+export const isSettled = (turn: TurnLike) => turn.status !== 'resolving' && turn.status !== 'executing';
 
 /** Ids the server accepts for idempotent sends: 8 to 100 letters, digits, `_` or `-`. */
 export function newClientMessageId() {
@@ -40,7 +51,7 @@ export function newClientMessageId() {
   }
 }
 
-function upsert(turns: AssistantTurn[] | undefined, turn: AssistantTurn) {
+function upsert<T extends TurnLike>(turns: T[] | undefined, turn: T) {
   const list = turns ?? [];
   return list.some(t => t.id === turn.id) ? list.map(t => t.id === turn.id ? turn : t) : [...list, turn];
 }
@@ -50,10 +61,10 @@ function upsert(turns: AssistantTurn[] | undefined, turn: AssistantTurn) {
  * turn, not the message text, says what happened, so each turn is drawn once from its record.
  * Turns the chat doesn't mention yet (still resolving) and unanswered sends go last.
  */
-export function buildTimeline(messages: SavedChat['messages'], turns: AssistantTurn[], sends: PendingSend[]): TimelineEntry[] {
+export function buildTimeline<T extends TurnLike>(messages: SavedChat['messages'], turns: T[], sends: PendingSend[]): TimelineEntry<T>[] {
   const byId = new Map(turns.map(turn => [turn.id, turn]));
   const drawn = new Set<string>();
-  const entries: TimelineEntry[] = [];
+  const entries: TimelineEntry<T>[] = [];
   messages.forEach((message, index) => {
     const turn = message.turnId ? byId.get(message.turnId) : undefined;
     if (turn) {
@@ -70,8 +81,8 @@ export function buildTimeline(messages: SavedChat['messages'], turns: AssistantT
   return entries;
 }
 
-interface Options {
-  api: AssistantApi;
+interface Options<T extends TurnLike, R> {
+  api: AssistantApi<T, R>;
   /** Separates the cache of each role's assistant, for example 'teacher'. */
   scope: string;
   chatId: string;
@@ -79,7 +90,7 @@ interface Options {
   persisted: boolean;
   language: 'es' | 'en';
   /** Called with each turn the server returns for a send, for example to refresh the chat list. */
-  onTurn?: (turn: AssistantTurn, chatId: string) => void;
+  onTurn?: (turn: T, chatId: string) => void;
 }
 
 /**
@@ -87,7 +98,7 @@ interface Options {
  * still working every 1.5 s, and retries. A send keeps its clientMessageId, so sending it
  * again after a failure returns the same turn instead of creating a second one.
  */
-export function useAssistantTurns({ api, scope, chatId, persisted, language, onTurn }: Options) {
+export function useAssistantTurns<T extends TurnLike = AssistantTurn, R = AssistantRequest>({ api, scope, chatId, persisted, language, onTurn }: Options<T, R>) {
   const qc = useQueryClient();
   const keyFor = useCallback((id: string) => ['assistant-turns', scope, id], [scope]);
   const turnsQuery = useQuery({
@@ -102,8 +113,8 @@ export function useAssistantTurns({ api, scope, chatId, persisted, language, onT
   const [retrying, setRetrying] = useState<Record<string, unknown>>({});
   const [tick, setTick] = useState(0);
 
-  const store = useCallback((id: string, turn: AssistantTurn) => {
-    qc.setQueryData<AssistantTurn[]>(keyFor(id), current => upsert(current, turn));
+  const store = useCallback((id: string, turn: T) => {
+    qc.setQueryData<T[]>(keyFor(id), current => upsert(current, turn));
   }, [qc, keyFor]);
 
   const run = useCallback(async (send: PendingSend) => {
@@ -113,7 +124,8 @@ export function useAssistantTurns({ api, scope, chatId, persisted, language, onT
         clientMessageId: send.clientMessageId, chatId: send.chatId, message: send.message, language,
         ...(send.classId ? { classId: send.classId } : {}),
         ...(send.files?.length ? { fileIds: send.files.map(file => file.id) } : {}),
-      });
+        ...send.extra,
+      } as R);
       store(send.chatId, turn);
       setSends(all => all.filter(s => s.clientMessageId !== send.clientMessageId));
       onTurn?.(turn, send.chatId);
@@ -123,12 +135,13 @@ export function useAssistantTurns({ api, scope, chatId, persisted, language, onT
   }, [api, language, store, onTurn]);
 
   /** Sends a message once. The id is made here and kept for any retry of this send. */
-  const send = useCallback((message: string, classId?: string, files?: PendingSend['files']) => {
+  const send = useCallback((message: string, classId?: string, files?: PendingSend['files'], extra?: PendingSend['extra']) => {
     const pending: PendingSend = {
-      clientMessageId: newClientMessageId(), chatId, message, ...(classId ? { classId } : {}), ...(files?.length ? { files } : {}), status: 'sending',
+      clientMessageId: newClientMessageId(), chatId, message, ...(classId ? { classId } : {}), ...(files?.length ? { files } : {}),
+      ...(extra && Object.keys(extra).length ? { extra } : {}), status: 'sending',
     };
     // A brand-new conversation has nothing to load; start it empty instead of asking the server.
-    if (!persisted && !qc.getQueryData(keyFor(chatId))) qc.setQueryData<AssistantTurn[]>(keyFor(chatId), []);
+    if (!persisted && !qc.getQueryData(keyFor(chatId))) qc.setQueryData<T[]>(keyFor(chatId), []);
     setSends(all => [...all, pending]);
     void run(pending);
   }, [chatId, persisted, qc, keyFor, run]);
