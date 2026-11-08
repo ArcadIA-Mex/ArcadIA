@@ -11,7 +11,7 @@ import type { AppEnv } from '../../middleware/auth'
 import { newId } from '../../utils/id'
 import { callAI } from '../../services/openai'
 import { renumberPublishedAssignments } from '../../services/publishedAssignments'
-import { normalizeQuestionType, validateTypedQuestion, type QuestionType } from '../../services/questionTypes'
+import { normalizeQuestionType, validateTypedQuestion, type QuestionType } from '@shared/assessments/questionTypes'
 import { defaultAssignmentType, gradeSubmissionWithAI, parseQuestions, type AssignmentType } from '../../services/assignmentGrading'
 import { extractTextFromDocument } from '../../services/documentParser'
 import { isExactScience } from '../../services/quizPipeline'
@@ -119,7 +119,7 @@ assignmentsRoutes.post('/assignments/generate', async (c) => {
   // The class is the source of truth for grade and subject. `subject`/`grade`
   // in the body are accepted only as a legacy fallback while clients update.
   const classId = body.classId ? String(body.classId) : ''
-  const cls = classId ? (await getTeacherClass(user.sub, classId)) : null
+  const cls = classId ? (await getTeacherClass(user, classId)) : null
   if (classId && !cls) return c.json({ error: 'Clase no encontrada' }, 404)
 
   const subject = cls?.subject ?? (body.subject ? String(body.subject).trim() : '')
@@ -445,7 +445,7 @@ assignmentsRoutes.post('/assignments', bodyLimit({maxSize:MAX_PLAN_BYTES + 128_0
     if (!validRubricInstructions(body.instructions)) {
       return c.json({error:'Add instructions or set up a grading rubric first.'},400)
     }
-    if (!await getTeacherClass(user.sub, String(body.classId))) return c.json({error:'Clase no encontrada'},404)
+    if (!await getTeacherClass(user, String(body.classId))) return c.json({error:'Clase no encontrada'},404)
     body.rubric = await generateRubricSource(body.instructions, Math.min(100,Math.max(1,Number(body.maxScore)||100)))
     if (!body.rubric) return c.json({error:'Could not generate rubric',errorCode:'rubric_interpretation_failed'},422)
   }
@@ -454,7 +454,7 @@ assignmentsRoutes.post('/assignments', bodyLimit({maxSize:MAX_PLAN_BYTES + 128_0
     if (!body?.classId || typeof body?.instructions !== 'string' || (body.assignmentType !== 'upload' && !body.instructions.trim())) {
       return c.json({ error: 'Clase e instrucciones son requeridos' }, 400)
     }
-    const cls = (await getTeacherClass(user.sub, String(body.classId)))
+    const cls = (await getTeacherClass(user, String(body.classId)))
     if (!cls) return c.json({ error: 'Clase no encontrada' }, 404)
 
     const assignmentType: AssignmentType =

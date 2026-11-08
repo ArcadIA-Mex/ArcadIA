@@ -4,6 +4,9 @@ Plain TypeScript used by both `backend/` and `web/`. It has no dependencies and 
 
 - `grading/rubricContract.ts`: the `RubricPlan` shape and its validator
 - `grading/gradingState.ts`: grading statuses and the eligibility rules for release, retry and regrade
+- `grading/api.ts`: grading and mass grading response types
+- `assessments/quizQuestions.ts`: multiple choice quiz questions and the validator quiz publishing uses
+- `assessments/questionTypes.ts`: assignment question types and the check for generated questions
 
 Import it as `@shared/...` from either app. The alias is set in `backend/tsconfig.json`, `web/tsconfig.json`, `web/rsbuild.config.ts` and `web/vitest.config.ts`. Web lint blocks imports from `backend/`, so anything both sides need goes here.
 
