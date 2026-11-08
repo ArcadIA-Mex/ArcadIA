@@ -32,10 +32,31 @@ function releaseAISlot() {
   if (next) next()
 }
 
+/** One earlier turn of a conversation, replayed to the model as real history. */
+export interface AIChatMessage {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+/**
+ * Strict JSON schema output. `name` must match `^[a-zA-Z0-9_-]{1,64}$`, and a
+ * strict schema needs `additionalProperties: false` with every property listed
+ * in `required`. Keep prompting for JSON and parsing it anyway: when no
+ * provider for the model supports the schema, the call falls back to plain text.
+ */
+export interface AIResponseFormat {
+  name: string
+  schema: Record<string, unknown>
+}
+
 export interface AICallOptions {
   signal?: AbortSignal
   systemPrompt: string
+  /** Earlier turns, oldest first. Sent between the system prompt and `userMessage`. */
+  messages?: AIChatMessage[]
+  /** Always the last message the model sees. */
   userMessage: string
+  responseFormat?: AIResponseFormat
   maxTokens?: number
   temperature?: number
   model?: string
@@ -52,6 +73,7 @@ export interface AIResult {
 
 const PLACEHOLDER = `⚠️ Funcionalidad de IA no disponible — configura OPENROUTER_API_KEY en el archivo .env del servidor para activar las respuestas inteligentes.`
 
+/** Receives the caller's options unchanged, `messages` and `responseFormat` included. */
 export type AIHandler = (opts: AICallOptions) => Promise<AIResult>
 
 let _handler: AIHandler | null = null
@@ -95,6 +117,25 @@ interface ChatCompletion {
   usage?: { total_tokens?: number }
 }
 
+class AIRequestError extends Error {
+  constructor(readonly status: number, readonly body: string) {
+    super(`AI request failed with status ${status}`)
+  }
+}
+
+/**
+ * With `require_parameters`, OpenRouter answers 404 when no provider for the
+ * model supports every parameter sent:
+ * `{"error":{"message":"No endpoints found that can handle the requested parameters. ...",
+ *   "code":404,"metadata":{"failed_routing_step":"Filter by Parameters",...}}}`
+ * A 404 for an unknown model reads differently, so it is not retried.
+ */
+function noProviderSupportsParameters(error: unknown): boolean {
+  return error instanceof AIRequestError
+    && error.status === 404
+    && /Filter by Parameters|can handle the requested parameters/i.test(error.body)
+}
+
 async function postChatCompletion(key: string, body: unknown, signal?: AbortSignal): Promise<ChatCompletion> {
   for (let attempt = 0; ; attempt++) {
     signal?.throwIfAborted()
@@ -118,7 +159,31 @@ async function postChatCompletion(key: string, body: unknown, signal?: AbortSign
     }
     if (response.ok) return (await response.json()) as ChatCompletion
     if (attempt < MAX_RETRIES && RETRYABLE_STATUS.has(response.status)) { await Bun.sleep(500 * 2 ** attempt); continue }
-    throw new Error(`AI request failed with status ${response.status}`)
+    throw new AIRequestError(response.status, await response.text().catch(() => ''))
+  }
+}
+
+/**
+ * Ask for strict JSON schema output, and only from providers that honour it.
+ * If none can, send the plain request once more and let the caller's own
+ * prompt-and-parse handle the reply.
+ */
+async function postStructuredChatCompletion(
+  key: string,
+  body: Record<string, unknown>,
+  format: AIResponseFormat,
+  signal?: AbortSignal,
+): Promise<ChatCompletion> {
+  try {
+    return await postChatCompletion(key, {
+      ...body,
+      response_format: { type: 'json_schema', json_schema: { name: format.name, strict: true, schema: format.schema } },
+      provider: { require_parameters: true },
+    }, signal)
+  } catch (error) {
+    if (!noProviderSupportsParameters(error)) throw error
+    console.warn(`⚠️  ${String(body.model)}: no provider supports the JSON schema "${format.name}", retrying without it`)
+    return postChatCompletion(key, body, signal)
   }
 }
 
@@ -164,16 +229,21 @@ async function requestAI(opts: AICallOptions): Promise<AIResult> {
         ]
       : opts.userMessage
 
-    const response = await postChatCompletion(key, {
+    const body = {
       ...(opts.pdf ? { plugins: [{ id: 'file-parser', pdf: { engine: 'mistral-ocr' } }] } : {}),
       model: opts.model ?? 'openai/gpt-4o-mini',
       max_tokens: opts.maxTokens ?? 600,
       temperature: opts.temperature ?? 0.3,
       messages: [
         { role: 'system', content: opts.systemPrompt },
+        // Copy only role and content so stray fields on stored rows never reach the API.
+        ...(opts.messages ?? []).map(({ role, content }) => ({ role, content })),
         { role: 'user', content: userContent },
       ],
-    }, signal)
+    }
+    const response = opts.responseFormat
+      ? await postStructuredChatCompletion(key, body, opts.responseFormat, signal)
+      : await postChatCompletion(key, body, signal)
     const text = response.choices?.[0]?.message?.content ?? ''
     const tokensUsed = response.usage?.total_tokens ?? 0
     return { text, tokensUsed, fromCache: false }

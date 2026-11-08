@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, expect, mock, test } from 'bun:test'
-import { __resetAIState, callAI } from '../../src/services/openai'
+import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test'
+import { __activeAICalls, __resetAIState, callAI, setAIHandler, type AICallOptions } from '../../src/services/openai'
 
 const realFetch = globalThis.fetch
 const savedKey = process.env.OPENROUTER_API_KEY
@@ -10,6 +10,7 @@ beforeEach(() => {
   process.env.OPENROUTER_API_KEY = 'test-key-that-is-long-enough'
 })
 afterEach(() => {
+  __resetAIState()
   globalThis.fetch = realFetch
   if (savedKey === undefined) delete process.env.OPENROUTER_API_KEY
   else process.env.OPENROUTER_API_KEY = savedKey
@@ -55,4 +56,96 @@ test('sends images as a multimodal message', async () => {
     { type: 'text', text: 'describe' },
     { type: 'image_url', image_url: { url: 'data:image/png;base64,QUJD' } },
   ])
+})
+
+const bodyOf = (fetchMock: ReturnType<typeof mock>, call = 0) =>
+  JSON.parse(String((fetchMock.mock.calls[call] as unknown as [string, RequestInit])[1].body))
+
+const schema = { type: 'object', properties: { kind: { type: 'string' } }, required: ['kind'], additionalProperties: false }
+
+// What OpenRouter answers when `require_parameters` filters out every provider.
+const noProviderForParameters = () => new Response(JSON.stringify({
+  error: {
+    message: 'No endpoints found that can handle the requested parameters. To learn more about provider routing, visit: https://openrouter.ai/docs/guides/routing/provider-selection',
+    code: 404,
+    metadata: { routing_funnel: [], failed_routing_step: 'Filter by Parameters' },
+  },
+}), { status: 404 })
+
+test('sends history in order between the system prompt and the final user message', async () => {
+  const fetchMock = mock(async () => ok('ok'))
+  globalThis.fetch = fetchMock as unknown as typeof fetch
+  const history = [
+    { role: 'user' as const, content: 'first' },
+    { role: 'assistant' as const, content: 'second' },
+    // A stored row can carry more than role and content; only those two are sent.
+    { role: 'user' as const, content: 'third', id: 'msg_1' },
+  ]
+  await callAI({ systemPrompt: 'sys', messages: history, userMessage: 'now' })
+  expect(bodyOf(fetchMock).messages).toEqual([
+    { role: 'system', content: 'sys' },
+    { role: 'user', content: 'first' },
+    { role: 'assistant', content: 'second' },
+    { role: 'user', content: 'third' },
+    { role: 'user', content: 'now' },
+  ])
+})
+
+test('leaves response_format and provider out unless a schema is asked for', async () => {
+  const fetchMock = mock(async () => ok('plain'))
+  globalThis.fetch = fetchMock as unknown as typeof fetch
+  await callAI({ systemPrompt: 's', userMessage: 'u' })
+  const body = bodyOf(fetchMock)
+  expect(body).not.toHaveProperty('response_format')
+  expect(body).not.toHaveProperty('provider')
+})
+
+test('asks OpenRouter for strict JSON schema output from providers that support it', async () => {
+  const fetchMock = mock(async () => ok('{"kind":"actions"}'))
+  globalThis.fetch = fetchMock as unknown as typeof fetch
+  const result = await callAI({ systemPrompt: 's', userMessage: 'u', responseFormat: { name: 'resolver', schema } })
+  expect(result.text).toBe('{"kind":"actions"}')
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  expect(bodyOf(fetchMock)).toMatchObject({
+    model: 'openai/gpt-4o-mini',
+    max_tokens: 600,
+    temperature: 0.3,
+    response_format: { type: 'json_schema', json_schema: { name: 'resolver', strict: true, schema } },
+    provider: { require_parameters: true },
+  })
+})
+
+test('retries once without the schema when no provider supports it', async () => {
+  const warn = spyOn(console, 'warn').mockImplementation(() => {})
+  const responses = [noProviderForParameters(), ok('{"kind":"clarify"}')]
+  const fetchMock = mock(async () => responses.shift()!)
+  globalThis.fetch = fetchMock as unknown as typeof fetch
+  const history = [{ role: 'assistant' as const, content: 'earlier' }]
+  const result = await callAI({ systemPrompt: 's', messages: history, userMessage: 'u', responseFormat: { name: 'resolver', schema } })
+  warn.mockRestore()
+  expect(result.text).toBe('{"kind":"clarify"}')
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+  const fallback = bodyOf(fetchMock, 1)
+  expect(fallback).not.toHaveProperty('response_format')
+  expect(fallback).not.toHaveProperty('provider')
+  expect(fallback.messages).toEqual(bodyOf(fetchMock, 0).messages)
+  expect(__activeAICalls()).toBe(0)
+})
+
+test('does not fall back on a 404 that is not about unsupported parameters', async () => {
+  const fetchMock = mock(async () => new Response(JSON.stringify({ error: { message: 'No endpoints found for some/model.', code: 404 } }), { status: 404 }))
+  globalThis.fetch = fetchMock as unknown as typeof fetch
+  await expect(callAI({ systemPrompt: 's', userMessage: 'u', model: 'some/model', responseFormat: { name: 'resolver', schema } })).rejects.toThrow('status 404')
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+})
+
+test('hands messages and responseFormat to the test handler', async () => {
+  const seen: AICallOptions[] = []
+  setAIHandler(async (opts) => { seen.push(opts); return { text: '{}', tokensUsed: 0, fromCache: false } })
+  const messages = [{ role: 'user' as const, content: 'hola' }, { role: 'assistant' as const, content: '¿qué clase?' }]
+  await callAI({ systemPrompt: 's', messages, userMessage: '3B', responseFormat: { name: 'resolver', schema } })
+  expect(seen).toHaveLength(1)
+  expect(seen[0].messages).toEqual(messages)
+  expect(seen[0].userMessage).toBe('3B')
+  expect(seen[0].responseFormat).toEqual({ name: 'resolver', schema })
 })
