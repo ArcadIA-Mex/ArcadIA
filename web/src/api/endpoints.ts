@@ -176,8 +176,8 @@ export const teacher = {
     post<{ published: number }>(`/api/teacher/assignments/${encodeURIComponent(assignmentId)}/release-selected`, { submissionIds, rubricVersion }),
   interpretRubric: (source: string, maxScore: number) =>
     post<RubricPlan>('/api/teacher/assignments/rubric/interpret', { source, maxScore }),
-  generateRubric: (instructions: string, maxScore: number) =>
-    post<{ source: string }>('/api/teacher/assignments/rubric/generate', { instructions, maxScore }),
+  generateRubric: (instructions: string, maxScore: number, language: 'es' | 'en' = 'es') =>
+    post<{ source: string }>('/api/teacher/assignments/rubric/generate', { instructions, maxScore, language }),
 
   // ── Mass grading ──────────────────────────────────────────────────────────
   massGradingProgress: (assignmentId: string) => get<MassGradingProgress>(massGrading(assignmentId)),
