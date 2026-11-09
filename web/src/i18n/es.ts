@@ -621,6 +621,7 @@ export const es = {
   "gradeFlowWriteRubric": "Escribir rúbrica",
   "gradeFlowConfirmRubric": "Confirmar rúbrica",
   "gradeFlowAddRubric": "Agregar rúbrica",
+  "gradeFlowAddExtraCredit": "Agregar crédito extra",
   "teacherUiStudent": "Estudiante",
   "teacherUiStage": "Etapa de entrega",
   "teacherUiScore": "Calificación",

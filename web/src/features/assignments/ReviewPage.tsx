@@ -415,6 +415,7 @@ function SubmissionCard({ assignment, submission: s }: { assignment: AssignmentS
   const [creditEdit,setExtraCredit] = useState<string>()
   const [feedbackEdit,setFeedback] = useState<string>()
   const [editingFeedback, setEditingFeedback] = useState(false);
+  const [showCredit, setShowCredit] = useState(() => (s.extra_credit ?? 0) > 0);
   const score = scoreEdit ?? String(s.score != null ? s.score - (s.extra_credit ?? 0) : s.ai_score ?? '')
   const extraCredit = creditEdit ?? String(s.extra_credit ?? 0)
   const feedback = feedbackEdit ?? s.feedback ?? s.ai_feedback ?? ''
@@ -477,15 +478,17 @@ function SubmissionCard({ assignment, submission: s }: { assignment: AssignmentS
             <TextField type="number" min={0} max={assignment.max_score} step={1} label={t('mvp.score', { max: assignment.max_score })} value={score} onChange={e => setScore(e.target.value)} />
             <span aria-hidden="true">/ {assignment.max_score}</span>
           </div>
-          <TextField type="number" min={0} max={100} step={0.5} label={t('teacherUiExtraCreditPoints')} value={extraCredit} onChange={event => setExtraCredit(event.target.value)} />
+          <Button variant="secondary" size="sm" icon={<Pencil size={16} />} aria-expanded={editingFeedback} onClick={() => setEditingFeedback(!editingFeedback)}>{t(editingFeedback ? 'gradeFlowDoneFeedback' : 'gradeFlowEditFeedback')}</Button>
         </div>
-        <Muted>{t('teacherUiFinalScore')}: {finalScore ?? '—'} / {assignment.max_score}</Muted>
+        {showCredit ? <div className={styles.creditRow}>
+          <TextField type="number" min={0} max={100} step={0.5} label={t('teacherUiExtraCreditPoints')} value={extraCredit} onChange={event => setExtraCredit(event.target.value)} />
+          <Muted>{t('teacherUiFinalScore')}: {finalScore ?? '—'} / {assignment.max_score}</Muted>
+        </div> : <button type="button" className={styles.linkButton} onClick={() => setShowCredit(true)}>{t('gradeFlowAddExtraCredit')}</button>}
         {editingFeedback ? <TextArea label={t('review.feedback')} value={feedback} onChange={e => setFeedback(e.target.value)} /> : feedbackEdit !== undefined && feedbackEdit !== (s.feedback ?? s.ai_feedback ?? '') && <p className={styles.editedNote}>{t('gradeFlowFeedbackEdited')}</p>}
         {staleEdits && <><FormError>{t('grade_rubric_changed')}</FormError><Button variant="secondary" onClick={() => {setScore(undefined);setFeedback(undefined);setExtraCredit(undefined);setEditVersion(assignment.rubric_version);setError(null);}}>{t('gradingResetEdits')}</Button></>}
         <FormError>{error}</FormError>
         {!s.released && !s.canRelease && <label className={styles.override}><input type="checkbox" checked={manualOverride} onChange={event => setManualOverride(event.target.checked)} />{t('gradingManualOverride')}</label>}
         <div className={styles.finalActions}>
-          <Button variant="secondary" size="sm" icon={<Pencil size={16} />} aria-expanded={editingFeedback} onClick={() => setEditingFeedback(!editingFeedback)}>{t(editingFeedback ? 'gradeFlowDoneFeedback' : 'gradeFlowEditFeedback')}</Button>
           <Button icon={<Check size={18} />} disabled={staleEdits || (!s.canRelease && !manualOverride)} loading={release.isPending} onClick={publish}>{t('mvp.release')}</Button>
         </div>
       </section>

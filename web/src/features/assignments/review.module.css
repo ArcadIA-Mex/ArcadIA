@@ -166,11 +166,17 @@
 .clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .evidence { margin: var(--space-2) 0 0; padding-left: var(--space-4); font-style: italic; }
 .finalPanel h2 { font-size: var(--font-size-lg); }
-.finalRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-4); align-items: end; }
-.scoreField { position: relative; }
+.finalRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.creditRow { display: grid; grid-template-columns: minmax(0, 220px) auto; gap: var(--space-4); align-items: end; }
+.linkButton { justify-self: start; padding: 0; border: 0; background: none; color: var(--color-link); font: inherit; font-size: var(--font-size-sm); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.scoreField { position: relative; flex: 0 1 180px; }
+.scoreField label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .scoreField > span { position: absolute; right: var(--space-4); bottom: 12px; color: var(--color-text-subtle); pointer-events: none; }
 .scoreField input { padding-right: 64px; font-size: var(--font-size-lg); font-weight: 700; }
 .finalActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); }
+.finalPanel { gap: var(--space-3); }
+.finalRow .finalActions { flex: 1 1 auto; }
+.finalActions button { min-height: 44px; }
 .finalActions button { border-radius: 999px; }
 .editedNote { margin: 0; font-size: var(--font-size-sm); color: var(--color-primary); }
 .override { display: flex; align-items: center; gap: var(--space-2); font-size: var(--font-size-sm); }
@@ -183,7 +189,10 @@
 @media (max-width: 600px) {
   .switcher { width: 100%; justify-content: space-between; box-sizing: border-box; }
   .switcherName { min-width: 0; }
-  .aiSummary, .finalRow { grid-template-columns: 1fr; }
+  .aiSummary, .creditRow { grid-template-columns: 1fr; }
+  .scoreField { flex: 1 1 100%; }
+  .finalActions { width: 100%; }
+  .finalActions button { flex: 1; }
   .breakdownTable tbody th { width: auto; }
 }
 
