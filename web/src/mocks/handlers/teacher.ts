@@ -82,6 +82,12 @@ function submissionsResponse(a: MockAssignment): AssignmentSubmissionsResponse {
         ai_feedback: s.review.feedback,
         grading_method:method, grading_error:s.gradingError ?? null,
         released: s.review.status === 'released' ? 1 : 0,
+        // Demo only: spread the draft score across the confirmed criteria.
+        criteria_scores: a.rubricPlan && s.review.original_ai_score != null ? a.rubricPlan.criteria.map(c => ({
+          id: c.id, label: c.label, maxPoints: c.maxPoints,
+          score: c.maxPoints == null ? null : Math.round(c.maxPoints * (s.review.original_ai_score ?? 0) / a.max_score),
+          explanation: 'Evaluación de demostración generada a partir de la propuesta de la IA.', evidence: [],
+        })) : null,
         student_id: s.student_id,
         ...studentName(s.student_id),
         };

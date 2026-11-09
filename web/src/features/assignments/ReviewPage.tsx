@@ -14,7 +14,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { messageForError, teacher } from '@/api';
 import type { AssignmentSubmissionsResponse } from '@/api';
 import { formatDateTime, gradeKey, useI18n } from '@/i18n';
-import { ArrowRight, Check, CheckSquare, ChevronDown, ChevronRight, ChevronUp, Download, FileText, ListChecks, MoreVertical, Pencil, Search, Send, Sparkles, Upload, Users } from 'lucide-react';
+import { ArrowRight, Check, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, FileText, ListChecks, MoreVertical, Pencil, Search, Send, Sparkles, Upload, Users } from 'lucide-react';
 import { parseAnswers } from '@/lib/submission';
 import { Badge, Button, Card, CardHeader, EmptyState, FormError, MathText, Muted, QueryState, RichText, Stack, TextArea, TextField, useConfirm, useToast, buttonClass } from '@/ui';
 import { TeacherFrame } from '@/features/teacher/TeacherFrame';
@@ -35,10 +35,13 @@ export function ReviewPage() {
   const [search, setSearch] = useState('');
   const [stageFilter, setStageFilter] = useState('');
   const [sort, setSort] = useState<Sort>('name_asc');
+  // Bumped to open the rubric editor from the header or the submissions card.
+  const [rubricRequest, setRubricRequest] = useState(0);
+  const openRubric = () => { setRubricRequest(n => n + 1); document.getElementById('rubrica')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }); };
   const confirm = useConfirm();
   const qc = useQueryClient();
   const toast = useToast();
-  const { hash } = useLocation();
+  const { hash, pathname } = useLocation();
   const publish = useMutation({
     mutationFn: ({submissionIds, rubricVersion}: {submissionIds:string[]; rubricVersion:number}) => teacher.releaseSelected(id, submissionIds, rubricVersion),
     onSuccess: result => {
@@ -102,12 +105,26 @@ export function ReviewPage() {
   const headerActions = a && !selectedStudentId ? <div className={styles.headerActions}>
     <HeaderMenu id={id} title={a.title} />
     {upload
-      ? (plan || a.rubric?.trim()) ? <Link className={`${buttonClass('primary')} ${styles.gradeAll}`} to={`/docente/calificar/subir?assignment=${encodeURIComponent(id)}`}><Upload size={18} aria-hidden="true" />{t('massManageMatching')}</Link> : null
-      : <Button className={styles.gradeAll} icon={<Sparkles size={18} />} loading={grade.isPending} disabled={!plan || ungraded === 0} title={!plan ? t('gradeFlowNeedsPlan') : undefined} onClick={runGradeAll}>{t('gradeFlowGradeAllHeader')}</Button>}
+      ? (plan || a.rubric?.trim()) ? <Link className={`${buttonClass('primary')} ${styles.gradeAll}`} to={`/docente/calificar/subir?assignment=${encodeURIComponent(id)}`}><Upload size={18} aria-hidden="true" />{t('massManageMatching')}</Link>
+        : <Button className={styles.gradeAll} icon={<ListChecks size={18} />} onClick={openRubric}>{t('gradeFlowAddRubricToGrade')}</Button>
+      : !plan ? <Button className={styles.gradeAll} icon={<ListChecks size={18} />} onClick={openRubric}>{t(a.rubric?.trim() ? 'gradeFlowConfirmRubricToGrade' : 'gradeFlowAddRubricToGrade')}</Button>
+      : <Button className={styles.gradeAll} icon={<Sparkles size={18} />} loading={grade.isPending} disabled={ungraded === 0} onClick={runGradeAll}>{t('gradeFlowGradeAllHeader')}</Button>}
   </div> : undefined;
 
-  return <TeacherFrame surface title={a?.title ?? t('assign.title')} subtitle={subtitle} heroFooter={headerActions}
-    back={{ to: fromAssessments ? '/docente/calificar' : '/docente/tareas', label: fromAssessments ? t('teacherUiAssessments') : t('review.back'), current: a?.title ?? t('assign.title') }}>
+  // Reviewing one student: the header steps through the class in roster order.
+  const ordered = detail.data ? rosterOf(detail.data) : [];
+  const position = selectedStudentId ? ordered.findIndex(student => student.id === selectedStudentId) : -1;
+  const studentHrefFor = (studentId: string) => `${pathname}?${fromAssessments ? 'from=assessments&' : ''}student=${encodeURIComponent(studentId)}`;
+  const switcher = position >= 0 ? <nav className={styles.switcher} aria-label={t('gradeFlowStudentNav')}>
+    {position > 0 ? <Link to={studentHrefFor(ordered[position - 1]!.id)} aria-label={t('gradeFlowPrevStudent')}><ChevronLeft size={20} /></Link> : <span aria-hidden="true"><ChevronLeft size={20} /></span>}
+    <span className={styles.switcherName}><strong>{ordered[position]!.nombre} {ordered[position]!.apellido}</strong><span>{t('gradeFlowStudentOf', { n: position + 1, total: ordered.length })}</span></span>
+    {position < ordered.length - 1 ? <Link to={studentHrefFor(ordered[position + 1]!.id)} aria-label={t('gradeFlowNextStudent')}><ChevronRight size={20} /></Link> : <span aria-hidden="true"><ChevronRight size={20} /></span>}
+  </nav> : undefined;
+  const back = selectedStudentId
+    ? { to: `${pathname}${fromAssessments ? '?from=assessments' : ''}#entregas`, label: t('gradeFlowBackToSubmissions'), current: position >= 0 ? `${ordered[position]!.nombre} ${ordered[position]!.apellido}` : (a?.title ?? t('assign.title')) }
+    : { to: fromAssessments ? '/docente/calificar' : '/docente/tareas', label: fromAssessments ? t('teacherUiAssessments') : t('review.back'), current: a?.title ?? t('assign.title') };
+
+  return <TeacherFrame surface title={a?.title ?? t('assign.title')} subtitle={subtitle} heroFooter={selectedStudentId ? switcher : headerActions} back={back}>
     <QueryState query={detail}>{d => {
       // Keep each row keyed by the student's ID; a submission has its own, different ID.
       const roster = new Map<string, RosterStudent>(d.students.map(student => [student.id, { ...student }] as const));
@@ -143,7 +160,6 @@ export function ReviewPage() {
       const selectedSubmission = selected?.submission;
 
       if (selectedStudentId) return <>
-        <p><Link to={backQuery === '?' ? '.' : backQuery}>{t('teacherUiBackToRoster')}</Link></p>
         {!selected ? <EmptyState title={t('teacherUiStudentNotFound')} /> : selectedSubmission
           ? <SubmissionCard key={selectedSubmission.id} assignment={d.assignment} submission={selectedSubmission} />
           : <Card><CardHeader title={`${selected.nombre} ${selected.apellido}`} /><EmptyState title={t('teacherUiNoSubmission')} /></Card>}
@@ -154,13 +170,13 @@ export function ReviewPage() {
           <div className={styles.panelTitle}><FileText size={24} aria-hidden="true" /><div><h2 id="flow-instructions">{t('teacherUiInstructions')}</h2><RichText text={d.assignment.instructions} /></div></div>
         </section>}
 
-        <RubricCard key={`${id}:${d.assignment.rubric_plan}`} id={id} instructions={d.assignment.instructions} upload={upload} rubric={d.assignment.rubric} savedPlan={d.assignment.rubric_plan} max={d.assignment.max_score} />
+        <RubricCard key={`${id}:${d.assignment.rubric_plan}`} editRequest={rubricRequest} id={id} instructions={d.assignment.instructions} upload={upload} rubric={d.assignment.rubric} savedPlan={d.assignment.rubric_plan} max={d.assignment.max_score} />
 
         <section id="entregas" className={styles.panel} aria-labelledby="flow-submissions">
           <div className={styles.panelHead}>
             <div className={styles.panelTitle}><Users size={24} aria-hidden="true" /><h2 id="flow-submissions">{t('gradeFlowSubmissionsTitle', { count: allStudents.length })}</h2></div>
             <div className={styles.panelActions}>
-              {!upload && <Button variant="secondary" size="sm" icon={<Sparkles size={16} />} disabled={!plan || !chosen.length || grade.isPending} title={!plan ? t('gradeFlowNeedsPlan') : undefined} onClick={() => grade.mutate({ rubric: d.assignment.rubric ?? '', max: d.assignment.max_score, submissionIds: chosen })}>{t('gradeFlowGradeSelected', { count: chosen.length })}</Button>}
+              {!upload && <Button variant="secondary" size="sm" icon={<Sparkles size={16} />} disabled={!plan || !chosen.length || grade.isPending} onClick={() => grade.mutate({ rubric: d.assignment.rubric ?? '', max: d.assignment.max_score, submissionIds: chosen })}>{t('gradeFlowGradeSelected', { count: chosen.length })}</Button>}
               <Button size="sm" icon={<Send size={16} />} loading={publish.isPending} disabled={!chosenReleasable.length} onClick={async () => {
                 const label = t('gradingReleaseSelected');
                 if (await confirm({title:label, message:t('gradingReleaseMessage',{count:chosenReleasable.length}), confirmLabel:label})) publish.mutate({submissionIds:chosenReleasable, rubricVersion:d.assignment.rubric_version ?? 0});
@@ -168,6 +184,7 @@ export function ReviewPage() {
             </div>
           </div>
           {upload && <RetryGrading assignmentId={id} />}
+          {!upload && !plan && <p className={styles.needsRubric}><ListChecks size={18} aria-hidden="true" /><span>{t('gradeFlowNeedsPlanLong')}</span><button type="button" onClick={openRubric}>{t(d.assignment.rubric?.trim() ? 'gradeFlowConfirmRubric' : 'gradeFlowAddRubric')}</button></p>}
           <div className={styles.toolbar}>
             <label className={styles.search}><Search size={18} aria-hidden="true" /><span className="sr-only">{t('gradeFlowSearch')}</span>
               <input type="search" placeholder={t('gradeFlowSearch')} value={search} onChange={event => { setSearch(event.target.value); setPage(0); }} /></label>
@@ -231,6 +248,12 @@ export function ReviewPage() {
       </div>;
     }}</QueryState>
   </TeacherFrame>;
+}
+
+function rosterOf(d: AssignmentSubmissionsResponse): RosterStudent[] {
+  const roster = new Map<string, RosterStudent>(d.students.map(student => [student.id, { ...student }] as const));
+  d.submissions.forEach(submission => roster.set(submission.student_id, { id: submission.student_id, nombre: submission.nombre, apellido: submission.apellido, submission }));
+  return [...roster.values()].sort((x, y) => x.apellido.localeCompare(y.apellido) || x.nombre.localeCompare(y.nombre));
 }
 
 function HeaderMenu({ id, title }: { id: string; title: string }) {
@@ -300,7 +323,7 @@ function completionStage(student: RosterStudent, dueAt: number | null) {
   return 'pending';
 }
 
-function RubricCard({ id, rubric, max, savedPlan, upload, instructions }: { id: string; rubric: string | null; max: number; savedPlan?: string | null; upload: boolean; instructions:string }) {
+function RubricCard({ id, rubric, max, savedPlan, upload, instructions, editRequest = 0 }: { id: string; rubric: string | null; max: number; savedPlan?: string | null; upload: boolean; instructions:string; editRequest?: number }) {
   const [rubricUncertain,setRubricUncertain] = useState(false);
   const [source, setSource] = useState(rubric ?? '');
   const [plan, setPlan] = useState<RubricPlan | null>(() => parsePlan(savedPlan));
@@ -324,6 +347,12 @@ function RubricCard({ id, rubric, max, savedPlan, upload, instructions }: { id: 
     setSource(plan?.source ?? rubric ?? ''); setError(''); setEditing(true); setOpen(true);
     if (pickFile) setTimeout(() => bodyRef.current?.querySelector<HTMLInputElement>('input[type="file"]')?.click(), 0);
   };
+  const lastRequest = useRef(editRequest);
+  useEffect(() => {
+    if (editRequest === lastRequest.current) return;
+    lastRequest.current = editRequest;
+    setSource(plan?.source ?? rubric ?? ''); setError(''); setEditing(true); setOpen(true);
+  }, [editRequest, plan, rubric]);
   const points = plan?.mode !== 'weighted' && plan?.criteria.every(item => item.maxPoints !== null) && plan.criteria.length
     ? plan.criteria.reduce((sum, item) => sum + (item.maxPoints ?? 0), 0) : max;
   const unit = plan?.mode === 'weighted' ? '%' : '';
@@ -343,7 +372,7 @@ function RubricCard({ id, rubric, max, savedPlan, upload, instructions }: { id: 
         <FileDrop label={t('teacherUiMassGradingChooseRubric')} hint={t('teacherUiMassGradingRubricFileHint')} accept=".pdf,.docx,.txt,.png,.jpg,.jpeg" maxBytes={10*1024*1024} maxFiles={1} disabled={reading} onFiles={files => { if (files[0]) void importRubric(files[0]); }} onReject={setError}/>
         {reading && <p role="status">{t('teacherUiMassGradingReadingRubric')}</p>}
         <TextArea label={t('teacherUiMassGradingCriteria')} value={source} maxLength={30000} disabled={reading} onChange={event => setSource(event.target.value)} />
-        {upload && !source.trim() && <GenerateUploadRubric instructions={instructions} maxScore={max} onDraft={source => {setSource(source); setPlan(null); setRubricUncertain(false);}}/>}
+        {!source.trim() && <GenerateUploadRubric instructions={instructions} maxScore={max} onDraft={source => {setSource(source); setPlan(null); setRubricUncertain(false);}}/>}
         <RubricInterpreter lowConfidence={rubricUncertain} source={source} maxScore={max} value={plan} disabled={reading} onConfirm={async next => {
           await put(`/api/teacher/assignments/${encodeURIComponent(id)}/rubric-plan`, next);
           setPlan(next); setEditing(false); await qc.invalidateQueries({queryKey:['teacher','assignment-submissions',id],exact:true});
@@ -363,7 +392,13 @@ function RubricCard({ id, rubric, max, savedPlan, upload, instructions }: { id: 
         <p className={styles.total}>{t('gradeFlowTotal', { points })}</p>
       </> : plan ? <p className={styles.rubricText}>{plan.source}</p>
         : rubric?.trim() ? <><p className={styles.rubricText}>{rubric}</p><Muted>{t('gradingEditHelp')}</Muted></>
-        : <Muted>{t('gradeFlowNoRubric')}</Muted>}
+        : <div className={styles.emptyRubric}>
+          <p>{t('gradeFlowNoRubricWhy')}</p>
+          <div className={styles.panelActions}>
+            <Button size="sm" icon={<Pencil size={16} />} onClick={() => startEditing(false)}>{t('gradeFlowWriteRubric')}</Button>
+            <GenerateUploadRubric instructions={instructions} maxScore={max} onDraft={draft => { setSource(draft); setPlan(null); setRubricUncertain(false); setEditing(true); setOpen(true); }} />
+          </div>
+        </div>}
     </div>
   </section>;
 }
@@ -379,6 +414,7 @@ function SubmissionCard({ assignment, submission: s }: { assignment: AssignmentS
   const [scoreEdit,setScore] = useState<string>()
   const [creditEdit,setExtraCredit] = useState<string>()
   const [feedbackEdit,setFeedback] = useState<string>()
+  const [editingFeedback, setEditingFeedback] = useState(false);
   const score = scoreEdit ?? String(s.score != null ? s.score - (s.extra_credit ?? 0) : s.ai_score ?? '')
   const extraCredit = creditEdit ?? String(s.extra_credit ?? 0)
   const feedback = feedbackEdit ?? s.feedback ?? s.ai_feedback ?? ''
@@ -397,26 +433,80 @@ function SubmissionCard({ assignment, submission: s }: { assignment: AssignmentS
     setError(null);
     if (await confirm({ title: t('mvp.release'), message: t('mvp.releaseBody'), confirmLabel: t('mvp.release') })) release.mutate();
   }
-  return <Card aria-label={t('review.panelTitle', { name: `${s.nombre} ${s.apellido}` })}><Stack gap={3}>
-    <CardHeader title={`${s.nombre} ${s.apellido}`} action={<Badge tone={s.released ? 'success' : 'info'}>{t(s.released ? 'reviewStatus.released' : s.grading_method === 'manual' && s.score != null ? 'reviewStatus.manualDraft' : s.ai_score !== null ? 'reviewStatus.draft' : 'reviewStatus.ungraded')}</Badge>} />
-    <div className={styles.workspace}><div className={styles.work}>
-    <SubmissionWork assignment={assignment} submission={s} />
-    </div><aside className={styles.review}>
-    {assignment.assignment_type === 'upload' && !s.released && <RetryGrading assignmentId={assignment.id} submissionId={s.id} />}
-    {s.grading_error && <FormError>{t(storedGradeErrorKey(s.grading_error))}</FormError>}
-    {assignment.assignment_type === 'upload' && !assignment.rubric && s.ai_score === null && !s.grading_error && <Muted>{t('teacherUiMissingRubric')}</Muted>}
-    {!s.released && s.status === 'pending' && assignment.rubric && !s.grading_error && <Muted>{t('teacherUiAiGradingIsQueuedOrInProgress')}</Muted>}
-    {s.ai_score !== null && <section className={styles.aiFeedback}><strong>{t('teacherUiAiAssessment')}</strong><Muted>{t('mvp.draft', { score: s.ai_score })}</Muted>{s.ai_feedback && <RichText text={s.ai_feedback} />}</section>}
-    <TextField type="number" min={0} max={assignment.max_score} step={1} label={t('mvp.score', { max: assignment.max_score })} value={score} onChange={e => setScore(e.target.value)} />
-    <TextField type="number" min={0} max={100} step={0.5} label={t('teacherUiExtraCreditPoints')} value={extraCredit} onChange={event => setExtraCredit(event.target.value)} />
-    <Muted>{t('teacherUiFinalScore')}: {score.trim() && Number.isFinite(Number(score)) && Number.isFinite(Number(extraCredit)) ? Number(score) + Number(extraCredit) : '—'} / {assignment.max_score}</Muted>
-    <TextArea label={t('review.feedback')} value={feedback} onChange={e => setFeedback(e.target.value)} />
-    {staleEdits && <><FormError>{t('grade_rubric_changed')}</FormError><Button variant="secondary" onClick={() => {setScore(undefined);setFeedback(undefined);setExtraCredit(undefined);setEditVersion(assignment.rubric_version);setError(null);}}>{t('gradingResetEdits')}</Button></>}
-    <FormError>{error}</FormError>
-    {!s.released && !s.canRelease && <label><input type="checkbox" checked={manualOverride} onChange={event => setManualOverride(event.target.checked)} />{t('gradingManualOverride')}</label>}
-    <div><Button disabled={staleEdits || (!s.canRelease && !manualOverride)} loading={release.isPending} onClick={publish}>{t('mvp.release')}</Button></div>
-    </aside></div>
-  </Stack></Card>;
+  const statusKey = s.released ? 'reviewStatus.released' : s.grading_method === 'manual' && s.score != null ? 'reviewStatus.manualDraft' : s.ai_score !== null ? 'reviewStatus.draft' : 'reviewStatus.ungraded';
+  const finalScore = score.trim() && Number.isFinite(Number(score)) && Number.isFinite(Number(extraCredit)) ? Number(score) + Number(extraCredit) : null;
+  const criteria = s.criteria_scores ?? null;
+  const questions = !criteria?.length ? s.question_breakdown ?? null : null;
+  const breakdownTotal = criteria?.every(row => row.maxPoints !== null) ? criteria.reduce((sum, row) => sum + (row.maxPoints ?? 0), 0) : assignment.max_score;
+
+  return <section className={styles.reviewLayout} aria-label={t('review.panelTitle', { name: `${s.nombre} ${s.apellido}` })}>
+    <div className={`${styles.panel} ${styles.workPanel}`}>
+      <SubmissionWork assignment={assignment} submission={s} />
+    </div>
+    <div className={styles.reviewColumn}>
+      <section className={styles.panel} aria-labelledby={`ai-${s.id}`}>
+        <div className={styles.panelHead}>
+          <div className={styles.panelTitle}><Sparkles size={24} aria-hidden="true" /><h2 id={`ai-${s.id}`}>{t('teacherUiAiAssessment')}</h2></div>
+          <span className={`${styles.status} ${s.released ? styles.statusDone : styles.statusAi}`}>{!s.released && <Sparkles size={14} aria-hidden="true" />}{t(statusKey)}</span>
+        </div>
+        {assignment.assignment_type === 'upload' && !s.released && <RetryGrading assignmentId={assignment.id} submissionId={s.id} />}
+        {s.grading_error && <FormError>{t(storedGradeErrorKey(s.grading_error))}</FormError>}
+        {assignment.assignment_type === 'upload' && !assignment.rubric && s.ai_score === null && !s.grading_error && <Muted>{t('teacherUiMissingRubric')}</Muted>}
+        {!s.released && s.status === 'pending' && assignment.rubric && !s.grading_error && <Muted>{t('teacherUiAiGradingIsQueuedOrInProgress')}</Muted>}
+        {s.ai_score !== null ? <div className={styles.aiSummary}>
+          <p className={styles.aiScore}><span>{t('mvp.draft', { score: s.ai_score })}</span><span> / {assignment.max_score}</span></p>
+          {s.ai_feedback && <div className={styles.aiText}><RichText text={s.ai_feedback} /></div>}
+        </div> : !s.grading_error && s.status !== 'pending' && <Muted>{t('gradeFlowNoAiYet')}</Muted>}
+      </section>
+
+      {(criteria?.length || questions?.length) ? <section className={styles.panel} aria-labelledby={`breakdown-${s.id}`}>
+        <h2 id={`breakdown-${s.id}`}>{t('gradeFlowBreakdown')} <span className={styles.points}>({t('gradeFlowPointsTotal', { points: breakdownTotal })})</span></h2>
+        <div className={styles.tableWrap}><table className={styles.breakdownTable}>
+          <thead><tr><th scope="col">{t('gradeFlowCriterion')}</th><th scope="col" className={styles.center}>{t('gradeFlowAiScore')}</th><th scope="col">{t('gradeFlowFeedback')}</th></tr></thead>
+          <tbody>
+            {criteria?.map(row => <BreakdownRow key={row.id} label={row.label} sub={row.maxPoints === null ? null : t('gradeFlowPointsTotal', { points: row.maxPoints })} score={row.score} max={row.maxPoints} text={row.explanation} evidence={row.evidence} />)}
+            {questions?.map((row, index) => <BreakdownRow key={index} label={t('gradeFlowQuestion', { n: index + 1 })} sub={row.question} score={row.score} max={row.maxPoints} text={row.feedback} evidence={[]} />)}
+          </tbody>
+        </table></div>
+      </section> : null}
+
+      <section className={`${styles.panel} ${styles.finalPanel}`} aria-labelledby={`final-${s.id}`}>
+        <h2 id={`final-${s.id}`}>{t('teacherUiFinalScore')}</h2>
+        <div className={styles.finalRow}>
+          <div className={styles.scoreField}>
+            <TextField type="number" min={0} max={assignment.max_score} step={1} label={t('mvp.score', { max: assignment.max_score })} value={score} onChange={e => setScore(e.target.value)} />
+            <span aria-hidden="true">/ {assignment.max_score}</span>
+          </div>
+          <TextField type="number" min={0} max={100} step={0.5} label={t('teacherUiExtraCreditPoints')} value={extraCredit} onChange={event => setExtraCredit(event.target.value)} />
+        </div>
+        <Muted>{t('teacherUiFinalScore')}: {finalScore ?? '—'} / {assignment.max_score}</Muted>
+        {editingFeedback ? <TextArea label={t('review.feedback')} value={feedback} onChange={e => setFeedback(e.target.value)} /> : feedbackEdit !== undefined && feedbackEdit !== (s.feedback ?? s.ai_feedback ?? '') && <p className={styles.editedNote}>{t('gradeFlowFeedbackEdited')}</p>}
+        {staleEdits && <><FormError>{t('grade_rubric_changed')}</FormError><Button variant="secondary" onClick={() => {setScore(undefined);setFeedback(undefined);setExtraCredit(undefined);setEditVersion(assignment.rubric_version);setError(null);}}>{t('gradingResetEdits')}</Button></>}
+        <FormError>{error}</FormError>
+        {!s.released && !s.canRelease && <label className={styles.override}><input type="checkbox" checked={manualOverride} onChange={event => setManualOverride(event.target.checked)} />{t('gradingManualOverride')}</label>}
+        <div className={styles.finalActions}>
+          <Button variant="secondary" size="sm" icon={<Pencil size={16} />} aria-expanded={editingFeedback} onClick={() => setEditingFeedback(!editingFeedback)}>{t(editingFeedback ? 'gradeFlowDoneFeedback' : 'gradeFlowEditFeedback')}</Button>
+          <Button icon={<Check size={18} />} disabled={staleEdits || (!s.canRelease && !manualOverride)} loading={release.isPending} onClick={publish}>{t('mvp.release')}</Button>
+        </div>
+      </section>
+    </div>
+  </section>;
+}
+
+function BreakdownRow({ label, sub, score, max, text, evidence }: { label: string; sub: string | null; score: number | null; max: number | null; text: string; evidence: string[] }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const full = score !== null && max !== null && score >= max;
+  return <tr>
+    <th scope="row"><span className={styles.criterionName}>{label}</span>{sub && <span className={styles.criterionSub}>{sub}</span>}</th>
+    <td className={styles.center}><span className={`${styles.scoreChip} ${full ? styles.scoreFull : ''}`}>{score ?? '—'}{max !== null ? ` / ${max}` : ''}</span></td>
+    <td>
+      <div className={styles.feedbackCell}>
+        <div className={open ? undefined : styles.clamp}>{text || '—'}{open && evidence.length > 0 && <ul className={styles.evidence} aria-label={t('gradeFlowEvidence')}>{evidence.map((quote, i) => <li key={i}>“{quote}”</li>)}</ul>}</div>
+        {(text.length > 90 || evidence.length > 0) && <button type="button" className={styles.collapse} aria-expanded={open} aria-label={t(open ? 'gradingHide' : 'gradingShow')} onClick={() => setOpen(!open)}>{open ? <ChevronUp size={18} /> : <ChevronDown size={18} />}</button>}
+      </div>
+    </td>
+  </tr>;
 }
 
 /** Student work is separate from the editable grading controls. */

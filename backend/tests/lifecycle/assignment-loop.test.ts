@@ -256,6 +256,17 @@ describe('assignment lifecycle', () => {
     expect((db.query('SELECT graded_at FROM assignment_submissions WHERE assignment_id = ? AND student_id = ?').get(assignmentId, IDS.student2) as any).graded_at).toBeNull()
   })
 
+  test('the submissions list never exposes the raw grading audit', async () => {
+    const assignmentId = await publishAssignment()
+    await submitAs(await asStudent1(), assignmentId)
+    db.run(`UPDATE assignment_submissions SET grading_audit = ? WHERE assignment_id = ?`, [JSON.stringify({ systemPrompt: 'internal prompt', response: { criteria: [{ id: 'c1', score: 3, explanation: 'Ok.' }] } }), assignmentId])
+    const response = await app.request(`/api/teacher/assignments/${assignmentId}/submissions`, authed(await asTeacher1()))
+    const [submission] = (await body(response)).submissions
+    expect(submission).not.toHaveProperty('grading_audit')
+    expect(JSON.stringify(submission)).not.toContain('internal prompt')
+    expect(submission.criteria_scores).toEqual([{ id: 'c1', label: 'c1', maxPoints: null, score: 3, explanation: 'Ok.', evidence: [] }])
+  })
+
   test('a teacher override wins over the AI draft', async () => {
     const assignmentId = await publishAssignment()
     await submitAs(await asStudent1(), assignmentId)

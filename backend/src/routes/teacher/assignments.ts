@@ -328,6 +328,7 @@ assignmentsRoutes.get('/assignments/:id/submissions', async (c) => {
   const submissions = (await db.query(`
     SELECT s.id, s.content, s.score, s.feedback, s.status, s.submitted_at, s.graded_at,
            s.ai_score, s.ai_feedback, s.grading_method, s.released, s.extra_credit, s.grading_error, s.grading_attempts, s.grading_token, s.draft_version,
+           s.grading_audit, s.question_breakdown,
            u.nombre, u.apellido, u.id as student_id, f.filename, f.mime_type, f.size_bytes
     FROM assignment_submissions s
     LEFT JOIN assignment_files f ON f.submission_id = s.id
@@ -352,9 +353,50 @@ assignmentsRoutes.get('/assignments/:id/submissions', async (c) => {
       questions: parseQuestions(assignment.questions),
     },
     students,
-    submissions:submissions.map(s => ({...s,...gradingState(assignment,s)})),
+    // The raw audit holds prompts and model output; send only the per-criterion results.
+    submissions:submissions.map(({ grading_audit, question_breakdown, ...s }) => ({
+      ...s,
+      ...gradingState(assignment,s),
+      criteria_scores: criteriaScores(grading_audit, assignment.rubric_plan),
+      question_breakdown: questionBreakdown(question_breakdown),
+    })),
   })
 })
+
+type CriterionScore = { id: string; label: string; maxPoints: number | null; score: number | null; explanation: string; evidence: string[] }
+
+/** Per-criterion AI results from a rubric-plan grading audit, labelled from the plan it used. */
+export function criteriaScores(audit: string | null, planJson: string | null): CriterionScore[] | null {
+  try {
+    const parsed = audit ? JSON.parse(audit) : null
+    const rows = parsed?.response?.criteria
+    if (!Array.isArray(rows) || !rows.length) return null
+    const plan = parsed.plan ?? (planJson ? JSON.parse(planJson) : null)
+    const criteria: Array<{ id: string; label: string; maxPoints: number | null }> = Array.isArray(plan?.criteria) ? plan.criteria : []
+    return rows.flatMap((row: any) => {
+      if (!row || typeof row !== 'object') return []
+      const criterion = criteria.find(c => c.id === row.id)
+      return [{
+        id: String(row.id),
+        label: criterion?.label ?? String(row.id),
+        maxPoints: typeof criterion?.maxPoints === 'number' ? criterion.maxPoints : null,
+        score: typeof row.score === 'number' && Number.isFinite(row.score) ? row.score : null,
+        explanation: typeof row.explanation === 'string' ? row.explanation : '',
+        evidence: Array.isArray(row.evidence) ? row.evidence.filter((e: unknown): e is string => typeof e === 'string').slice(0, 5) : [],
+      }]
+    })
+  } catch { return null }
+}
+
+/** Per-question AI results for question-and-answer work. */
+export function questionBreakdown(raw: string | null): Array<{ question: string; score: number; maxPoints: number; feedback: string }> | null {
+  try {
+    const rows = raw ? JSON.parse(raw) : null
+    if (!Array.isArray(rows) || !rows.length) return null
+    return rows.flatMap((row: any) => row && typeof row.score === 'number' && typeof row.maxPoints === 'number'
+      ? [{ question: String(row.question ?? ''), score: row.score, maxPoints: row.maxPoints, feedback: typeof row.feedback === 'string' ? row.feedback : '' }] : [])
+  } catch { return null }
+}
 
 // AI grade all pending submissions for an assignment
 assignmentsRoutes.post('/assignments/:id/ai-grade', async (c) => {

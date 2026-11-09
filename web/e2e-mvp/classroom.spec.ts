@@ -120,6 +120,7 @@ test('real API: admin setup, teacher assignment, student submission, reviewed re
   await page.getByRole('link', { name: 'Ana Prueba', exact: true }).click();
   await expect(page.getByText('Propuesta de la IA: 17')).toBeVisible();
   await page.getByLabel('Calificación (0–20)').fill('18');
+  await page.getByRole('button', { name: 'Editar comentarios' }).click();
   await page.getByLabel('Comentarios para el estudiante').fill('Buen trabajo; revisa la justificación.');
   const a11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
   expect(seriousViolations(a11y.violations)).toEqual([]);
