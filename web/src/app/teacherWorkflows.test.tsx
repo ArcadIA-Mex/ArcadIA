@@ -121,8 +121,8 @@ it('keeps assessments in the teacher workspace and opens assignment review', asy
   show('/docente/calificar');
   expect(await screen.findByRole('heading',{name:'Assessments'})).toBeInTheDocument();
   expect(screen.queryByRole('navigation',{name:'Teacher tools'})).not.toBeInTheDocument();
-  const review = await screen.findByRole('link',{name:'Review assignment'});
-  expect(review).toHaveAttribute('href','/docente/tareas/a1?from=assessments');
+  const review = await screen.findByRole('link',{name:'Review 2 submissions'});
+  expect(review).toHaveAttribute('href','/docente/tareas/a1?from=assessments&tab=entregas');
   expect(screen.queryByLabelText('Choose PDF')).not.toBeInTheDocument();
   await userEvent.click(review);
   const back = await screen.findByRole('link',{name:'Assessments Project'});
@@ -150,25 +150,26 @@ it('filters assessments by subject, grade, and group and updates the review summ
   show('/docente/calificar');
   const filter = await screen.findByRole('combobox', {name:'Class'});
   expect(within(filter).getAllByRole('option')).toHaveLength(6);
-  const summary = screen.getByRole('region', {name:'Review summary'});
-  expect(within(summary).getByText('18')).toBeInTheDocument();
+  const reviewLinks = () => screen.queryAllByRole('link', {name:/^Review \d+ submissions?$/});
+  expect(reviewLinks()).toHaveLength(5);
   await userEvent.selectOptions(filter, screen.getByRole('option', {name:'8th grade · A · Lenguajes'}));
-  expect(screen.getByRole('heading', {name:'Reading project'})).toBeInTheDocument();
-  expect(screen.getByRole('heading', {name:'Essay'})).toBeInTheDocument();
-  expect(screen.queryByRole('heading', {name:'Older grade project'})).not.toBeInTheDocument();
-  expect(screen.queryByRole('heading', {name:'Science project'})).not.toBeInTheDocument();
-  expect(screen.queryByRole('heading', {name:'Group B project'})).not.toBeInTheDocument();
-  expect(within(summary).getByText('3')).toBeInTheDocument();
+  expect(screen.getByRole('link', {name:'Reading project'})).toBeInTheDocument();
+  expect(screen.getByRole('link', {name:'Essay'})).toBeInTheDocument();
+  expect(screen.queryByRole('link', {name:'Older grade project'})).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', {name:'Science project'})).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', {name:'Group B project'})).not.toBeInTheDocument();
+  expect(reviewLinks().map(link => link.textContent)).toEqual(['Review 2 submissions', 'Review 1 submission']);
   await userEvent.selectOptions(filter, screen.getByRole('option', {name:'8th grade · A · Art'}));
   expect(screen.getByText('No assignments for this class yet')).toBeInTheDocument();
-  expect(within(summary).getByText('0')).toBeInTheDocument();
-  expect(screen.queryByRole('link', {name:'Review assignment'})).not.toBeInTheDocument();
+  expect(reviewLinks()).toHaveLength(0);
   await userEvent.selectOptions(filter, '');
-  expect(screen.getAllByRole('link', {name:'Review assignment'})).toHaveLength(5);
-  expect(within(summary).getByText('18')).toBeInTheDocument();
+  expect(reviewLinks()).toHaveLength(5);
+  await userEvent.type(screen.getByRole('searchbox', {name:'Search assignments…'}), 'science');
+  expect(screen.getByRole('link', {name:'Science project'})).toBeInTheDocument();
+  expect(reviewLinks()).toHaveLength(1);
 });
 
-it('pages the grading list nine at a time, with work to review first', async () => {
+it('pages the grading list ten at a time, with work to review first', async () => {
   const base = fetchMock.getMockImplementation()!;
   fetchMock.mockImplementation(async (input, init) => {
     if (path(input).endsWith('/teacher/assignments')) return json(Array.from({length: 12}, (_, i) => ({
@@ -177,16 +178,15 @@ it('pages the grading list nine at a time, with work to review first', async () 
     return base(input, init);
   });
   show('/docente/calificar');
-  await screen.findByRole('heading', {name:'Task 3'});
-  const headings = () => screen.getAllByRole('heading', {level: 2}).map(h => h.textContent).filter(text => text?.startsWith('Task '));
+  await screen.findByRole('link', {name:'Task 3'});
+  const titles = () => screen.getAllByRole('link').map(link => link.textContent).filter(text => /^Task \d+$/.test(text ?? ''));
   // Most papers to review first, then the newest.
-  expect(headings().slice(0, 3)).toEqual(['Task 3', 'Task 10', 'Task 11']);
-  expect(headings()).toHaveLength(9);
-  expect(screen.getByText('Page 1 of 2 · 12 total')).toBeInTheDocument();
+  expect(titles().slice(0, 3)).toEqual(['Task 3', 'Task 10', 'Task 11']);
+  expect(titles()).toHaveLength(10);
+  expect(screen.getByText('Showing 1–10 of 12 assignments')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', {name:'Next'}));
-  expect(headings()).toEqual(['Task 2', 'Task 1', 'Task 0']);
-  // The summary still counts every task, not just the page.
-  expect(within(screen.getByRole('region', {name:'Review summary'})).getByText('9')).toBeInTheDocument();
+  expect(titles()).toEqual(['Task 1', 'Task 0']);
+  expect(screen.getByText('Showing 11–12 of 12 assignments')).toBeInTheDocument();
 });
 
 it('publishes a description-only file assignment without generating questions', async () => {
@@ -463,7 +463,7 @@ it.each([
     if(url.endsWith('/grade-status')) return json({matchingActive:false,submissions:[{id:'p2',status:'pending',released:0,graded_at:null,active:0,state:'failed',reviewRequired:false,canRetry:true,canRelease:false,canRegrade:false}]});
     return base(input,init);
   });
-  show('/docente/tareas/a1');
+  show('/docente/tareas/a1?tab=entregas');
   expect(await screen.findByText(score!)).toBeInTheDocument();
   expect(screen.getByRole('checkbox',{name:all!})).toBeInTheDocument();
   expect(await screen.findByRole('button',{name:retry!})).toBeEnabled();
