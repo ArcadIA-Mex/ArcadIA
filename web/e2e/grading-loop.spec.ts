@@ -50,7 +50,8 @@ test('assignment: publish, submit, review the AI draft, release, student sees th
   await test.step('teacher reviews the AI draft and releases the grade', async () => {
     await login(page, 'docente', { navigate: false });
     await navTo(page, 'Calificar');
-    await page.getByRole('heading', { name: title }).locator('..').getByRole('link', { name: 'Revisar tarea' }).click();
+    // Each assignment is a table row; its action opens the submissions waiting for review.
+    await page.getByRole('row', { name: new RegExp(title) }).getByRole('link', { name: /^Revisar \d+ entregas?$/ }).click();
     // The roster links to each student's review panel, which is labelled with their name.
     await page.getByRole('link', { name: 'Valeria Ortiz Ramírez' }).click();
     const card = page.locator('[aria-label="Entrega de Valeria Ortiz Ramírez"]');
