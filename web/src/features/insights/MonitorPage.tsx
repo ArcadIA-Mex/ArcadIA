@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, MessageCircleQuestion, RefreshCw, TrendingUp } from 'lucide-react';
 import { teacher } from '@/api';
 import { PromptFeed } from '@/features/classes/PromptFeed';
@@ -31,6 +31,8 @@ export function MonitorPage() {
     staleTime: cursor ? Infinity : 15000,
     refetchInterval: cursor ? false : 15000,
     refetchOnWindowFocus: false,
+    // Keep the current rows on screen while the next page loads, so the page does not collapse and jump.
+    placeholderData: keepPreviousData,
   });
 
   return (
@@ -81,7 +83,7 @@ export function MonitorPage() {
                         <Pagination
                           page={cursors.length - 1}
                           pageCount={cursors.length + (nextCursor ? 1 : 0)}
-                          disabled={feed.isFetching}
+                          disabled={feed.isPlaceholderData}
                           onPageChange={(target) => setCursors(current => target < current.length ? current.slice(0, target + 1) : [...current, nextCursor!])}
                           label={t('teacherUiQuestionPagination')}
                         />
