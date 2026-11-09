@@ -122,7 +122,7 @@ it('keeps assessments in the teacher workspace and opens assignment review', asy
   expect(await screen.findByRole('heading',{name:'Assessments'})).toBeInTheDocument();
   expect(screen.queryByRole('navigation',{name:'Teacher tools'})).not.toBeInTheDocument();
   const review = await screen.findByRole('link',{name:'Review assignment'});
-  expect(review).toHaveAttribute('href','/docente/tareas/a1?from=assessments');
+  expect(review).toHaveAttribute('href','/docente/tareas/a1?from=assessments&tab=entregas');
   expect(screen.queryByLabelText('Choose PDF')).not.toBeInTheDocument();
   await userEvent.click(review);
   const back = await screen.findByRole('link',{name:'Assessments Project'});
@@ -463,7 +463,7 @@ it.each([
     if(url.endsWith('/grade-status')) return json({matchingActive:false,submissions:[{id:'p2',status:'pending',released:0,graded_at:null,active:0,state:'failed',reviewRequired:false,canRetry:true,canRelease:false,canRegrade:false}]});
     return base(input,init);
   });
-  show('/docente/tareas/a1');
+  show('/docente/tareas/a1?tab=entregas');
   expect(await screen.findByText(score!)).toBeInTheDocument();
   expect(screen.getByRole('checkbox',{name:all!})).toBeInTheDocument();
   expect(await screen.findByRole('button',{name:retry!})).toBeEnabled();

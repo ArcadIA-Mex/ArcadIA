@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Upload } from 'lucide-react';
+import { ArrowRight, Sparkles } from 'lucide-react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { teacher } from '@/api';
 import { classLabel } from '@shared/classes/classLabel';
 import { useI18n } from '@/i18n';
-import { Badge, Card, EmptyState, QueryState, Select, Stack, buttonClass } from '@/ui';
+import { Card, EmptyState, QueryState, Select, buttonClass } from '@/ui';
 import { TeacherFrame } from './TeacherFrame';
 import { PaginatedSection } from './massGrading/PaginatedSection';
 import styles from './assessments.module.css';
@@ -48,26 +48,33 @@ export function AssessmentsPage() {
           <Card className={styles.massGrader}>
             <div><h2>{t('teacherUiMassGrader')}</h2><p>{t('teacherUiMassGraderDescription')}</p></div>
             <Link className={buttonClass('primary')} to="/docente/calificar/subir">
-              <Upload size={20} aria-hidden="true" />
+              <Sparkles size={18} aria-hidden="true" />
               <span>{t('teacherUiMassGraderUpload')}</span>
             </Link>
           </Card>
         </div>
         <div className={styles.layout}>
           {rows.length ? <PaginatedSection key={`${selectedClass}|${assignmentKind}`} items={rows} pageSize={ASSESSMENTS_PER_PAGE} label={t('teacherUiAssessments')}>
-            {visible => <div className={styles.grid}>{visible.map(a => <Card key={a.id}><Stack gap={3}>
-              <h2>{a.title}</h2><p>{classLabel(a, locale)}</p>
-              <Badge tone={a.pending_count ? 'warning' : 'info'}>{a.pending_count} {t('teacherUiToReview')}</Badge>
-              <Link className={buttonClass('secondary')} to={`/docente/tareas/${a.id}?from=assessments`}>{t('teacherUiReviewAssignment')}</Link>
-            </Stack></Card>)}</div>}
+            {visible => <div className={styles.grid}>{visible.map(a => {
+              const reviewed = Math.max(0, a.submission_count - a.pending_count);
+              const percent = a.submission_count ? Math.round(reviewed / a.submission_count * 100) : 0;
+              return <article key={a.id} className={styles.card}>
+                <h2><Link to={`/docente/tareas/${a.id}?from=assessments`}>{a.title}</Link></h2>
+                <p className={styles.cardMeta}>{classLabel(a, locale)}</p>
+                <div className={styles.progress}>
+                  <span className={styles.progressLabel}>{a.submission_count ? t('gradeFlowReviewed', { reviewed, total: a.submission_count }) : t('gradeFlowNoSubmissions')}</span>
+                  <span className={styles.progressTrack} role="progressbar" aria-label={t('gradeFlowReviewProgress')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><span style={{ width: `${percent}%` }} /></span>
+                </div>
+                <Link className={`${buttonClass('primary')} ${styles.reviewButton}`} to={`/docente/tareas/${a.id}?from=assessments&tab=entregas`}>{t('teacherUiReviewAssignment')}<ArrowRight size={18} aria-hidden="true" /></Link>
+              </article>;
+            })}</div>}
           </PaginatedSection> : <EmptyState title={selectedClass ? (t('teacherUiNoAssignmentsForThisClassYet')) : (t('teacherUiNoAssignmentsYet'))} />}
-          <aside>
-            <section className={styles.summary} aria-label={t('teacherUiReviewSummary')}><h2>{t('teacherUiReviewSummary')}</h2>
+          <section className={styles.summary} aria-label={t('teacherUiReviewSummary')}>
+            <h2>{t('gradeFlowReviewQueue')}</h2>
             <strong aria-live="polite">{rows.reduce((total, item) => total + item.pending_count, 0)}</strong>
             <p>{t('teacherUiSubmissionsWaitingForReview')}</p>
             {createLink}
-            </section>
-          </aside>
+          </section>
         </div>
       </>;
     }}</QueryState>}</QueryState>
