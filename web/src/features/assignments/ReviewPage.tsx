@@ -50,11 +50,12 @@ export function ReviewPage() {
   const selectedStudentId = params.get('student');
   const fromAssessments = params.get('from') === 'assessments';
   const requestedTab = params.get('tab') as Tab | null;
-  const tab: Tab = selectedStudentId ? 'entregas' : requestedTab && TABS.includes(requestedTab) ? requestedTab : 'resumen';
+  // Submissions is the default: links across the app open an assignment to review its roster.
+  const tab: Tab = selectedStudentId ? 'entregas' : requestedTab && TABS.includes(requestedTab) ? requestedTab : 'entregas';
   const goTo = (next: Tab) => setParams(current => {
     const p = new URLSearchParams(current);
     p.delete('student');
-    if (next === 'resumen') p.delete('tab'); else p.set('tab', next);
+    if (next === 'entregas') p.delete('tab'); else p.set('tab', next);
     return p;
   }, { replace: true });
   const detail = useQuery({
@@ -186,7 +187,8 @@ export function ReviewPage() {
                 {stagesPresent.map(stage => <option key={stage} value={stage}>{stageLabel(t, stage)}</option>)}
               </select></label>
             <span className={styles.toolbarEnd}>
-              {grade.isPending ? null : aiComplete && !upload ? <span className={styles.doneChip}><Check size={16} aria-hidden="true" />{t('gradeFlowAiComplete')}</span>
+              {upload ? (plan || d.assignment.rubric?.trim()) && <Link className={buttonClass('primary', { size: 'sm' })} to={`/docente/calificar/subir?assignment=${encodeURIComponent(id)}`}>{t('massManageMatching')}</Link>
+                : grade.isPending ? null : aiComplete ? <span className={styles.doneChip}><Check size={16} aria-hidden="true" />{t('gradeFlowAiComplete')}</span>
                 : canAutoGrade ? <Button size="sm" icon={<Sparkles size={16} />} onClick={runAutoGrade}>{t('gradeFlowGradeAllCount', { count: ungraded })}</Button> : null}
             </span>
           </div>

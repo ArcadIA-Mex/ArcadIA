@@ -59,7 +59,7 @@ export function AssessmentsPage() {
               const reviewed = Math.max(0, a.submission_count - a.pending_count);
               const percent = a.submission_count ? Math.round(reviewed / a.submission_count * 100) : 0;
               return <article key={a.id} className={styles.card}>
-                <h2><Link to={`/docente/tareas/${a.id}?from=assessments`}>{a.title}</Link></h2>
+                <h2><Link to={`/docente/tareas/${a.id}?from=assessments&tab=resumen`}>{a.title}</Link></h2>
                 <p className={styles.cardMeta}>{classLabel(a, locale)}</p>
                 <div className={styles.progress}>
                   <span className={styles.progressLabel}>{a.submission_count ? t('gradeFlowReviewed', { reviewed, total: a.submission_count }) : t('gradeFlowNoSubmissions')}</span>
