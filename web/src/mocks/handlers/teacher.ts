@@ -454,9 +454,12 @@ export const teacherHandlers = [
     if (isResponse(u)) return u;
     const a = ownAssignment(u.id, String(params.id));
     if (isResponse(a)) return a;
+    const body = (await request.json().catch(() => ({}))) as { submissionIds?: unknown };
+    const only = Array.isArray(body.submissionIds) ? new Set(body.submissionIds.filter((x): x is string => typeof x === 'string')) : null;
     await latency(1500);
     const results = [];
-    for (const s of db.submissions.filter((x) => x.assignment_id === a.id && x.review.status === 'ungraded')) {
+    // Like the API: every unreleased submission, or only the selected ones.
+    for (const s of db.submissions.filter((x) => x.assignment_id === a.id && x.review.status !== 'released' && (!only || only.has(x.id)))) {
       const draft = draftGrade(a, s.content);
       s.review = { ...s.review, ...draft, status: 'draft' };
       audit(s.id, 'ai_draft', null, draft.score);

@@ -369,6 +369,11 @@ assignmentsRoutes.post('/assignments/:id/ai-grade', async (c) => {
 
   const rubric = assignment.rubric?.trim()
   if (!rubric) return c.json({ error: 'Agrega una rúbrica al crear la tarea para calificar con IA.' }, 400)
+  // Optional subset: grade only these submissions. Omitted means every unreleased submission.
+  const payload = await c.req.json().catch(() => ({})) as { submissionIds?: unknown }
+  const onlyIds = Array.isArray(payload?.submissionIds)
+    ? new Set(payload.submissionIds.filter((id): id is string => typeof id === 'string').slice(0, 1000))
+    : null
   const maxScore = assignment.max_score || 100
   await db.run('UPDATE published_assignments SET rubric = ?, max_score = ? WHERE id = ?', [rubric, maxScore, assignmentId])
   if (assignment.assignment_type === 'upload') {
@@ -390,10 +395,11 @@ assignmentsRoutes.post('/assignments/:id/ai-grade', async (c) => {
     JOIN users u ON u.id = s.student_id
     WHERE s.assignment_id = ? AND s.released = 0
   `).all(assignmentId)) as any[]
+  const toGrade = onlyIds ? pending.filter(sub => onlyIds.has(sub.id)) : pending
 
   const results: Array<{ submissionId: string; ai_score: number; ai_feedback: string }> = []
   const failures: Array<{ submissionId: string; error: string }> = []
-  for (const sub of pending) {
+  for (const sub of toGrade) {
     try {
       const graded = await gradeSubmissionWithAI({
         assignmentType: assignment.assignment_type,
