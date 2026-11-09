@@ -7,6 +7,11 @@
 }
 
 .hero { composes: hero from '../../ui/WorkspaceHero.module.css'; }
+/* An open menu in the hero (e.g. the assignment "…" menu) drops over the content below it,
+ * so stop clipping vertically and lift the copy layer above the content while it is open. */
+.hero:has(details[open]) { overflow-x: clip; overflow-y: visible; }
+/* Only the transparent copy layer rises; the hero's background stays under the content. */
+.hero:has(details[open]) .heroCopy { z-index: 3; }
 
 .heroCopy { composes: heroCopy from '../../ui/WorkspaceHero.module.css'; }
 
