@@ -7,17 +7,31 @@
 import { Buffer } from 'node:buffer'
 // @ts-ignore – pdf-parse has no official types in this project
 import pdfParse from 'pdf-parse'
-// @ts-ignore – the pdf.js build pdf-parse loads by default; it has no types either
-import pdfjs from 'pdf-parse/lib/pdf.js/v1.10.100/build/pdf.js'
 import { PDFDocument } from 'pdf-lib'
 import AdmZip from 'adm-zip'
 import { MAX_USER_FILE_TEXT_CHARS } from '@shared/files/contract'
 
-// Reading a page's operator list makes pdf.js 1.10 turn each embedded font into an
-// @font-face rule with document.createElement. There is no DOM on the server, so that
-// threw inside a pdf.js callback no await can catch and exited the process. Text
-// extraction never needs the font faces. pdf.js reads its settings from this PDFJS object.
-pdfjs.PDFJS.disableFontFace = true
+// Reading a page's operator list makes pdf.js 1.10 (inside pdf-parse) turn each embedded
+// font into an @font-face rule with document.createElement. There is no DOM on the server,
+// so that threw inside a pdf.js callback no await can catch and exited the process.
+// pdf.js reads its settings from globalThis.PDFJS and keeps values already there, so
+// setting them before pdf-parse loads pdf.js covers every copy of it.
+const pdfjsSettings = (globalThis as { PDFJS?: Record<string, unknown> }).PDFJS ??= {}
+pdfjsSettings.disableFontFace = true
+
+// If a pdf.js build still reaches its DOM font loader, that error is harmless for text
+// extraction, so it must not take the whole API down. Every other error still exits.
+const isPdfFontLoaderError = (error: unknown) =>
+  error instanceof Error && error.name === 'ReferenceError' && /fontLoader(InsertRule|Bind)/.test(error.stack ?? '')
+if (process.env.NODE_ENV !== 'test') {
+  const exitUnlessFontLoader = (error: unknown) => {
+    if (isPdfFontLoaderError(error)) { console.warn('[pdf] ignored a pdf.js font loading error'); return }
+    console.error(error)
+    process.exit(1)
+  }
+  process.on('uncaughtException', exitUnlessFontLoader)
+  process.on('unhandledRejection', exitUnlessFontLoader)
+}
 
 const MAX_DOCX_XML_BYTES = 15 * 1024 * 1024
 const MAX_DOCX_ENTRIES = 2_000
