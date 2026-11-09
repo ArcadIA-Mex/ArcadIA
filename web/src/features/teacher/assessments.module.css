@@ -51,12 +51,6 @@
 
 /* Footer */
 .footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); font-size: var(--font-size-sm); color: var(--color-gray-27); }
-.pager { display: flex; align-items: center; gap: var(--space-1); }
-.pager button { display: grid; place-items: center; min-width: 36px; height: 36px; padding: 0 var(--space-2); border: 0; border-radius: 10px; background: transparent; font: inherit; font-weight: 600; color: var(--color-text); cursor: pointer; }
-.pager button:hover:not(:disabled) { background: var(--color-gray-94b); }
-.pager button[aria-current='page'] { background: var(--color-primary); color: var(--color-on-primary); }
-.pager button:disabled { opacity: .4; cursor: not-allowed; }
-.pager button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
 @media (max-width: 700px) {
   .heroActions > * { flex: 1 1 100%; }

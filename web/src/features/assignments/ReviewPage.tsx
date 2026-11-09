@@ -14,9 +14,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { messageForError, teacher } from '@/api';
 import type { AssignmentSubmissionsResponse } from '@/api';
 import { formatDateTime, gradeKey, useI18n } from '@/i18n';
-import { ArrowRight, Check, CheckSquare, ChevronDown, ChevronRight, ChevronUp, Download, FileText, ListChecks, MoreVertical, Pencil, Search, Send, Sparkles, Upload, Users } from 'lucide-react';
+import { ArrowRight, Check, CheckSquare, ChevronDown, ChevronUp, Download, FileText, ListChecks, MoreVertical, Pencil, Search, Send, Sparkles, Upload, Users } from 'lucide-react';
 import { parseAnswers } from '@/lib/submission';
-import { Badge, Button, Card, CardHeader, EmptyState, FormError, MathText, Muted, QueryState, RichText, Stack, TextArea, TextField, useConfirm, useToast, buttonClass } from '@/ui';
+import { Badge, Button, Card, CardHeader, EmptyState, FormError, MathText, Muted, Pagination, QueryState, RichText, Stack, TextArea, TextField, useConfirm, useToast, buttonClass } from '@/ui';
 import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 
 type Submission = AssignmentSubmissionsResponse['submissions'][number];
@@ -220,11 +220,7 @@ export function ReviewPage() {
             </div>
             <div className={styles.bulkBar}>
               <span className={styles.selectedCount}>{chosen.length > 0 && <CheckSquare size={20} aria-hidden="true" />}<strong>{t('gradeFlowSelected', { count: chosen.length })}</strong></span>
-              <nav className={styles.pager} aria-label={t('gradeFlowPagination')}>
-                <Button variant="secondary" size="sm" disabled={current === 0} onClick={() => setPage(current - 1)}>{t('teacherUiPrevious')}</Button>
-                <span>{current + 1} / {pageCount}</span>
-                <Button variant="secondary" size="sm" disabled={current + 1 >= pageCount} onClick={() => setPage(current + 1)}>{t('teacherUiNext')}<ChevronRight size={16} aria-hidden="true" /></Button>
-              </nav>
+              <Pagination page={current} pageCount={pageCount} onPageChange={setPage} label={t('gradeFlowPagination')} />
             </div>
           </>}
         </section>

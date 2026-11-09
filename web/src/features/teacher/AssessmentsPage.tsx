@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, ChevronLeft, ChevronRight, FileText, MoreVertical, Plus, Search, Upload } from 'lucide-react';
+import { ArrowRight, FileText, MoreVertical, Plus, Search, Upload } from 'lucide-react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { TeacherAssignmentListItem } from '@/api';
 import { teacher } from '@/api';
 import { classLabel } from '@shared/classes/classLabel';
 import { gradeKey, intlLocale, useI18n } from '@/i18n';
-import { EmptyState, QueryState, Select, buttonClass } from '@/ui';
+import { EmptyState, Pagination, QueryState, Select, buttonClass } from '@/ui';
 import { TeacherFrame } from './TeacherFrame';
 import styles from './assessments.module.css';
 
@@ -71,11 +71,7 @@ export function AssessmentsPage() {
           </div>
           <div className={styles.footer}>
             <span aria-live="polite">{t('gradeFlowShowing', { from: current * PAGE_SIZE + 1, to: current * PAGE_SIZE + visible.length, total: rows.length })}</span>
-            {pages > 1 && <nav className={styles.pager} aria-label={t('gradeFlowPagination')}>
-              <button type="button" aria-label={t('teacherUiPrevious')} disabled={current === 0} onClick={() => setPage(current - 1)}><ChevronLeft size={20} /></button>
-              {Array.from({ length: pages }, (_, i) => <button key={i} type="button" aria-current={i === current ? 'page' : undefined} aria-label={t('gradeFlowPage', { page: i + 1 })} onClick={() => setPage(i)}>{i + 1}</button>)}
-              <button type="button" aria-label={t('teacherUiNext')} disabled={current === pages - 1} onClick={() => setPage(current + 1)}><ChevronRight size={20} /></button>
-            </nav>}
+            <Pagination page={current} pageCount={pages} onPageChange={setPage} label={t('gradeFlowPagination')} />
           </div>
         </>}
       </>;

@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import { useI18n } from '@/i18n';
-import { Button } from '@/ui';
+import { Pagination } from '@/ui';
 import styles from '../massGrading.module.css';
 
 const PAGE_SIZE = 5;
@@ -18,12 +18,9 @@ export function PaginatedSection<T>({ items, label, pageSize = PAGE_SIZE, childr
   const current = Math.min(page, pages - 1);
   return <section className={styles.paginated} aria-label={label}>
     {children(items.slice(current * pageSize, (current + 1) * pageSize))}
-    {items.length > pageSize && <nav className={styles.pagination} aria-label={label}>
+    {items.length > pageSize && <div className={styles.pagination}>
       <span aria-live="polite">{t('teacherUiMassGradingPageCount', { page: current + 1, pages, total: items.length })}</span>
-      <div>
-        <Button variant="secondary" size="sm" disabled={current === 0} onClick={() => setPage(current - 1)}>{t('teacherUiPrevious')}</Button>
-        <Button variant="secondary" size="sm" disabled={current === pages - 1} onClick={() => setPage(current + 1)}>{t('teacherUiNext')}</Button>
-      </div>
-    </nav>}
+      <Pagination page={current} pageCount={pages} onPageChange={setPage} label={label} />
+    </div>}
   </section>;
 }
