@@ -7,9 +7,17 @@
 import { Buffer } from 'node:buffer'
 // @ts-ignore – pdf-parse has no official types in this project
 import pdfParse from 'pdf-parse'
+// @ts-ignore – the pdf.js build pdf-parse loads by default; it has no types either
+import pdfjs from 'pdf-parse/lib/pdf.js/v1.10.100/build/pdf.js'
 import { PDFDocument } from 'pdf-lib'
 import AdmZip from 'adm-zip'
 import { MAX_USER_FILE_TEXT_CHARS } from '@shared/files/contract'
+
+// Reading a page's operator list makes pdf.js 1.10 turn each embedded font into an
+// @font-face rule with document.createElement. There is no DOM on the server, so that
+// threw inside a pdf.js callback no await can catch and exited the process. Text
+// extraction never needs the font faces. pdf.js reads its settings from this PDFJS object.
+pdfjs.PDFJS.disableFontFace = true
 
 const MAX_DOCX_XML_BYTES = 15 * 1024 * 1024
 const MAX_DOCX_ENTRIES = 2_000
