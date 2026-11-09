@@ -89,7 +89,7 @@ export function AssessmentsPage() {
       <td>
         <div className={styles.assignment}>
           <span className={`${styles.fileIcon} ${tone}`} aria-hidden="true"><FileText size={22} /></span>
-          <span><Link to={`${href}&tab=resumen`} className={styles.title}>{item.title}</Link><span className={styles.subject}>{item.subject}</span></span>
+          <span><Link to={href} className={styles.title}>{item.title}</Link><span className={styles.subject}>{item.subject}</span></span>
         </div>
       </td>
       <td className={styles.muted} data-label={t('teacherUiClass')}>{t(gradeKey(item.grade))} · {item.group_name}</td>
@@ -98,8 +98,8 @@ export function AssessmentsPage() {
       <td>
         <div className={styles.rowActions}>
           {item.pending_count > 0
-            ? <Link className={`${buttonClass('primary', { size: 'sm' })} ${styles.action}`} to={`${href}&tab=entregas`}>{item.pending_count === 1 ? t('gradeFlowReviewOne') : t('gradeFlowReviewN', { count: item.pending_count })}<ArrowRight size={16} aria-hidden="true" /></Link>
-            : <Link className={`${buttonClass('secondary', { size: 'sm' })} ${styles.action}`} to={`${href}&tab=entregas`}>{t('gradeFlowViewAssignment')}<ArrowRight size={16} aria-hidden="true" /></Link>}
+            ? <Link className={`${buttonClass('primary', { size: 'sm' })} ${styles.action}`} to={`${href}#entregas`}>{item.pending_count === 1 ? t('gradeFlowReviewOne') : t('gradeFlowReviewN', { count: item.pending_count })}<ArrowRight size={16} aria-hidden="true" /></Link>
+            : <Link className={`${buttonClass('secondary', { size: 'sm' })} ${styles.action}`} to={href}>{t('gradeFlowViewAssignment')}<ArrowRight size={16} aria-hidden="true" /></Link>}
           <RowMenu href={href} title={item.title} />
         </div>
       </td>
@@ -137,10 +137,9 @@ function RowMenu({ href, title }: { href: string; title: string }) {
   return <details ref={ref} className={styles.menu}>
     <summary aria-label={t('gradeFlowMoreActions', { title })}><MoreVertical size={20} aria-hidden="true" /></summary>
     <ul>
-      <li><Link to={`${href}&tab=resumen`}>{t('gradeFlowTab_resumen')}</Link></li>
-      <li><Link to={`${href}&tab=entregas`}>{t('gradeFlowTab_entregas')}</Link></li>
-      <li><Link to={`${href}&tab=rubrica`}>{t('gradeFlowTab_rubrica')}</Link></li>
-      <li><Link to={`${href}&tab=ajustes`}>{t('gradeFlowTab_ajustes')}</Link></li>
+      <li><Link to={href}>{t('gradeFlowViewAssignment')}</Link></li>
+      <li><Link to={`${href}#entregas`}>{t('gradeFlowTab_entregas')}</Link></li>
+      <li><Link to={`${href}#rubrica`}>{t('gradeFlowTab_rubrica')}</Link></li>
     </ul>
   </details>;
 }

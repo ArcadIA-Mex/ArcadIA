@@ -122,7 +122,7 @@ it('keeps assessments in the teacher workspace and opens assignment review', asy
   expect(await screen.findByRole('heading',{name:'Assessments'})).toBeInTheDocument();
   expect(screen.queryByRole('navigation',{name:'Teacher tools'})).not.toBeInTheDocument();
   const review = await screen.findByRole('link',{name:'Review 2 submissions'});
-  expect(review).toHaveAttribute('href','/docente/tareas/a1?from=assessments&tab=entregas');
+  expect(review).toHaveAttribute('href','/docente/tareas/a1?from=assessments#entregas');
   expect(screen.queryByLabelText('Choose PDF')).not.toBeInTheDocument();
   await userEvent.click(review);
   const back = await screen.findByRole('link',{name:'Assessments Project'});
@@ -449,8 +449,8 @@ it('keeps a typed score while filling untouched feedback when a grade arrives', 
 });
 
 it.each([
-  ['en','AI · 81 / 100','Select all drafts','Failed: 1','Retry failed grading'],
-  ['es','IA · 81 / 100','Seleccionar todos los borradores','Fallidos: 1','Reintentar calificación fallida'],
+  ['en','81 / 100','Select all drafts','Failed: 1','Retry failed grading'],
+  ['es','81 / 100','Seleccionar todos los borradores','Fallidos: 1','Reintentar calificación fallida'],
 ])('renders grading controls in %s',async (language,score,all,count,retry)=>{
   localStorage.setItem('arcadia.lang',language!);
   const base=fetchMock.getMockImplementation()!;
@@ -463,7 +463,7 @@ it.each([
     if(url.endsWith('/grade-status')) return json({matchingActive:false,submissions:[{id:'p2',status:'pending',released:0,graded_at:null,active:0,state:'failed',reviewRequired:false,canRetry:true,canRelease:false,canRegrade:false}]});
     return base(input,init);
   });
-  show('/docente/tareas/a1?tab=entregas');
+  show('/docente/tareas/a1');
   expect(await screen.findByText(score!)).toBeInTheDocument();
   expect(screen.getByRole('checkbox',{name:all!})).toBeInTheDocument();
   expect(await screen.findByRole('button',{name:retry!})).toBeEnabled();

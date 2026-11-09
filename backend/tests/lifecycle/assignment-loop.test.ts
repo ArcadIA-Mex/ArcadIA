@@ -13,7 +13,7 @@ import { app } from '../../src/index'
 import { db } from '../../src/db/client'
 import { installDefaultAI, installFailingAI, installFixedAI } from '../helpers/ai'
 import { resetAll, IDS } from '../helpers/fixtures'
-import { asStudent1, asStudent3, asTeacher1, authed } from '../helpers/auth'
+import { asStudent1, asStudent2, asStudent3, asTeacher1, authed } from '../helpers/auth'
 
 const RUBRIC = 'Cada respuesta correcta vale 10 puntos. Penaliza la falta de procedimiento.'
 
@@ -235,6 +235,25 @@ describe('assignment lifecycle', () => {
     }))
     expect(await body(release)).toMatchObject({published:1})
     expect((db.query('SELECT graded_at FROM assignment_submissions WHERE id = ?').get(draft.id) as any).graded_at).toBeGreaterThan(0)
+  })
+
+  test('the teacher can AI-grade only the selected submissions', async () => {
+    const assignmentId = await publishAssignment()
+    await submitAs(await asStudent1(), assignmentId)
+    await submitAs(await asStudent2(), assignmentId)
+    db.run('UPDATE assignment_submissions SET graded_at = NULL WHERE assignment_id = ?', [assignmentId])
+    const chosen = db.query('SELECT id FROM assignment_submissions WHERE assignment_id = ? AND student_id = ?').get(assignmentId, IDS.student1) as any
+
+    const response = await app.request(
+      `/api/teacher/assignments/${assignmentId}/ai-grade`,
+      authed(await asTeacher1(), { method: 'POST', body: { submissionIds: [chosen.id, 'not-in-this-assignment'] } }),
+    )
+    expect(response.status).toBe(200)
+    const result = await body(response)
+    expect(result.graded).toBe(1)
+    expect(result.results.map((r: any) => r.submissionId)).toEqual([chosen.id])
+    expect((db.query('SELECT graded_at FROM assignment_submissions WHERE id = ?').get(chosen.id) as any).graded_at).toBeGreaterThan(0)
+    expect((db.query('SELECT graded_at FROM assignment_submissions WHERE assignment_id = ? AND student_id = ?').get(assignmentId, IDS.student2) as any).graded_at).toBeNull()
   })
 
   test('a teacher override wins over the AI draft', async () => {

@@ -164,8 +164,9 @@ export const teacher = {
   assignments: () => get<TeacherAssignmentListItem[]>('/api/teacher/assignments'),
   assignmentSubmissions: (id: string) =>
     get<AssignmentSubmissionsResponse>(`/api/teacher/assignments/${id}/submissions`),
-  aiGradeAssignment: (assignmentId: string, rubric: string, maxScore?: number) =>
-    post<AIGradeAssignmentResult>(`/api/teacher/assignments/${assignmentId}/ai-grade`, { rubric, maxScore }),
+  /** Grades unreleased submissions with AI; pass submissionIds to grade only those. */
+  aiGradeAssignment: (assignmentId: string, rubric: string, maxScore?: number, submissionIds?: string[]) =>
+    post<AIGradeAssignmentResult>(`/api/teacher/assignments/${assignmentId}/ai-grade`, { rubric, maxScore, ...(submissionIds ? { submissionIds } : {}) }),
   assignmentCsv: (id: string) =>
     get<{ csv: string; filename: string }>(`/api/teacher/assignments/${id}/csv`),
   confirmSubmission: (id: string, data: { score: number; feedback: string; extraCredit?: number; rubricVersion?: number; manualOverride?: boolean }) =>
