@@ -6,7 +6,7 @@ import type { TeacherAssignmentListItem } from '@/api';
 import { teacher } from '@/api';
 import { useAuth } from '@/auth';
 import { gradeKey, intlLocale, useI18n } from '@/i18n';
-import { EmptyState, QueryState, Select } from '@/ui';
+import { EmptyState, QueryState, Select, TextField } from '@/ui';
 import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 import type { CalendarItem } from './calendar';
 import { calendarItems, classKey, mexicoDay, pendingReviews, shiftDay, weekStart } from './calendar';
@@ -105,9 +105,14 @@ export function CalendarPage() {
             <AddMenu />
           </div>
           <div className={styles.subbar}>
-            <Select label={t('calendar.class')} hideLabel value={activeClass} onChange={event => setSelectedClass(event.target.value)} options={[{ value: '', label: t('calendar.allClasses') }, ...availableClasses.map(([value, item]) => ({ value, label: cohortLabel(item) }))]} />
-            <p className={styles.muted}>{t('calendar.timezone')}</p>
+            <TextField type="date" label={t('calendar.date')} value={anchor} min="1900-01-01" max="9998-12-31" onChange={event => {
+              const day = event.target.value;
+              if (/^(19|[2-9]\d)\d{2}-\d{2}-\d{2}$/.test(day) && day <= '9998-12-31') setAnchor(day);
+            }} />
+            <Select label={t('calendar.class')} value={activeClass} onChange={event => setSelectedClass(event.target.value)} options={[{ value: '', label: t('calendar.allClasses') }, ...availableClasses.map(([value, item]) => ({ value, label: cohortLabel(item) }))]} />
+            <a className={styles.jump} href="#calendar-review-title">{t('calendar.jumpReviews')}</a>
           </div>
+          <p className={styles.muted}>{t('calendar.timezone')}</p>
           {view === 'week' && <WeekGrid start={start} today={today} items={weekItems} formatDay={formatDay} shortGroup={shortGroup} />}
           {view === 'month' && <MonthGrid monthStart={monthStart} today={today} formatDay={formatDay} itemsFor={(weekFirst) => calendarItems(classRows, assignmentRows, weekFirst, activeClass)} />}
           {view === 'agenda' && <Agenda start={start} today={today} items={weekItems} formatDay={formatDay} cohortLabel={cohortLabel} />}
