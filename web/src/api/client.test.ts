@@ -30,19 +30,32 @@ describe('api client', () => {
     expect(auth).toBe('Bearer abc');
   });
 
-  it('only sends headers the backend CORS allows, and still shows a support code on server errors', async () => {
+  it('only sends headers the backend CORS allows, and the support code matches the sent request id', async () => {
     let sent: string[] = [];
+    let sentId: string | null = null;
     server.use(
       http.get(url('/api/ping'), ({ request }) => {
         sent = [...request.headers.keys()];
+        sentId = request.headers.get('X-Request-Id');
         return HttpResponse.json({ error: 'Falla del servidor' }, { status: 500 });
       }),
     );
     const err = (await get('/api/ping').catch((e: unknown) => e)) as ApiError;
     // A custom header the backend does not allow makes browsers block the whole request.
-    expect(sent.filter((h) => !['accept', 'content-type', 'authorization'].includes(h))).toEqual([]);
-    expect(err.requestId).toMatch(/^[0-9a-f-]{8,}/);
+    expect(sent.filter((h) => !['accept', 'content-type', 'authorization', 'x-request-id'].includes(h))).toEqual([]);
+    expect(sentId).toMatch(/^[0-9a-f-]{8,}/);
+    expect(err.requestId).toBe(sentId);
     expect(messageForError(err, 'x')).toBe(`Falla del servidor (código: ${err.requestId!.slice(0, 8)})`);
+  });
+
+  it('prefers the request id the server echoes back', async () => {
+    server.use(
+      http.get(url('/api/ping'), () =>
+        HttpResponse.json({ error: 'Falla' }, { status: 500, headers: { 'X-Request-Id': 'server-id-12345' } }),
+      ),
+    );
+    const err = (await get('/api/ping').catch((e: unknown) => e)) as ApiError;
+    expect(err.requestId).toBe('server-id-12345');
   });
 
   it('turns an error response into ApiError with the server message', async () => {
