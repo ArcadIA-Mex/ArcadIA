@@ -2,7 +2,7 @@ import type { MiddlewareHandler } from 'hono'
 import { credentialHash, verifyToken, type JWTPayload } from '../utils/jwt'
 import { db } from '../db/runtime'
 
-export type AppEnv = { Variables: { user: JWTPayload } }
+export type AppEnv = { Variables: { user: JWTPayload; requestId: string } }
 
 export const authMiddleware: MiddlewareHandler<AppEnv> = async (c, next) => {
   const header = c.req.header('Authorization')

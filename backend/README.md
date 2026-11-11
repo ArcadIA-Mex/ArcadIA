@@ -21,6 +21,7 @@ cp .env.example .env
 | `OPENROUTER_API_KEY` | Real AI answers. (`OPENAI_API_KEY` is read as a fallback.) |
 | `JWT_SECRET` | Anything except `bun run dev`: at least 32 bytes. Startup refuses short or known development secrets. |
 | `ALLOWED_ORIGINS` | Extra browser origins. `http://localhost:3002` (the web dev server) and arcadialearning.org are allowed by default. |
+| `LOG_LEVEL` | Optional. `debug`, `info` (default), `warn`, `error` or `silent`. Logs are one JSON object per line; see [Logging](#logging). |
 | `DATABASE_ENGINE=postgres` + `DATABASE_URL` | Run on PostgreSQL instead of SQLite. |
 | `ADMIN_PASSWORD` (+ `SCHOOL_NAME`, `ADMIN_EMAIL`, …) | Only for `bun run seed`, which creates a real school and its admin. |
 
@@ -87,6 +88,19 @@ The model never sees the open internet. When the text doesn't cover a question, 
 - A column change has to be made in both places: the SQLite schema in `client.ts`, and a new migration.
 
 Operations runbook: [docs/POSTGRES_OPERATIONS.md](../docs/POSTGRES_OPERATIONS.md). Schema reference: [docs/POSTGRES_SCHEMA.md](../docs/POSTGRES_SCHEMA.md).
+
+## Logging
+
+Runtime logs are one JSON object per line (`src/utils/logger.ts`), so Render's log search can filter on any field:
+
+```json
+{"ts":"2026-11-11T18:40:02.114Z","level":"info","event":"http.request","requestId":"1a2b3c4d-…","method":"GET","path":"/api/teacher/classes","status":200,"ms":42,"userId":"…","role":"docente","schoolId":"…"}
+```
+
+- **Every request** writes one `http.request` line: info below 400, warn for 4xx, error for 5xx. CORS preflights and healthy `/health` / `/ready` probes are debug only.
+- **Request ids.** The web client sends `X-Request-Id` and the API echoes it back. The 8-character "código" a user sees on a server error is the start of that id: search the logs for it to find the request and any `http.unhandled` line with the cause.
+- **Content stays out.** Log ids, statuses, durations and sizes only. Never prompts, answers, file contents, emails, names, tokens or query strings.
+- Command-line scripts (`src/scripts/`) keep their plain console output.
 
 ## Deploys
 

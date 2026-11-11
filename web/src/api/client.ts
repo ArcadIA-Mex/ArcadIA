@@ -27,12 +27,12 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): voi
 async function request<T = unknown>(path: string, options: RequestOptions = {}): Promise<T> {
   const token = tokenStore.get();
   const { timeoutMs, signal: callerSignal, headers: extraHeaders, ...init } = options;
-  // Kept on our side for error codes and reports. Not sent as an X-Request-Id header yet:
-  // the backend's CORS only allows Content-Type and Authorization, so browsers would block
-  // every call. Send it again once the backend allows and exposes that header.
+  // Sent so the backend logs this request under the same id; its first 8 characters are
+  // the support code shown on server errors. The backend's CORS allows and exposes it.
   const requestId = newRequestId();
   const headers: Record<string, string> = {
     Accept: 'application/json',
+    'X-Request-Id': requestId,
     ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
     ...(extraHeaders as Record<string, string> | undefined),
   };

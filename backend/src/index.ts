@@ -10,9 +10,16 @@ import { adminRoutes } from './routes/admin'
 import { teacherRoutes } from './routes/teacher'
 import { studentRoutes } from './routes/student'
 import { ipRateLimit } from './middleware/rateLimit'
+import { requestLog } from './middleware/requestLog'
+import type { AppEnv } from './middleware/auth'
 import { env, envList, envNumber } from './utils/env'
+import { log } from './utils/logger'
 
-const app = new Hono()
+const app = new Hono<AppEnv>()
+
+// First, so every request — including CORS preflights and rate-limited ones —
+// gets an id and an access line.
+app.use('*', requestLog)
 
 const allowedOrigins = [
   'https://arcadialearning.org',
@@ -48,7 +55,9 @@ app.use('*', cors({
     return undefined
   },
   allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowHeaders: ['Content-Type', 'Authorization'],
+  allowHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
+  // Lets the web client read the id back, so its support code matches our log.
+  exposeHeaders: ['X-Request-Id'],
   credentials: true,
   maxAge: 86400,
 }))
@@ -90,7 +99,14 @@ app.onError((err, c) => {
   if (err instanceof DatabaseError && err.sqlstate === '23505') {
     return c.json({ error: 'El registro ya existe.' }, 409)
   }
-  console.error('[Error]', err)
+  // The access line records status and timing; this one carries the cause.
+  log.error('http.unhandled', {
+    requestId: c.get('requestId'),
+    method: c.req.method,
+    path: c.req.path,
+    userId: c.get('user')?.sub,
+    error: err,
+  })
   return c.json({ error: 'Error interno del servidor' }, 500)
 })
 
