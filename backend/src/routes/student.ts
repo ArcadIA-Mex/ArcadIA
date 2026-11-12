@@ -156,11 +156,8 @@ studentRoutes.post('/agent', async (c) => {
     // Log with enough context to diagnose. This was previously swallowed
     // entirely, which made every student-facing agent failure invisible in
     // production — there was no way to tell an outage from a quiet day.
-    console.error(
-      `[student/agent] agent=${agent} user=${user.sub} school=${user.schoolId} ` +
-        `grade=${user.grade ?? '?'} promptLen=${prompt.length} failed:`,
-      err,
-    )
+    // User, school and timing are on this request's access line (same requestId).
+    log.error('student.agent_failed', { agent, grade: user.grade, promptChars: prompt.length, error: err })
     return c.json({ error: 'Error al procesar la solicitud. Intenta de nuevo.' }, 500)
   }
 })
@@ -719,10 +716,9 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
     // Leave the row pending for the teacher, but record WHY. Swallowing this
     // made a provider outage indistinguishable from nobody having submitted.
     gradingError = err instanceof Error ? err.message : String(err)
-    console.error(
-      `[student/submit] auto-grade failed assignment=${assignmentId} student=${user.sub}:`,
-      err,
-    )
+    // Left pending for the teacher with the reason saved. Error class only: the
+    // message can quote the model's reply; AI failures are in ai.* lines.
+    log.warn('grading.submit_failed', { assignmentId, submissionId: id, reason: errorName(err) })
     await db.run(
       `UPDATE assignment_submissions
        SET grading_error = ?, grading_attempts = grading_attempts + 1

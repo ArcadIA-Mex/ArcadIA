@@ -299,7 +299,7 @@ quizzesRoutes.post('/quizzes/publish', atomicRoute(async (c) => {
     `, [id, user.sub, cls.school_id, cls.id, cls.grade, cls.group_name, cls.subject,
         title, JSON.stringify(body.questions), quizNumber])
   } catch (err) {
-    console.error('[quizzes/publish]', err)
+    log.error('quizzes.publish_failed', { classId: cls.id, error: err })
     return c.json({ error: 'No se pudo guardar el quiz. Reinicia el servidor backend para aplicar migraciones.' }, 500)
   }
   return c.json({ id, quiz_number: quizNumber, grade: cls.grade, group_name: cls.group_name, subject: cls.subject }, 201)

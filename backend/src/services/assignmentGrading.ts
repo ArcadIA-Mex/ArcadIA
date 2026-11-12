@@ -192,9 +192,12 @@ IMPORTANTE: Aplica TODAS las instrucciones de la rúbrica. No omitas ningún cri
     // teacher publishes, becomes a real 0 on a student's record for what was
     // only ever an unparseable model response. The caller records the failure
     // and leaves the submission for manual grading.
-    throw new Error(
+    const parseError = new Error(
       `No se pudo interpretar la calificación de la IA: ${err instanceof Error ? err.message : String(err)}`,
     )
+    // Named so logs can say "unreadable grade" without quoting the reply.
+    parseError.name = 'GradeParseError'
+    throw parseError
   }
 }
 
