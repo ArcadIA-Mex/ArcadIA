@@ -119,6 +119,15 @@ Runtime logs are one JSON object per line (`src/utils/logger.ts`), so Render's l
   | `auth.login_failed`, `auth.register_failed`, `auth.password_change_failed` | info | Why a password login, registration or password change was refused (`reason`, user id when known). The access line already marks it as a 4xx warning. |
   | `ratelimit.blocked` | warn | A client hit a rate limit (scope, IP, limit), logged once per client per window. |
   | `admin.rebuild_fts_failed`, `admin.reimport_indices_failed`, `pedagogy.refresh_failed` | error | The cause behind those routes' 500 responses. |
+  | `student.agent_failed`, `teacher.agent_failed` | error | An AI agent request failed (agent, prompt length, error). User and school are on the access line. |
+  | `grading.submit_failed`, `grading.batch_item_failed` | warn | Grading a text submission on submit, or in the teacher's "grade with AI" batch, failed. `reason: GradeParseError` means the model's reply was unreadable; AI outages show as `ai.failed`. |
+  | `assignments.generate_unparsed` | warn | A generated assignment wasn't valid JSON (reply length, `looksLikeJson`, `looksTruncated`). |
+  | `quizzes.publish_failed` | error | Saving a published quiz failed. |
+  | `pedagogy.refresh_scope` | debug | How many prompts a pedagogy refresh found, and how many survived subject scoping. |
+  | `cors.rejected` | warn | A browser origin was refused, once per origin. Add it to `ALLOWED_ORIGINS` if it's yours. |
+  | `server.started`, `db.ready`, `ai.not_configured` | info, info, warn | Startup: port, branch, commit, and whether an AI key is set. |
+  | `db.quarantined`, `db.quarantine_failed`, `db.started_empty`, `db.repaired_invisible_grades` | error, error, error, warn | SQLite recovery at startup. |
+  | `curriculum.import_started`, `curriculum.imported`, `content.chunks_imported`, `content.chunks_bound`, `content.chunks_missing`, `content.fts_rebuild_failed` | info or warn | Curriculum and textbook content loading. |
 - **Content stays out.** Log ids, statuses, durations and sizes only. Never prompts, answers, file contents, emails, names, tokens or query strings.
 - Command-line scripts (`src/scripts/`) keep their plain console output.
 
