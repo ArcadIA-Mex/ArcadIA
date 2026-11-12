@@ -1,6 +1,6 @@
 import type { MiddlewareHandler } from 'hono'
 import type { AppEnv } from './auth'
-import { log } from '../utils/logger'
+import { log, withRequestId } from '../utils/logger'
 
 /** Accept the browser's id only if it looks like one; anything else is replaced. */
 const VALID_REQUEST_ID = /^[A-Za-z0-9-]{8,64}$/
@@ -21,7 +21,7 @@ export const requestLog: MiddlewareHandler<AppEnv> = async (c, next) => {
   c.set('requestId', requestId)
   const started = performance.now()
 
-  await next()
+  await withRequestId(requestId, next)
 
   try {
     c.res.headers.set('X-Request-Id', requestId)
