@@ -99,6 +99,18 @@ Runtime logs are one JSON object per line (`src/utils/logger.ts`), so Render's l
 
 - **Every request** writes one `http.request` line: info below 400, warn for 4xx, error for 5xx. CORS preflights and healthy `/health` / `/ready` probes are debug only.
 - **Request ids.** The web client sends `X-Request-Id` and the API echoes it back. The 8-character "código" a user sees on a server error is the start of that id: search the logs for it to find the request and any `http.unhandled` line with the cause.
+- **Lines inside a request inherit its id**, so a service-level warning sits next to the access line it belongs to.
+- **Events beyond `http.request`:**
+
+  | Event | Level | Meaning |
+  |---|---|---|
+  | `http.unhandled` | error | An error reached the global handler; carries the stack. |
+  | `ai.retry` / `ai.failed` | warn / error | The AI provider was retried / gave up (model, attempts, status, provider code). |
+  | `ai.call` | debug | A successful AI call (model, attempts, ms, tokens). |
+  | `search.expand_fallback` | warn | Query expansion or translation failed; the raw text was used instead. |
+  | `rag.search_failed` | warn | A SQLite search strategy errored and returned no passages. |
+  | `pedagogy.labels_empty`, `pedagogy.misconceptions_unparsed`, `pedagogy.prescription_failed` | warn | Part of the teacher's pedagogy report came back empty. |
+  | `data.parse_failed` | warn | A stored JSON column could not be read (table and row id). |
 - **Content stays out.** Log ids, statuses, durations and sizes only. Never prompts, answers, file contents, emails, names, tokens or query strings.
 - Command-line scripts (`src/scripts/`) keep their plain console output.
 
