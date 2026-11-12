@@ -8,6 +8,7 @@ import { Buffer } from 'node:buffer'
 // @ts-ignore – pdf-parse has no official types in this project
 import pdfParse from 'pdf-parse'
 import AdmZip from 'adm-zip'
+import { errorName, log } from '../utils/logger'
 
 const MAX_DOCX_XML_BYTES = 15 * 1024 * 1024
 const MAX_DOCX_ENTRIES = 2_000
@@ -72,6 +73,15 @@ function stripXml(xml: string): string {
     .trim()
 }
 
+/**
+ * A parser threw, as opposed to finding no text. Type and size only: the
+ * filename is often the student's name, and the content is their work.
+ * Library messages ("bad XRef entry", "invalid zip") are kept for diagnosis.
+ */
+function logParseFailure(fileType: 'pdf' | 'docx' | 'txt', buffer: Buffer, err: unknown) {
+  log.warn('document.parse_failed', { fileType, bytes: buffer.length, error: err })
+}
+
 // ── Parsers ───────────────────────────────────────────────────────────────────
 
 async function parsePdf(buffer: Buffer, filename: string): Promise<ParsedDocument> {
@@ -94,6 +104,7 @@ async function parsePdf(buffer: Buffer, filename: string): Promise<ParsedDocumen
       success: true,
     }
   } catch (err: any) {
+    logParseFailure('pdf', buffer, err)
     return {
       text: '',
       studentName: null,
@@ -126,6 +137,7 @@ function parseDocx(buffer: Buffer, filename: string): ParsedDocument {
     }
     return { text, studentName: guessStudentName(text, filename), charCount: text.length, success: true }
   } catch (err: any) {
+    logParseFailure('docx', buffer, err)
     return {
       text: '',
       studentName: null,
@@ -144,6 +156,7 @@ function parseTxt(buffer: Buffer, filename: string): ParsedDocument {
     }
     return { text, studentName: guessStudentName(text, filename), charCount: text.length, success: true }
   } catch (err: any) {
+    logParseFailure('txt', buffer, err)
     return {
       text: '',
       studentName: null,
@@ -237,6 +250,8 @@ TU TAREA: Transcribe TODO el contenido visible en la imagen tal como está escri
       lowConfidence,
     }
   } catch (err: any) {
+    // Almost always the vision call, whose details are already in ai.failed.
+    log.warn('document.parse_failed', { fileType: 'image', bytes: buffer.length, reason: errorName(err) })
     return {
       text: '',
       studentName: null,
