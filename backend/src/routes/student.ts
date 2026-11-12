@@ -8,6 +8,7 @@ import { db, isPostgres, withTransaction } from '../db/runtime'
 import { mexicoDayStart } from '../utils/calendar'
 import { authMiddleware, requireRole, type AppEnv } from '../middleware/auth'
 import { newId } from '../utils/id'
+import { errorName, log } from '../utils/logger'
 import { withConversationContext } from '../utils/conversation'
 import { runExplica } from '../services/agents/explica'
 import { runResumia } from '../services/agents/resumia'
@@ -566,7 +567,10 @@ studentRoutes.get('/assignments/:id', async (c) => {
 
   let rawQuestions: Array<{ text: string; points?: number; type?: string; options?: string[]; answer?: string }> = []
   if (row.questions) {
-    try { rawQuestions = JSON.parse(row.questions) } catch { rawQuestions = [] }
+    try { rawQuestions = JSON.parse(row.questions) } catch (err) {
+      rawQuestions = []
+      log.warn('data.parse_failed', { table: 'published_assignments', rowId: row.id, reason: errorName(err) })
+    }
   }
 
   // Withhold "answer" (the correct mcq/true_false/fill_blank option) until the
@@ -630,7 +634,10 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
       ? body.answers.map((a: unknown) => String(a ?? '').trim())
       : []
     let questions: Array<{ text: string }> = []
-    try { questions = JSON.parse(row.questions ?? '[]') } catch { questions = [] }
+    try { questions = JSON.parse(row.questions ?? '[]') } catch (err) {
+      questions = []
+      log.warn('data.parse_failed', { table: 'published_assignments', rowId: assignmentId, reason: errorName(err) })
+    }
     if (answers.length !== questions.length || answers.some((a: string) => !a)) {
       return c.json({ error: 'Responde todas las preguntas antes de entregar' }, 400)
     }
@@ -666,7 +673,10 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
   try {
     let questions: Array<{ text: string }> = []
     if (assignment?.questions) {
-      try { questions = JSON.parse(assignment.questions) } catch { questions = [] }
+      try { questions = JSON.parse(assignment.questions) } catch (err) {
+        questions = []
+        log.warn('data.parse_failed', { table: 'published_assignments', rowId: assignmentId, reason: errorName(err) })
+      }
     }
 
     const gradeResult = await gradeSubmissionWithAI({

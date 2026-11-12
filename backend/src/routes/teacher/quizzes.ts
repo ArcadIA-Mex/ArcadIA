@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 import { db, lockPublication } from '../../db/runtime'
 import type { AppEnv } from '../../middleware/auth'
 import { newId } from '../../utils/id'
+import { errorName, log } from '../../utils/logger'
 import { callAI } from '../../services/openai'
 import { normalizeText } from '../../services/queryExpander'
 import { renumberPublishedQuizzes } from '../../services/publishedQuizzes'
@@ -171,10 +172,10 @@ quizzesRoutes.post('/quiz', async (c) => {
   // published by this teacher for this grade+subject. Generated questions that
   // match any of these stems are removed before the result is returned.
   const publishedRows = (await db.query(`
-    SELECT questions FROM published_quizzes
+    SELECT id, questions FROM published_quizzes
     WHERE teacher_id = ? AND grade = ? AND subject = ?
     ORDER BY created_at DESC LIMIT 20
-  `).all(user.sub, grade, subject)) as { questions: string }[]
+  `).all(user.sub, grade, subject)) as { id: string; questions: string }[]
 
   const publishedStems = new Set<string>()
   for (const row of publishedRows) {
@@ -183,7 +184,10 @@ quizzesRoutes.post('/quiz', async (c) => {
       for (const q of qs) {
         if (q?.pregunta) publishedStems.add(duplicateSignature(q.pregunta))
       }
-    } catch {}
+    } catch (err) {
+      // Its questions then escape de-duplication; the stored row itself is damaged.
+      log.warn('data.parse_failed', { table: 'published_quizzes', rowId: row.id, reason: errorName(err) })
+    }
   }
   for (const stem of getDraftStems(user.sub, grade, subject)) publishedStems.add(stem)
 

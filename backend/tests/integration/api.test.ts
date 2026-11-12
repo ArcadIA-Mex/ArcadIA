@@ -8,7 +8,7 @@ import { db as runtimeDb } from '../../src/db/runtime'
 import { setLogSink, type LogEntry } from '../../src/utils/logger'
 import { db } from '../../src/db/client'
 import { installDefaultAI, installFailingAI, installFixedAI } from '../helpers/ai'
-import { IDS, SUBJECT_1, resetAll, seedCurriculum } from '../helpers/fixtures'
+import { IDS, SCHOOL_ID, SUBJECT_1, resetAll, seedCurriculum } from '../helpers/fixtures'
 import { asAdmin, asStudent1, asStudent3, asTeacher1, asTeacher2, authed, tokenFor } from '../helpers/auth'
 
 async function body<T = any>(res: Response): Promise<T> {
@@ -121,6 +121,26 @@ describe('request ids and access log', () => {
     const [unauth, health] = accessLines()
     expect(unauth).toMatchObject({ level: 'warn', status: 401 })
     expect(health).toMatchObject({ level: 'debug', status: 200 })
+  })
+
+  test('lines logged inside a route carry the same request id as the access line', async () => {
+    seedCurriculum()
+    // A damaged stored quiz: generation still succeeds, and the damage is reported.
+    db.run(
+      `INSERT INTO published_quizzes (id, teacher_id, school_id, class_id, grade, group_name, subject, title, questions, quiz_number)
+       VALUES ('quiz-broken', ?, ?, ?, 7, 'A', ?, 'Roto', '{not json', 1)`,
+      [IDS.teacher1, SCHOOL_ID, IDS.class1, SUBJECT_1],
+    )
+    const res = await app.request('/api/teacher/quiz', authed(await asTeacher1(), {
+      method: 'POST',
+      body: { topic: 'Triángulos y ángulos', grade: 7, subject: SUBJECT_1, questions: 5 },
+    }))
+    expect(res.status).toBe(200)
+    const [access] = accessLines()
+    const parse = entries.filter((e) => e.event === 'data.parse_failed')
+    expect(parse).toEqual([expect.objectContaining({
+      level: 'warn', table: 'published_quizzes', rowId: 'quiz-broken', reason: 'SyntaxError', requestId: access.requestId,
+    })])
   })
 
   test('an unhandled error logs its cause once with the request id, and the access line at error', async () => {
