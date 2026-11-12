@@ -115,6 +115,10 @@ Runtime logs are one JSON object per line (`src/utils/logger.ts`), so Render's l
   | `grading.file.failed` | warn, error on the 3rd and last attempt | Automatic file grading failed at `load`, `extract` or `grade`. Grading jobs run outside requests, so their lines use `requestId` = `grading-<submissionId>-a<attempt>`. |
   | `grading.worker_failed` | error | The grading worker's whole tick failed (usually the database). |
   | `document.parse_failed` | warn | A PDF, DOCX, text or image parser threw (file type and size, never the filename). |
+  | `auth.oauth_failed` | info (`oauth_denied`), warn, error (configuration and provider failures) | Google sign-in failed; `code` matches the `oauth_error` the browser received. |
+  | `auth.login_failed`, `auth.register_failed`, `auth.password_change_failed` | info | Why a password login, registration or password change was refused (`reason`, user id when known). The access line already marks it as a 4xx warning. |
+  | `ratelimit.blocked` | warn | A client hit a rate limit (scope, IP, limit), logged once per client per window. |
+  | `admin.rebuild_fts_failed`, `admin.reimport_indices_failed`, `pedagogy.refresh_failed` | error | The cause behind those routes' 500 responses. |
 - **Content stays out.** Log ids, statuses, durations and sizes only. Never prompts, answers, file contents, emails, names, tokens or query strings.
 - Command-line scripts (`src/scripts/`) keep their plain console output.
 
