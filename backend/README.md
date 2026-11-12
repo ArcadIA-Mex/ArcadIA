@@ -111,6 +111,10 @@ Runtime logs are one JSON object per line (`src/utils/logger.ts`), so Render's l
   | `rag.search_failed` | warn | A SQLite search strategy errored and returned no passages. |
   | `pedagogy.labels_empty`, `pedagogy.misconceptions_unparsed`, `pedagogy.prescription_failed` | warn | Part of the teacher's pedagogy report came back empty. |
   | `data.parse_failed` | warn | A stored JSON column could not be read (table and row id). |
+  | `grading.file.graded` | info | The background worker graded an uploaded file (submission id, attempt, ms). |
+  | `grading.file.failed` | warn, error on the 3rd and last attempt | Automatic file grading failed at `load`, `extract` or `grade`. Grading jobs run outside requests, so their lines use `requestId` = `grading-<submissionId>-a<attempt>`. |
+  | `grading.worker_failed` | error | The grading worker's whole tick failed (usually the database). |
+  | `document.parse_failed` | warn | A PDF, DOCX, text or image parser threw (file type and size, never the filename). |
 - **Content stays out.** Log ids, statuses, durations and sizes only. Never prompts, answers, file contents, emails, names, tokens or query strings.
 - Command-line scripts (`src/scripts/`) keep their plain console output.
 
