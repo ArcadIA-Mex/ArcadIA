@@ -10,6 +10,7 @@
  * Chunks that match nothing keep NULL and stay reachable by subject alone.
  */
 import { db } from '../db/runtime'
+import { log } from '../utils/logger'
 import { normalizeText } from './queryExpander'
 
 interface TocNode {
@@ -120,8 +121,8 @@ export async function bindChunksToUnits(opts: { grade?: number; verbose?: boolea
   }
 
   if (opts.verbose) {
-    console.log(`🔗 Chunks vinculados a unidades: ${bound} · sin unidad: ${unmatched}`)
-    for (const a of ambiguousBooks) console.warn(`   ⚠️  libro ambiguo, sin vincular: ${a}`)
+    // Ambiguous books are left unbound, so their passages lose unit scoping.
+    log[ambiguousBooks.size ? 'warn' : 'info']('content.chunks_bound', { bound, unmatched, ambiguousBooks: [...ambiguousBooks] })
   }
 
   return { bound, unmatched, ambiguousBooks: [...ambiguousBooks] }
