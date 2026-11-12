@@ -1,5 +1,16 @@
 import { db, isPostgres } from '../db/runtime'
 import { expandQuery, expandQuizTopic, normalizeText } from './queryExpander'
+import { errorName, log } from '../utils/logger'
+
+/**
+ * SQLite search strategies degrade to "no results" instead of failing the
+ * request; record that so an empty answer can be told apart from a broken
+ * index. Only the error class and SQLite code: FTS syntax errors quote the term.
+ */
+function logSearchFailure(strategy: 'fts' | 'like', grade: number, error: unknown) {
+  const code = (error as { code?: unknown })?.code
+  log.warn('rag.search_failed', { strategy, grade, reason: errorName(error), code: typeof code === 'string' ? code : undefined })
+}
 
 export interface RagChunk {
   id: string
@@ -121,6 +132,7 @@ async function ftsSearch(terms: string[], grade: number, limit: number, scope?: 
     }))
   } catch (error) {
     if (isPostgres) throw error
+    logSearchFailure('fts', grade, error)
     return []
   }
 }
@@ -185,6 +197,7 @@ async function likeSearch(terms: string[], grade: number, limit: number, scope?:
     }))
   } catch (error) {
     if (isPostgres) throw error
+    logSearchFailure('like', grade, error)
     return []
   }
 }
