@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { log, serializeError, setLogSink, type LogEntry } from '../../src/utils/logger'
+import { currentRequestId, errorName, log, serializeError, setLogSink, withRequestId, type LogEntry } from '../../src/utils/logger'
 
 function capture(): LogEntry[] {
   const entries: LogEntry[] = []
@@ -73,4 +73,26 @@ describe('serializeError', () => {
   test('handles non-Error throws', () => {
     expect(serializeError('plain')).toEqual({ name: 'NonError', message: 'plain' })
   })
+})
+
+describe('request context', () => {
+  test('lines written inside withRequestId carry that id; explicit fields still win', async () => {
+    process.env.LOG_LEVEL = 'info'
+    const entries = capture()
+    await withRequestId('req-ctx-0001', async () => {
+      await Promise.resolve()
+      log.info('inner')
+      log.info('override', { requestId: 'explicit' })
+    })
+    log.info('outside')
+    expect(entries.map((e) => [e.event, e.requestId])).toEqual([
+      ['inner', 'req-ctx-0001'], ['override', 'explicit'], ['outside', undefined],
+    ])
+    expect(currentRequestId()).toBeUndefined()
+  })
+})
+
+test('errorName returns only the class name', () => {
+  expect(errorName(new SyntaxError('Unexpected token "student text"'))).toBe('SyntaxError')
+  expect(errorName('x')).toBe('NonError')
 })

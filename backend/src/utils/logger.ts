@@ -13,6 +13,7 @@
  * default is `info`, except under `bun test`, where it is `silent` so suites
  * stay readable.
  */
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { env } from './env'
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
@@ -27,6 +28,20 @@ function threshold(): number {
   const configured = env('LOG_LEVEL')?.toLowerCase()
   if (configured && configured in RANK) return RANK[configured as keyof typeof RANK]
   return process.env.NODE_ENV === 'test' ? RANK.silent : RANK.info
+}
+
+/**
+ * The request being handled, so lines written deep inside services carry the
+ * same requestId as the access line without threading it through every call.
+ */
+const requestContext = new AsyncLocalStorage<{ requestId: string }>()
+
+export function withRequestId<T>(requestId: string, fn: () => T): T {
+  return requestContext.run({ requestId }, fn)
+}
+
+export function currentRequestId(): string | undefined {
+  return requestContext.getStore()?.requestId
 }
 
 let sink: ((entry: LogEntry) => void) | null = null
@@ -55,9 +70,19 @@ export function serializeError(err: unknown): SerializedError {
   return out
 }
 
+/**
+ * Just the error's class name. For catches whose message may quote user text
+ * (JSON.parse of a model reply, an FTS syntax error naming a search term).
+ */
+export function errorName(err: unknown): string {
+  return err instanceof Error ? err.name : 'NonError'
+}
+
 function write(level: LogLevel, event: string, fields: LogFields = {}): void {
   if (RANK[level] < threshold()) return
   const entry: LogEntry = { ts: new Date().toISOString(), level, event }
+  const requestId = currentRequestId()
+  if (requestId) entry.requestId = requestId
   for (const [key, value] of Object.entries(fields)) {
     if (value === undefined) continue
     entry[key] = value instanceof Error ? serializeError(value) : value

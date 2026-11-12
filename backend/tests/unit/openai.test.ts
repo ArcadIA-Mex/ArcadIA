@@ -1,5 +1,6 @@
-import { afterEach, beforeEach, expect, mock, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test'
 import { __resetAIState, callAI } from '../../src/services/openai'
+import { setLogSink, withRequestId, type LogEntry } from '../../src/utils/logger'
 
 const realFetch = globalThis.fetch
 const savedKey = process.env.OPENROUTER_API_KEY
@@ -55,4 +56,43 @@ test('sends images as a multimodal message', async () => {
     { type: 'text', text: 'describe' },
     { type: 'image_url', image_url: { url: 'data:image/png;base64,QUJD' } },
   ])
+})
+
+describe('logging', () => {
+  let entries: LogEntry[] = []
+  beforeEach(() => {
+    process.env.LOG_LEVEL = 'debug'
+    entries = []
+    setLogSink((e) => entries.push(e))
+  })
+  afterEach(() => {
+    setLogSink(null)
+    delete process.env.LOG_LEVEL
+  })
+
+  test('logs each retry and a debug line for the successful call, under the request id', async () => {
+    const responses = [new Response('', { status: 429 }), ok('fine')]
+    globalThis.fetch = mock(async () => responses.shift()!) as unknown as typeof fetch
+    await withRequestId('req-ai-0001', () => callAI({ systemPrompt: 's', userMessage: 'secret student question' }))
+    expect(entries.map((e) => e.event)).toEqual(['ai.retry', 'ai.call'])
+    expect(entries[0]).toMatchObject({ level: 'warn', status: 429, attempt: 1, model: 'openai/gpt-4o-mini', requestId: 'req-ai-0001' })
+    expect(entries[1]).toMatchObject({ level: 'debug', attempts: 2, tokens: 42, requestId: 'req-ai-0001' })
+    expect(JSON.stringify(entries)).not.toContain('secret student question')
+  })
+
+  test('a final failure logs the provider code and message, never the flagged input', async () => {
+    const body = JSON.stringify({ error: { code: 403, message: 'Input was flagged', metadata: { flagged_input: 'student text here' } } })
+    globalThis.fetch = mock(async () => new Response(body, { status: 403 })) as unknown as typeof fetch
+    await expect(callAI({ systemPrompt: 's', userMessage: 'u' })).rejects.toThrow('status 403')
+    expect(entries).toHaveLength(1)
+    expect(entries[0]).toMatchObject({ level: 'error', event: 'ai.failed', status: 403, attempts: 1, provider: { code: 403, message: 'Input was flagged' } })
+    expect(JSON.stringify(entries)).not.toContain('student text here')
+  })
+
+  test('a network failure after all retries logs once at error with the error name', async () => {
+    globalThis.fetch = mock(async () => { throw new TypeError('fetch failed') }) as unknown as typeof fetch
+    await expect(callAI({ systemPrompt: 's', userMessage: 'u' })).rejects.toThrow('fetch failed')
+    expect(entries.map((e) => `${e.event}:${e.level}`)).toEqual(['ai.retry:warn', 'ai.retry:warn', 'ai.failed:error'])
+    expect(entries[2]).toMatchObject({ attempts: 3, reason: 'TypeError' })
+  })
 })

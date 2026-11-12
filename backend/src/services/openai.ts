@@ -1,4 +1,5 @@
 import { env } from '../utils/env'
+import { log } from '../utils/logger'
 
 // OpenRouter speaks the OpenAI chat completions API, so a plain fetch is all we need.
 const CHAT_COMPLETIONS_URL = 'https://openrouter.ai/api/v1/chat/completions'
@@ -91,7 +92,24 @@ interface ChatCompletion {
   usage?: { total_tokens?: number }
 }
 
-async function postChatCompletion(key: string, body: unknown): Promise<ChatCompletion> {
+/**
+ * The provider's error code and message, without anything else from the body:
+ * moderation errors echo the flagged input back, which is student content.
+ */
+async function providerError(response: Response): Promise<{ code?: unknown; message?: string }> {
+  try {
+    const parsed = (await response.json()) as { error?: { code?: unknown; message?: unknown } }
+    const message = typeof parsed?.error?.message === 'string' ? parsed.error.message.slice(0, 200) : undefined
+    return { code: parsed?.error?.code, message }
+  } catch {
+    return {}
+  }
+}
+
+async function postChatCompletion(key: string, body: { model: string } & Record<string, unknown>): Promise<ChatCompletion> {
+  const model = body.model
+  const started = performance.now()
+  const elapsed = () => Math.round(performance.now() - started)
   for (let attempt = 0; ; attempt++) {
     let response: Response
     try {
@@ -107,11 +125,27 @@ async function postChatCompletion(key: string, body: unknown): Promise<ChatCompl
         signal: AbortSignal.timeout(AI_CALL_TIMEOUT_MS),
       })
     } catch (error) {
-      if (attempt < MAX_RETRIES) { await Bun.sleep(500 * 2 ** attempt); continue }
+      // Network failure or our 45s timeout (TimeoutError).
+      const reason = error instanceof Error ? error.name : 'Unknown'
+      if (attempt < MAX_RETRIES) {
+        log.warn('ai.retry', { model, attempt: attempt + 1, reason })
+        await Bun.sleep(500 * 2 ** attempt)
+        continue
+      }
+      log.error('ai.failed', { model, attempts: attempt + 1, ms: elapsed(), reason, error })
       throw error
     }
-    if (response.ok) return (await response.json()) as ChatCompletion
-    if (attempt < MAX_RETRIES && RETRYABLE_STATUS.has(response.status)) { await Bun.sleep(500 * 2 ** attempt); continue }
+    if (response.ok) {
+      const completion = (await response.json()) as ChatCompletion
+      log.debug('ai.call', { model, attempts: attempt + 1, ms: elapsed(), tokens: completion.usage?.total_tokens })
+      return completion
+    }
+    if (attempt < MAX_RETRIES && RETRYABLE_STATUS.has(response.status)) {
+      log.warn('ai.retry', { model, attempt: attempt + 1, status: response.status })
+      await Bun.sleep(500 * 2 ** attempt)
+      continue
+    }
+    log.error('ai.failed', { model, attempts: attempt + 1, ms: elapsed(), status: response.status, provider: await providerError(response) })
     throw new Error(`AI request failed with status ${response.status}`)
   }
 }
