@@ -521,12 +521,13 @@ insightsRoutes.post('/pedagogy/refresh', async (c) => {
     p.subject && normalizeSubject(p.subject, teacherSubjectNames) !== null
   )
 
-  console.log(`[pedagogy/refresh] teacher=${user.sub} grade=${gradeQ} group=${groupQ} days=${days}`)
-  console.log(`  rawPrompts=${rawPrompts.length} subjectScoped=${subjectScopedPrompts.length} teacherSubjects=${JSON.stringify(teacherSubjectNames)}`)
-  if (rawPrompts.length > 0) {
-    const uniqueSubjects = [...new Set(rawPrompts.map((p: any) => p.subject).filter(Boolean))]
-    console.log(`  prompt subjects: ${JSON.stringify(uniqueSubjects)}`)
-  }
+  // Explains an empty report: prompts found vs. kept after subject scoping.
+  log.debug('pedagogy.refresh_scope', {
+    grade: gradeQ ? Number(gradeQ) : undefined, group: groupQ || undefined, days,
+    rawPrompts: rawPrompts.length, subjectScoped: subjectScopedPrompts.length,
+    teacherSubjects: teacherSubjectNames,
+    promptSubjects: [...new Set(rawPrompts.map((p: any) => p.subject).filter(Boolean))],
+  })
 
   if (subjectScopedPrompts.length === 0) {
     const hasOtherActivity = rawPrompts.length > 0
