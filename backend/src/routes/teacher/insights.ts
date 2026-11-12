@@ -608,6 +608,7 @@ insightsRoutes.post('/pedagogy/refresh', async (c) => {
 
     return c.json({ ok: true, prompt_count: subjectScopedPrompts.length })
   } catch (err: any) {
+    log.error('pedagogy.refresh_failed', { grade: gradeQ ? Number(gradeQ) : undefined, group: groupQ || undefined, prompts: subjectScopedPrompts.length, error: err })
     return c.json({ error: err?.message ?? 'Error en análisis' }, 500)
   }
 })

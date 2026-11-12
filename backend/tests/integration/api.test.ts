@@ -143,6 +143,26 @@ describe('request ids and access log', () => {
     })])
   })
 
+  test('a handled admin 500 logs its cause before answering', async () => {
+    const token = await asAdmin()
+    const realQuery = runtimeDb.query.bind(runtimeDb)
+    // Fail only the FTS count; auth still needs the database.
+    const spy = spyOn(runtimeDb, 'query').mockImplementation(((sql: string) => {
+      if (sql.includes('pdf_chunks_fts')) throw new Error('fts gone')
+      return realQuery(sql)
+    }) as typeof runtimeDb.query)
+    let res: Response
+    try {
+      res = await app.request('/api/admin/rebuild-fts', authed(token, { method: 'POST' }))
+    } finally {
+      spy.mockRestore()
+    }
+    expect(res.status).toBe(500)
+    expect(entries.filter((e) => e.event === 'admin.rebuild_fts_failed')).toEqual([
+      expect.objectContaining({ level: 'error', error: expect.objectContaining({ message: 'fts gone' }) }),
+    ])
+  })
+
   test('an unhandled error logs its cause once with the request id, and the access line at error', async () => {
     // /ready queries the database with no try/catch, so a failing query reaches app.onError.
     const spy = spyOn(runtimeDb, 'query').mockImplementation(() => { throw new Error('boom') })
