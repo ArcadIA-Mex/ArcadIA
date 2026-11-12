@@ -6,6 +6,7 @@ import { csvCell } from '../../utils/csv'
 import { db, lockPublication } from '../../db/runtime'
 import type { AppEnv } from '../../middleware/auth'
 import { newId } from '../../utils/id'
+import { errorName, log } from '../../utils/logger'
 import { callAI } from '../../services/openai'
 import { renumberPublishedAssignments } from '../../services/publishedAssignments'
 import { normalizeQuestionType, validateTypedQuestion, type QuestionType } from '../../services/questionTypes'
@@ -748,7 +749,10 @@ assignmentsRoutes.get('/assignments/:id/csv', async (c) => {
 
   let questions: Array<{ text: string }> = []
   if (assignment.questions) {
-    try { questions = JSON.parse(assignment.questions) } catch { questions = [] }
+    try { questions = JSON.parse(assignment.questions) } catch (err) {
+      questions = []
+      log.warn('data.parse_failed', { table: 'published_assignments', rowId: assignmentId, reason: errorName(err) })
+    }
   }
 
   const esc = csvCell

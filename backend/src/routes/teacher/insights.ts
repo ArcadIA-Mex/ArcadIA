@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { db } from '../../db/runtime'
 import type { AppEnv } from '../../middleware/auth'
 import { newId } from '../../utils/id'
+import { errorName, log } from '../../utils/logger'
 import { normalizeSubject } from '../../services/subjects'
 import { buildConceptClusters, labelConceptsBatch, articulateMisconceptions, generatePrescriptions, computeConceptRephrasers } from '../../services/pedagogy'
 
@@ -434,7 +435,7 @@ insightsRoutes.get('/pedagogy', async (c) => {
   // ── Read cached analysis ──
   const SIX_HOURS = 6 * 3600
   const cached = (await db.query(
-    `SELECT analysis_json, analyzed_at, prompt_count FROM pedagogy_cache
+    `SELECT id, analysis_json, analyzed_at, prompt_count FROM pedagogy_cache
      WHERE teacher_id = ? AND school_id = ? AND grade_group = ? AND analysis_json LIKE '%"scope_version":2%'`
   ).get(user.sub, user.schoolId, gradeGroupKey)) as any
 
@@ -455,7 +456,10 @@ insightsRoutes.get('/pedagogy', async (c) => {
         mondayOpener = parsed.monday_opener ?? null
         cachedRephrasers = parsed.rephrasers ?? []
       }
-    } catch {}
+    } catch (err) {
+      // The teacher sees "analysis pending" instead of the cached report.
+      log.warn('data.parse_failed', { table: 'pedagogy_cache', rowId: cached.id, reason: errorName(err) })
+    }
   }
 
   return c.json({
