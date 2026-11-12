@@ -8,6 +8,7 @@ import { Hono } from 'hono'
 import { db } from '../../db/runtime'
 import type { AppEnv } from '../../middleware/auth'
 import { withConversationContext } from '../../utils/conversation'
+import { log } from '../../utils/logger'
 
 /** The teacher learning assistant: the student agents without student scope checks or quotas. */
 export const agentRoutes = new Hono<AppEnv>()
@@ -45,7 +46,7 @@ agentRoutes.post('/agent', async (c) => {
     const chat = await saveChat({...body,prompt,subject},user,result)
     return c.json({...result,chat,promptsUsedToday:0,dailyLimit:0})
   } catch (error) {
-    console.error(`[teacher/agent] agent=${body.agent} user=${user.sub}:`,error)
+    log.error('teacher.agent_failed', { agent: body.agent, promptChars: prompt.length, error })
     return c.json({error:'No se pudo procesar la solicitud. Intenta de nuevo.'},500)
   }
 })

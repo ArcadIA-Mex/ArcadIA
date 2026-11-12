@@ -311,10 +311,16 @@ ${context}`
     // there was no way to tell "the model refused" from "the model produced
     // malformed JSON" from "the model hit a length limit mid-object" without
     // reproducing the request by hand.
-    console.error(
-      `[assignments/generate] JSON parse failed for prompt="${prompt.slice(0, 80)}":`,
-      '\nRaw model output:', result.text.slice(0, 2000),
-    )
+    // Shape, not content: enough to tell a refusal (no JSON at all) from a
+    // reply cut off at the token limit from malformed JSON.
+    const reply = result.text.trim()
+    log.warn('assignments.generate_unparsed', {
+      promptChars: prompt.length,
+      replyChars: reply.length,
+      maxTokens: maxTok,
+      looksLikeJson: /^(```(json)?\s*)?\{/.test(reply),
+      looksTruncated: !/[}`]$/.test(reply),
+    })
     return c.json({ error: 'La IA no pudo generar una tarea válida. Intenta con una descripción más específica.' }, 422)
   }
 
@@ -606,7 +612,7 @@ assignmentsRoutes.post('/assignments/:id/ai-grade', async (c) => {
     } catch (err) {
       // One bad submission must not abort the batch.
       const message = err instanceof Error ? err.message : String(err)
-      console.error(`[teacher/ai-grade] submission=${sub.id} failed:`, err)
+      log.warn('grading.batch_item_failed', { assignmentId, submissionId: sub.id, reason: errorName(err) })
       await db.run(
         `UPDATE assignment_submissions
          SET grading_error = ?, grading_attempts = grading_attempts + 1
