@@ -47,10 +47,9 @@ app.use('*', cors({
     // Omitting the header blocks it just the same, but the cause is now visible.
     if (!rejectedOrigins.has(origin)) {
       rejectedOrigins.add(origin)
-      console.error(
-        `[cors] Origen RECHAZADO: ${origin} — agrégalo a ALLOWED_ORIGINS ` +
-          `si es legítimo. Permitidos: ${allowedOrigins.join(', ')}`,
-      )
+      // warn, not error: a scanner or a stray tab triggers this too. A real
+      // deployment's origin showing up here means ALLOWED_ORIGINS needs it.
+      log.warn('cors.rejected', { origin, allowed: allowedOrigins })
     }
     return undefined
   },
@@ -156,11 +155,7 @@ export async function importBundledContent(): Promise<void> {
 
   const toImport = stale ? allGrades : missing
   if (toImport.length > 0) {
-    console.log(
-      stale
-        ? `📚 Reimportando índices (estructura v${CURRICULUM_SCHEMA_VERSION}) para grados: ${toImport.join(', ')}...`
-        : `📚 Importando índices para grados: ${toImport.join(', ')}...`,
-    )
+    log.info('curriculum.import_started', { grades: toImport, reason: stale ? 'schema_changed' : 'missing', schemaVersion: CURRICULUM_SCHEMA_VERSION })
     await importAllIndices(toImport)
     await setMeta('curriculum_version', CURRICULUM_SCHEMA_VERSION)
   }
@@ -180,7 +175,7 @@ export async function importBundledContent(): Promise<void> {
 /** Prepare the database and load bundled content. Server entrypoint only. */
 export async function bootstrap(): Promise<void> {
   await initializeDatabase()
-  console.log('✅ Base de datos lista')
+  log.info('db.ready', { engine: isPostgres ? 'postgres' : 'sqlite' })
   if (!isPostgres) await importBundledContent()
 }
 
@@ -189,9 +184,15 @@ export async function bootstrap(): Promise<void> {
 if (import.meta.main) {
   await bootstrap()
   startSubmissionGradingWorker()
-  console.log(`🚀 Servidor ArcadIA corriendo en http://localhost:${envNumber('PORT', 3001)}`)
   const aiKey = env('OPENROUTER_API_KEY') ?? env('OPENAI_API_KEY')
-  console.log(`🤖 IA: ${aiKey ? '✅ Activa' : '⚠️  Sin API key — configura OPENROUTER_API_KEY en .env'}`)
+  log.info('server.started', {
+    port: envNumber('PORT', 3001),
+    ai: !!aiKey,
+    branch: env('RENDER_GIT_BRANCH'),
+    commit: env('RENDER_GIT_COMMIT')?.slice(0, 7),
+  })
+  // Every AI feature answers with a placeholder until this is fixed.
+  if (!aiKey) log.warn('ai.not_configured', { hint: 'Set OPENROUTER_API_KEY' })
 }
 
 export { app }
