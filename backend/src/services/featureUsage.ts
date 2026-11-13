@@ -3,6 +3,7 @@ import { db, withTransaction } from '../db/runtime'
 import type { AppEnv } from '../middleware/auth'
 import { env } from '../utils/env'
 import { USAGE_RETENTION_DAYS, serverUsageEvent, type UsageAction, type UsageFeature, type UsageOrigin } from '../../../shared/featureUsage'
+import { log } from '../utils/logger'
 const retention = Number(env('FEATURE_USAGE_RETENTION_DAYS') ?? USAGE_RETENTION_DAYS)
 if (!Number.isInteger(retention) || retention < 1 || retention > USAGE_RETENTION_DAYS) throw new Error('FEATURE_USAGE_RETENTION_DAYS must be an integer from 1 to 30.')
 export const featureUsageRetentionDays = retention
@@ -42,7 +43,7 @@ export function startFeatureUsageCleanup(): () => void {
     if (running) return
     running = true
     try { await purgeExpiredFeatureUsage() }
-    catch { console.error('[feature-usage] retention cleanup failed') }
+    catch (error) { log.error('usage.cleanup_failed', { error }) }
     finally { running = false }
   }
   void tick()

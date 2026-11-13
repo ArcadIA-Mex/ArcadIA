@@ -25,13 +25,14 @@ pdfjsSettings.disableFontFace = true
 const isPdfFontLoaderError = (error: unknown) =>
   error instanceof Error && error.name === 'ReferenceError' && /fontLoader(InsertRule|Bind)/.test(error.stack ?? '')
 if (process.env.NODE_ENV !== 'test') {
-  const exitUnlessFontLoader = (error: unknown) => {
-    if (isPdfFontLoaderError(error)) { console.warn('[pdf] ignored a pdf.js font loading error'); return }
-    console.error(error)
+  const exitUnlessFontLoader = (kind: 'exception' | 'rejection') => (error: unknown) => {
+    if (isPdfFontLoaderError(error)) { log.warn('process.pdf_font_error_ignored'); return }
+    // The last line before the process exits: the crash's cause.
+    log.error('process.uncaught', { kind, error })
     process.exit(1)
   }
-  process.on('uncaughtException', exitUnlessFontLoader)
-  process.on('unhandledRejection', exitUnlessFontLoader)
+  process.on('uncaughtException', exitUnlessFontLoader('exception'))
+  process.on('unhandledRejection', exitUnlessFontLoader('rejection'))
 }
 
 const MAX_DOCX_XML_BYTES = 15 * 1024 * 1024
@@ -477,8 +478,9 @@ export async function extractTextFromDocument(
       : fileType === 'image' ? await parseMaterialImage(buffer, filename, profile)
       : fileType === 'docx' ? parseDocx(buffer, filename)
       : parseTxt(buffer, filename)
-  } catch {
+  } catch (err) {
     // pdf-lib loads some broken files and then throws while counting their pages.
+    log.warn('document.parse_failed', { fileType, profile: options.profile ?? 'default', bytes: buffer.length, reason: errorName(err) })
     return { text: '', studentName: null, charCount: 0, success: false, error: 'No se pudo leer el archivo.', errorCode: 'unreadable' }
   }
   if (!result.success) return { ...result, errorCode: result.errorCode ?? (result.providerFailed ? 'provider_failed' : 'unreadable') }
