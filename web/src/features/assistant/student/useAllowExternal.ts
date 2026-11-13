@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 
 /**
- * The student's "Allow external sources" switch. Off by default: answers come only from their
+ * The student's "Allow academic sources" switch. Off by default: answers come only from their
  * textbooks until they opt in to AI general knowledge. Remembered per student in this browser;
  * storage can be unavailable (private mode), so it falls back to off.
  */

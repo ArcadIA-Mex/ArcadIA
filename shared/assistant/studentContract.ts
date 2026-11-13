@@ -118,7 +118,7 @@ export interface StudentAssistantContext {
   workId?: string
   /** The chat's own key, such as `textbook:<sectionId>`, so a side panel finds its chat again. */
   contextKey?: string
-  /** The student's "Allow external sources" switch when the message was sent, so a retry keeps it. */
+  /** The student's "Allow academic sources" switch when the message was sent, so a retry keeps it. */
   allowExternal?: boolean
 }
 
@@ -153,7 +153,7 @@ export interface StudentAssistantRequest {
   fileIds?: string[]
   language?: 'es' | 'en'
   /**
-   * The "Allow external sources" switch. False answers only from the student's textbooks, never
+   * The "Allow academic sources" switch. False answers only from the student's textbooks, never
    * from the AI's general knowledge. Absent counts as true, as before the switch existed.
    */
   allowExternal?: boolean

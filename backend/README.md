@@ -82,7 +82,7 @@ Every agent and generator follows the same path:
 
 The model never sees the open internet. When the text doesn't cover a question, the agent says so instead of guessing.
 
-The exception is a standalone school question that isn't about a textbook: the model answers it from its own general knowledge, and the source says so ("AI general knowledge", `externa: true`). Students can switch that off with "Allow external sources". See [External sources](../docs/STUDENT_ASSISTANT.md#external-sources).
+The exception is a standalone school question that isn't about a textbook: the model answers it from its own general knowledge, and the source says so ("AI general knowledge", `externa: true`). Students can switch that off with "Allow academic sources". See [Academic sources](../docs/STUDENT_ASSISTANT.md#academic-sources).
 
 ## Database
 

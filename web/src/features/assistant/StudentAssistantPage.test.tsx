@@ -166,14 +166,14 @@ it('"Pedir ayuda" on work that already has a chat reopens that chat', async () =
   await waitFor(() => expect(router.state.location.search).toContain('chat=work-chat-1'));
 });
 
-it('sends textbook-only questions until the student allows external sources, inside the message box', async () => {
+it('sends textbook-only questions until the student allows academic sources, inside the message box', async () => {
   show('/estudiante/agentes', (url, init) => {
     if (!(url.endsWith('/student/assistant') && init?.method === 'POST')) return undefined;
     const { clientMessageId, chatId } = JSON.parse(String(init.body));
     return json({ turn: turnOf({ id: `turn-${clientMessageId}`, chatId, clientMessageId, message: 'Pregunta', status: 'done', actions: [action({ id: `a-${clientMessageId}`, intent: 'answer', status: 'completed',
       result: { answer: { text: `Respuesta ${posts().length}`, sources: [{ libro: 'AI general knowledge (not from your textbooks)', pagina: null, externa: true }], mode: 'respuesta' } } })] }), quota: { used: 3, limit: 30 } });
   });
-  const toggle = await screen.findByRole('switch', { name: 'Permitir fuentes externas' });
+  const toggle = await screen.findByRole('switch', { name: 'Permitir fuentes académicas' });
   expect(toggle).not.toBeChecked();
   // Inside the message box, next to the send button.
   expect(toggle.closest('form')).toContainElement(screen.getByRole('button', { name: 'Enviar mensaje' }));
@@ -189,10 +189,10 @@ it('sends textbook-only questions until the student allows external sources, ins
   expect(screen.getAllByRole('note')[0]).toHaveTextContent('no es 100 % verificable. La IA puede cometer errores');
 });
 
-it('explains a refusal when external sources are off', async () => {
+it('explains a refusal when academic sources are off', async () => {
   show('/estudiante/agentes', (url, init) => url.endsWith('/student/assistant') && init?.method === 'POST'
     ? json({ turn: turnOf({ status: 'done', message: '¿Qué es un polígono?', actions: [action({ intent: 'answer', status: 'failed', errorCode: 'external_sources_off' })] }), quota: { used: 2, limit: 30 } })
     : undefined);
   await userEvent.type(await screen.findByRole('textbox', { name: 'Tu mensaje' }), '¿Qué es un polígono?{Enter}');
-  expect(await screen.findByText(/Activa «Permitir fuentes externas»/)).toBeInTheDocument();
+  expect(await screen.findByText(/Activa «Permitir fuentes académicas»/)).toBeInTheDocument();
 });

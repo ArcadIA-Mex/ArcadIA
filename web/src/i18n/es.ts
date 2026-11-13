@@ -185,7 +185,7 @@ export const es = {
   },
   // Assignment creation wizard (NewAssignmentPage).
   studentAssistant: {
-    allowExternal: "Permitir fuentes externas",
+    allowExternal: "Permitir fuentes académicas",
     allowExternalHint: "Si está apagado, las respuestas vienen solo de tus libros.",
     askForHelp: "Pedir ayuda",
     workStarter: "¿Me ayudas con este trabajo? Dame una pista para empezar.",
@@ -253,7 +253,7 @@ export const es = {
       notFound: "No encontré eso. Prueba nombrándolo de otra forma.",
       changed: "Ese material cambió en otra pestaña. Intenta de nuevo.",
       scopeUnavailable: "No pude revisar tu pregunta en este momento. No se utilizó ninguna consulta. Intenta de nuevo.",
-      externalOff: "Esto no está en tus libros. Activa «Permitir fuentes externas» para obtener una respuesta con conocimiento general de la IA. No se utilizó ninguna consulta.",
+      externalOff: "Esto no está en tus libros. Activa «Permitir fuentes académicas» para obtener una respuesta con conocimiento general de la IA. No se utilizó ninguna consulta.",
       busy: "Espera a que termine tu otra pregunta.",
       subjectNotFound: "Esa materia no está entre tus clases.",
       sectionNotFound: "No encontramos esa sección del libro.",

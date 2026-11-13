@@ -94,7 +94,7 @@ describe('answers', () => {
   })
 })
 
-describe('external sources', () => {
+describe('academic sources', () => {
   const general = { allowed: true, subject: null, generalEducation: true, homework: false }
   const GENERAL_PROMPT = 'using established general knowledge'
 

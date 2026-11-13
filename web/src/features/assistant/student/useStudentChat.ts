@@ -99,7 +99,7 @@ export function useStudentChat({ contextKey, subject: wantedSubject, sectionId }
     used,
     limit,
     atLimit,
-    /** The student's "Allow external sources" switch, shared with the assistant page. */
+    /** The student's "Allow academic sources" switch, shared with the assistant page. */
     allowExternal,
     setAllowExternal,
   };
