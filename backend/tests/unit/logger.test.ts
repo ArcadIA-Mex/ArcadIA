@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { currentRequestId, errorName, log, serializeError, setLogSink, withRequestId, type LogEntry } from '../../src/utils/logger'
+import { currentRequestId, errorName, log, serializeError, __setLogSink, withRequestId, type LogEntry } from '../../src/utils/logger'
 
 function capture(): LogEntry[] {
   const entries: LogEntry[] = []
-  setLogSink((e) => entries.push(e))
+  __setLogSink((e) => entries.push(e))
   return entries
 }
 
 afterEach(() => {
-  setLogSink(null)
+  __setLogSink(null)
   delete process.env.LOG_LEVEL
 })
 
@@ -46,11 +46,39 @@ describe('logger', () => {
     expect(entries[0].error).toMatchObject({ name: 'TypeError', message: 'boom' })
   })
 
-  test('an unknown LOG_LEVEL falls back to the default', () => {
-    process.env.LOG_LEVEL = 'verbose'
+  test('an unknown LOG_LEVEL falls back to info and says so once', () => {
+    for (const configured of ['verbose', 'constructor']) {
+      process.env.LOG_LEVEL = configured
+      const entries = capture()
+      log.debug('hidden')
+      log.info('shown')
+      expect(entries.map((e) => e.event).filter((e) => e !== 'logger.invalid_level')).toEqual(['shown'])
+    }
+  })
+
+  test('a field cannot overwrite the logger\'s own keys', () => {
+    process.env.LOG_LEVEL = 'info'
     const entries = capture()
-    log.error('x')
-    expect(entries).toEqual([])
+    log.warn('real.event', { event: 'fake', level: 'debug', ts: 'then', requestId: 'spoofed' })
+    expect(entries[0]).toMatchObject({ event: 'real.event', level: 'warn' })
+    expect(entries[0].ts).not.toBe('then')
+    expect('requestId' in entries[0]).toBe(false)
+  })
+
+  test('errors one level down are serialized too', () => {
+    process.env.LOG_LEVEL = 'info'
+    const entries = capture()
+    log.error('x', { provider: { error: new RangeError('deep') }, list: [new TypeError('item')] })
+    expect(entries[0].provider).toEqual({ error: expect.objectContaining({ name: 'RangeError', message: 'deep' }) })
+    expect(entries[0].list).toEqual([expect.objectContaining({ name: 'TypeError' })])
+  })
+
+  test('crash lines are written even when logging is silenced', () => {
+    process.env.LOG_LEVEL = 'silent'
+    const entries = capture()
+    log.error('dropped')
+    log.crash('process.uncaught', { kind: 'exception' })
+    expect(entries.map((e) => [e.event, e.level])).toEqual([['process.uncaught', 'error']])
   })
 })
 
@@ -73,10 +101,22 @@ describe('serializeError', () => {
   test('handles non-Error throws', () => {
     expect(serializeError('plain')).toEqual({ name: 'NonError', message: 'plain' })
   })
+
+  test('drops quoted fragments, which are usually someone\'s data', () => {
+    expect(serializeError(new SyntaxError('JSON Parse error: Unexpected identifier "Mi respuesta"')).message)
+      .toBe('JSON Parse error: Unexpected identifier "…"')
+    expect(serializeError(new Error("invalid input syntax for type uuid: 'abc@x.mx'")).message)
+      .toBe("invalid input syntax for type uuid: '…'")
+  })
+
+  test('keeps the cause of a wrapping error', () => {
+    const out = serializeError(new Error('Rubric grading requires teacher review', { cause: new SyntaxError('Unexpected "x"') }))
+    expect(out.cause).toEqual({ name: 'SyntaxError', message: 'Unexpected "…"' })
+  })
 })
 
 describe('request context', () => {
-  test('lines written inside withRequestId carry that id; explicit fields still win', async () => {
+  test('lines written inside withRequestId carry that id, and a field cannot replace it', async () => {
     process.env.LOG_LEVEL = 'info'
     const entries = capture()
     await withRequestId('req-ctx-0001', async () => {
@@ -86,7 +126,7 @@ describe('request context', () => {
     })
     log.info('outside')
     expect(entries.map((e) => [e.event, e.requestId])).toEqual([
-      ['inner', 'req-ctx-0001'], ['override', 'explicit'], ['outside', undefined],
+      ['inner', 'req-ctx-0001'], ['override', 'req-ctx-0001'], ['outside', undefined],
     ])
     expect(currentRequestId()).toBeUndefined()
   })

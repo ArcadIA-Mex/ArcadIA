@@ -28,7 +28,7 @@ if (process.env.NODE_ENV !== 'test') {
   const exitUnlessFontLoader = (kind: 'exception' | 'rejection') => (error: unknown) => {
     if (isPdfFontLoaderError(error)) { log.warn('process.pdf_font_error_ignored'); return }
     // The last line before the process exits: the crash's cause.
-    log.error('process.uncaught', { kind, error })
+    log.crash('process.uncaught', { kind, error })
     process.exit(1)
   }
   process.on('uncaughtException', exitUnlessFontLoader('exception'))
@@ -382,7 +382,7 @@ TU TAREA: Transcribe TODO el contenido visible en la imagen tal como está escri
     }
   } catch (err: any) {
     // Almost always the vision call, whose details are already in ai.failed.
-    log.warn('document.parse_failed', { fileType: 'image', bytes: buffer.length, reason: errorName(err) })
+    log.warn('document.parse_failed', { fileType: 'image', bytes: buffer.length, errorClass: errorName(err) })
     return {
       text: '',
       studentName: null,
@@ -480,7 +480,7 @@ export async function extractTextFromDocument(
       : parseTxt(buffer, filename)
   } catch (err) {
     // pdf-lib loads some broken files and then throws while counting their pages.
-    log.warn('document.parse_failed', { fileType, profile: options.profile ?? 'default', bytes: buffer.length, reason: errorName(err) })
+    log.warn('document.parse_failed', { fileType, profile: options.profile ?? 'default', bytes: buffer.length, errorClass: errorName(err) })
     return { text: '', studentName: null, charCount: 0, success: false, error: 'No se pudo leer el archivo.', errorCode: 'unreadable' }
   }
   if (!result.success) return { ...result, errorCode: result.errorCode ?? (result.providerFailed ? 'provider_failed' : 'unreadable') }

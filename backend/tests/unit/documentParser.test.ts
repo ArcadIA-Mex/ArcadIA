@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { extractTextFromDocument } from '../../src/services/documentParser'
-import { setLogSink, type LogEntry } from '../../src/utils/logger'
+import { __setLogSink, type LogEntry } from '../../src/utils/logger'
 
 let entries: LogEntry[] = []
 beforeEach(() => {
   process.env.LOG_LEVEL = 'debug'
   entries = []
-  setLogSink((e) => entries.push(e))
+  __setLogSink((e) => entries.push(e))
 })
 afterEach(() => {
-  setLogSink(null)
+  __setLogSink(null)
   delete process.env.LOG_LEVEL
 })
 
