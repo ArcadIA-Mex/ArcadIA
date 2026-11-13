@@ -94,7 +94,12 @@ export type EditableRef = Extract<ResourceRef, { type: 'assessment_draft' | 'les
 export type TurnStatus = 'resolving' | 'clarify' | 'executing' | 'done' | 'failed'
 export type ActionStatus = 'pending' | 'processing' | 'completed' | 'failed' | 'unavailable'
 
-export interface AssistantSource { libro: string; pagina: number | null }
+export interface AssistantSource {
+  libro: string
+  pagina: number | null
+  /** The answer came from the AI's general knowledge, not a textbook; `libro` is only a label. */
+  externa?: boolean
+}
 
 export interface AssistantAction {
   id: string

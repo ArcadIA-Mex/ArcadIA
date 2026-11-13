@@ -81,7 +81,7 @@ const answer: Executor = async (action, ctx) => {
   if (action.fileIds?.length) return answerFromFiles(action, ctx)
   const agent = AGENT_FOR_STYLE[action.style ?? 'explain']
   const body = { prompt: ctx.message, conversation: ctx.history.slice(-6), language: ctx.language, agent, subject: action.subject ?? undefined }
-  let result: { respuesta: string; fuentes?: Array<{ libro?: string; pagina?: number | null }> }
+  let result: { respuesta: string; fuentes?: Array<{ libro?: string; pagina?: number | null; externa?: boolean }> }
   try {
     const section = action.sectionId ? await loadSectionContext(ctx.user, action.sectionId) : null
     if (section) {
@@ -100,7 +100,7 @@ const answer: Executor = async (action, ctx) => {
   } catch {
     throw new ActionFailure('ai_unavailable', { retryable: true })
   }
-  const sources = (result.fuentes ?? []).filter(f => f.libro).map(f => ({ libro: String(f.libro), pagina: f.pagina ?? null }))
+  const sources = (result.fuentes ?? []).filter(f => f.libro).map(f => ({ libro: String(f.libro), pagina: f.pagina ?? null, ...(f.externa ? { externa: true } : {}) }))
   return { answer: { text: String(result.respuesta ?? '').trim(), sources, mode: 'respuesta' } }
 }
 

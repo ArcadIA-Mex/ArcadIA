@@ -95,5 +95,9 @@ export async function answerGeneralEducation(body: any, grade: number) {
     maxTokens: 800,
     temperature: 0.2,
   })
-  return {respuesta:result.text,fuentes:[],tokensUsed:result.tokensUsed}
+  // Not a textbook answer: say so as its source instead of leaving it blank, so the student
+  // can tell it came from the AI's own knowledge (`externa`). Never an invented book or page.
+  console.info('[student] answered from AI general knowledge', {agent:body.agent, grade})
+  const libro = body.language === 'en' ? 'AI general knowledge (not from your textbooks)' : 'Conocimiento general de la IA (no viene de tus libros)'
+  return {respuesta:result.text,fuentes:[{libro,materia:body.subject ?? '',pagina:null,externa:true}],tokensUsed:result.tokensUsed}
 }
