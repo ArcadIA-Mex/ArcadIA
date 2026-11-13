@@ -94,6 +94,20 @@ describe('answers', () => {
   })
 })
 
+describe('external sources', () => {
+  const general = { allowed: true, subject: null, generalEducation: true, homework: false }
+  const GENERAL_PROMPT = 'using established general knowledge'
+
+  test('a general-knowledge answer names AI general knowledge as its source', async () => {
+    installAI({ scope: general, resolver: () => actions(act('answer')) })
+    const { body } = await send(await asStudent1(), { message: '¿Qué es un polígono regular?' })
+    expect(body.turn.actions[0]).toMatchObject({ status: 'completed', result: { answer: {
+      sources: [{ libro: 'Conocimiento general de la IA (no viene de tus libros)', pagina: null, externa: true }],
+    } } })
+    expect(callsWith(GENERAL_PROMPT)).toHaveLength(1)
+  })
+})
+
 describe('the scope check and the quota', () => {
   test('a refusal costs nothing and never reaches the resolver', async () => {
     installAI({ scope: { allowed: false } })

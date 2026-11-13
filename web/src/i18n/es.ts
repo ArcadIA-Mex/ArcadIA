@@ -84,6 +84,8 @@ export const es = {
     },
     sources: "Fuentes",
     source: "{book} · p. {page}",
+    externalSource: "Conocimiento general de la IA (no viene de tus libros)",
+    externalDisclaimer: "Esta información viene de fuera de tus libros y no es 100 % verificable. La IA puede cometer errores: compárala con tu libro o pregúntale a tu docente.",
     working: {
       quiz: "Creando el cuestionario…",
       task: "Creando la tarea…",

@@ -21,8 +21,12 @@ interface Props {
 export function SourceList({ sources }: { sources: AssistantSource[] }) {
   const { t } = useI18n();
   if (!sources.length) return null;
-  return <small className={s.sources}>{t('assistant.sources')}: {sources.map(source =>
-    source.pagina ? t('assistant.source', { book: source.libro, page: source.pagina }) : source.libro).join('; ')}</small>;
+  return <>
+    <small className={s.sources}>{t('assistant.sources')}: {sources.map(source =>
+      source.externa ? t('assistant.externalSource') : source.pagina ? t('assistant.source', { book: source.libro, page: source.pagina }) : source.libro).join('; ')}</small>
+    {/* An answer from the AI's own knowledge: say plainly it can be wrong. */}
+    {sources.some(source => source.externa) && <small role="note" className={s.sources}>{t('assistant.externalDisclaimer')}</small>}
+  </>;
 }
 
 function OpenLink({ resource, variant = 'primary' }: { resource: ResourceRef; variant?: 'primary' | 'secondary' }) {

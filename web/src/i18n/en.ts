@@ -84,6 +84,8 @@ export const en = {
     },
     sources: "Sources",
     source: "{book} · p. {page}",
+    externalSource: "AI general knowledge (not from your textbooks)",
+    externalDisclaimer: "This information comes from outside your textbooks and is not 100% verifiable. AI can make mistakes: check it with your textbook or ask your teacher.",
     working: {
       quiz: "Creating the quiz…",
       task: "Creating the assignment…",

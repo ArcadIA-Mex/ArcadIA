@@ -6,6 +6,8 @@ import { asStudent1, authed } from '../helpers/auth'
 import { installRecordingAI, installSequencedAI, installFailingAI } from '../helpers/ai'
 beforeEach(()=>resetAll())
 async function ask(extra:any={}) { return app.request('/api/student/agent',authed(await asStudent1(),{method:'POST',body:{agent:'explica',prompt:'Tell me celebrity gossip',language:'en',...extra}})) }
+// General-knowledge answers name that as their source, never an invented book.
+const EXTERNAL_ES={libro:'Conocimiento general de la IA (no viene de tus libros)',pagina:null,externa:true}
 function used() { return (db.query('SELECT COUNT(*) AS count FROM prompt_logs').get() as any).count }
 test('out of scope returns generic refusal without spending quota or answering',async()=>{
  const calls=installRecordingAI(JSON.stringify({allowed:false,subject:SUBJECT_1}))
@@ -37,7 +39,7 @@ test('regular polygon question is answered without textbook coverage and uses on
  const calls=installSequencedAI([JSON.stringify({allowed:true,subject:SUBJECT_1,generalEducation:true}),answer])
  const r=await ask({prompt:'¿Qué es un polígono regular?',language:'es'})
  expect(r.status).toBe(200)
- expect(await r.json()).toMatchObject({respuesta:answer,fuentes:[],promptsUsedToday:1})
+ expect(await r.json()).toMatchObject({respuesta:answer,fuentes:[EXTERNAL_ES],promptsUsedToday:1})
  expect(calls).toHaveLength(2)
  expect(calls[0].systemPrompt).toContain('Textbook coverage is NOT a condition for approval')
  expect(calls[1].systemPrompt).toContain('using established general knowledge')
@@ -55,7 +57,7 @@ test('general education is available without active class subjects',async()=>{
  ])
  const general=await ask({prompt:'¿Qué es un polígono regular?',language:'es'})
  expect(general.status).toBe(200)
- expect(await general.json()).toMatchObject({respuesta:answer,fuentes:[],promptsUsedToday:1})
+ expect(await general.json()).toMatchObject({respuesta:answer,fuentes:[EXTERNAL_ES],promptsUsedToday:1})
 
  const material=await ask({prompt:'Explica esta sección del libro',language:'es'})
  expect(material.status).toBe(200)
@@ -72,7 +74,7 @@ test('an unrelated requested subject does not block a general educational questi
  ])
  const r=await ask({prompt:'¿Qué es un polígono regular?',subject:'Lenguajes',language:'es'})
  expect(r.status).toBe(200)
- expect(await r.json()).toMatchObject({fuentes:[],promptsUsedToday:1})
+ expect(await r.json()).toMatchObject({fuentes:[EXTERNAL_ES],promptsUsedToday:1})
  expect(calls).toHaveLength(2)
  expect(calls[0].systemPrompt).toContain('Selected class: null')
  expect(used()).toBe(1)
@@ -84,7 +86,7 @@ test('polygon question can change subject despite a language section and prior c
  const calls=installSequencedAI([JSON.stringify({allowed:true,subject:null,generalEducation:true}),'Un polígono regular tiene lados y ángulos interiores iguales.'])
  const r=await ask({prompt:'¿Qué es un polígono regular?',language:'es',sectionId,subject:'Lenguajes',conversation:[{role:'user',text:'Explica la diversidad lingüística'}]})
  expect(r.status).toBe(200)
- expect(await r.json()).toMatchObject({fuentes:[],promptsUsedToday:1})
+ expect(await r.json()).toMatchObject({fuentes:[EXTERNAL_ES],promptsUsedToday:1})
  expect(calls).toHaveLength(2)
  expect(JSON.parse(calls[1].userMessage).question).toBe('¿Qué es un polígono regular?')
  expect((db.query('SELECT subject FROM prompt_logs').get() as any).subject).toBeNull()
@@ -96,7 +98,7 @@ test('an approved question tagged with a subject the student does not have is an
  const calls=installSequencedAI([JSON.stringify({allowed:true,subject:'Matemáticas',generalEducation:false}),answer])
  const r=await ask({prompt:'Resuelve 3x + 5 = 20',language:'es'})
  expect(r.status).toBe(200)
- expect(await r.json()).toMatchObject({respuesta:answer,fuentes:[],promptsUsedToday:1})
+ expect(await r.json()).toMatchObject({respuesta:answer,fuentes:[EXTERNAL_ES],promptsUsedToday:1})
  expect(calls[1].systemPrompt).toContain('using established general knowledge')
  expect((db.query('SELECT subject FROM prompt_logs').get() as any).subject).toBeNull()
  // Same when the model calls it general education with that subject: dropped, not an error.
