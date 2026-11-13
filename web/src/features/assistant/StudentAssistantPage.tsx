@@ -5,6 +5,7 @@ import { MessageSquare, Plus, Sparkles, X } from 'lucide-react';
 import { STUDENT_FILE_EXTENSIONS } from '@shared/files/contract';
 import { STUDENT_ASSISTANT_LIMITS, type StudentAssistantRequest, type StudentAssistantTurn, type StudentQuota } from '@shared/assistant/studentContract';
 import { chats as chatsApi, student } from '@/api';
+import { Switch } from '@/ui';
 import { useAuth } from '@/auth';
 import { useI18n } from '@/i18n';
 import { AttachFiles, useAttachments } from './shared/AttachFiles';
@@ -12,6 +13,7 @@ import { Composer } from './shared/Composer';
 import { MessageList } from './shared/MessageList';
 import { buildTimeline, newClientMessageId, useAssistantTurns, type AssistantApi } from './shared/useAssistantTurns';
 import { StudentTurnBody, studentRequestError } from './student/StudentActionCard';
+import { useAllowExternal } from './student/useAllowExternal';
 import { starterPrompt } from './studentStarters';
 import shell from './shared/assistant.module.css';
 import s from './studentAssistant.module.css';
@@ -41,6 +43,7 @@ function StudentAssistant() {
     enabled: !!workParam && !requested, refetchOnWindowFocus: false, staleTime: 10_000,
   });
   const [freshId, setFreshId] = useState(newClientMessageId);
+  const [allowExternal, setAllowExternal] = useAllowExternal(user?.id);
   const chatId = requested ?? freshId;
   const persisted = !!requested;
 
@@ -128,7 +131,7 @@ function StudentAssistant() {
     const message = text.trim();
     // A file still being read would be left out of the message, so sending waits for it.
     if (!message || blocked || attachments.uploading) return;
-    turns.send(message, undefined, attachments.ready, { ...(subject ? { subject } : {}), ...(sectionId ? { sectionId } : {}), ...(workKey ? { contextKey: workKey } : {}) });
+    turns.send(message, undefined, attachments.ready, { ...(subject ? { subject } : {}), ...(sectionId ? { sectionId } : {}), ...(workKey ? { contextKey: workKey } : {}), allowExternal });
     attachments.clear();
     setPicking(false);
     if (text === draft) setDraft('');
@@ -245,7 +248,10 @@ function StudentAssistant() {
       <div className={shell.composerArea}>
         {atLimit && <p className={s.quotaFull} role="status">{t('studentAssistant.quotaFull')}</p>}
         <Composer value={draft} onChange={setDraft} onSubmit={() => submit()} disabled={blocked || attachments.uploading} inputRef={input} toolbar={chips}
-          placeholder={t('studentAssistant.placeholder')} maxLength={STUDENT_ASSISTANT_LIMITS.messageChars} />
+          placeholder={t('studentAssistant.placeholder')} maxLength={STUDENT_ASSISTANT_LIMITS.messageChars}
+          actions={<span className={shell.externalToggle} title={t('studentAssistant.allowExternalHint')}>
+            <Switch label={t('studentAssistant.allowExternal')} checked={allowExternal} onChange={e => setAllowExternal(e.target.checked)} />
+          </span>} />
       </div>
     </section>
   </div></div>;

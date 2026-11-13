@@ -4,7 +4,7 @@ import { RotateCcw, Send } from 'lucide-react';
 import type { AgentName } from '@/api';
 import { useAuth } from '@/auth';
 import { useI18n } from '@/i18n';
-import { Button, Muted, Row, Spinner, TextArea } from '@/ui';
+import { Button, Muted, Row, Spinner, Switch, TextArea } from '@/ui';
 import { cx } from '@/ui/cx';
 import { MessageList } from '@/features/assistant/shared/MessageList';
 import { StudentTurnBody, studentRequestError } from '@/features/assistant/student/StudentActionCard';
@@ -74,6 +74,9 @@ function StudentPanelChat({ agent, subject, sectionId, storageKey, presets = [] 
             {t('chat.send')}
           </Button>
         </div>
+        <span className={styles.externalToggle} title={t('studentAssistant.allowExternalHint')}>
+          <Switch label={t('studentAssistant.allowExternal')} checked={chat.allowExternal} onChange={e => chat.setAllowExternal(e.target.checked)} />
+        </span>
         <Row justify="space-between">
           {chat.limit !== undefined && chat.used !== undefined
             ? <Muted className="tabular">{t('chat.remaining', { left: Math.max(0, chat.limit - chat.used), limit: chat.limit })}</Muted>

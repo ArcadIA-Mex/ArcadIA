@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, ArrowUp, BookOpen, Sparkles } from 'lucide-react
 import { student } from '@/api';
 import { useAuth } from '@/auth';
 import { useI18n } from '@/i18n';
-import { Muted, QueryState, RichText } from '@/ui';
+import { Muted, QueryState, RichText, Switch } from '@/ui';
 import { useComposerKeyboard } from '@/features/chat/useComposerKeyboard';
 import { MessageList } from '@/features/assistant/shared/MessageList';
 import { StudentTurnBody, studentRequestError } from '@/features/assistant/student/StudentActionCard';
@@ -87,7 +87,7 @@ function TextbookReader({subject,sectionId}:{subject:string;sectionId:string}) {
           {chat.atLimit&&<p role="status">{t('studentAssistant.quotaFull')}</p>}
           <div/>
         </div>
-        <div className={styles.composerArea}><form className={styles.composer} onSubmit={event=>{event.preventDefault();submit();}}><textarea ref={input} value={draft} onChange={event=>setDraft(event.target.value)} {...keyboard} rows={2} maxLength={2000} placeholder={es?'Pregunta sobre esta sección…':'Ask about this section…'} aria-label={es?'Pregunta sobre esta sección':'Ask about this section'} disabled={chat.busy&&!chat.sending}/><button type="submit" aria-label={es?'Enviar pregunta':'Send question'} disabled={!draft.trim()||chat.busy}><ArrowUp size={20}/></button></form></div>
+        <div className={styles.composerArea}><form className={styles.composer} onSubmit={event=>{event.preventDefault();submit();}}><textarea ref={input} value={draft} onChange={event=>setDraft(event.target.value)} {...keyboard} rows={2} maxLength={2000} placeholder={es?'Pregunta sobre esta sección…':'Ask about this section…'} aria-label={es?'Pregunta sobre esta sección':'Ask about this section'} disabled={chat.busy&&!chat.sending}/><button type="submit" aria-label={es?'Enviar pregunta':'Send question'} disabled={!draft.trim()||chat.busy}><ArrowUp size={20}/></button></form><span className={styles.externalToggle} title={t('studentAssistant.allowExternalHint')}><Switch label={t('studentAssistant.allowExternal')} checked={chat.allowExternal} onChange={event=>chat.setAllowExternal(event.target.checked)}/></span></div>
       </aside>
     </div>
   </div>;

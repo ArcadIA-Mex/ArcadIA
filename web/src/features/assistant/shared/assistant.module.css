@@ -55,6 +55,8 @@
 .composer textarea { display: block; width: 100%; resize: vertical; max-height: 180px; border: 0; background: white; color: var(--color-blue-17); padding: 0; font: inherit; line-height: 1.5; outline: none; box-shadow: none; }
 .composerFooter { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
 .composerFooter small { color: var(--color-text-subtle); font-size: var(--font-size-xs); }
+.composerActions { display: flex; align-items: center; gap: var(--space-3); flex: none; }
+.externalToggle { display: flex; align-items: center; color: var(--color-slate); font-size: var(--font-size-sm); white-space: nowrap; }
 .composerFooter button { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--color-green-deep); color: white; border: 0; cursor: pointer; }
 .shell button:disabled { opacity: .5; cursor: not-allowed; }
 .footer { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2) var(--space-4); margin-top: var(--space-3); color: var(--color-text-subtle); font-size: var(--font-size-xs); }

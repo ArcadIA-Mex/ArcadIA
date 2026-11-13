@@ -137,6 +137,7 @@ function parseRequest(body: unknown): StudentAssistantRequest {
   if (typeof value.contextKey === 'string' && value.contextKey.startsWith('work:') && !workIdFromContext(value.contextKey)) throw invalid('Contexto inválido')
   const fileIds = parseFileIds(value.fileIds)
   if (!fileIds || fileIds.length > STUDENT_ASSISTANT_LIMITS.files) throw invalid('Archivos inválidos')
+  if (value.allowExternal !== undefined && typeof value.allowExternal !== 'boolean') throw invalid('Contexto inválido')
   return {
     clientMessageId: value.clientMessageId, chatId: value.chatId, message,
     ...(value.subject ? { subject: value.subject as string } : {}),
@@ -144,6 +145,7 @@ function parseRequest(body: unknown): StudentAssistantRequest {
     ...(value.contextKey ? { contextKey: value.contextKey as string } : {}),
     ...(fileIds.length ? { fileIds } : {}),
     language: value.language === 'en' ? 'en' : 'es',
+    ...(typeof value.allowExternal === 'boolean' ? { allowExternal: value.allowExternal } : {}),
   }
 }
 
@@ -160,7 +162,7 @@ interface TurnContext {
  * The subject, section and work the message is about, each checked against the student
  * before any model call. Someone else's section or work is a 404.
  */
-async function checkContext(user: JWTPayload, request: Pick<StudentAssistantRequest, 'subject' | 'sectionId' | 'contextKey' | 'fileIds'>): Promise<TurnContext> {
+async function checkContext(user: JWTPayload, request: Pick<StudentAssistantRequest, 'subject' | 'sectionId' | 'contextKey' | 'fileIds' | 'allowExternal'>): Promise<TurnContext> {
   const rows = user.grade && user.groupName
     ? await db.query(`SELECT DISTINCT subject FROM classes WHERE school_id = ? AND grade = ? AND group_name = ? AND is_active = 1 ORDER BY subject`)
       .all(user.schoolId, user.grade, user.groupName) as Array<{ subject: string }>
@@ -192,6 +194,7 @@ async function checkContext(user: JWTPayload, request: Pick<StudentAssistantRequ
     context: {
       ...(subject ? { subject } : {}), ...(section ? { sectionId: section.id, sectionTitle: section.title } : {}),
       ...(workId ? { workId } : {}), ...(request.contextKey ? { contextKey: request.contextKey } : {}),
+      ...(request.allowExternal !== undefined ? { allowExternal: request.allowExternal } : {}),
     },
   }
 }
@@ -373,6 +376,7 @@ async function resolveAndRun(user: JWTPayload, turnId: string, request: StudentA
       language, subjects, selectedSubject: info.context.subject ?? null, section: info.section,
       work: work.map(w => ({ ref: w.ref, kind: w.kind, id: w.id, title: w.title })), contextWork: info.contextWork, items,
       hint, workIds: matches.map(m => m.item.id), generalEducation: 'generalEducation' in scope && scope.generalEducation === true,
+      allowExternal: request.allowExternal !== false,
       files: info.files.map(file => ({ id: file.id, filename: file.filename })),
     })
     // Monitor sees the question under the closest agent, with a subject whenever there is one to give.
@@ -452,6 +456,7 @@ export async function retryStudentTurn(user: JWTPayload, turnId: string): Promis
     ...(context.subject ? { subject: context.subject } : {}), ...(context.sectionId ? { sectionId: context.sectionId } : {}),
     ...(context.contextKey ?? (context.workId ? `work:${context.workId}` : undefined) ? { contextKey: context.contextKey ?? `work:${context.workId}` } : {}),
     ...(fileIds.length ? { fileIds } : {}),
+    ...(context.allowExternal !== undefined ? { allowExternal: context.allowExternal } : {}),
   }
   if (turn.status === 'failed' && turn.actions.length === 0) {
     const info = await checkContext(user, request)
