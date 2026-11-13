@@ -54,9 +54,9 @@ export async function processPendingFileGrades() {
           await db.run('UPDATE bulk_grading_documents SET transcript = ?, low_confidence = ? WHERE id = ? AND transcript IS NULL', [document.text, document.lowConfidence ? 1 : 0, row.document_id])
         }
         if (document.lowConfidence) {
-          await db.run(`UPDATE assignment_submissions SET grading_token = NULL, grading_attempts = 3,
+          await db.run(`UPDATE assignment_submissions SET grading_token = NULL, grading_attempts = ?,
             grading_error = 'grade_uncertain_ocr'
-            WHERE id = ? AND grading_token = ? AND released = 0`, [candidate.id, token])
+            WHERE id = ? AND grading_token = ? AND released = 0`, [MAX_GRADING_ATTEMPTS, candidate.id, token])
           // Left for the teacher on purpose: the transcript is too uncertain to grade.
           log.info('grading.file.needs_review', { ...trace, fileType, reason: 'uncertain_ocr', ms: Date.now() - started })
           return
@@ -78,13 +78,18 @@ export async function processPendingFileGrades() {
         // Superseded: the rubric changed or the teacher took over while this job ran.
         log.info(saved ? 'grading.file.graded' : 'grading.file.superseded', {...trace, fileType, ms:Date.now()-started})
       } catch (error) {
-        const final = claimed.grading_attempts >= MAX_GRADING_ATTEMPTS
-        log[final ? 'error' : 'warn']('grading.file.failed', {
-          ...trace, final, stage: phase, fileType, ms: Date.now() - started,
-          // An evaluation message can quote the model's reply (which may echo the
-          // student's work); the cause is in the ai.* lines under this job's id.
-          ...(phase === 'evaluation' ? { reason: errorName(error) } : { error }),
-        })
+        if (workSignal()?.aborted) {
+          // The lease ran out (another worker may have reclaimed the job): not a failure of this file.
+          log.info('grading.file.superseded', {...trace, fileType, stage: phase, reason: 'lease_lost', ms: Date.now() - started})
+        } else {
+          const final = claimed.grading_attempts >= MAX_GRADING_ATTEMPTS
+          // Error class only, at every stage: an evaluation message can quote the model's reply,
+          // and a loading error can quote the stored file. The AI cause is in the ai.* lines.
+          log[final ? 'error' : 'warn']('grading.file.failed', {
+            ...trace, final, stage: phase, fileType, ms: Date.now() - started, errorClass: errorName(error),
+          })
+        }
+        // Unchanged for both: the token guard makes it a no-op once another worker holds the job.
         await db.run(`UPDATE assignment_submissions SET grading_error = ?, grading_token = NULL
           WHERE id = ? AND grading_token = ? AND released = 0`,
           [phase === 'extraction' ? 'grade_extraction_failed' : 'grade_evaluation_failed', candidate.id, token])

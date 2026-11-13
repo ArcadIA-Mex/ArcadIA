@@ -90,10 +90,10 @@ test('saved rubric produces a private draft and extra credit is added once', asy
 test('file grading logs each attempt under its own job id, at error once retries are exhausted', async () => {
   const { processPendingFileGrades } = await import('../../src/services/submissionGradingQueue')
   const { installFailingAI, installFixedAI } = await import('../helpers/ai')
-  const { setLogSink } = await import('../../src/utils/logger')
+  const { __setLogSink } = await import('../../src/utils/logger')
   const entries: any[] = []
   process.env.LOG_LEVEL = 'debug'
-  setLogSink((e) => entries.push(e))
+  __setLogSink((e) => entries.push(e))
   try {
     const id = await publish()
     db.query('UPDATE published_assignments SET rubric = ? WHERE id = ?').run('Reward clear reasoning.', id)
@@ -107,7 +107,7 @@ test('file grading logs each attempt under its own job id, at error once retries
     expect(failed.map((e) => [e.level, e.queueAttempt, e.final, e.stage])).toEqual([
       ['warn', 1, false, 'evaluation'], ['warn', 2, false, 'evaluation'], ['error', 3, true, 'evaluation'],
     ])
-    expect(failed[0]).toMatchObject({ submissionId: sub, fileType: 'text/plain', reason: 'Error', requestId: `grading-${sub}-a1` })
+    expect(failed[0]).toMatchObject({ submissionId: sub, fileType: 'text/plain', errorClass: 'Error', requestId: `grading-${sub}-a1` })
     expect('error' in failed[0]).toBe(false)
     // Exhausted: a further tick does nothing and logs nothing.
     const before = entries.length
@@ -129,17 +129,17 @@ test('file grading logs each attempt under its own job id, at error once retries
     expect(entries.find((e) => e.event === 'grading.file.graded')).toMatchObject({ submissionId: sub2, queueAttempt: 1, fileType: 'text/plain', requestId: `grading-${sub2}-a1` })
     expect(entries.find((e) => e.event === 'grading.file.extracted')).toMatchObject({ characters: expect.any(Number), hasRubricPlan: false })
   } finally {
-    setLogSink(null)
+    __setLogSink(null)
     delete process.env.LOG_LEVEL
   }
 })
 
-test('an unreadable file is logged at the extraction stage with the reason', async () => {
+test('an unreadable file is logged at the extraction stage with its error class', async () => {
   const { processPendingFileGrades } = await import('../../src/services/submissionGradingQueue')
-  const { setLogSink } = await import('../../src/utils/logger')
+  const { __setLogSink } = await import('../../src/utils/logger')
   const entries: any[] = []
   process.env.LOG_LEVEL = 'debug'
-  setLogSink((e) => entries.push(e))
+  __setLogSink((e) => entries.push(e))
   try {
     const id = await publish()
     db.query('UPDATE published_assignments SET rubric = ? WHERE id = ?').run('Reward clear reasoning.', id)
@@ -148,10 +148,11 @@ test('an unreadable file is logged at the extraction stage with the reason', asy
     db.query('UPDATE assignment_files SET file_data = ? WHERE submission_id = ?').run(Buffer.from(' ').toString('base64'), sub)
     await processPendingFileGrades()
     const [failed] = entries.filter((e) => e.event === 'grading.file.failed')
-    expect(failed).toMatchObject({ level: 'warn', stage: 'extraction', queueAttempt: 1, error: { name: 'Error' } })
-    expect(failed.error.message).toContain('vacío')
+    // Error class only: an extraction or loading message can quote the stored file.
+    expect(failed).toMatchObject({ level: 'warn', stage: 'extraction', queueAttempt: 1, errorClass: 'Error' })
+    expect('error' in failed).toBe(false)
   } finally {
-    setLogSink(null)
+    __setLogSink(null)
     delete process.env.LOG_LEVEL
   }
 })
