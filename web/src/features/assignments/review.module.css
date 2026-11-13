@@ -3,7 +3,10 @@
 .review { display: grid; gap: var(--space-5); min-width: 0; padding: var(--space-6); background: var(--color-paper); border: 1px solid var(--color-line-warm); border-radius: 16px; }
 .aiFeedback { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: 12px; background: var(--color-gray-94); overflow-wrap: anywhere; }
 @media (max-width: 900px) { .workspace { grid-template-columns: minmax(0, 1fr); } .review { padding: var(--space-4); } }
-.answers { display: grid; gap: var(--space-5); margin: 0; padding-left: var(--space-6); }
+.answers { display: grid; gap: var(--space-5); margin: 0; padding-left: var(--space-8); list-style: none; counter-reset: answer; }
+/* Numbers sit in their own column with clear space before each answer box. */
+.answers > li { position: relative; counter-increment: answer; }
+.answers > li::before { content: counter(answer) "."; position: absolute; top: var(--space-4); left: calc(-1 * var(--space-8)); width: var(--space-6); text-align: right; font-weight: 700; color: var(--color-gray-27); }
 .answers > li { padding: var(--space-4); border: 1px solid var(--color-line-warm); border-radius: 12px; }
 .options { margin: var(--space-3) 0; padding-left: var(--space-5); }
 .studentAnswer { margin: var(--space-3) 0 0; padding: var(--space-3); border-radius: 8px; background: var(--color-gray-94); white-space: pre-wrap; }
@@ -134,3 +137,43 @@
   .rubricTable tbody th { width: auto; }
   .pager { gap: var(--space-2); }
 }
+
+/* One student's submission: switcher, work on the left, AI assessment and final grade on the right */
+.switcher { display: inline-flex; align-items: center; gap: var(--space-3); margin-top: var(--space-5); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-line-warm); border-radius: 14px; background: var(--color-surface); box-shadow: 0 6px 18px rgb(21 83 62 / 8%); }
+.switcher > a, .switcher > span[aria-hidden] { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--color-gray-85); border-radius: 50%; color: var(--color-text); }
+.switcher > span[aria-hidden] { opacity: .35; }
+.switcher > a:hover { border-color: var(--color-primary); color: var(--color-primary); }
+.switcher > a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.switcherName { display: grid; justify-items: center; min-width: 180px; padding: 0 var(--space-2); }
+.switcherName span { font-size: var(--font-size-xs); color: var(--color-text-subtle); }
+.breakdownTable { width: 100%; border-collapse: collapse; font-size: var(--font-size-sm); }
+.breakdownTable th, .breakdownTable td { padding: var(--space-3); border-bottom: 1px solid var(--color-line-warm); text-align: left; vertical-align: middle; }
+.breakdownTable thead th { background: var(--color-gray-96bbb); font-weight: 700; }
+.breakdownTable tbody tr:last-child > * { border-bottom: 0; }
+.breakdownTable tbody th { width: 34%; }
+.criterionName { display: block; font-weight: 700; }
+.criterionSub { display: block; margin-top: 2px; font-size: var(--font-size-xs); font-weight: 400; color: var(--color-text-subtle); }
+.scoreChip { display: inline-block; padding: var(--space-1) var(--space-3); border-radius: 10px; background: var(--color-gray-94b); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.scoreFull { background: var(--color-gray-92); color: var(--color-primary); }
+.feedbackCell { display: flex; align-items: flex-start; gap: var(--space-2); color: var(--color-gray-27); }
+.feedbackCell > div { flex: 1; min-width: 0; }
+.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.evidence { margin: var(--space-2) 0 0; padding-left: var(--space-4); font-style: italic; }
+
+@media (max-width: 600px) {
+  .switcher { width: 100%; justify-content: space-between; box-sizing: border-box; }
+  .switcherName { min-width: 0; }
+  .breakdownTable tbody th { width: auto; }
+}
+
+.needsRubric { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; padding: var(--space-3) var(--space-4); border-radius: 12px; background: var(--color-tint-yellow-soft); font-size: var(--font-size-sm); }
+.needsRubric svg { flex-shrink: 0; color: var(--color-primary); }
+.needsRubric button { padding: 0; border: 0; background: none; color: var(--color-link); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.emptyRubric { display: grid; gap: var(--space-3); }
+.emptyRubric p { margin: 0; color: var(--color-gray-27); font-size: var(--font-size-sm); }
+.breakdown { display: grid; gap: var(--space-2); }
+
+.studentHead { display: inline-flex; align-items: center; gap: var(--space-3); }
+.initials { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%; background: var(--color-gray-92); color: var(--color-primary); font-size: var(--font-size-sm); font-weight: 700; }
+.headActions { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-3); }
+.profileLink { font-size: var(--font-size-sm); font-weight: 600; color: var(--color-link); text-underline-offset: 3px; }
