@@ -285,6 +285,33 @@ it('labels AI general-knowledge answers as outside the textbooks and warns they 
  expect(screen.getByRole('note')).toHaveTextContent('no es 100 % verificable. La IA puede cometer errores');
 });
 
+it('sends textbook-only questions until the student allows external sources',async()=>{
+ tokenStore.set('unit-test-session');localStorage.setItem('arcadia.user.v3',JSON.stringify(student));
+ localStorage.removeItem(`arcadia.allowExternal.${student.id}`);
+ const sent:boolean[]=[];
+ fetchMock.mockImplementation(async(url,init)=>{
+   const path=String(url);
+   if(path.endsWith('/auth/me')) return response(student);
+   if(path.includes('/chats?offset=')) return response({items:[],nextOffset:null});
+   if(path.endsWith('/student/limits')) return response({dailyLimit:30,promptsUsedToday:0,isEnabled:true});
+   if(path.endsWith('/student/agent')) {
+     sent.push(JSON.parse(init!.body as string).allowExternal);
+     return response({respuesta:`Respuesta ${sent.length}`,fuentes:[],promptsUsedToday:sent.length,dailyLimit:30});
+   }
+   return response([]);
+ });
+ show('/estudiante/agentes');
+ const toggle=await screen.findByRole('switch',{name:'Permitir fuentes externas'});
+ expect(toggle).not.toBeChecked();
+ await userEvent.type(screen.getByRole('textbox',{name:'Tu pregunta'}),'Primera{Enter}');
+ await screen.findByText('Respuesta 1');
+ await userEvent.click(toggle);
+ await userEvent.type(screen.getByRole('textbox',{name:'Tu pregunta'}),'Segunda{Enter}');
+ await screen.findByText('Respuesta 2');
+ expect(sent).toEqual([false,true]);
+ expect(localStorage.getItem(`arcadia.allowExternal.${student.id}`)).toBe('1');
+});
+
 it('shows a retry when account history fails instead of silently starting over',async()=>{
  tokenStore.set('unit-test-session');localStorage.setItem('arcadia.user.v3',JSON.stringify(student));
  fetchMock.mockImplementation(async url=>{

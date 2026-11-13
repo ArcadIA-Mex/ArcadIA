@@ -196,6 +196,8 @@ export interface AgentOptions {
   tipo?: string;
   sesiones?: number;
   sectionId?: string;
+  /** Student chat: false answers only from textbooks. Absent counts as true. */
+  allowExternal?: boolean;
   language?: 'en' | 'es';
   conversation?: Array<{ role: 'user' | 'assistant'; text: string }>;
 }
@@ -229,6 +231,8 @@ export interface AgentResponse {
   dailyLimit: number;
   tokensUsed?: number;
   outOfScope?: boolean;
+  /** Refused because the answer needs AI general knowledge and the student turned it off. */
+  externalBlocked?: boolean;
 }
 
 export interface LimitsResponse {

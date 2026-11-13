@@ -5,8 +5,9 @@ import { ArrowLeft, ArrowRight, ArrowUp, BookOpen, Copy, Sparkles } from 'lucide
 import { chats as chatsApi, messageForError, student, type AgentName, type AgentResponse } from '@/api';
 import { useAuth } from '@/auth';
 import { useI18n } from '@/i18n';
-import { FormError, Muted, QueryState, RichText } from '@/ui';
+import { FormError, Muted, QueryState, RichText, Switch } from '@/ui';
 import { useComposerKeyboard } from '@/features/chat/useComposerKeyboard';
+import { useAllowExternal } from '@/features/chat/useAllowExternal';
 import subjectChevron from '@/assets/figma/student-subject/subject-chevron.svg';
 import styles from './studentTextbook.module.css';
 
@@ -39,6 +40,7 @@ function TextbookReader({subject,sectionId}:{subject:string;sectionId:string}) {
   const [localMessages,setMessages]=useState<ChatMessage[] | null>(null);
   const messages=localMessages ?? threadQuery.data?.messages ?? [];
   const [error,setError]=useState<string|null>(null);
+  const [allowExternal,setAllowExternal]=useAllowExternal(user?.id);
   const input=useRef<HTMLTextAreaElement>(null);
   const pending=useRef(false);
   const content=useQuery({queryKey:['student','textbook-section',sectionId],queryFn:()=>student.textbookSection(sectionId)});
@@ -49,7 +51,7 @@ function TextbookReader({subject,sectionId}:{subject:string;sectionId:string}) {
   const entries=useMemo(()=>[...(toc.data??[])].sort((a,b)=>a.item_order-b.item_order),[toc.data]);
   const selectedIndex=entries.findIndex(item=>item.id===sectionId);
   const ask=useMutation({
-    mutationFn:(prompt:string)=>student.agent(mode,prompt,{chatId:savedChat?.id ?? newChatId.current,contextKey,book:selected?.book_title,subject,sectionId,topic:selected?.unit_name,language:locale,conversation:messages.slice(-6).map(m=>({role:m.role,text:m.text}))}),
+    mutationFn:(prompt:string)=>student.agent(mode,prompt,{chatId:savedChat?.id ?? newChatId.current,contextKey,book:selected?.book_title,subject,sectionId,topic:selected?.unit_name,language:locale,allowExternal,conversation:messages.slice(-6).map(m=>({role:m.role,text:m.text}))}),
     onSuccess:(response)=>{
       if(response.chat) {
         setMessages(response.chat.messages);
@@ -57,7 +59,8 @@ function TextbookReader({subject,sectionId}:{subject:string;sectionId:string}) {
         qc.setQueryData(['account-chat',user?.id,response.chat.id],response.chat);
         void qc.invalidateQueries({queryKey:['account-chats',user?.id]});
       } else setMessages(all=>[...(all ?? messages),{role:'assistant',text:response.respuesta,sources:response.fuentes??(response.fuente?[response.fuente]:[])}]);
-      if(response.outOfScope){setError(es?'Esta pregunta no se puede responder con los materiales de la clase. No se utilizó ninguna consulta.':'This question cannot be answered within the class materials. No question was used.');}
+      if(response.externalBlocked){setError(t('chat.externalBlocked'));}
+      else if(response.outOfScope){setError(es?'Esta pregunta no se puede responder con los materiales de la clase. No se utilizó ninguna consulta.':'This question cannot be answered within the class materials. No question was used.');}
       else setError(null);
       void qc.invalidateQueries({queryKey:['student','limits']});
       setDraft('');
@@ -114,7 +117,7 @@ function TextbookReader({subject,sectionId}:{subject:string;sectionId:string}) {
           <Muted>{limits.data&&`${limits.data.promptsUsedToday} / ${limits.data.dailyLimit} ${es?'consultas hoy':'questions today'}`}</Muted>
           <div/>
         </div>
-        <div className={styles.composerArea}><FormError>{error}</FormError><form className={styles.composer} onSubmit={event=>{event.preventDefault();submit();}}><textarea ref={input} value={draft} onChange={event=>setDraft(event.target.value)} {...keyboard} rows={2} maxLength={6000} placeholder={es?'Pregunta sobre esta sección…':'Ask about this section…'} aria-label={es?'Pregunta sobre esta sección':'Ask about this section'} disabled={ask.isPending||limits.data?.isEnabled===false}/><button type="submit" aria-label={es?'Enviar pregunta':'Send question'} disabled={!draft.trim()||ask.isPending||(savedSummary.isPending||!!savedChat&&threadQuery.isPending)||(savedSummary.isError||threadQuery.isError)||limits.data?.isEnabled===false}><ArrowUp size={20}/></button></form></div>
+        <div className={styles.composerArea}><FormError>{error}</FormError><form className={styles.composer} onSubmit={event=>{event.preventDefault();submit();}}><textarea ref={input} value={draft} onChange={event=>setDraft(event.target.value)} {...keyboard} rows={2} maxLength={6000} placeholder={es?'Pregunta sobre esta sección…':'Ask about this section…'} aria-label={es?'Pregunta sobre esta sección':'Ask about this section'} disabled={ask.isPending||limits.data?.isEnabled===false}/><button type="submit" aria-label={es?'Enviar pregunta':'Send question'} disabled={!draft.trim()||ask.isPending||(savedSummary.isPending||!!savedChat&&threadQuery.isPending)||(savedSummary.isError||threadQuery.isError)||limits.data?.isEnabled===false}><ArrowUp size={20}/></button></form><span className={styles.externalToggle} title={t('chat.allowExternalHint')}><Switch label={t('chat.allowExternal')} checked={allowExternal} onChange={event=>setAllowExternal(event.target.checked)}/></span></div>
       </aside>
     </div>
   </div>;

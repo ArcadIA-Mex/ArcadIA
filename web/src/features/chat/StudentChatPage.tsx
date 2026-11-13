@@ -5,8 +5,9 @@ import { ArrowUp, MessageSquare, Plus, Sparkles } from 'lucide-react';
 import { student, teacher, chats as chatsApi, messageForError, type AgentName, type SavedChat, type ChatSummary, type ChatPage } from '@/api';
 import { useAuth } from '@/auth';
 import { useI18n } from '@/i18n';
-import { FormError, RichText } from '@/ui';
+import { FormError, RichText, Switch } from '@/ui';
 import { useComposerKeyboard } from './useComposerKeyboard';
+import { useAllowExternal } from './useAllowExternal';
 import s from './studentChat.module.css';
 
 type Chat = SavedChat;
@@ -43,6 +44,7 @@ function ChatWorkspace() {
     return isTeacher && !hasIncomingContext ? undefined : null;
   });
   const [draft,setDraft] = useState('');
+  const [allowExternal,setAllowExternal] = useAllowExternal(user?.id);
   const [agent,setAgent] = useState<AgentName>(() => resolveAgent(route.agent ?? params.get('agent')));
   const [subject,setSubject] = useState(params.get('subject') ?? '');
   const [book,setBook] = useState('');
@@ -86,7 +88,7 @@ function ChatWorkspace() {
   const send = useMutation({
     mutationFn: ({prompt,thread}:{prompt:string;thread:Chat}) => {
       const options = {chatId:thread.id,contextKey:thread.contextKey,book:thread.book,subject:thread.subject,sectionId:thread.sectionId,language:locale,conversation:thread.messages.slice(-6).map(m=>({role:m.role,text:m.text.slice(0,6000)})),topic:thread.topic || undefined,classId:thread.classId || undefined};
-      return isTeacher ? teacher.agent(thread.agent,prompt,options) : student.agent(thread.agent,prompt,options);
+      return isTeacher ? teacher.agent(thread.agent,prompt,options) : student.agent(thread.agent,prompt,{...options,allowExternal});
     },
     onSuccess: async (response,{prompt,thread}) => {
       const saved=response.chat ?? {...thread,messages:[...thread.messages,{role:'user' as const,text:prompt},{role:'assistant' as const,text:response.respuesta,sources:response.fuentes ?? (response.fuente ? [response.fuente] : [])}]};
@@ -152,7 +154,7 @@ function ChatWorkspace() {
         {send.isPending && <p role="status">{es ? 'ArcadIA está pensando…' : 'ArcadIA is thinking…'}</p>}<div ref={bottom}/>
       </div>
       <div className={s.composerArea}><FormError>{send.error ? messageForError(send.error,t('errors.generic')) : (!isTeacher && limits.data?.isEnabled === false) ? (es?'Tu profesor ha desactivado temporalmente el asistente.':'Your teacher has temporarily disabled the assistant.') : null}</FormError>
-        <form className={s.composer} onSubmit={e=>{e.preventDefault();submit();}}><textarea ref={input} value={draft} onChange={e=>setDraft(e.target.value)} {...keyboard} maxLength={6000} rows={3} aria-label={es?'Tu pregunta':'Your question'} placeholder={es?'Pregunta a ArcadIA…':'Message ArcadIA…'} disabled={send.isPending || (!isTeacher && limits.data?.isEnabled === false)}/><div className={s.composerFooter}><small>{es?'Mayús + Enter para una nueva línea':'Shift + Enter for a new line'}</small><button type="submit" disabled={!draft.trim() || send.isPending || unavailable || (isTeacher && !currentClassId)} aria-label={es?'Enviar mensaje':'Send message'}><ArrowUp size={21}/></button></div></form>
+        <form className={s.composer} onSubmit={e=>{e.preventDefault();submit();}}><textarea ref={input} value={draft} onChange={e=>setDraft(e.target.value)} {...keyboard} maxLength={6000} rows={3} aria-label={es?'Tu pregunta':'Your question'} placeholder={es?'Pregunta a ArcadIA…':'Message ArcadIA…'} disabled={send.isPending || (!isTeacher && limits.data?.isEnabled === false)}/><div className={s.composerFooter}><small>{es?'Mayús + Enter para una nueva línea':'Shift + Enter for a new line'}</small><div className={s.composerActions}>{!isTeacher && <span className={s.externalToggle} title={t('chat.allowExternalHint')}><Switch label={t('chat.allowExternal')} checked={allowExternal} onChange={e=>setAllowExternal(e.target.checked)}/></span>}<button type="submit" disabled={!draft.trim() || send.isPending || unavailable || (isTeacher && !currentClassId)} aria-label={es?'Enviar mensaje':'Send message'}><ArrowUp size={21}/></button></div></div></form>
         <footer className={s.footer}>{!isTeacher && limits.data && <span>{limits.data.promptsUsedToday} / {limits.data.dailyLimit} {es?'consultas hoy':'questions today'}</span>}<a href="https://github.com/LibreChat-AI/LibreChat" target="_blank" rel="noreferrer">{es?'Inspirado en LibreChat':'Inspired by LibreChat'}</a><a href="/licenses/LibreChat-MIT.txt" target="_blank" rel="noreferrer">MIT</a></footer>
       </div>
     </section>

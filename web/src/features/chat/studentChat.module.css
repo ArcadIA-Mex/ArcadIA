@@ -32,6 +32,8 @@
 .composer textarea { display: block; width: 100%; resize: vertical; max-height: 180px; border: 0; background: white; color: #1c303c; padding: 0; font: inherit; line-height: 1.5; outline: none; box-shadow: none; }
 .composerFooter { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .composerFooter small { color: var(--color-text-subtle); font-size: 12px; }
+.composerActions { display: flex; align-items: center; gap: 12px; flex: none; }
+.externalToggle { display: flex; align-items: center; color: #536373; font-size: 13px; white-space: nowrap; }
 .composerFooter button { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #175844; color: white; border: 0; cursor: pointer; }
 .shell button:disabled { opacity: .5; cursor: not-allowed; }
 .footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; margin-top: 12px; color: var(--color-text-subtle); font-size: 11px; }

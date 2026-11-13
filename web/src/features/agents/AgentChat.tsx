@@ -7,8 +7,9 @@ import { ApiError, isRetryable, messageForError, student, chats as chatsApi } fr
 import type { AgentResponseExtras } from '@/api/proposed';
 import { useAuth } from '@/auth';
 import { useI18n } from '@/i18n';
-import { Button, Muted, Row, RichText, Spinner, TextArea } from '@/ui';
+import { Button, Muted, Row, RichText, Spinner, Switch, TextArea } from '@/ui';
 import { cx } from '@/ui/cx';
+import { useAllowExternal } from '@/features/chat/useAllowExternal';
 import styles from './agents.module.css';
 
 type Answer = AgentResponse & AgentResponseExtras;
@@ -47,10 +48,11 @@ function AccountAgentChat({
   const [localMessages,setMessages]=useState<Message[] | null>(null);
   const messages:Message[]=localMessages ?? (fresh ? [] : threadQuery.data?.messages.map((m,id)=>m.role==='user' ? {id,role:'user',text:m.text} : {id,role:'assistant',answer:{respuesta:m.text,fuentes:m.sources,promptsUsedToday:0,dailyLimit:0}}) ?? []);
   const [input, setInput] = useState('');
+  const [allowExternal, setAllowExternal] = useAllowExternal(user?.id);
   const limits = useQuery({ queryKey: ['student', 'limits'], queryFn: () => student.limits() });
 
   const ask = useMutation({
-    mutationFn: (prompt: string) => student.agent(agent, prompt, {...options,chatId:(!fresh && saved?.id) || chatId.current,contextKey:storageKey}) as Promise<Answer>,
+    mutationFn: (prompt: string) => student.agent(agent, prompt, {...options,allowExternal,chatId:(!fresh && saved?.id) || chatId.current,contextKey:storageKey}) as Promise<Answer>,
     onSuccess: (answer) => {
       setMessages((m) => [...(m ?? messages), { id: Date.now(), role: 'assistant', answer }]);
       if(answer.chat) {
@@ -159,6 +161,9 @@ function AccountAgentChat({
             {t('chat.send')}
           </Button>
         </div>
+        <span className={styles.externalToggle} title={t('chat.allowExternalHint')}>
+          <Switch label={t('chat.allowExternal')} checked={allowExternal} onChange={(e) => setAllowExternal(e.target.checked)} />
+        </span>
         <Row justify="space-between">
           {cap !== undefined && used !== undefined ? (
             <Muted className="tabular">{t('chat.remaining', { left: Math.max(0, cap - used), limit: cap })}</Muted>
