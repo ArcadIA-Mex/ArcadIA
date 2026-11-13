@@ -510,6 +510,8 @@ export const es = {
     "sourceChip": "{book}, pág. {page}",
     "hint": "Modo pista: te guío para que lo resuelvas tú, sin darte la respuesta.",
     "noSource": "Esta respuesta no cita tu libro. Compárala con tu libro o pregúntale a tu docente.",
+    "externalSource": "Conocimiento general de la IA (no viene de tus libros)",
+    "externalDisclaimer": "Esta información viene de fuera de tus libros y no es 100 % verificable. La IA puede cometer errores: compárala con tu libro o pregúntale a tu docente.",
     "limitReached": "Llegaste a tu límite de preguntas de hoy. Se reinicia a las 00:00 (hora del centro de México).",
     "failed": "No se pudo obtener respuesta.",
     "retry": "Reintentar",

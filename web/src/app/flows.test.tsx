@@ -268,6 +268,23 @@ it('restores complete account chats after a fresh app load and continues the sam
   expect(screen.getByText('Todos sus lados y ángulos interiores son iguales.')).toBeInTheDocument();
 });
 
+it('labels AI general-knowledge answers as outside the textbooks and warns they may be wrong',async()=>{
+ tokenStore.set('unit-test-session');localStorage.setItem('arcadia.user.v3',JSON.stringify(student));
+ const chat={id:'external-chat',title:'Polígonos',agent:'explica',subject:'',messages:[{role:'user',text:'¿Qué es un polígono regular?'},{role:'assistant',text:'Todos sus lados son iguales.',sources:[{libro:'AI general knowledge (not from your textbooks)',materia:'',pagina:null,externa:true}]}]};
+ fetchMock.mockImplementation(async url=>{
+   const path=String(url);
+   if(path.endsWith('/auth/me')) return response(student);
+   if(path.includes('/chats?offset=')) return response({items:[{id:chat.id,title:chat.title,agent:chat.agent,subject:chat.subject}],nextOffset:null});
+   if(path.endsWith('/chats/external-chat')) return response(chat);
+   return response([]);
+ });
+ show('/estudiante/agentes');
+ await userEvent.click(await screen.findByRole('button',{name:/Polígonos/}));
+ await screen.findByText('Todos sus lados son iguales.');
+ expect(screen.getByText('Fuentes: Conocimiento general de la IA (no viene de tus libros)')).toBeInTheDocument();
+ expect(screen.getByRole('note')).toHaveTextContent('no es 100 % verificable. La IA puede cometer errores');
+});
+
 it('shows a retry when account history fails instead of silently starting over',async()=>{
  tokenStore.set('unit-test-session');localStorage.setItem('arcadia.user.v3',JSON.stringify(student));
  fetchMock.mockImplementation(async url=>{

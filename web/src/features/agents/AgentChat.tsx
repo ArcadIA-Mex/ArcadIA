@@ -1,7 +1,7 @@
 import type { KeyboardEvent } from 'react';
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, CircleAlert, Lightbulb, RotateCcw, Send } from 'lucide-react';
+import { BookOpen, CircleAlert, Globe, Lightbulb, RotateCcw, Send } from 'lucide-react';
 import type { AgentName, AgentOptions, AgentResponse } from '@/api';
 import { ApiError, isRetryable, messageForError, student, chats as chatsApi } from '@/api';
 import type { AgentResponseExtras } from '@/api/proposed';
@@ -195,12 +195,17 @@ function AnswerView({ answer }: { answer: Answer }) {
         <div className={styles.sources} aria-label={t('chat.sources')}>
           {sources.map((s, i) => (
             <span key={i} className={styles.source}>
-              <BookOpen size={12} aria-hidden />
-              {t('chat.sourceChip', { book: s.libro, page: s.pagina ?? '—' })}
+              {s.externa ? <Globe size={12} aria-hidden /> : <BookOpen size={12} aria-hidden />}
+              {s.externa ? t('chat.externalSource') : t('chat.sourceChip', { book: s.libro, page: s.pagina ?? '—' })}
               {s.seccion ? ` · ${s.seccion}` : ''}
             </span>
           ))}
         </div>
+      )}
+      {sources.some((s) => s.externa) && (
+        <p role="note" className={cx(styles.notice, styles.noSource)}>
+          <CircleAlert size={16} aria-hidden /> {t('chat.externalDisclaimer')}
+        </p>
       )}
     </>
   );

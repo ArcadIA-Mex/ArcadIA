@@ -510,6 +510,8 @@ export const en = {
     "sourceChip": "{book}, p. {page}",
     "hint": "Hint mode: I’ll guide you to solve it yourself without giving you the answer.",
     "noSource": "This answer does not cite your textbook. Compare it with your textbook or ask your teacher.",
+    "externalSource": "AI general knowledge (not from your textbooks)",
+    "externalDisclaimer": "This information comes from outside your textbooks and is not 100% verifiable. AI can make mistakes: check it with your textbook or ask your teacher.",
     "limitReached": "You reached today’s question limit. It resets at midnight, Mexico City time.",
     "failed": "We could not get an answer.",
     "retry": "Retry",

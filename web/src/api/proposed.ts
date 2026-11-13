@@ -120,7 +120,7 @@ export interface TeacherQuizHistoryExtras {
 export interface AgentResponseExtras {
   /** 'pista' when the question matches an open assignment: hints, not the answer. */
   modo?: 'respuesta' | 'pista' | 'sin_fuente';
-  fuentes_detalle?: Array<{ libro: string; materia: string; pagina: number | null; seccion: string | null }>;
+  fuentes_detalle?: Array<{ libro: string; materia: string; pagina: number | null; seccion: string | null; externa?: boolean }>;
 }
 
 // ─── US-06 teacher topics ─────────────────────────────────────────────────────

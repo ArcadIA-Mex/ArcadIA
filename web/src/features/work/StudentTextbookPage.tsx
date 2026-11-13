@@ -24,7 +24,7 @@ export function StudentTextbookPage() {
 }
 
 function TextbookReader({subject,sectionId}:{subject:string;sectionId:string}) {
-  const {locale}=useI18n(); const es=locale==='es';
+  const {locale,t}=useI18n(); const es=locale==='es';
   const qc=useQueryClient();
   const {user}=useAuth();
   const contextKey=`textbook:${sectionId}`;
@@ -110,7 +110,7 @@ function TextbookReader({subject,sectionId}:{subject:string;sectionId:string}) {
         {(savedSummary.isPending||!!savedChat&&threadQuery.isPending) && <p role="status">{es?'Cargando conversación…':'Loading conversation…'}</p>}
         {(savedSummary.isError||threadQuery.isError) && <div role="alert">{es?'No se pudo cargar la conversación.':'Could not load the conversation.'}<button onClick={()=>void (threadQuery.isError?threadQuery.refetch():savedSummary.refetch())}>{es?'Reintentar':'Retry'}</button></div>}
         <div className={styles.conversation} role="log" aria-label={es?'Conversación':'Conversation'}>
-          {messages.map((message,index)=><article key={index} className={message.role==='user'?styles.userBubble:styles.answerBubble}><strong>{message.role==='user'?(es?'Tú':'You'):'ArcadIA'}</strong><RichText text={message.text}/>{message.sources?.length?<small>{message.sources.map(source=>`${source.libro}${source.pagina? ` · p. ${source.pagina}`:''}`).join(' · ')}</small>:null}{message.role==='assistant'&&<button className={styles.copy} onClick={()=>void navigator.clipboard?.writeText(message.text)} aria-label={es?'Copiar respuesta':'Copy response'}><Copy size={16}/></button>}</article>)}
+          {messages.map((message,index)=><article key={index} className={message.role==='user'?styles.userBubble:styles.answerBubble}><strong>{message.role==='user'?(es?'Tú':'You'):'ArcadIA'}</strong><RichText text={message.text}/>{message.sources?.length?<small>{message.sources.map(source=>source.externa?t('chat.externalSource'):`${source.libro}${source.pagina? ` · p. ${source.pagina}`:''}`).join(' · ')}</small>:null}{message.sources?.some(source=>source.externa)&&<small role="note">{t('chat.externalDisclaimer')}</small>}{message.role==='assistant'&&<button className={styles.copy} onClick={()=>void navigator.clipboard?.writeText(message.text)} aria-label={es?'Copiar respuesta':'Copy response'}><Copy size={16}/></button>}</article>)}
           <Muted>{limits.data&&`${limits.data.promptsUsedToday} / ${limits.data.dailyLimit} ${es?'consultas hoy':'questions today'}`}</Muted>
           <div/>
         </div>

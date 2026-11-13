@@ -221,8 +221,9 @@ export const chats = {
 export interface AgentResponse {
   chat?: SavedChat;
   respuesta: string;
-  fuentes?: Array<{ libro: string; materia: string; pagina: number | null }>;
-  fuente?: { libro: string; materia: string; pagina: number | null } | null;
+  /** `externa`: the answer came from the AI's general knowledge, not a textbook. */
+  fuentes?: Array<{ libro: string; materia: string; pagina: number | null; externa?: boolean }>;
+  fuente?: { libro: string; materia: string; pagina: number | null; externa?: boolean } | null;
   conceptosMaestro?: string[];
   promptsUsedToday: number;
   dailyLimit: number;
