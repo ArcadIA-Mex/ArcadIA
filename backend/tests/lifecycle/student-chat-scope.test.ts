@@ -6,6 +6,7 @@ import { asStudent1, authed } from '../helpers/auth'
 import { installRecordingAI, installSequencedAI, installFailingAI } from '../helpers/ai'
 beforeEach(()=>resetAll())
 async function ask(extra:any={}) { return app.request('/api/student/agent',authed(await asStudent1(),{method:'POST',body:{agent:'explica',prompt:'Tell me celebrity gossip',language:'en',...extra}})) }
+const EXTERNAL_ES={libro:'Conocimiento general de la IA (no viene de tus libros)',pagina:null,externa:true}
 function used() { return (db.query('SELECT COUNT(*) AS count FROM prompt_logs').get() as any).count }
 test('out of scope returns generic refusal without spending quota or answering',async()=>{
  const calls=installRecordingAI(JSON.stringify({allowed:false,subject:SUBJECT_1}))
@@ -37,7 +38,7 @@ test('regular polygon question is answered without textbook coverage and uses on
  const calls=installSequencedAI([JSON.stringify({allowed:true,subject:SUBJECT_1,generalEducation:true}),answer])
  const r=await ask({prompt:'¿Qué es un polígono regular?',language:'es'})
  expect(r.status).toBe(200)
- expect(await r.json()).toMatchObject({respuesta:answer,fuentes:[],promptsUsedToday:1})
+ expect(await r.json()).toMatchObject({respuesta:answer,fuentes:[EXTERNAL_ES],promptsUsedToday:1})
  expect(calls).toHaveLength(2)
  expect(calls[0].systemPrompt).toContain('Textbook coverage is NOT a condition for approval')
  expect(calls[1].systemPrompt).toContain('using established general knowledge')
@@ -55,7 +56,7 @@ test('general education is available without active class subjects',async()=>{
  ])
  const general=await ask({prompt:'¿Qué es un polígono regular?',language:'es'})
  expect(general.status).toBe(200)
- expect(await general.json()).toMatchObject({respuesta:answer,fuentes:[],promptsUsedToday:1})
+ expect(await general.json()).toMatchObject({respuesta:answer,fuentes:[EXTERNAL_ES],promptsUsedToday:1})
 
  const material=await ask({prompt:'Explica esta sección del libro',language:'es'})
  expect(material.status).toBe(200)
@@ -72,7 +73,7 @@ test('an unrelated requested subject does not block a general educational questi
  ])
  const r=await ask({prompt:'¿Qué es un polígono regular?',subject:'Lenguajes',language:'es'})
  expect(r.status).toBe(200)
- expect(await r.json()).toMatchObject({fuentes:[],promptsUsedToday:1})
+ expect(await r.json()).toMatchObject({fuentes:[EXTERNAL_ES],promptsUsedToday:1})
  expect(calls).toHaveLength(2)
  expect(calls[0].systemPrompt).toContain('Selected class: null')
  expect(used()).toBe(1)
@@ -84,7 +85,7 @@ test('polygon question can change subject despite a language section and prior c
  const calls=installSequencedAI([JSON.stringify({allowed:true,subject:null,generalEducation:true}),'Un polígono regular tiene lados y ángulos interiores iguales.'])
  const r=await ask({prompt:'¿Qué es un polígono regular?',language:'es',sectionId,subject:'Lenguajes',conversation:[{role:'user',text:'Explica la diversidad lingüística'}]})
  expect(r.status).toBe(200)
- expect(await r.json()).toMatchObject({fuentes:[],promptsUsedToday:1})
+ expect(await r.json()).toMatchObject({fuentes:[EXTERNAL_ES],promptsUsedToday:1})
  expect(calls).toHaveLength(2)
  expect(JSON.parse(calls[1].userMessage).question).toBe('¿Qué es un polígono regular?')
  expect((db.query('SELECT subject FROM prompt_logs').get() as any).subject).toBeNull()
@@ -105,4 +106,13 @@ test('failed general educational answer refunds quota',async()=>{
  })
  expect((await ask({prompt:'¿Qué es un polígono regular?'})).status).toBe(500)
  expect(used()).toBe(0)
+})
+
+test('general educational answer in English is labelled as AI general knowledge',async()=>{
+ installSequencedAI([JSON.stringify({allowed:true,subject:null,generalEducation:true}),'A regular polygon has equal sides and angles.'])
+ const r=await ask({prompt:'What is a regular polygon?',language:'en',chatId:'external-chat'})
+ expect(r.status).toBe(200)
+ const body=await r.json() as any
+ expect(body.fuentes).toEqual([{libro:'AI general knowledge (not from your textbooks)',materia:'',pagina:null,externa:true}])
+ expect(body.chat.messages.at(-1).sources).toEqual(body.fuentes)
 })
