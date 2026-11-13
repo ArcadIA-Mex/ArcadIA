@@ -1,5 +1,5 @@
 import { db } from '../db/runtime'
-import { errorName, log } from '../utils/logger'
+import { parseStoredJson } from '../utils/storedJson'
 import { callAI, generationModel } from './openai'
 import { GenerationError } from './generationError'
 import { normalizeText } from './queryExpander'
@@ -197,14 +197,11 @@ export async function generateQuiz({ user, grade, subject, topic, source = { kin
 
   const publishedStems = new Set<string>()
   for (const row of publishedRows) {
-    try {
-      const qs = JSON.parse(row.questions) as Array<{ pregunta: string }>
-      for (const q of qs) {
-        if (q?.pregunta) publishedStems.add(duplicateSignature(q.pregunta))
-      }
-    } catch (err) {
-      // Its questions then escape de-duplication; the stored row itself is damaged.
-      log.warn('data.parse_failed', { table: 'published_quizzes', rowId: row.id, reason: errorName(err) })
+    // A damaged row's questions escape de-duplication; data.parse_failed names the row.
+    const qs = parseStoredJson<unknown>(row.questions, [], { table: 'published_quizzes', rowId: row.id })
+    if (!Array.isArray(qs)) continue
+    for (const q of qs as Array<{ pregunta?: string }>) {
+      if (q?.pregunta) publishedStems.add(duplicateSignature(q.pregunta))
     }
   }
   for (const stem of getDraftStems(user.sub, grade, subject)) publishedStems.add(stem)

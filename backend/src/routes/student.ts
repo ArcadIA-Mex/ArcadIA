@@ -8,6 +8,7 @@ import { db, withTransaction } from '../db/runtime'
 import { authMiddleware, requireRole, type AppEnv } from '../middleware/auth'
 import { newId } from '../utils/id'
 import { errorName, log } from '../utils/logger'
+import { parseStoredJson } from '../utils/storedJson'
 import { withConversationContext } from '../utils/conversation'
 import { runExplica } from '../services/agents/explica'
 import { runResumia } from '../services/agents/resumia'
@@ -522,13 +523,8 @@ studentRoutes.get('/assignments/:id', async (c) => {
   `).get(user.sub, assignmentId, user.schoolId, user.grade, user.groupName)) as any
   if (!row) return c.json({ error: 'Tarea no encontrada' }, 404)
 
-  let rawQuestions: Array<{ text: string; points?: number; type?: string; options?: string[]; answer?: string }> = []
-  if (row.questions) {
-    try { rawQuestions = JSON.parse(row.questions) } catch (err) {
-      rawQuestions = []
-      log.warn('data.parse_failed', { table: 'published_assignments', rowId: row.id, reason: errorName(err) })
-    }
-  }
+  const rawQuestions = parseStoredJson<Array<{ text: string; points?: number; type?: string; options?: string[]; answer?: string }>>(
+    row.questions, [], { table: 'published_assignments', rowId: row.id })
 
   // Withhold "answer" (the correct mcq/true_false/fill_blank option) until the
   // student has submitted — the same rule quiz answers already follow. Without
@@ -590,11 +586,7 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
     const answers = Array.isArray(body?.answers)
       ? body.answers.map((a: unknown) => String(a ?? '').trim())
       : []
-    let questions: Array<{ text: string }> = []
-    try { questions = JSON.parse(row.questions ?? '[]') } catch (err) {
-      questions = []
-      log.warn('data.parse_failed', { table: 'published_assignments', rowId: assignmentId, reason: errorName(err) })
-    }
+    const questions = parseStoredJson<Array<{ text: string }>>(row.questions ?? '[]', [], { table: 'published_assignments', rowId: assignmentId })
     if (answers.length !== questions.length || answers.some((a: string) => !a)) {
       return c.json({ error: 'Responde todas las preguntas antes de entregar' }, 400)
     }
@@ -628,13 +620,7 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
   `).get(assignmentId)) as any
 
   try {
-    let questions: Array<{ text: string }> = []
-    if (assignment?.questions) {
-      try { questions = JSON.parse(assignment.questions) } catch (err) {
-        questions = []
-        log.warn('data.parse_failed', { table: 'published_assignments', rowId: assignmentId, reason: errorName(err) })
-      }
-    }
+    const questions = parseStoredJson<Array<{ text: string }>>(assignment?.questions, [], { table: 'published_assignments', rowId: assignmentId })
 
     const gradeResult = await gradeSubmissionWithAI({
       rubricPlan: assignment.rubric_plan,
@@ -680,7 +666,7 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
     gradingError = 'grade_evaluation_failed'
     // Left pending for the teacher with the reason saved. Error class only: the
     // message can quote the model's reply; AI failures are in ai.* lines.
-    log.warn('grading.submit_failed', { assignmentId, submissionId: id, reason: errorName(err) })
+    log.warn('grading.submit_failed', { assignmentId, submissionId: id, errorClass: errorName(err) })
     await db.run(
       `UPDATE assignment_submissions
        SET grading_error = ?, grading_attempts = grading_attempts + 1

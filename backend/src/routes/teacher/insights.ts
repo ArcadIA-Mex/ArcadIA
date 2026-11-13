@@ -2,7 +2,8 @@ import { Hono } from 'hono'
 import { db } from '../../db/runtime'
 import type { AppEnv } from '../../middleware/auth'
 import { newId } from '../../utils/id'
-import { errorName, log } from '../../utils/logger'
+import { log } from '../../utils/logger'
+import { parseStoredJson } from '../../utils/storedJson'
 import { normalizeSubject } from '../../services/subjects'
 import { buildConceptClusters, labelConceptsBatch, articulateMisconceptions, generatePrescriptions, computeConceptRephrasers } from '../../services/pedagogy'
 
@@ -449,16 +450,12 @@ insightsRoutes.get('/pedagogy', async (c) => {
     const ageSeconds = Math.floor(Date.now() / 1000) - cached.analyzed_at
     analysisAgeHours = Math.round(ageSeconds / 360) / 10
     analysisPending = ageSeconds > SIX_HOURS
-    try {
-      const parsed = JSON.parse(cached.analysis_json)
-      if (parsed.schema_version === 2) {
-        frictionClusters = parsed.friction_clusters ?? []
-        mondayOpener = parsed.monday_opener ?? null
-        cachedRephrasers = parsed.rephrasers ?? []
-      }
-    } catch (err) {
-      // The teacher sees "analysis pending" instead of the cached report.
-      log.warn('data.parse_failed', { table: 'pedagogy_cache', rowId: cached.id, reason: errorName(err) })
+    // A damaged row reads as "analysis pending" instead of the cached report.
+    const parsed = parseStoredJson<any>(cached.analysis_json, null, { table: 'pedagogy_cache', rowId: cached.id })
+    if (parsed?.schema_version === 2) {
+      frictionClusters = parsed.friction_clusters ?? []
+      mondayOpener = parsed.monday_opener ?? null
+      cachedRephrasers = parsed.rephrasers ?? []
     }
   }
 
