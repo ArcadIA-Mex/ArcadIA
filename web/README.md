@@ -127,7 +127,7 @@ real screen, and that URLs for roadmap features show the 404 page.
 | `/estudiante/notas`, `/estudiante/materias/:subject`, `…/seccion/:sectionId` | Mis materias, a subject's unit index, the textbook section reader |
 | `/estudiante/explorar/libro/:book`, `…/unidad/:unitId` | Book index; unit reader with the book page reader and AI panel |
 | `/estudiante/explorar`, `…/materia/:subject` | Redirect to Mis materias and the subject page |
-| `/estudiante/agentes`, `/estudiante/agentes/:agent` | AI chat with the five assistants |
+| `/estudiante/agentes`, `/estudiante/agentes/:agent` | AI chat with the five assistants. The "Allow external sources" switch (off by default, remembered per student in the browser) decides whether questions outside the textbooks get AI general-knowledge answers. |
 | `/estudiante/trabajo`, `…/tarea/:id`, `…/quiz/:id` | Work list, assignment hand-in (including file uploads), quiz |
 | `/estudiante/perfil` | Schedule and question history |
 | `/docente` | Dashboard: needs your attention, upcoming work, classes |
