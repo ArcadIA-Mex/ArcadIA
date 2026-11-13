@@ -20,10 +20,10 @@ export function GenerateUploadRubric({ instructions, maxScore, onDraft, disabled
   onDraft: (source: string) => void;
   disabled?: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const valid = canGenerateRubric(instructions, maxScore);
   const generate = useMutation({
-    mutationFn: () => teacher.generateRubric(instructions, maxScore),
+    mutationFn: () => teacher.generateRubric(instructions, maxScore, locale),
     onSuccess: result => onDraft(result.source),
   });
   return <>

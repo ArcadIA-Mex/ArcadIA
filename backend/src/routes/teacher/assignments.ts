@@ -43,9 +43,13 @@ function validRubricInstructions(value: unknown): value is string {
   return /\p{L}/u.test(value) && new Set(words).size >= 2
 }
 
-async function generateRubricSource(instructions:string, maxScore:number) {
+// "Use the language of the instructions" alone came back in English for Spanish instructions,
+// so the teacher's language is named outright. Spanish is the default, like the rest of the app.
+const rubricLanguage = (value: unknown) => value === 'en' ? 'English' : 'Spanish'
+
+async function generateRubricSource(instructions:string, maxScore:number, language = 'Spanish') {
   const result = await callAI({
-    systemPrompt:'Draft a concise grading rubric for the teacher based on the assignment instructions. Use the language of the instructions. Give each criterion a point maximum and concrete expectations. The points must add up to maxScore. Return only the rubric text.',
+    systemPrompt:`Draft a concise grading rubric for the teacher based on the assignment instructions. Write the whole rubric in ${language}. Give each criterion a point maximum and concrete expectations. The points must add up to maxScore. Return only the rubric as plain text, with no Markdown.`,
     userMessage:JSON.stringify({instructions:instructions.trim(),maxScore}), temperature:0, maxTokens:2000,
   })
   return result.text.trim()
@@ -56,7 +60,7 @@ assignmentsRoutes.post('/assignments/rubric/generate', bodyLimit({maxSize:64_000
   if (!validRubricInstructions(body?.instructions) ||
       typeof body.maxScore !== 'number' || !Number.isFinite(body.maxScore) || body.maxScore < 1 || body.maxScore > 100) return c.json({errorCode:'rubric_generation_invalid'},400)
   let source: string
-  try { source = await generateRubricSource(body.instructions, body.maxScore) }
+  try { source = await generateRubricSource(body.instructions, body.maxScore, rubricLanguage(body.language)) }
   catch { return c.json({errorCode:'rubric_interpretation_failed'},502) }
   if (!source || source.length > 30000) return c.json({error:'Could not generate rubric',errorCode:'rubric_interpretation_failed'},422)
   return c.json({source})
@@ -159,7 +163,7 @@ assignmentsRoutes.post('/assignments', bodyLimit({maxSize:MAX_PLAN_BYTES + 128_0
       return c.json({error:'Add instructions or set up a grading rubric first.'},400)
     }
     if (!await getTeacherClass(user, String(body.classId))) return c.json({error:'Clase no encontrada'},404)
-    body.rubric = await generateRubricSource(body.instructions, Math.min(100,Math.max(1,Number(body.maxScore)||100)))
+    body.rubric = await generateRubricSource(body.instructions, Math.min(100,Math.max(1,Number(body.maxScore)||100)), rubricLanguage(body.language))
     if (!body.rubric) return c.json({error:'Could not generate rubric',errorCode:'rubric_interpretation_failed'},422)
   }
   return atomicRoute(async c => {

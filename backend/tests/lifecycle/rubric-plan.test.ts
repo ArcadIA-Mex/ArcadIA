@@ -51,6 +51,17 @@ test('rubric generation accepts fractional scores and errors carry stable codes'
  const invalid=await app.request('/api/teacher/assignments/rubric',authed(token,{method:'POST',body:{file:{}}}))
  expect(await invalid.json()).toMatchObject({errorCode:'rubric_file_invalid'})
 })
+test('generated rubrics are written in the teacher language as plain text',async()=>{
+ const token=await asTeacher1()
+ const prompts:string[]=[]
+ setAIHandler(async opts=>{prompts.push(opts.systemPrompt ?? '');return {tokensUsed:1,fromCache:false,text:'Claridad: 100 puntos.'}})
+ const generate=(body:any)=>app.request('/api/teacher/assignments/rubric/generate',authed(token,{method:'POST',body}))
+ expect((await generate({instructions:'Explica las causas del viaje',maxScore:100})).status).toBe(200)
+ expect((await generate({instructions:'Explain the causes of the voyage',maxScore:100,language:'en'})).status).toBe(200)
+ expect(prompts[0]).toContain('in Spanish')
+ expect(prompts[1]).toContain('in English')
+ for (const prompt of prompts) expect(prompt).toContain('no Markdown')
+})
 test('rubric upload preserves uncertain OCR',async()=>{
  setAIHandler(async()=>({tokensUsed:1,fromCache:false,text:'Accuracy 100 points.\nConfianza: BAJA'}))
  const response=await app.request('/api/teacher/assignments/rubric',authed(await asTeacher1(),{method:'POST',body:{file:{filename:'rubric.png',file_data:Buffer.from([137,80,78,71,13,10,26,10,0]).toString('base64')}}}))
