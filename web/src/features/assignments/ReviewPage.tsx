@@ -433,7 +433,7 @@ function SubmissionCard({ assignment, submission: s }: { assignment: AssignmentS
     if (await confirm({ title: t('mvp.release'), message: t('mvp.releaseBody'), confirmLabel: t('mvp.release') })) release.mutate();
   }
   return <Card aria-label={t('review.panelTitle', { name: `${s.nombre} ${s.apellido}` })}><Stack gap={3}>
-    <CardHeader title={`${s.nombre} ${s.apellido}`} action={<Badge tone={s.released ? 'success' : 'info'}>{t(s.released ? 'reviewStatus.released' : s.grading_method === 'manual' && s.score != null ? 'reviewStatus.manualDraft' : s.ai_score !== null ? 'reviewStatus.draft' : 'reviewStatus.ungraded')}</Badge>} />
+    <CardHeader title={<span className={styles.studentHead}><span className={styles.initials} aria-hidden="true">{`${s.nombre.charAt(0)}${s.apellido.charAt(0)}`}</span><span>{s.nombre} {s.apellido}</span></span>} action={<span className={styles.headActions}><Link className={styles.profileLink} to={`/docente/alumnos/${encodeURIComponent(s.student_id)}`}>{t('gradeFlowViewProfile')}</Link><Badge tone={s.released ? 'success' : 'info'}>{t(s.released ? 'reviewStatus.released' : s.grading_method === 'manual' && s.score != null ? 'reviewStatus.manualDraft' : s.ai_score !== null ? 'reviewStatus.draft' : 'reviewStatus.ungraded')}</Badge></span>} />
     <div className={styles.workspace}><div className={styles.work}>
     <SubmissionWork assignment={assignment} submission={s} />
     </div><aside className={styles.review}>
@@ -500,7 +500,7 @@ export function SubmissionWork({ assignment, submission: s }: { assignment: Assi
       {s.content.trim() && <section><h4>{t('teacherUiStudentComment')}</h4><RichText text={s.content} /></section>}
     </Stack> : <Stack gap={3}>
       <h3>{t('teacherUiStudentAnswers')}</h3>
-      {assignment.questions.length > 0 ? <ol className={styles.answers}>{assignment.questions.map((q, i) => <li key={i}>
+      {assignment.questions.length > 0 ? <ol className={styles.answers} role="list">{assignment.questions.map((q, i) => <li key={i}>
         <strong><MathText text={q.text} /></strong>
         {q.options && <ul className={styles.options}>{q.options.map((option, j) => <li key={j}><MathText text={option} /></li>)}</ul>}
         <p className={styles.studentAnswer}><strong>{t('teacherUiAnswer')}</strong> {answers?.[i]?.trim() || (assignment.questions.length === 1 && !answers ? s.content.trim() : '') || (t('teacherUiNoAnswer'))}</p>

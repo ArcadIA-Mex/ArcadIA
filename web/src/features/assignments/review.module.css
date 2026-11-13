@@ -3,7 +3,10 @@
 .review { display: grid; gap: var(--space-5); min-width: 0; padding: var(--space-6); background: var(--color-paper); border: 1px solid var(--color-line-warm); border-radius: 16px; }
 .aiFeedback { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: 12px; background: var(--color-gray-94); overflow-wrap: anywhere; }
 @media (max-width: 900px) { .workspace { grid-template-columns: minmax(0, 1fr); } .review { padding: var(--space-4); } }
-.answers { display: grid; gap: var(--space-5); margin: 0; padding-left: var(--space-6); }
+.answers { display: grid; gap: var(--space-5); margin: 0; padding-left: var(--space-8); list-style: none; counter-reset: answer; }
+/* Numbers sit in their own column with clear space before each answer box. */
+.answers > li { position: relative; counter-increment: answer; }
+.answers > li::before { content: counter(answer) "."; position: absolute; top: var(--space-4); left: calc(-1 * var(--space-8)); width: var(--space-6); text-align: right; font-weight: 700; color: var(--color-gray-27); }
 .answers > li { padding: var(--space-4); border: 1px solid var(--color-line-warm); border-radius: 12px; }
 .options { margin: var(--space-3) 0; padding-left: var(--space-5); }
 .studentAnswer { margin: var(--space-3) 0 0; padding: var(--space-3); border-radius: 8px; background: var(--color-gray-94); white-space: pre-wrap; }
@@ -169,3 +172,8 @@
 .emptyRubric { display: grid; gap: var(--space-3); }
 .emptyRubric p { margin: 0; color: var(--color-gray-27); font-size: var(--font-size-sm); }
 .breakdown { display: grid; gap: var(--space-2); }
+
+.studentHead { display: inline-flex; align-items: center; gap: var(--space-3); }
+.initials { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%; background: var(--color-gray-92); color: var(--color-primary); font-size: var(--font-size-sm); font-weight: 700; }
+.headActions { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-3); }
+.profileLink { font-size: var(--font-size-sm); font-weight: 600; color: var(--color-link); text-underline-offset: 3px; }
