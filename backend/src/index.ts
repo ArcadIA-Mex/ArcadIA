@@ -12,7 +12,7 @@ import { adminRoutes } from './routes/admin'
 import { teacherRoutes } from './routes/teacher'
 import { studentRoutes } from './routes/student'
 import { ipRateLimit } from './middleware/rateLimit'
-import { requestLog } from './middleware/requestLog'
+import { logPath, requestLog } from './middleware/requestLog'
 import type { AppEnv } from './middleware/auth'
 import { env, envList, envNumber } from './utils/env'
 import { log } from './utils/logger'
@@ -33,7 +33,10 @@ const allowedOrigins = [
 ]
 
 // Origins already reported, so one misconfigured deploy doesn't flood the log.
+// Capped: every distinct Origin header would otherwise be kept (and logged) forever.
+const MAX_REPORTED_ORIGINS = 100
 const rejectedOrigins = new Set<string>()
+let rejectedOriginsCapped = false
 
 app.use('*', cors({
   origin: (origin) => {
@@ -48,10 +51,15 @@ app.use('*', cors({
     // "Load failed", while the server logs a perfectly successful request.
     // Omitting the header blocks it just the same, but the cause is now visible.
     if (!rejectedOrigins.has(origin)) {
-      rejectedOrigins.add(origin)
-      // warn, not error: a scanner or a stray tab triggers this too. A real
-      // deployment's origin showing up here means ALLOWED_ORIGINS needs it.
-      log.warn('cors.rejected', { origin, allowed: allowedOrigins })
+      if (rejectedOrigins.size < MAX_REPORTED_ORIGINS) {
+        rejectedOrigins.add(origin)
+        // warn, not error: a scanner or a stray tab triggers this too. A real
+        // deployment's origin showing up here means ALLOWED_ORIGINS needs it.
+        log.warn('cors.rejected', { origin: logPath(origin), allowed: allowedOrigins })
+      } else if (!rejectedOriginsCapped) {
+        rejectedOriginsCapped = true
+        log.warn('cors.rejected_suppressed', { reported: MAX_REPORTED_ORIGINS })
+      }
     }
     return undefined
   },
@@ -103,9 +111,8 @@ app.onError((err, c) => {
   }
   // The access line records status and timing; this one carries the cause.
   log.error('http.unhandled', {
-    requestId: c.get('requestId'),
     method: c.req.method,
-    path: c.req.path,
+    path: logPath(c.req.path),
     userId: c.get('user')?.sub,
     error: err,
   })

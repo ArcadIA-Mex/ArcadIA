@@ -5,6 +5,13 @@ import { log, withRequestId } from '../utils/logger'
 /** Accept the browser's id only if it looks like one; anything else is replaced. */
 const VALID_REQUEST_ID = /^[A-Za-z0-9-]{8,64}$/
 
+/** Scanners send very long paths; the first 200 characters identify the route. */
+const MAX_LOGGED_PATH = 200
+
+export function logPath(path: string): string {
+  return path.length > MAX_LOGGED_PATH ? `${path.slice(0, MAX_LOGGED_PATH)}…` : path
+}
+
 /** Liveness probes run every few seconds; a healthy one is only worth a debug line. */
 const PROBE_PATHS = new Set(['/health', '/ready'])
 
@@ -37,14 +44,14 @@ export const requestLog: MiddlewareHandler<AppEnv> = async (c, next) => {
   const quiet = method === 'OPTIONS' || (PROBE_PATHS.has(path) && status < 400)
   const level = quiet ? 'debug' : status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info'
   const user = c.get('user')
-  log[level]('http.request', {
-    requestId,
+  // Written in the request's context, so it carries the same requestId as its other lines.
+  withRequestId(requestId, () => log[level]('http.request', {
     method,
-    path,
+    path: logPath(path),
     status,
     ms: Math.round(performance.now() - started),
     userId: user?.sub,
     role: user?.role,
     schoolId: user?.schoolId,
-  })
+  }))
 }

@@ -5,7 +5,7 @@
 import { describe, expect, test, beforeEach, afterEach, spyOn } from 'bun:test'
 import { app } from '../../src/index'
 import { db as runtimeDb } from '../../src/db/runtime'
-import { setLogSink, type LogEntry } from '../../src/utils/logger'
+import { __setLogSink, type LogEntry } from '../../src/utils/logger'
 import { db } from '../../src/db/client'
 import { installDefaultAI, installFailingAI, installFixedAI } from '../helpers/ai'
 import { IDS, SCHOOL_ID, SUBJECT_1, resetAll, seedCurriculum } from '../helpers/fixtures'
@@ -81,10 +81,10 @@ describe('request ids and access log', () => {
   beforeEach(() => {
     process.env.LOG_LEVEL = 'debug'
     entries = []
-    setLogSink((e) => entries.push(e))
+    __setLogSink((e) => entries.push(e))
   })
   afterEach(() => {
-    setLogSink(null)
+    __setLogSink(null)
     delete process.env.LOG_LEVEL
   })
   const accessLines = () => entries.filter((e) => e.event === 'http.request')
@@ -139,7 +139,7 @@ describe('request ids and access log', () => {
     const [access] = accessLines()
     const parse = entries.filter((e) => e.event === 'data.parse_failed')
     expect(parse).toEqual([expect.objectContaining({
-      level: 'warn', table: 'published_quizzes', rowId: 'quiz-broken', reason: 'SyntaxError', requestId: access.requestId,
+      level: 'warn', table: 'published_quizzes', rowId: 'quiz-broken', errorClass: 'SyntaxError', requestId: access.requestId,
     })])
   })
 
