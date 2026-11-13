@@ -55,4 +55,15 @@ describe('RouteError', () => {
     expect(reportError).toHaveBeenCalledOnce();
     expect(reportError).toHaveBeenCalledWith('boom', { source: 'route' });
   });
+
+  it('reports a 5xx response once even when the error page mounts again', async () => {
+    const router = createMemoryRouter([{ path: '/', element: <p>ok</p>, loader: () => { throw new Response('down', { status: 503 }); }, errorElement: <RouteError /> }]);
+    const view = () => render(<I18nProvider><RouterProvider router={router} /></I18nProvider>);
+    const first = view();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    first.unmount();
+    view();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(reportError).toHaveBeenCalledOnce();
+  });
 });

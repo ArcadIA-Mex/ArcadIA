@@ -66,6 +66,11 @@ export function RouteError() {
   useEffect(() => {
     if (Object.is(reportedHere.current, error)) return;
     reportedHere.current = error;
+    // Objects (Errors and route responses) are also remembered across remounts.
+    if (typeof error === 'object' && error !== null) {
+      if (reportedRouteErrors.has(error)) return;
+      reportedRouteErrors.add(error);
+    }
     if (isRouteErrorResponse(error)) {
       // A thrown 4xx response is an expected outcome, not a crash.
       if (error.status < 500) return;
@@ -74,10 +79,6 @@ export function RouteError() {
       failure.name = 'RouteErrorResponse';
       reportError(failure, {source:'route', status:error.status});
       return;
-    }
-    if (typeof error === 'object' && error !== null) {
-      if (reportedRouteErrors.has(error)) return;
-      reportedRouteErrors.add(error);
     }
     reportError(error, {source:'route'});
   },[error]);
