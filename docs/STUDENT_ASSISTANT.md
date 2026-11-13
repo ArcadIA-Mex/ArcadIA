@@ -8,7 +8,7 @@ All under `/api/student`, students only (a teacher gets 403):
 
 | Endpoint | What it does |
 |---|---|
-| `POST /assistant` `{clientMessageId, chatId, message, subject?, sectionId?, contextKey?, language}` | Runs a turn. 200 when it finished within the inline budget, 202 otherwise |
+| `POST /assistant` `{clientMessageId, chatId, message, subject?, sectionId?, contextKey?, language, allowExternal?}` | Runs a turn. 200 when it finished within the inline budget, 202 otherwise |
 | `GET /assistant/turns?chatId=`, `GET /assistant/turns/:id` | Poll, or rebuild the cards after a reload |
 | `POST /assistant/turns/:id/retry` | Retry under the same ids. A refusal is final |
 
@@ -36,3 +36,16 @@ Teacher intents such as `create_quiz` are outside the student contract: the reso
 7. Actions run one at a time. Once the turn settles, a turn that made or answered nothing gives its prompt back. Otherwise the log keeps the answer preview (never a study item) and the chat keeps the answer for the next turn.
 
 Limits: one turn in flight per student, two actions per turn.
+
+## External sources
+
+A general school question that isn't about a textbook (the scope check's `generalEducation`) is answered from the AI's own general knowledge (`answerGeneralEducation`), still without internet access. Its only source is a label, "Conocimiento general de la IA (no viene de tus libros)" / "AI general knowledge (not from your textbooks)", marked `externa: true`. The chat shows it with a note that the answer isn't 100% verifiable and AI can make mistakes. It never names an invented book, page or link.
+
+Students control this with the "Permitir fuentes externas" / "Allow external sources" switch. It sits in the message box, left of the send button, and also in the textbook and unit panels. It's off by default and remembered per student in the browser. The web app sends it as `allowExternal`; requests without it count as `true`, as before the switch existed. The turn's `context.allowExternal` keeps it for retries.
+
+With `allowExternal: false`:
+
+- A general question in one of the student's subjects (the chat's subject, or their only class) is answered from that subject's textbooks, as a material question would be.
+- With no subject to look in, the answer action fails with `external_sources_off` and tells the student to turn the switch on. Nothing was answered, so the turn gives its prompt back.
+
+Logs (ids and counts only, never the question): `[student] answered from AI general knowledge` (agent, grade) and `[student-assistant] external sources blocked` (action id, grade), both with `console.info`.
