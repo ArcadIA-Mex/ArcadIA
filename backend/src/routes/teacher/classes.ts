@@ -332,8 +332,59 @@ classesRoutes.get('/student/:studentId', async (c) => {
     .sort((a, b) => b.count - a.count)
     .slice(0, 6)
 
-  return c.json({ ...studentInfo, promptsToday, totalPrompts, sessions, subjects })
+  const lastActive = scopedPrompts[0]?.created_at ?? null
+
+  // This teacher's assignments for the student's class, with the student's own submission.
+  const rows = (await db.query(`
+    SELECT pa.id, pa.title, pa.subject, pa.due_at, pa.max_score, pa.created_at,
+           s.id AS submission_id, s.submitted_at, s.released, s.score, s.ai_score
+    FROM published_assignments pa
+    LEFT JOIN assignment_submissions s ON s.assignment_id = pa.id AND s.student_id = ?
+    WHERE pa.teacher_id = ? AND pa.school_id = ? AND pa.grade = ? AND pa.group_name = ?
+    ORDER BY COALESCE(pa.due_at, pa.created_at) DESC
+    LIMIT 100
+  `).all(studentId, user.sub, user.schoolId, studentInfo.grade, studentInfo.group_name)) as any[]
+  const assignments = studentAssignments(rows, Math.floor(Date.now() / 1000))
+
+  return c.json({ ...studentInfo, promptsToday, totalPrompts, sessions, subjects, lastActive, assignments, assignmentSummary: assignmentSummary(assignments) })
 })
+
+type StudentAssignment = {
+  id: string; title: string; subject: string; due_at: number | null; max_score: number
+  submitted_at: number | null; late: boolean
+  status: 'missing' | 'not_submitted' | 'submitted' | 'graded'
+  /** Released grade only; drafts stay private to the review screen. */
+  score: number | null
+}
+
+export function studentAssignments(rows: any[], now: number): StudentAssignment[] {
+  return rows.map(row => {
+    const submitted = row.submission_id != null
+    const released = submitted && Number(row.released) === 1
+    return {
+      id: row.id, title: row.title, subject: row.subject, due_at: row.due_at ?? null, max_score: Number(row.max_score) || 100,
+      submitted_at: submitted ? row.submitted_at ?? null : null,
+      late: submitted && row.due_at != null && row.submitted_at != null && row.submitted_at > row.due_at,
+      status: released ? 'graded' : submitted ? 'submitted' : row.due_at != null && row.due_at < now ? 'missing' : 'not_submitted',
+      score: released && row.score != null ? Number(row.score) : null,
+    }
+  })
+}
+
+export function assignmentSummary(items: StudentAssignment[]) {
+  const graded = items.filter(item => item.status === 'graded' && item.score != null)
+  const percents = graded.map(item => item.score! / item.max_score * 100)
+  return {
+    assigned: items.length,
+    submitted: items.filter(item => item.status === 'submitted' || item.status === 'graded').length,
+    late: items.filter(item => item.late).length,
+    missing: items.filter(item => item.status === 'missing').length,
+    awaitingReview: items.filter(item => item.status === 'submitted').length,
+    graded: graded.length,
+    /** Mean of released grades as a percentage of each assignment's maximum. */
+    average: percents.length ? Math.round(percents.reduce((sum, p) => sum + p, 0) / percents.length * 10) / 10 : null,
+  }
+}
 
 // Student stats for a class — teacher must own this class
 classesRoutes.get('/students/:grade/:group', async (c) => {

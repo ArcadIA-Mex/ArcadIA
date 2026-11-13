@@ -45,6 +45,35 @@ function toClassRow(c: (typeof db.classes)[number]): ClassRow {
   return { ...c, student_count: c.student_ids.length };
 }
 
+/** Mirrors the API: this teacher's assignments for the student's class with the student's own submission. */
+function studentHistory(teacherId: string, studentId: string) {
+  const now = nowS();
+  const assignments = db.assignments
+    .filter((a) => a.teacher_id === teacherId && db.classes.find((c) => c.id === a.class_id)?.student_ids.includes(studentId))
+    .sort((x, y) => (y.due_at ?? y.created_at) - (x.due_at ?? x.created_at))
+    .map((a) => {
+      const sub = db.submissions.find((s) => s.assignment_id === a.id && s.student_id === studentId);
+      const released = sub?.review.status === 'released';
+      return {
+        id: a.id, title: a.title, subject: db.classes.find((c) => c.id === a.class_id)?.subject ?? '', due_at: a.due_at, max_score: a.max_score,
+        submitted_at: sub?.submitted_at ?? null, late: !!sub && a.due_at != null && sub.submitted_at > a.due_at,
+        status: released ? 'graded' as const : sub ? 'submitted' as const : a.due_at != null && a.due_at < now ? 'missing' as const : 'not_submitted' as const,
+        score: released ? sub?.review.score ?? null : null,
+      };
+    });
+  const graded = assignments.filter((a) => a.status === 'graded' && a.score != null);
+  const percents = graded.map((a) => (a.score ?? 0) / a.max_score * 100);
+  return { assignments, assignmentSummary: {
+    assigned: assignments.length,
+    submitted: assignments.filter((a) => a.status === 'submitted' || a.status === 'graded').length,
+    late: assignments.filter((a) => a.late).length,
+    missing: assignments.filter((a) => a.status === 'missing').length,
+    awaitingReview: assignments.filter((a) => a.status === 'submitted').length,
+    graded: graded.length,
+    average: percents.length ? Math.round(percents.reduce((sum, p) => sum + p, 0) / percents.length * 10) / 10 : null,
+  } };
+}
+
 function submissionsResponse(a: MockAssignment): AssignmentSubmissionsResponse {
   const cls = db.classes.find((c) => c.id === a.class_id)!;
   return {
@@ -328,6 +357,8 @@ export const teacherHandlers = [
     return HttpResponse.json({
       id: st.id, nombre: st.nombre, apellido: st.apellido, grade: st.grade, group_name: st.group_name,
       promptsToday: prompts.filter((p) => p.created_at > nowS() - 86400).length, totalPrompts: prompts.length * 3, sessions: 9, subjects,
+      lastActive: prompts.reduce<number | null>((latest, p) => Math.max(latest ?? 0, p.created_at), null),
+      ...studentHistory(u.id, st.id),
     });
   }),
 

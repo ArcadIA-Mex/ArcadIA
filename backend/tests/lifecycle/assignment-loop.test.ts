@@ -256,6 +256,20 @@ describe('assignment lifecycle', () => {
     expect((db.query('SELECT graded_at FROM assignment_submissions WHERE assignment_id = ? AND student_id = ?').get(assignmentId, IDS.student2) as any).graded_at).toBeNull()
   })
 
+  test('the student profile lists the assignment with only the released grade', async () => {
+    const assignmentId = await publishAssignment()
+    await submitAs(await asStudent1(), assignmentId)
+    db.run('UPDATE assignment_submissions SET ai_score = 91, released = 0, score = NULL WHERE assignment_id = ?', [assignmentId])
+    const profile = async () => body(await app.request(`/api/teacher/student/${IDS.student1}`, authed(await asTeacher1())))
+    let item = (await profile()).assignments.find((a: any) => a.id === assignmentId)
+    expect(item).toMatchObject({ status: 'submitted', score: null })
+    db.run('UPDATE assignment_submissions SET released = 1, score = 80 WHERE assignment_id = ?', [assignmentId])
+    const data = await profile()
+    item = data.assignments.find((a: any) => a.id === assignmentId)
+    expect(item).toMatchObject({ status: 'graded', score: 80 })
+    expect(data.assignmentSummary.graded).toBeGreaterThanOrEqual(1)
+  })
+
   test('the submissions list never exposes the raw grading audit', async () => {
     const assignmentId = await publishAssignment()
     await submitAs(await asStudent1(), assignmentId)
