@@ -387,7 +387,8 @@ export function NewAssignmentPage() {
           {step > 1 && <Button variant="secondary" disabled={busy} onClick={() => {setFormError(null); setStep(step - 1);}}>{t('assignWizard.back')}</Button>}
           {step === 3 ? <div className={w.publishActions}>
             {saved.editable && <Button variant="secondary" disabled={busy} loading={saved.save.isPending} onClick={saveDraft}>{t('drafts.save')}</Button>}
-            <Button variant="secondary" icon={<Printer size={16} />} disabled={busy} onClick={exportDraft}>{t('assignWizard.exportPdf')}</Button>
+            {/* File-submission tasks have no questions to print, so the PDF export would only confuse. */}
+            {draft?.type !== 'upload' && <Button variant="secondary" icon={<Printer size={16} />} disabled={busy} onClick={exportDraft}>{t('assignWizard.exportPdf')}</Button>}
             <Button className={w.next} disabled={generate.isPending || uploadRubric.isPending} loading={publish.isPending} onClick={onPublish}>{publish.isPending ? t('assign.publishing') : t('assign.publish')}</Button>
           </div> : <Button className={w.next} disabled={generate.isPending || uploadRubric.isPending} loading={publish.isPending} onClick={() => {
             if (step === 1) continueSetup();

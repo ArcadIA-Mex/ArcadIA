@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, MessageCircleQuestion, RefreshCw, TrendingUp } from 'lucide-react';
 import { teacher } from '@/api';
 import { PromptFeed } from '@/features/classes/PromptFeed';
 import { intlLocale, useI18n } from '@/i18n';
-import { Button, Card, EmptyState, Muted, QueryState, Select, Stack } from '@/ui';
+import { Button, Card, EmptyState, Muted, Pagination, QueryState, Select, Stack } from '@/ui';
 import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 import { ClassFilter, WithClasses } from './ClassFilter';
 import styles from './insights.module.css';
@@ -21,7 +21,6 @@ export function MonitorPage() {
   const [agent, setAgent] = useState('');
   const [pageSize, setPageSize] = useState<number>(PAGE_SIZES[0]);
   const [cursors, setCursors] = useState<Array<string | undefined>>([undefined]);
-  const offset = (cursors.length - 1) * pageSize;
   const cursor = cursors.at(-1);
   const resetPages = () => setCursors([undefined]);
   const cls = classes.data?.find((c) => c.id === classId);
@@ -32,6 +31,8 @@ export function MonitorPage() {
     staleTime: cursor ? Infinity : 15000,
     refetchInterval: cursor ? false : 15000,
     refetchOnWindowFocus: false,
+    // Keep the current rows on screen while the next page loads, so the page does not collapse and jump.
+    placeholderData: keepPreviousData,
   });
 
   return (
@@ -79,11 +80,13 @@ export function MonitorPage() {
                             {PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
                           </select>
                         </label>
-                        <nav className={styles.pageNavigation} aria-label={t('teacherUiQuestionPagination')}>
-                        <Button variant="secondary" size="sm" disabled={offset === 0 || feed.isFetching} onClick={() => setCursors(current => current.slice(0, -1))}>{t('teacherUiPrevious')}</Button>
-                        <span className={styles.pageNumber} aria-live="polite">{t('teacherUiPage')} {Math.floor(offset / pageSize) + 1}</span>
-                        <Button variant="secondary" size="sm" disabled={!nextCursor || feed.isFetching} onClick={() => setCursors(current => [...current, nextCursor!])}>{t('teacherUiNext')}</Button>
-                        </nav>
+                        <Pagination
+                          page={cursors.length - 1}
+                          pageCount={cursors.length + (nextCursor ? 1 : 0)}
+                          disabled={feed.isPlaceholderData}
+                          onPageChange={(target) => setCursors(current => target < current.length ? current.slice(0, target + 1) : [...current, nextCursor!])}
+                          label={t('teacherUiQuestionPagination')}
+                        />
                       </div>
                     </div>
                   </Card>

@@ -125,9 +125,6 @@
 
 .bulkBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-line-warm); border-radius: 12px; font-size: var(--font-size-sm); }
 .selectedCount { display: inline-flex; align-items: center; gap: var(--space-3); }
-.pager { display: flex; align-items: center; gap: var(--space-4); }
-.pager span { white-space: nowrap; }
-.pager button { border-radius: 999px; white-space: nowrap; }
 
 @media (max-width: 700px) {
   .panel { padding: var(--space-4); }
@@ -135,7 +132,6 @@
   .menu summary { width: 52px; }
   .menu ul { left: 0; right: auto; }
   .rubricTable tbody th { width: auto; }
-  .pager { gap: var(--space-2); }
 }
 
 /* One student's submission: switcher, work on the left, AI assessment and final grade on the right */

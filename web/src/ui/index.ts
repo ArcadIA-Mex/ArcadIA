@@ -20,3 +20,4 @@ export { MathText, RichText } from './RichText';
 export { BackLink } from './BackLink';
 export { ColumnChart } from './ColumnChart';
 export type { ColumnDatum } from './ColumnChart';
+export { Pagination } from './Pagination';

@@ -1,0 +1,25 @@
+/* The app's one pagination control, based on the /docente/calificar pager. */
+.pagination { display: flex; align-items: center; gap: var(--space-1); }
+
+.pagination button {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+/* Hover only tints pages that are not current, so the current page keeps its contrast. */
+.pagination button:hover:not(:disabled):not([aria-current='page']) { background: var(--color-gray-94b); }
+.pagination button[aria-current='page'] { background: var(--color-primary); color: var(--color-on-primary); cursor: default; }
+.pagination button:disabled { opacity: .4; cursor: not-allowed; }
+.pagination button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+.gap { display: grid; place-items: center; min-width: 24px; height: 36px; color: var(--color-text-subtle); }

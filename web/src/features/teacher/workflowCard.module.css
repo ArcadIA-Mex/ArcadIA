@@ -3,9 +3,10 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-4);
   min-width: 0;
-  padding: var(--space-5) var(--space-4) var(--space-5) var(--space-5);
+  min-height: 180px;
+  padding: var(--space-7) var(--space-5) var(--space-7) var(--space-6);
   border: 1px solid var(--color-line-warm);
   border-radius: 17px;
   color: inherit;
@@ -21,14 +22,14 @@
 
 .content {
   display: grid;
-  grid-template-columns: clamp(56px, 18cqi, 80px) minmax(0, 1fr);
+  grid-template-columns: clamp(64px, 22cqi, 92px) minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-5);
   min-width: 0;
 }
 
 .image { width: 100%; aspect-ratio: 1; object-fit: contain; }
-.copy { display: grid; gap: var(--space-2); min-width: 0; }
+.copy { display: grid; gap: var(--space-3); min-width: 0; }
 .copy h2 {
   margin: 0;
   font-size: var(--font-size-2xl);

@@ -33,7 +33,6 @@
 .paperCard span { max-width: 100%; white-space: normal; }
 .paperCard p { margin: 0; line-height: 1.6; }
 .pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); padding-top: var(--space-2); font-size: var(--font-size-sm); color: var(--color-text-subtle); }
-.pagination > div { display: flex; gap: var(--space-2); }
 @media (max-width: 600px) {
   .progressHeader { align-items: flex-start; }
   .uploadAction { max-width: 100%; white-space: normal; }
