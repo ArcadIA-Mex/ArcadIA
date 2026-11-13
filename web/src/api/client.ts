@@ -24,6 +24,17 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): voi
   onUnauthorized = handler;
 }
 
+// When each network failure kind was last reported. A dropped connection fails every request
+// on screen at once; one report per kind per window says enough, and a later outage in a
+// long-open tab is still reported.
+const NETWORK_REPORT_WINDOW_MS = 5 * 60_000;
+const lastNetworkReport = new Map<string, number>();
+
+/** Test hook: forget which network failures were reported. */
+export function resetReportedNetworkFailures(): void {
+  lastNetworkReport.clear();
+}
+
 async function request<T = unknown>(path: string, options: RequestOptions = {}): Promise<T> {
   const token = tokenStore.get();
   const { timeoutMs, signal: callerSignal, headers: extraHeaders, ...init } = options;
@@ -56,7 +67,16 @@ async function request<T = unknown>(path: string, options: RequestOptions = {}):
   } catch (err) {
     // A caller-driven abort is not a failure — let it propagate untouched.
     if (isAbortError(err) && !timedOut) throw err;
-    throw classifyFetchError(err, timedOut);
+    const failure = classifyFetchError(err, timedOut);
+    failure.requestId = requestId;
+    const now = Date.now();
+    const last = lastNetworkReport.get(failure.kind);
+    if (last === undefined || now - last >= NETWORK_REPORT_WINDOW_MS) {
+      lastNetworkReport.set(failure.kind, now);
+      // endpoint without the query string: search text and filters stay out of reports.
+      reportError(failure, { requestId, source: 'api', endpoint: path.split('?')[0] });
+    }
+    throw failure;
   } finally {
     clearTimeout(timer);
     callerSignal?.removeEventListener('abort', onCallerAbort);
@@ -67,7 +87,7 @@ async function request<T = unknown>(path: string, options: RequestOptions = {}):
     if (res.status === 401 && token) onUnauthorized?.();
     const error = new ApiError(body.error ?? 'Error desconocido', res.status, body);
     error.requestId = res.headers.get('X-Request-Id') ?? requestId;
-    if (res.status >= 500) reportError(error, { requestId: error.requestId, status: res.status, source: 'api' });
+    if (res.status >= 500) reportError(error, { requestId: error.requestId, status: res.status, source: 'api', endpoint: path.split('?')[0] });
     throw error;
   }
 
