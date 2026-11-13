@@ -24,7 +24,7 @@ curriculumRoutes.get('/curriculum', async (c) => {
   const classId = c.req.query('classId')
   if (!classId) return c.json({ error: 'classId requerido' }, 400)
 
-  const cls = (await getTeacherClass(user.sub, classId))
+  const cls = (await getTeacherClass(user, classId))
   if (!cls) return c.json({ error: 'Clase no encontrada' }, 404)
 
   const { getSubjectChunkCount } = await import('../../services/rag')

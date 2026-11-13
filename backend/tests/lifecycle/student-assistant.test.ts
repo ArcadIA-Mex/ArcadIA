@@ -1,0 +1,368 @@
+/**
+ * The student assistant end to end: the scope check comes first and fails closed, each turn
+ * costs one prompt that comes back on a refusal or a failure, open work gets hints only, and
+ * study items are made once per action. The model is stubbed by prompt shape.
+ */
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { app } from '../../src/index'
+import { db } from '../../src/db/client'
+import { newId } from '../../src/utils/id'
+import { setAIHandler, type AICallOptions } from '../../src/services/openai'
+import { HINT_PROMPT_MARKER } from '../../src/services/assistant/hints'
+import { STUDENT_RESOLVER_MARKER } from '../../src/services/assistant/studentResolver'
+import { RESOLVER_MARKER } from '../../src/services/assistant/resolver'
+import { FLASHCARDS_MARKER } from '../../src/services/studyItems'
+import { studentResourcePath, type StudentAssistantTurn } from '@shared/assistant/studentContract'
+import { defaultReply } from '../helpers/ai'
+import { IDS, SCHOOL_ID, SUBJECT_1, insertTocItem, resetAll, seedCurriculum } from '../helpers/fixtures'
+import { asStudent1, asStudent2, asTeacher1, authed } from '../helpers/auth'
+
+const ok = (text: string) => ({ text, tokensUsed: 3, fromCache: false })
+const base = { subjectRef: null, topic: null, instructions: null, style: null, workRef: null, itemRef: null, editMode: null, count: null }
+const act = (intent: string, extra: Record<string, unknown> = {}) => ({ ...base, intent, ...extra })
+const actions = (...list: unknown[]) => ({ kind: 'actions', actions: list, clarification: null })
+
+let calls: AICallOptions[] = []
+const callsWith = (marker: string) => calls.filter(c => c.systemPrompt.includes(marker))
+
+/** The resolver answers with `resolver`; the scope classifier with `scope`; everything else as usual. */
+function installAI(opts: { resolver?: (message: string) => unknown; scope?: Record<string, unknown> | 'throw'; other?: (o: AICallOptions) => string | undefined } = {}) {
+  calls = []
+  setAIHandler(async o => {
+    calls.push(o)
+    if (o.systemPrompt.includes('curriculum scope classifier')) {
+      if (opts.scope === 'throw') throw new Error('scope down')
+      return ok(JSON.stringify(opts.scope ?? { allowed: true, subject: SUBJECT_1, generalEducation: false, homework: false }))
+    }
+    if (o.systemPrompt.includes(STUDENT_RESOLVER_MARKER) && opts.resolver) {
+      const reply = opts.resolver((JSON.parse(o.userMessage) as { message: string }).message)
+      return ok(typeof reply === 'string' ? reply : JSON.stringify(reply))
+    }
+    return ok(opts.other?.(o) ?? defaultReply(o))
+  })
+}
+
+let sequence = 0
+async function send(token: string, body: Record<string, unknown> = {}) {
+  const res = await app.request('/api/student/assistant', authed(token, {
+    method: 'POST',
+    body: { clientMessageId: `student-msg-${++sequence}-abc`, chatId: 'student-chat-1', message: '¿Qué es un triángulo rectángulo?', subject: SUBJECT_1, language: 'es', ...body },
+  }))
+  return { status: res.status, body: await res.json() as { turn: StudentAssistantTurn; quota: { used: number; limit: number }; errorCode?: string; limitReached?: boolean } }
+}
+const logs = () => db.query('SELECT id, agent, subject, prompt, response_preview FROM prompt_logs ORDER BY created_at').all() as Array<{ id: string; agent: string; subject: string | null; prompt: string; response_preview: string }>
+const items = () => db.query('SELECT id, kind, source_action_id, content_json FROM student_study_items').all() as Array<{ id: string; kind: string; source_action_id: string | null; content_json: string }>
+const sectionId = (name: string) => (db.query('SELECT id FROM toc_items WHERE unit_name = ?').get(name) as { id: string }).id
+
+function insertOpenQuiz(question: string, answer = '5'): string {
+  const id = newId()
+  db.run(`INSERT INTO published_quizzes (id, teacher_id, school_id, class_id, grade, group_name, subject, title, questions, quiz_number)
+    VALUES (?, ?, ?, ?, 7, 'A', ?, 'Cuestionario de ecuaciones', ?, 1)`,
+  [id, IDS.teacher1, SCHOOL_ID, IDS.class1, SUBJECT_1, JSON.stringify([{ pregunta: question, opciones: ['3', '5', '7'], respuesta: answer, explicacion: 'EXPLICACION-SECRETA' }])])
+  return id
+}
+
+beforeEach(() => {
+  resetAll()
+  seedCurriculum()
+})
+afterEach(() => { delete process.env.ASSISTANT_INLINE_BUDGET_MS })
+
+describe('answers', () => {
+  test('a question costs one prompt, logged under the closest agent with a subject', async () => {
+    installAI()
+    const { status, body } = await send(await asStudent1())
+    expect(status).toBe(200)
+    expect(body.turn.status).toBe('done')
+    expect(body.turn.actions[0]).toMatchObject({ intent: 'answer', status: 'completed', result: { answer: { mode: 'respuesta' } } })
+    expect(body.quota.used).toBe(1)
+    // The scope check runs first, then the resolver.
+    expect(calls[0]!.systemPrompt).toContain('curriculum scope classifier')
+    expect(calls[1]!.systemPrompt).toContain(STUDENT_RESOLVER_MARKER)
+    expect(logs()).toEqual([{ id: body.turn.id, agent: 'explica', subject: SUBJECT_1, prompt: '¿Qué es un triángulo rectángulo?', response_preview: body.turn.actions[0]!.result!.answer!.text.slice(0, 300) }])
+    // The chat keeps the answer, so the next turn has it as context.
+    const chat = await app.request('/api/chats/student-chat-1', authed(await asStudent1()))
+    const messages = (await chat.json() as { messages: Array<{ role: string; text: string }> }).messages
+    expect(messages.at(-1)?.text).toBe(body.turn.actions[0]!.result!.answer!.text)
+  })
+
+  test('a general question with no subject from the classifier falls back to the chat subject', async () => {
+    installAI({ scope: { allowed: true, subject: null, generalEducation: true, homework: false }, resolver: () => actions(act('answer', { style: 'summarize' })) })
+    const { body } = await send(await asStudent1(), { message: 'Resume qué es un polígono' })
+    expect(body.turn.actions[0]!.status).toBe('completed')
+    expect(logs()[0]).toMatchObject({ agent: 'resumia', subject: SUBJECT_1 })
+  })
+})
+
+describe('the scope check and the quota', () => {
+  test('a refusal costs nothing and never reaches the resolver', async () => {
+    installAI({ scope: { allowed: false } })
+    const { status, body } = await send(await asStudent1(), { message: 'Dame trucos de videojuegos' })
+    expect(status).toBe(200)
+    expect(body.turn).toMatchObject({ status: 'failed', errorCode: 'out_of_scope', actions: [] })
+    expect(body.quota.used).toBe(0)
+    expect(logs()).toEqual([])
+    expect(callsWith(STUDENT_RESOLVER_MARKER)).toHaveLength(0)
+  })
+
+  test('a scope check that fails is not an approval', async () => {
+    installAI({ scope: 'throw' })
+    const { body } = await send(await asStudent1())
+    expect(body.turn).toMatchObject({ status: 'failed', errorCode: 'scope_unavailable' })
+    expect(logs()).toEqual([])
+    expect(callsWith(STUDENT_RESOLVER_MARKER)).toHaveLength(0)
+  })
+
+  test('a teacher intent is rejected, refunded, and a retry costs one prompt again', async () => {
+    let teacherIntent = true
+    installAI({ resolver: () => teacherIntent ? actions({ intent: 'create_quiz', classRef: 'C1', topic: 'Triángulos' }) : actions(act('answer', { style: 'explain' })) })
+    const token = await asStudent1()
+    const { body } = await send(token)
+    expect(body.turn).toMatchObject({ status: 'failed', errorCode: 'resolver_invalid', actions: [] })
+    expect(logs()).toEqual([])
+    expect(db.query('SELECT COUNT(*) AS n FROM assessment_drafts').get()).toEqual({ n: 0 })
+
+    teacherIntent = false
+    const retry = await app.request(`/api/student/assistant/turns/${body.turn.id}/retry`, authed(token, { method: 'POST' }))
+    const retried = await retry.json() as { turn: StudentAssistantTurn }
+    expect(retried.turn.status).toBe('done')
+    expect(logs()).toHaveLength(1)
+  })
+
+  test('at the daily limit the turn is refused before any model call', async () => {
+    installAI()
+    db.run('INSERT INTO prompt_limits (id, school_id, student_id, daily_limit, busca_daily_limit, is_enabled) VALUES (?, ?, ?, 1, 1, 1)', ['l1', SCHOOL_ID, IDS.student1])
+    const token = await asStudent1()
+    expect((await send(token)).status).toBe(200)
+    const before = calls.length
+    const limited = await send(token)
+    expect(limited.status).toBe(429)
+    expect(limited.body).toMatchObject({ errorCode: 'daily_limit', limitReached: true })
+    expect(calls).toHaveLength(before)
+    // The same counter as the chat agents and Mi estudio.
+    expect((await app.request('/api/student/agent', authed(token, { method: 'POST', body: { agent: 'explica', prompt: 'Hola' } }))).status).toBe(429)
+  })
+
+  test('AI turned off by the teacher is a 403, and one turn at a time', async () => {
+    installAI()
+    const token = await asStudent1()
+    db.run(`INSERT INTO assistant_turns (id, user_id, school_id, role, chat_id, client_message_id, message, language, status, created_at, updated_at)
+      VALUES ('busy-turn', ?, ?, 'estudiante', 'other-chat', 'busy-message-1', 'x', 'es', 'executing', ?, ?)`, [IDS.student1, SCHOOL_ID, Math.floor(Date.now() / 1000), Math.floor(Date.now() / 1000)])
+    expect((await send(token)).body.errorCode).toBe('assistant_busy')
+    db.run('DELETE FROM assistant_turns')
+    db.run('INSERT INTO prompt_limits (id, school_id, student_id, daily_limit, busca_daily_limit, is_enabled) VALUES (?, ?, ?, 30, 10, 0)', ['off', SCHOOL_ID, IDS.student1])
+    expect((await send(token)).status).toBe(403)
+    expect(calls).toHaveLength(0)
+  })
+})
+
+describe('hints only for open work', () => {
+  const QUESTION = '¿Cuánto vale x si 3x + 5 = 20?'
+
+  test('asking an open quiz question gets a hint, and the model never sees the answer key', async () => {
+    insertOpenQuiz(QUESTION)
+    // The resolver calls it a plain explanation; hint mode is the server's call, not the model's.
+    installAI({ resolver: () => actions(act('answer', { style: 'explain' })) })
+    const { body } = await send(await asStudent1(), { message: QUESTION })
+    expect(body.turn.actions[0]).toMatchObject({ status: 'completed', result: { answer: { mode: 'pista' } } })
+    expect(callsWith(HINT_PROMPT_MARKER)).toHaveLength(1)
+    expect(JSON.stringify(calls)).not.toContain('EXPLICACION-SECRETA')
+  })
+
+  test('a chat opened from an assignment page is hints only, whatever the message', async () => {
+    const quizId = insertOpenQuiz(QUESTION)
+    installAI({ resolver: () => actions(act('answer', { style: 'explain' })) })
+    const { body } = await send(await asStudent1(), { message: '¿Me ayudas con esto?', contextKey: `work:${quizId}` })
+    expect(body.turn.context.workId).toBe(quizId)
+    expect(body.turn.actions[0]!.result!.answer!.mode).toBe('pista')
+  })
+
+  test('help asked from their own work page skips the classifier, which refused it with the real model', async () => {
+    const quizId = insertOpenQuiz(QUESTION)
+    // The real classifier said no to "¿Me ayudas con la primera pregunta?": the words alone don't show it is schoolwork.
+    installAI({ scope: { allowed: false, subject: null }, resolver: () => actions(act('answer', { style: 'explain' })) })
+    const { body } = await send(await asStudent1(), { message: '¿Me ayudas con la primera pregunta?', contextKey: `work:${quizId}` })
+    expect(body.turn.status).toBe('done')
+    expect(body.turn.actions[0]!.result!.answer!.mode).toBe('pista')
+    expect(calls.filter(c => c.systemPrompt.includes('curriculum scope classifier'))).toHaveLength(0)
+    expect(logs()[0]).toMatchObject({ subject: SUBJECT_1 })
+    expect(JSON.stringify(calls)).not.toContain('EXPLICACION-SECRETA')
+  })
+
+  test('on their own work page, opening that same work becomes help with it', async () => {
+    const quizId = insertOpenQuiz(QUESTION)
+    // The real resolver called "¿Me ayudas con la primera pregunta?" open_work, a link to the page they're on.
+    installAI({ resolver: () => actions(act('open_work')) })
+    const { body } = await send(await asStudent1(), { message: '¿Me ayudas con la primera pregunta?', contextKey: `work:${quizId}` })
+    expect(body.turn.actions[0]).toMatchObject({ intent: 'answer', status: 'completed', result: { answer: { mode: 'pista' } } })
+  })
+
+  test('without a work page the classifier still decides', async () => {
+    insertOpenQuiz(QUESTION)
+    installAI({ scope: { allowed: false, subject: null }, resolver: () => actions(act('answer', { style: 'explain' })) })
+    const { body } = await send(await asStudent1(), { message: 'Cuéntame un chiste' })
+    expect(body.turn).toMatchObject({ status: 'failed', errorCode: 'out_of_scope' })
+    expect(callsWith(STUDENT_RESOLVER_MARKER)).toHaveLength(0)
+  })
+
+  test('after the attempt the same question gets a full answer', async () => {
+    const quizId = insertOpenQuiz(QUESTION)
+    db.run(`INSERT INTO quiz_attempts (id, quiz_id, student_id, answers, score, total) VALUES (?, ?, ?, '["5"]', 1, 1)`, [newId(), quizId, IDS.student1])
+    installAI({ resolver: () => actions(act('answer', { style: 'explain' })) })
+    const { body } = await send(await asStudent1(), { message: QUESTION })
+    expect(body.turn.actions[0]!.result!.answer!.mode).toBe('respuesta')
+  })
+})
+
+describe('study tools', () => {
+  test('flashcards are made once per action and logged as planifica', async () => {
+    installAI({ resolver: () => actions(act('create_flashcards', { topic: null })) })
+    const token = await asStudent1()
+    // A section whose pages have text, so the scope check can ground it.
+    const section = insertTocItem({ grade: 7, subject: SUBJECT_1, unitName: 'Ángulos interiores', fileName: 'test.pdf', page: 44, pageEnd: 46, depth: 2, order: 5 })
+    const body = { message: 'Hazme tarjetas de esta sección', sectionId: section }
+    const first = await send(token, { ...body, clientMessageId: 'same-message-12345' })
+    const action = first.body.turn.actions[0]!
+    expect(action).toMatchObject({ intent: 'create_flashcards', status: 'completed', assumptions: { subject: SUBJECT_1, sectionTitle: 'Ángulos interiores' } })
+    expect(action.result).toMatchObject({ resource: { type: 'study_item', kind: 'flashcards' }, title: 'Ángulos del triángulo', size: 4 })
+    expect(studentResourcePath(action.result!.resource!)).toBe(`/estudiante/estudio/${items()[0]!.id}`)
+    expect(items()).toHaveLength(1)
+    expect(items()[0]!.source_action_id).toBe(action.id)
+    // Teachers see the request in Monitor, never the item.
+    expect(logs()).toEqual([{ id: first.body.turn.id, agent: 'planifica', subject: SUBJECT_1, prompt: 'Hazme tarjetas de esta sección', response_preview: '' }])
+
+    const again = await send(token, { ...body, clientMessageId: 'same-message-12345' })
+    expect(again.body.turn.id).toBe(first.body.turn.id)
+    expect(items()).toHaveLength(1)
+    expect(logs()).toHaveLength(1)
+  })
+
+  test('a study tool without a subject or topic asks first', async () => {
+    db.run(`INSERT INTO classes (id, teacher_id, school_id, grade, group_name, subject) VALUES ('class-7a-otra', ?, ?, 7, 'A', 'Historia')`, [IDS.teacher2, SCHOOL_ID])
+    installAI({ resolver: () => actions(act('create_practice_quiz')) })
+    const token = await asStudent1()
+    const noSubject = await send(token, { subject: undefined, message: 'Quiero practicar' })
+    expect(noSubject.body.turn).toMatchObject({ status: 'clarify', clarification: { code: 'subject_required' } })
+    const noTopic = await send(token, { message: 'Quiero practicar' })
+    expect(noTopic.body.turn).toMatchObject({ status: 'clarify', clarification: { code: 'topic_required' } })
+    expect(items()).toHaveLength(0)
+  })
+
+  test('an edit adds cards to the item this chat made, once', async () => {
+    installAI({
+      resolver: message => /agr[eé]ga/i.test(message)
+        ? actions(act('edit_study_item', { editMode: 'add', count: 2 }))
+        : actions(act('create_flashcards', { topic: 'Triángulos y ángulos' })),
+      other: o => o.systemPrompt.includes(FLASHCARDS_MARKER) && calls.filter(c => c.systemPrompt.includes(FLASHCARDS_MARKER)).length > 1
+        ? JSON.stringify({ titulo: 'Más', tarjetas: [
+          { frente: '¿Qué es un ángulo agudo?', reverso: 'El que mide menos de 90 grados.', fuentes: ['F1'] },
+          { frente: '¿Qué es un ángulo obtuso?', reverso: 'El que mide más de 90 grados.', fuentes: ['F1'] },
+          { frente: '¿Qué es un triángulo rectángulo?', reverso: 'Repetida.', fuentes: ['F1'] },
+        ] })
+        : undefined,
+    })
+    const token = await asStudent1()
+    await send(token, { message: 'Hazme tarjetas de triángulos' })
+    const { body } = await send(token, { message: 'Agrégale dos tarjetas' })
+    expect(body.turn.actions[0]).toMatchObject({ intent: 'edit_study_item', status: 'completed', result: { change: 'add', added: 2, size: 6 } })
+    const cards = JSON.parse(items()[0]!.content_json).cards as Array<{ front: string }>
+    expect(cards.map(c => c.front).filter(f => f === '¿Qué es un triángulo rectángulo?')).toHaveLength(1)
+    expect(items()).toHaveLength(1)
+  })
+
+  test('a study tool that fails gives the prompt back', async () => {
+    installAI({ resolver: () => actions(act('create_flashcards', { topic: 'Criptomonedas modernas' })) })
+    const { body } = await send(await asStudent1(), { message: 'Tarjetas de criptomonedas' })
+    expect(body.turn.status).toBe('done')
+    expect(body.turn.actions[0]).toMatchObject({ status: 'failed', errorCode: 'book_topic_not_in_index' })
+    expect(body.turn.actions[0]!.suggestions?.[0]).toContain('Hazme tarjetas de repaso sobre')
+    expect(logs()).toEqual([])
+  })
+})
+
+describe('opening', () => {
+  test('work, sections and study items open as links the student can use', async () => {
+    const quizId = insertOpenQuiz('¿Cuánto es 2 + 2?')
+    installAI({ resolver: message => /tarjetas/.test(message) ? actions(act('create_flashcards', { topic: 'Triángulos y ángulos' }))
+      : actions(act('open_work', { workRef: 'W1' }), act('open_section', { topic: 'fracciones' })) })
+    const token = await asStudent1()
+    const { body } = await send(token, { message: 'Abre mi cuestionario y la sección de fracciones' })
+    const [work, section] = body.turn.actions
+    expect(work!.result).toEqual({ resource: { type: 'student_work', kind: 'quiz', id: quizId }, title: 'Cuestionario de ecuaciones' })
+    expect(section!.result).toEqual({ resource: { type: 'textbook_section', subject: SUBJECT_1, id: sectionId('Fracciones') }, title: 'Fracciones' })
+    expect(logs()[0]!.agent).toBe('busca')
+
+    await send(token, { message: 'Hazme tarjetas de triángulos' })
+    installAI({ resolver: () => actions(act('open_study_item', { itemRef: 'E1' })) })
+    const opened = await send(token, { message: 'Abre mis tarjetas' })
+    expect(opened.body.turn.actions[0]!.result).toEqual({ resource: { type: 'study_item', kind: 'flashcards', id: items()[0]!.id }, title: 'Ángulos del triángulo' })
+  })
+})
+
+describe('ownership', () => {
+  test('foreign chats, sections and work fail before any model call, and teachers get 403', async () => {
+    installAI()
+    await send(await asStudent1())
+    const before = calls.length
+    expect((await send(await asStudent2())).body.errorCode).toBe('chat_not_found')
+    expect((await send(await asStudent1(), { chatId: 'other-chat', sectionId: 'not-a-section' })).body.errorCode).toBe('section_not_found')
+    expect((await send(await asStudent1(), { chatId: 'other-chat', contextKey: 'work:not-mine-123' })).body.errorCode).toBe('work_not_found')
+    expect((await send(await asStudent1(), { chatId: 'other-chat', subject: 'Química' })).body.errorCode).toBe('subject_not_found')
+    expect(calls).toHaveLength(before)
+    const teacher = await app.request('/api/student/assistant', authed(await asTeacher1(), { method: 'POST', body: {} }))
+    expect(teacher.status).toBe(403)
+    // A student turn is invisible to the teacher assistant, and the other way around.
+    const turnId = logs()[0]!.id
+    expect((await app.request(`/api/teacher/assistant/turns/${turnId}`, authed(await asTeacher1()))).status).toBe(404)
+    expect((await app.request(`/api/student/assistant/turns/${turnId}`, authed(await asStudent2()))).status).toBe(404)
+  })
+
+  test('the resolver sees handles and titles, never ids or open questions', async () => {
+    const quizId = insertOpenQuiz('PREGUNTA-ABIERTA-SECRETA 3x + 5 = 20')
+    installAI({ resolver: () => actions(act('answer', { style: 'explain' })) })
+    await send(await asStudent1(), { message: 'Hola, ¿qué estudio hoy?' })
+    const resolver = callsWith(STUDENT_RESOLVER_MARKER)[0]!
+    expect(resolver.userMessage).toContain('"ref":"W1"')
+    expect(resolver.userMessage).not.toContain(quizId)
+    expect(resolver.userMessage).not.toContain('PREGUNTA-ABIERTA-SECRETA')
+    expect(resolver.responseFormat?.name).toBe('student_assistant_resolver')
+    expect(callsWith(RESOLVER_MARKER)).toHaveLength(0)
+  })
+})
+
+test('work past the inline budget returns 202, and the quota settles when it finishes', async () => {
+  process.env.ASSISTANT_INLINE_BUDGET_MS = '20'
+  installAI({ resolver: () => actions(act('create_flashcards', { topic: 'Triángulos y ángulos' })), other: () => undefined })
+  const slow = setAIHandler
+  calls = []
+  slow(async o => {
+    calls.push(o)
+    if (o.systemPrompt.includes(FLASHCARDS_MARKER)) await new Promise(resolve => setTimeout(resolve, 150))
+    if (o.systemPrompt.includes('curriculum scope classifier')) return ok(JSON.stringify({ allowed: true, subject: SUBJECT_1 }))
+    return ok(defaultReply(o))
+  })
+  const token = await asStudent1()
+  const first = await send(token, { message: 'Hazme tarjetas de triángulos' })
+  expect(first.status).toBe(202)
+  expect(first.body.turn.status).toBe('executing')
+  let turn = first.body.turn
+  for (let i = 0; i < 40 && (turn.status === 'executing' || turn.status === 'resolving'); i++) {
+    await new Promise(resolve => setTimeout(resolve, 25))
+    turn = (await (await app.request(`/api/student/assistant/turns/${turn.id}`, authed(token))).json() as { turn: StudentAssistantTurn }).turn
+  }
+  expect(turn.status).toBe('done')
+  expect(turn.actions[0]!.status).toBe('completed')
+  expect(logs()).toHaveLength(1)
+})
+
+test('a side panel chat keeps its own key, so the panel finds it again; only work: keys change behavior', async () => {
+  installAI()
+  const token = await asStudent1()
+  const section = insertTocItem({ grade: 7, subject: SUBJECT_1, unitName: 'Ángulos interiores', fileName: 'test.pdf', page: 44, pageEnd: 46, depth: 2, order: 5 })
+  const { body } = await send(token, { chatId: 'panel-chat', contextKey: `textbook:${section}`, sectionId: section })
+  expect(body.turn).toMatchObject({ status: 'done', context: { contextKey: `textbook:${section}`, sectionId: section } })
+  expect(body.turn.context.workId).toBeUndefined()
+  const found = await app.request(`/api/chats/context?key=${encodeURIComponent(`textbook:${section}`)}`, authed(token))
+  expect(await found.json()).toMatchObject({ id: 'panel-chat', contextKey: `textbook:${section}`, sectionId: section })
+  expect((await send(token, { chatId: 'panel-chat-2', contextKey: 'work:../other' })).status).toBe(400)
+})

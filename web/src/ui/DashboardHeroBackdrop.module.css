@@ -1,16 +1,17 @@
-.backdrop { position: absolute; inset: 0 0 auto; height: 398px; pointer-events: none; }
-.backdrop::before { content: ''; position: absolute; inset: 0; border-radius: 7px; background: #b5dccf; }
+/* Sizes come from the page's hero (--dashboard-hero-height, --dashboard-photo-height); defaults are the Figma 398px band. */
+.backdrop { position: absolute; inset: 0 0 auto; height: var(--dashboard-hero-height, 398px); pointer-events: none; }
+.backdrop::before { content: ''; position: absolute; inset: 0; border-radius: 7px; background: var(--palette-mint); }
 .mint, .yellow { position: absolute; display: block; border-radius: 137px; }
-.mint { left: 41%; top: 175px; width: 346px; height: 248px; background: #98c5b6; }
-.yellow { left: 55.5%; top: 123px; width: 261px; height: 248px; background: #fcf2d4; }
-.photo { position: absolute; right: 0; top: 24px; width: min(32%, 520px); height: 310px; object-fit: cover; object-position: center; border-radius: 155px 0 0 155px; }
+.mint { left: 41%; top: 44%; width: 346px; height: 248px; background: var(--color-mint-dark); }
+.yellow { left: 55.5%; top: 31%; width: 261px; height: 248px; background: var(--color-orange-91); }
+.photo { position: absolute; right: 0; top: 24px; width: min(32%, 520px); height: var(--dashboard-photo-height, 310px); object-fit: cover; object-position: center; border-radius: 155px 0 0 155px; }
 @media (max-width: 1050px) {
   .photo { width: 32%; }
   .mint { left: 48%; width: 280px; }
   .yellow { left: 65%; width: 220px; }
 }
 @media (max-width: 760px) {
-  .backdrop { height: 290px; overflow: hidden; border-radius: 7px; }
+  .backdrop { height: var(--dashboard-hero-height, 290px); overflow: hidden; border-radius: 7px; }
   .photo { display: none; }
   .mint, .yellow { display: none; }
 }

@@ -1,3 +1,6 @@
+import { gradingState } from '@shared/grading/gradingState'
+import { readyDraftSql, releasableSql } from '../../services/gradingEligibility'
+import { MAX_PLAN_BYTES, interpretRubric, validateRubricPlan } from '../../services/rubricPipeline'
 import { bodyLimit } from 'hono/body-limit'
 import { downloadAssignmentFile, validateAssignmentFile } from '../../services/assignmentFiles'
 import { atomicRoute } from '../../db/atomicRoute'
@@ -9,14 +12,84 @@ import { newId } from '../../utils/id'
 import { errorName, log } from '../../utils/logger'
 import { callAI } from '../../services/openai'
 import { renumberPublishedAssignments } from '../../services/publishedAssignments'
-import { normalizeQuestionType, validateTypedQuestion, type QuestionType } from '../../services/questionTypes'
+import { validateTypedQuestion } from '@shared/assessments/questionTypes'
 import { defaultAssignmentType, gradeSubmissionWithAI, parseQuestions, type AssignmentType } from '../../services/assignmentGrading'
 import { extractTextFromDocument } from '../../services/documentParser'
-import { isExactScience } from '../../services/quizPipeline'
+import { generateAssignment } from '../../services/assignmentGeneration'
+import { fileOwnerOf, parseFileIds } from '../../services/fileGrounding'
+import { markDraftPublished } from '../../services/assessmentDrafts'
+import { GenerationError } from '../../services/generationError'
 import { getTeacherClass } from './shared'
 
 /** Assignments: generation, publishing, submissions, AI grading, release and CSV export. */
 export const assignmentsRoutes = new Hono<AppEnv>()
+
+assignmentsRoutes.post('/assignments/rubric/interpret', bodyLimit({ maxSize: 100000, onError:c => c.json({errorCode:'rubric_too_large'},413) }), async c => {
+  const body = await c.req.json().catch(error => { if (error instanceof SyntaxError) return null; throw error })
+  if (typeof body?.source !== 'string' || !body.source.trim() || body.source.length > 30000
+    || typeof body.maxScore !== 'number' || !Number.isFinite(body.maxScore) || body.maxScore <= 0 || body.maxScore > 100) {
+    return c.json({ error: 'Invalid rubric', errorCode: 'rubric_plan_invalid' }, 400)
+  }
+  try { return c.json(await interpretRubric(body.source.trim(), body.maxScore)) }
+  catch (error) {
+    const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : undefined
+    console.error('[rubric-interpretation] failed', error instanceof Error ? error.message : 'Unknown error', cause ?? '')
+    return c.json({ error: 'Could not interpret rubric', errorCode: 'rubric_interpretation_failed' }, 422)
+  }
+})
+
+function validRubricInstructions(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 10000) return false
+  const words = value.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+  return /\p{L}/u.test(value) && new Set(words).size >= 2
+}
+
+// "Use the language of the instructions" alone came back in English for Spanish instructions,
+// so the teacher's language is named outright. Spanish is the default, like the rest of the app.
+const rubricLanguage = (value: unknown) => value === 'en' ? 'English' : 'Spanish'
+
+async function generateRubricSource(instructions:string, maxScore:number, language = 'Spanish') {
+  const result = await callAI({
+    systemPrompt:`Draft a concise grading rubric for the teacher based on the assignment instructions. Write the whole rubric in ${language}. Give each criterion a point maximum and concrete expectations. The points must add up to maxScore. Return only the rubric as plain text, with no Markdown.`,
+    userMessage:JSON.stringify({instructions:instructions.trim(),maxScore}), temperature:0, maxTokens:2000,
+  })
+  return result.text.trim()
+}
+
+assignmentsRoutes.post('/assignments/rubric/generate', bodyLimit({maxSize:64_000,onError:c => c.json({errorCode:'rubric_too_large'},413)}), async c => {
+  const body = await c.req.json().catch(error => { if (error instanceof SyntaxError) return null; throw error })
+  if (!validRubricInstructions(body?.instructions) ||
+      typeof body.maxScore !== 'number' || !Number.isFinite(body.maxScore) || body.maxScore < 1 || body.maxScore > 100) return c.json({errorCode:'rubric_generation_invalid'},400)
+  let source: string
+  try { source = await generateRubricSource(body.instructions, body.maxScore, rubricLanguage(body.language)) }
+  catch { return c.json({errorCode:'rubric_interpretation_failed'},502) }
+  if (!source || source.length > 30000) return c.json({error:'Could not generate rubric',errorCode:'rubric_interpretation_failed'},422)
+  return c.json({source})
+})
+
+assignmentsRoutes.put('/assignments/:id/rubric-plan', bodyLimit({maxSize:MAX_PLAN_BYTES, onError:c => c.json({errorCode:'rubric_too_large'},413)}), atomicRoute(async c => {
+  const assignment = await db.query('SELECT rubric_plan, rubric, max_score FROM published_assignments WHERE id = ? AND teacher_id = ?').get(c.req.param('id'), c.get('user').sub)
+  if (!assignment) return c.json({ error: 'Assignment not found' }, 404)
+  const body = await c.req.json().catch(error => {
+    if (error instanceof SyntaxError) return null
+    throw error
+  })
+  let plan
+  try {
+    if (typeof body?.source !== 'string' || !body.source.trim() || body.source.length > 30000) throw new Error('Invalid rubric')
+    plan = validateRubricPlan(body, body.source.trim(), Number(assignment.max_score))
+  } catch { return c.json({ error: 'Invalid rubric', errorCode: 'rubric_plan_invalid' }, 400) }
+  const serialized = JSON.stringify(plan)
+  if (serialized === assignment.rubric_plan) return c.json({ok:true})
+  await db.run('UPDATE published_assignments SET rubric_plan = ?, rubric = ?, rubric_version = rubric_version + 1 WHERE id = ?', [serialized, plan.source, c.req.param('id')])
+  await db.run(`UPDATE assignment_submissions SET grading_token = NULL, grading_started_at = NULL, grading_attempts = 0,
+      ai_score = NULL, ai_feedback = NULL, grading_audit = NULL, question_breakdown = NULL, status = 'pending',
+      grading_error = 'grade_rubric_changed'
+      WHERE assignment_id = ? AND released = 0 AND (grading_method = 'ai' OR status = 'pending')`, [c.req.param('id')])
+  return c.json({ ok: true })
+
+}))
+
 
 /**
  * Generate an assignment grounded in the class's textbook.
@@ -33,14 +106,14 @@ export const assignmentsRoutes = new Hono<AppEnv>()
  * falling back to the model's own knowledge — that fallback IS the bug.
  */
 // Parse a teacher-owned rubric into editable text before assignment creation.
-assignmentsRoutes.post('/assignments/rubric', bodyLimit({ maxSize: 15 * 1024 * 1024 }), async c => {
-  const body = await c.req.json().catch(() => null)
+assignmentsRoutes.post('/assignments/rubric', bodyLimit({ maxSize: 15 * 1024 * 1024, onError:c => c.json({errorCode:'rubric_too_large'},413) }), async c => {
+  const body = await c.req.json().catch(error => { if (error instanceof SyntaxError) return null; throw error })
   const file = validateAssignmentFile(body?.file)
-  if (!file) return c.json({ error: 'Archivo de rúbrica inválido (máximo 10 MB).' }, 400)
+  if (!file) return c.json({ errorCode: 'rubric_file_invalid' }, 400)
   const parsed = await extractTextFromDocument(file.file_data, file.mime_type, file.filename)
-  if (!parsed.success || !parsed.text.trim()) return c.json({ error: 'No se pudo leer la rúbrica. Usa un documento con texto legible.' }, 422)
-  if (parsed.text.length > 30000) return c.json({ error: 'La rúbrica es demasiado larga (máximo 30000 caracteres).' }, 400)
-  return c.json({ filename: file.filename, text: parsed.text })
+  if (!parsed.success || !parsed.text.trim()) return c.json({ errorCode: 'rubric_unreadable' }, 422)
+  if (parsed.text.length > 30000) return c.json({ errorCode: 'rubric_too_large' }, 400)
+  return c.json({ filename: file.filename, text: parsed.text, lowConfidence: !!parsed.lowConfidence })
 })
 
 assignmentsRoutes.post('/assignments/generate', async (c) => {
@@ -50,11 +123,14 @@ assignmentsRoutes.post('/assignments/generate', async (c) => {
     return c.json({ error: 'Se requiere un prompt descriptivo.' }, 400)
   }
   const prompt = String(body.prompt).trim()
+  // Optional teacher files to ground on instead of the textbook.
+  const fileIds = parseFileIds(body.fileIds)
+  if (!fileIds) return c.json({ error: 'Lista de archivos no válida.', errorCode: 'file_ids_invalid' }, 400)
 
   // The class is the source of truth for grade and subject. `subject`/`grade`
   // in the body are accepted only as a legacy fallback while clients update.
   const classId = body.classId ? String(body.classId) : ''
-  const cls = classId ? (await getTeacherClass(user.sub, classId)) : null
+  const cls = classId ? (await getTeacherClass(user, classId)) : null
   if (classId && !cls) return c.json({ error: 'Clase no encontrada' }, 404)
 
   const subject = cls?.subject ?? (body.subject ? String(body.subject).trim() : '')
@@ -67,427 +143,147 @@ assignmentsRoutes.post('/assignments/generate', async (c) => {
     }, 400)
   }
 
-  // Resolve the curriculum unit, when one was chosen.
-  let unit: { id: string; unit_name: string; discipline: string | null; is_exact_science: number | null } | null = null
-  if (body.tocItemId) {
-    unit = (await db.query(
-      `SELECT id, unit_name, discipline, is_exact_science FROM toc_items
-       WHERE id = ? AND grade = ? AND subject = ?`,
-    ).get(String(body.tocItemId), grade, subject)) as { id: string; unit_name: string; discipline: string | null; is_exact_science: number | null } | null
-    if (!unit) {
-      return c.json({ error: 'La unidad no corresponde a la clase seleccionada.' }, 400)
-    }
+  try {
+    return c.json(await generateAssignment({
+      grade, subject, prompt, tocItemId: body.tocItemId, questionCount: body.questionCount, questionTypes: body.questionTypes,
+      // Files are checked inside the service before any AI call: someone else's file is a 404.
+      ...(fileIds.length ? { source: { kind: 'files' as const, owner: fileOwnerOf(user), fileIds } } : {}),
+    }))
+  } catch (error) {
+    if (error instanceof GenerationError) return c.json(error.body, error.status)
+    throw error
   }
-
-  const { searchChunksForSubjectQuiz, buildCitedContext, resolveCitations, getSubjectChunkCount } =
-    await import('../../services/rag')
-
-  if ((await getSubjectChunkCount(grade, subject)) === 0) {
-    return c.json({
-      error: `No hay contenido del libro para ${subject} en este grado. Pide al administrador que ingrese los PDF de la materia.`,
-      errorCode: 'book_content_missing',
-      errorParams: { subject },
-      noBookContent: true,
-    }, 400)
-  }
-
-  // Prefer the form's explicit count, while retaining prompt parsing for older
-  // clients. The count controls retrieval and output budget so a request for
-  // many distinct questions is not silently capped by the default limits.
-  const countMatch = prompt.match(/(\d+)\s*(pregunta|question)/i)
-  const requestedCount = Number.isFinite(Number(body.questionCount))
-    ? Math.min(Math.max(Number(body.questionCount), 1), 40)
-    : countMatch ? Math.min(Math.max(Number(countMatch[1]), 1), 40) : null
-  const requestedQuestionTypes: QuestionType[] = Array.isArray(body.questionTypes)
-    ? [...new Set<QuestionType>(body.questionTypes.map((type: unknown) => normalizeQuestionType(type)))]
-    : []
-
-  // The unit name carries the topic; the teacher's prompt describes the format.
-  const retrievalQuery = [unit?.unit_name, prompt].filter(Boolean).join(' ')
-  const chunkLimit = requestedCount ? Math.min(Math.max(requestedCount + 5, 10), 40) : 10
-  const chunks = await searchChunksForSubjectQuiz(retrievalQuery, grade, subject, chunkLimit, {
-    unitId: unit?.id,
-    discipline: unit?.discipline ?? undefined,
-  })
-
-  if (chunks.length === 0) {
-    return c.json({
-      error: unit
-        ? `El libro no tiene contenido sobre "${unit.unit_name}". No se puede generar una tarea verificada para esta unidad.`
-        : 'No se encontró contenido del libro para esa descripción. Elige una unidad del índice.',
-      errorCode: unit ? 'book_unit_content_missing' : 'book_description_content_missing',
-      ...(unit ? { errorParams: { unit: unit.unit_name } } : {}),
-      unitEmpty: true,
-    }, 422)
-  }
-
-  const { context, byHandle } = buildCitedContext(chunks)
-  const topicLine = unit ? `UNIDAD: ${unit.unit_name}` : 'UNIDAD: (no especificada)'
-  const exactScience = unit?.is_exact_science === 1 || isExactScience(subject, unit?.unit_name)
-
-  const exactScienceBlock = exactScience ? `
-CIENCIAS EXACTAS — EJERCICIOS OBLIGATORIOS:
-- Cada pregunta debe plantear un ejercicio con valores numéricos concretos tomados o derivados del libro.
-- PROHIBIDO: "¿Qué es…?", "Describe…", "Explica…". Usa: Calcula, Resuelve, Encuentra, Determina.
-- NIVEL SECUNDARIA: nunca aritmética elemental (7+5, 9×6). Usa fracciones, álgebra, geometría o varios pasos.
-` : ''
-
-  const questionTypePlan = requestedQuestionTypes.length > 0
-    ? requestedCount
-      ? (() => {
-          const base = Math.floor(requestedCount / requestedQuestionTypes.length)
-          const remainder = requestedCount % requestedQuestionTypes.length
-          return requestedQuestionTypes
-            .map((type, index) => `${base + (index < remainder ? 1 : 0)} ${type}`)
-            .join(', ')
-        })()
-      : requestedQuestionTypes.join(', ')
-    : ''
-  const questionTypeBlock = questionTypePlan
-    ? `
-FORMATO SOLICITADO POR EL DOCENTE:
-- Usa exclusivamente estos tipos: ${requestedQuestionTypes.join(', ')}.
-- Distribuye las ${requestedCount ?? 'preguntas'} entre ellos como sigue: ${questionTypePlan}.
-- No sustituyas un tipo por otro. En particular, "short" es una respuesta breve de una o dos frases sin opciones; "open" es una respuesta desarrollada.
-`
-    : ''
-
-  const systemPrompt = `Eres un asistente para maestros de secundaria en México.
-Generas tareas ancladas EXCLUSIVAMENTE en el libro de texto SEP proporcionado.
-
-MATERIA: ${subject}
-${topicLine}
-${exactScienceBlock}
-REGLAS OBLIGATORIAS:
-1. Usa ÚNICAMENTE información del CONTEXTO DEL LIBRO. No uses conocimiento externo.
-2. Cada pregunta debe poder responderse con el contenido del contexto.
-3. Cada pregunta debe indicar en "fuentes" las etiquetas (F1, F2, …) de donde proviene.
-4. Si el contexto no alcanza para el número pedido, genera MENOS preguntas —
-   NUNCA inventes contenido, pero TAMPOCO devuelvas "questions": [] cuando el
-   contexto SÍ tiene contenido aprovechable. Menos preguntas siempre es mejor
-   que ninguna: si el maestro pidió 20 y el contexto solo sostiene 8
-   preguntas distintas y verificables, genera esas 8. Un arreglo vacío solo
-   es válido cuando el contexto no tiene NINGÚN contenido relevante al tema.
-5. Escribe todo en español, salvo que la materia sea Inglés.
-6. Sigue EXACTAMENTE el formato que pidió el maestro. Si dijo "opción múltiple",
-   usa mcq; si dijo "verdadero/falso", usa true_false; si dijo "completar
-   espacios", usa fill_blank; si dijo "abiertas" o "de análisis", usa open. NO
-   sustituyas el formato pedido por otro — en particular, no conviertas una
-   solicitud de preguntas abiertas, de completar espacios o de comprensión
-   lectora en preguntas de opción múltiple.
-${questionTypeBlock}
-
-TIPO DE TAREA — elige "assignmentType" ANTES de escribir las preguntas:
-
-- "comprehension": el maestro pidió comprensión lectora, un ensayo, o una
-  respuesta de formato libre y extenso, SIN mencionar un número o tipo de
-  preguntas. En este caso "questions" debe ser exactamente [] (arreglo
-  vacío); el alumno responderá en un solo cuadro de texto libre, no pregunta
-  por pregunta.
-
-- "qa": el maestro pidió una LISTA de preguntas — de cualquier tipo
-  individual (opción múltiple, verdadero/falso, respuesta corta, completar espacios, o
-  preguntas abiertas numeradas). Usa "qa" incluso si TODAS las preguntas son
-  de tipo "open"; "qa" describe la estructura (una lista numerada), no el
-  tipo de cada pregunta.
-
-REGLA DE PRIORIDAD cuando el prompt menciona AMBAS cosas — por ejemplo
-"4 preguntas MCQ, comprensión lectora" o "comprensión lectora con 3 preguntas
-de opción múltiple": un número o tipo de pregunta explícito SIEMPRE gana sobre
-la palabra "comprensión lectora". En ese caso "comprensión lectora" describe
-el TEMA o la HABILIDAD a evaluar (comprensión de un texto del libro), no la
-estructura del documento — usa "qa" con esa cantidad y tipo de preguntas,
-basadas en la lectura del texto. NUNCA descartes en silencio la parte de la
-petición que pedía preguntas — si el maestro pidió preguntas, siempre debe
-recibir preguntas.
-
-Ejemplos:
-- "Comprensión lectora" (sola, sin número ni tipo) → { "assignmentType": "comprehension", "questions": [] }
-- "5 preguntas abiertas" → { "assignmentType": "qa", "questions": [ 5× tipo "open" ] }
-- "3 preguntas de análisis" → { "assignmentType": "qa", "questions": [ 3× tipo "open" ] }
-- "Completa los espacios" → { "assignmentType": "qa", "questions": [ tipo "fill_blank" ] }
-- "4 preguntas MCQ" → { "assignmentType": "qa", "questions": [ 4× tipo "mcq" ] }
-- "4 preguntas MCQ, comprensión lectora" → { "assignmentType": "qa", "questions": [ 4× tipo "mcq", sobre la comprensión del texto ] }
-  (NO "comprehension" — el maestro pidió preguntas explícitas, así que las recibe.)
-
-TIPOS DE PREGUNTA (solo aplica cuando assignmentType es "qa") — lee la
-descripción del maestro y asigna "type" según lo que pidió. Si no especifica
-un tipo, usa "open" — NUNCA "mcq" por defecto. Una misma tarea puede mezclar
-tipos: por ejemplo "2 de opción múltiple y 1 abierta" produce dos preguntas
-"mcq" y una "open".
-
-- "open" (abierta / de análisis / ensayo / "completa los espacios" narrativo):
-  { "type": "open", "text": "…", "points": N, "fuentes": ["F1"] }
-
-- "short" (respuesta corta de una o dos frases, sin opciones):
-  { "type": "short", "text": "…", "points": N, "fuentes": ["F1"] }
-
-- "mcq" (opción múltiple): EXACTAMENTE 4 opciones. "answer" debe copiar
-  textualmente una de las opciones, sin cambiar ni una letra. Las 3 opciones
-  incorrectas deben ser del mismo tema y verosímiles — NUNCA datos inventados
-  que contradigan el libro, y nunca "Opción A/B/C/D" como texto de relleno.
-  { "type": "mcq", "text": "…", "options": ["…","…","…","…"], "answer": "…", "points": N, "fuentes": ["F1"] }
-
-- "true_false" (verdadero/falso): la afirmación completa va en "text".
-  "options" es siempre ["Verdadero","Falso"] y "answer" es una de esas dos
-  palabras, exactamente.
-  { "type": "true_false", "text": "La suma de los ángulos internos de un triángulo es 180°.", "options": ["Verdadero","Falso"], "answer": "Verdadero", "points": N, "fuentes": ["F1"] }
-
-- "fill_blank" (completar espacios en blanco): escribe "___" en "text" donde
-  va el espacio; "answer" es la palabra o frase exacta que lo completa.
-  { "type": "fill_blank", "text": "La fórmula del perímetro del cuadrado es P = 4 × ___.", "answer": "lado", "points": N, "fuentes": ["F1"] }
-
-Devuelve SOLO JSON válido, sin markdown:
-{
-  "assignmentType": "qa" | "comprehension",
-  "title": "título breve",
-  "instructions": "instrucciones claras para el alumno",
-  "suggestedMaxScore": number,
-  "questions": [ /* ver TIPOS DE PREGUNTA arriba — mezcla los tipos que pidió el maestro */ ]
-}
-
-CONTEXTO DEL LIBRO (${subject}${unit ? `, ${unit.unit_name}` : ''}):
-${context}`
-
-  const maxTok = Math.max(1800, (requestedCount ?? 8) * 220)
-  const generationPrompt = requestedCount
-    ? `${prompt}\n\nREQUISITO DEL FORMULARIO: genera ${requestedCount} preguntas distintas, si el contenido verificable lo permite.`
-    : prompt
-
-  // Parses one AI response into typed, cited questions — shared by the first
-  // attempt and the retry below so both go through identical validation.
-  const parseAssignment = (
-    text: string,
-  ): { assignmentType: 'qa' | 'comprehension'; questions: any[]; title: string; instructions: string; suggestedMaxScore: number } | null => {
-    let parsed: any
-    try {
-      const cleaned = text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim()
-      parsed = JSON.parse(cleaned)
-    } catch {
-      return null
-    }
-    const assignmentType = parsed.assignmentType === 'comprehension' ? 'comprehension' : 'qa'
-    const rawQuestions = Array.isArray(parsed.questions) ? parsed.questions : []
-    const questions = rawQuestions
-      .map((q: any) => {
-        // A malformed mcq/true_false/fill_blank (wrong option count, an answer
-        // that matches no option) is dropped here rather than shown broken —
-        // same rule the quiz pipeline applies to its own parser.
-        const typed = validateTypedQuestion(q)
-        if (!typed) return null
-
-        const fuentes = resolveCitations(q?.fuentes, byHandle)
-        const points = Number(q?.points)
-        return {
-          type: typed.type,
-          text: String(q?.text ?? '').trim(),
-          points: Number.isFinite(points) && points > 0 ? points : 5,
-          ...(typed.options ? { options: typed.options } : {}),
-          ...(typed.answer !== undefined ? { answer: typed.answer } : {}),
-          fuentes: fuentes.map((f) => ({
-            chunkId: f.chunkId, libro: f.libro, materia: f.materia, pagina: f.pagina,
-          })),
-          _excerpts: fuentes.map((f) => f.excerpt),
-        }
-      })
-      // A question with no resolvable source was not written from the book.
-      .filter(
-        (q: any): q is NonNullable<typeof q> =>
-          q !== null && q.text.length > 0 && (assignmentType === 'comprehension' || q.fuentes.length > 0),
-      )
-    return { assignmentType, questions, title: parsed.title, instructions: parsed.instructions, suggestedMaxScore: parsed.suggestedMaxScore }
-  }
-
-  const result = await callAI({
-    systemPrompt,
-    userMessage: generationPrompt,
-    maxTokens: maxTok,
-    temperature: 0.4,
-  })
-
-  let attempt = parseAssignment(result.text)
-  if (!attempt) {
-    // Previously silent — a parse failure gave zero diagnostic signal, so
-    // there was no way to tell "the model refused" from "the model produced
-    // malformed JSON" from "the model hit a length limit mid-object" without
-    // reproducing the request by hand.
-    // Shape, not content: enough to tell a refusal (no JSON at all) from a
-    // reply cut off at the token limit from malformed JSON.
-    const reply = result.text.trim()
-    log.warn('assignments.generate_unparsed', {
-      promptChars: prompt.length,
-      replyChars: reply.length,
-      maxTokens: maxTok,
-      looksLikeJson: /^(```(json)?\s*)?\{/.test(reply),
-      looksTruncated: !/[}`]$/.test(reply),
-    })
-    return c.json({ error: 'La IA no pudo generar una tarea válida. Intenta con una descripción más específica.' }, 422)
-  }
-
-  // Prompt instructions alone don't reliably stop the model from returning
-  // "questions": [] on a large ask it judges it can't fully satisfy — proven
-  // by testing (N=20+ against a 500+ chunk unit still came back empty). One
-  // retry, explicitly forbidding an empty array, recovers most of these.
-  if (attempt.assignmentType === 'qa' && attempt.questions.length === 0) {
-    const retryResult = await callAI({
-      systemPrompt: `${systemPrompt}
-
-IMPORTANTE: tu intento anterior devolvió "questions": [] — eso NO es aceptable
-cuando el CONTEXTO DEL LIBRO tiene contenido relevante al tema, como en este
-caso. Genera TANTAS preguntas distintas y verificables como el contexto
-permita, aunque sean muchas menos de las pedidas. Incluso 1 pregunta es mejor
-que un arreglo vacío.`,
-      userMessage: generationPrompt,
-      maxTokens: maxTok,
-      temperature: 0.5,
-    })
-    const retryAttempt = parseAssignment(retryResult.text)
-    if (retryAttempt && retryAttempt.questions.length > 0) {
-      attempt = retryAttempt
-    }
-  }
-
-  const { assignmentType, questions } = attempt
-
-  if (assignmentType === 'qa' && questions.length === 0) {
-    const tooMany = requestedCount !== null && requestedCount > 15
-    return c.json({
-      error: tooMany
-        ? `La IA no pudo generar ${requestedCount} preguntas verificables contra el libro. Pide un número menor (10-15) o inténtalo de nuevo.`
-        : 'La IA no generó preguntas verificables contra el libro. Intenta de nuevo o elige otra unidad.',
-    }, 422)
-  }
-
-  const allSources = [...byHandle.values()].map((f) => ({
-    chunkId: f.chunkId, libro: f.libro, materia: f.materia, pagina: f.pagina, excerpt: f.excerpt,
-  }))
-
-  return c.json({
-    assignmentType,
-    title: attempt.title ?? '',
-    instructions: attempt.instructions ?? '',
-    suggestedMaxScore: Math.min(100, Math.max(1, Number(attempt.suggestedMaxScore) || 100)),
-    questions,
-    // Everything the generation drew on, so the teacher can verify without
-    // opening the book — the guarantee the student side already provides.
-    fuentes: allSources,
-    books: [...new Set(chunks.map((ch) => ch.bookTitle))],
-    unitId: unit?.id ?? null,
-    unitName: unit?.unit_name ?? null,
-    discipline: unit?.discipline ?? null,
-  })
 })
 
 // Create assignment (comprehension = free text, qa = structured questions)
-assignmentsRoutes.post('/assignments', atomicRoute(async (c) => {
+assignmentsRoutes.post('/assignments', bodyLimit({maxSize:MAX_PLAN_BYTES + 128_000}), async c => {
   const user = c.get('user')
-  await lockPublication(`publications:${user.sub}`)
   const body = await c.req.json().catch(() => null)
-  if (!body?.classId || typeof body?.instructions !== 'string' || !body.instructions.trim()) {
-    return c.json({ error: 'Clase e instrucciones son requeridos' }, 400)
-  }
-  const cls = (await getTeacherClass(user.sub, String(body.classId)))
-  if (!cls) return c.json({ error: 'Clase no encontrada' }, 404)
-
-  const assignmentType: AssignmentType =
-    body.assignmentType === 'upload' ? 'upload'
-    : body.assignmentType === 'qa' ? 'qa'
-    : body.assignmentType === 'comprehension' ? 'comprehension'
-    : defaultAssignmentType(cls.subject)
-
-  let questionsJson: string | null = null
-  if (assignmentType === 'qa') {
-    // Keep `points`. The generator produces them and the grading prompt renders
-    // "[N pts]" per question, but they used to be dropped here — so the grader
-    // was told every question was worth the default regardless of difficulty.
-    // `fuentes` rides along too. This mapping rebuilds each object from scratch,
-    // so any field not named here is silently dropped — which is exactly how
-    // `points` was lost before. Sources must survive publish or the teacher's
-    // verification disappears the moment the assignment is saved.
-    const questions = Array.isArray(body.questions)
-      ? body.questions
-          .map((q: unknown) => {
-            const raw = q as any
-            const points = Number(raw?.points)
-            const fuentes = Array.isArray(raw?.fuentes)
-              ? raw.fuentes
-                  .map((f: any) => ({
-                    chunkId: String(f?.chunkId ?? ''),
-                    libro: String(f?.libro ?? ''),
-                    materia: String(f?.materia ?? ''),
-                    pagina: f?.pagina == null ? null : Number(f.pagina),
-                  }))
-                  .filter((f: { libro: string }) => f.libro)
-              : []
-            // The teacher may have hand-edited a generated question (e.g.
-            // retyped an option without updating "answer"). Unlike at
-            // generation time — where a malformed mcq is dropped because it
-            // came from an untrusted model — here the question is something
-            // the teacher reviewed and approved, so a broken mcq/true_false
-            // shape downgrades to a plain open question instead of vanishing
-            // from the assignment the teacher thought they were publishing.
-            const typed = validateTypedQuestion(raw) ?? { type: 'open' as const }
-            return {
-              type: typed.type,
-              text: String(raw?.text ?? raw ?? '').trim(),
-              points: Number.isFinite(points) && points > 0 ? points : 5,
-              ...(typed.options ? { options: typed.options } : {}),
-              ...(typed.answer !== undefined ? { answer: typed.answer } : {}),
-              ...(fuentes.length > 0 ? { fuentes } : {}),
-            }
-          })
-          .filter((q: { text: string }) => q.text)
-      : []
-    if (questions.length === 0) {
-      return c.json({ error: 'Agrega al menos una pregunta para tareas de preguntas y respuestas' }, 400)
+  if (body?.assignmentType === 'upload' && !String(body.rubric ?? '').trim()) {
+    if (!validRubricInstructions(body.instructions)) {
+      return c.json({error:'Add instructions or set up a grading rubric first.'},400)
     }
-    questionsJson = JSON.stringify(questions)
+    if (!await getTeacherClass(user, String(body.classId))) return c.json({error:'Clase no encontrada'},404)
+    body.rubric = await generateRubricSource(body.instructions, Math.min(100,Math.max(1,Number(body.maxScore)||100)), rubricLanguage(body.language))
+    if (!body.rubric) return c.json({error:'Could not generate rubric',errorCode:'rubric_interpretation_failed'},422)
   }
+  return atomicRoute(async c => {
+    await lockPublication(`publications:${user.sub}`)
+    if (!body?.classId || typeof body?.instructions !== 'string' || (body.assignmentType !== 'upload' && !body.instructions.trim())) {
+      return c.json({ error: 'Clase e instrucciones son requeridos' }, 400)
+    }
+    const cls = (await getTeacherClass(user, String(body.classId)))
+    if (!cls) return c.json({ error: 'Clase no encontrada' }, 404)
 
-  const maxScore = Math.min(100, Math.max(1, Number(body.maxScore) || 100))
-  // Persisted at creation so auto-grading on submit can honour it. Previously
-  // it could only be set later, via the ai-grade endpoint.
-  const rubric = body?.rubric ? String(body.rubric).trim() : null
-  if (rubric && rubric.length > 30000) return c.json({ error: 'La rúbrica es demasiado larga' }, 400)
-  const autoRelease = 0
-  const sourcesJson = Array.isArray(body?.fuentes) && body.fuentes.length > 0
-    ? JSON.stringify(body.fuentes)
-    : null
-  const unitId = body?.unitId ? String(body.unitId) : null
+    const assignmentType: AssignmentType =
+      body.assignmentType === 'upload' ? 'upload'
+      : body.assignmentType === 'qa' ? 'qa'
+      : body.assignmentType === 'comprehension' ? 'comprehension'
+      : defaultAssignmentType(cls.subject)
 
-  await renumberPublishedAssignments(user.sub, cls.grade, cls.group_name, cls.subject)
-  const numRow = (await db.query(`
-    SELECT COALESCE(MAX(assignment_number), 0) as n FROM published_assignments
-    WHERE teacher_id = ? AND grade = ? AND group_name = ? AND subject = ?
-  `).get(user.sub, cls.grade, cls.group_name, cls.subject)) as { n: number }
-  const assignmentNumber = (numRow?.n ?? 0) + 1
-  const numberedTitle = assignmentType === 'qa'
-    ? `Preguntas y respuestas ${assignmentNumber}`
-    : `Text Analysis ${assignmentNumber}`
-  // The teacher's own title is the title; renumbering only rewrites generated ones.
-  const customTitle = body?.title ? String(body.title).trim().slice(0, 200) : ''
-  const title = customTitle || numberedTitle
-  const instructions = String(body.instructions).trim()
+    let questionsJson: string | null = null
+    if (assignmentType === 'qa') {
+      // Keep `points`. The generator produces them and the grading prompt renders
+      // "[N pts]" per question, but they used to be dropped here — so the grader
+      // was told every question was worth the default regardless of difficulty.
+      // `fuentes` rides along too. This mapping rebuilds each object from scratch,
+      // so any field not named here is silently dropped — which is exactly how
+      // `points` was lost before. Sources must survive publish or the teacher's
+      // verification disappears the moment the assignment is saved.
+      const questions = Array.isArray(body.questions)
+        ? body.questions
+            .map((q: unknown) => {
+              const raw = q as any
+              const points = Number(raw?.points)
+              const fuentes = Array.isArray(raw?.fuentes)
+                ? raw.fuentes
+                    .map((f: any) => ({
+                      chunkId: String(f?.chunkId ?? ''),
+                      libro: String(f?.libro ?? ''),
+                      materia: String(f?.materia ?? ''),
+                      pagina: f?.pagina == null ? null : Number(f.pagina),
+                    }))
+                    .filter((f: { libro: string }) => f.libro)
+                : []
+              // The teacher may have hand-edited a generated question (e.g.
+              // retyped an option without updating "answer"). Unlike at
+              // generation time — where a malformed mcq is dropped because it
+              // came from an untrusted model — here the question is something
+              // the teacher reviewed and approved, so a broken mcq/true_false
+              // shape downgrades to a plain open question instead of vanishing
+              // from the assignment the teacher thought they were publishing.
+              const typed = validateTypedQuestion(raw) ?? { type: 'open' as const }
+              return {
+                type: typed.type,
+                text: String(raw?.text ?? raw ?? '').trim(),
+                points: Number.isFinite(points) && points > 0 ? points : 5,
+                ...(typed.options ? { options: typed.options } : {}),
+                ...(typed.answer !== undefined ? { answer: typed.answer } : {}),
+                ...(fuentes.length > 0 ? { fuentes } : {}),
+              }
+            })
+            .filter((q: { text: string }) => q.text)
+        : []
+      if (questions.length === 0) {
+        return c.json({ error: 'Agrega al menos una pregunta para tareas de preguntas y respuestas' }, 400)
+      }
+      questionsJson = JSON.stringify(questions)
+    }
 
-  const id = newId()
-  await db.run(`
-    INSERT INTO published_assignments (
-      id, teacher_id, school_id, class_id, grade, group_name, subject,
-      title, instructions, due_at, assignment_type, questions, max_score, assignment_number,
-      rubric, auto_release, sources, unit_id
-    )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `, [id, user.sub, cls.school_id, cls.id, cls.grade, cls.group_name, cls.subject,
-      assignmentType === 'upload' ? customTitle || `Tarea ${assignmentNumber}` : title, instructions,
-      body.dueAt ?? null, assignmentType, questionsJson, maxScore, assignmentNumber,
-      rubric, autoRelease, sourcesJson, unitId])
-  return c.json({
-    id, assignment_number: assignmentNumber,
-    grade: cls.grade, group_name: cls.group_name, subject: cls.subject,
-    assignment_type: assignmentType,
-    auto_release: false,
-  }, 201)
-}))
+    const maxScore = Math.min(100, Math.max(1, Number(body.maxScore) || 100))
+    // Persisted at creation so auto-grading on submit can honour it. Previously
+    // it could only be set later, via the ai-grade endpoint.
+    const rubric = body?.rubric ? String(body.rubric).trim() : null
+    if (rubric && rubric.length > 30000) return c.json({ error: 'La rúbrica es demasiado larga' }, 400)
+    let rubricPlan: string | null = null
+    if (body.rubricPlan !== undefined && body.rubricPlan !== null) {
+      try { rubricPlan = JSON.stringify(validateRubricPlan(body.rubricPlan, rubric ?? '', maxScore)) }
+      catch { return c.json({ error: 'Invalid rubric', errorCode: 'rubric_plan_invalid' }, 400) }
+    }
+    const autoRelease = 0
+    const sourcesJson = Array.isArray(body?.fuentes) && body.fuentes.length > 0
+      ? JSON.stringify(body.fuentes)
+      : null
+    const unitId = body?.unitId ? String(body.unitId) : null
+
+    await renumberPublishedAssignments(user.sub, cls.grade, cls.group_name, cls.subject)
+    const numRow = (await db.query(`
+      SELECT COALESCE(MAX(assignment_number), 0) as n FROM published_assignments
+      WHERE teacher_id = ? AND grade = ? AND group_name = ? AND subject = ?
+    `).get(user.sub, cls.grade, cls.group_name, cls.subject)) as { n: number }
+    const assignmentNumber = (numRow?.n ?? 0) + 1
+    const numberedTitle = assignmentType === 'qa'
+      ? `Preguntas y respuestas ${assignmentNumber}`
+      : `Text Analysis ${assignmentNumber}`
+    // The teacher's own title is the title; renumbering only rewrites generated ones.
+    const customTitle = body?.title ? String(body.title).trim().slice(0, 200) : ''
+    const title = customTitle || numberedTitle
+    const instructions = String(body.instructions).trim()
+
+    const id = newId()
+    await db.run(`
+      INSERT INTO published_assignments (
+        id, teacher_id, school_id, class_id, grade, group_name, subject,
+        title, instructions, due_at, assignment_type, questions, max_score, assignment_number,
+        rubric, auto_release, sources, unit_id, rubric_plan
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `, [id, user.sub, cls.school_id, cls.id, cls.grade, cls.group_name, cls.subject,
+        assignmentType === 'upload' ? customTitle || `Tarea ${assignmentNumber}` : title, instructions,
+        body.dueAt ?? null, assignmentType, questionsJson, maxScore, assignmentNumber,
+        rubric, autoRelease, sourcesJson, unitId, rubricPlan])
+    // Publishing from a draft marks it used in the same transaction; a second publish rolls back.
+    if (body.draftId !== undefined && !(typeof body.draftId === 'string' && await markDraftPublished(user, body.draftId, 'assignment', id))) {
+      return c.json({ error: 'El borrador ya se publicó o ya no existe.', errorCode: 'draft_published' }, 409)
+    }
+    return c.json({
+      id, assignment_number: assignmentNumber,
+      grade: cls.grade, group_name: cls.group_name, subject: cls.subject,
+      assignment_type: assignmentType,
+      auto_release: false,
+    }, 201)
+  })(c)
+})
 
 assignmentsRoutes.delete('/assignments/:id', atomicRoute(async (c) => {
   const user = c.get('user')
@@ -499,6 +295,8 @@ assignmentsRoutes.delete('/assignments/:id', atomicRoute(async (c) => {
   `).get(assignmentId, user.sub)) as { id: string; grade: number; group_name: string; subject: string } | null
   if (!row) return c.json({ error: 'Tarea no encontrada' }, 404)
 
+  // Bulk documents belong to the assignment and must be removed before its FK target.
+  await db.run('DELETE FROM bulk_grading_sessions WHERE assignment_id = ?', [assignmentId])
   await db.run('DELETE FROM assignment_submissions WHERE assignment_id = ?', [assignmentId])
   await db.run('DELETE FROM published_assignments WHERE id = ?', [assignmentId])
   await renumberPublishedAssignments(user.sub, row.grade, row.group_name, row.subject)
@@ -526,7 +324,7 @@ assignmentsRoutes.get('/assignments/:id/submissions', async (c) => {
   const user = c.get('user')
   const assignmentId = c.req.param('id')
   const assignment = (await db.query(`
-    SELECT id, title, subject, grade, group_name, instructions, assignment_type, questions, max_score, rubric, assignment_number
+    SELECT id, title, subject, grade, group_name, instructions, assignment_type, questions, max_score, rubric, rubric_plan, rubric_version, assignment_number, due_at
     FROM published_assignments
     WHERE id = ? AND teacher_id = ?
   `).get(assignmentId, user.sub)) as any
@@ -534,7 +332,8 @@ assignmentsRoutes.get('/assignments/:id/submissions', async (c) => {
 
   const submissions = (await db.query(`
     SELECT s.id, s.content, s.score, s.feedback, s.status, s.submitted_at, s.graded_at,
-           s.ai_score, s.ai_feedback, s.grading_method, s.released, s.extra_credit, s.grading_error, s.grading_attempts, s.grading_token,
+           s.ai_score, s.ai_feedback, s.grading_method, s.released, s.extra_credit, s.grading_error, s.grading_attempts, s.grading_token, s.draft_version,
+           s.grading_audit, s.question_breakdown,
            u.nombre, u.apellido, u.id as student_id, f.filename, f.mime_type, f.size_bytes
     FROM assignment_submissions s
     LEFT JOIN assignment_files f ON f.submission_id = s.id
@@ -543,14 +342,66 @@ assignmentsRoutes.get('/assignments/:id/submissions', async (c) => {
     ORDER BY s.submitted_at DESC
   `).all(assignmentId)) as any[]
 
+  // Include every active student in the assignment's class so the teacher can
+  // distinguish work that is missing from work that is waiting for review.
+  const students = (await db.query(`
+    SELECT id, nombre, apellido
+    FROM users
+    WHERE school_id = (SELECT school_id FROM published_assignments WHERE id = ?)
+      AND grade = ? AND group_name = ? AND role = 'estudiante' AND is_active = 1
+    ORDER BY apellido, nombre, id
+  `).all(assignmentId, assignment.grade, assignment.group_name)) as any[]
+
   return c.json({
     assignment: {
       ...assignment,
       questions: parseQuestions(assignment.questions),
     },
-    submissions,
+    students,
+    // The raw audit holds prompts and model output; send only the per-criterion results.
+    submissions:submissions.map(({ grading_audit, question_breakdown, ...s }) => ({
+      ...s,
+      ...gradingState(assignment,s),
+      criteria_scores: criteriaScores(grading_audit, assignment.rubric_plan),
+      question_breakdown: questionBreakdown(question_breakdown),
+    })),
   })
 })
+
+type CriterionScore = { id: string; label: string; maxPoints: number | null; score: number | null; explanation: string; evidence: string[] }
+
+/** Per-criterion AI results from a rubric-plan grading audit, labelled from the plan it used. */
+export function criteriaScores(audit: string | null, planJson: string | null): CriterionScore[] | null {
+  try {
+    const parsed = audit ? JSON.parse(audit) : null
+    const rows = parsed?.response?.criteria
+    if (!Array.isArray(rows) || !rows.length) return null
+    const plan = parsed.plan ?? (planJson ? JSON.parse(planJson) : null)
+    const criteria: Array<{ id: string; label: string; maxPoints: number | null }> = Array.isArray(plan?.criteria) ? plan.criteria : []
+    return rows.flatMap((row: any) => {
+      if (!row || typeof row !== 'object') return []
+      const criterion = criteria.find(c => c.id === row.id)
+      return [{
+        id: String(row.id),
+        label: criterion?.label ?? String(row.id),
+        maxPoints: typeof criterion?.maxPoints === 'number' ? criterion.maxPoints : null,
+        score: typeof row.score === 'number' && Number.isFinite(row.score) ? row.score : null,
+        explanation: typeof row.explanation === 'string' ? row.explanation : '',
+        evidence: Array.isArray(row.evidence) ? row.evidence.filter((e: unknown): e is string => typeof e === 'string').slice(0, 5) : [],
+      }]
+    })
+  } catch { return null }
+}
+
+/** Per-question AI results for question-and-answer work. */
+export function questionBreakdown(raw: string | null): Array<{ question: string; score: number; maxPoints: number; feedback: string }> | null {
+  try {
+    const rows = raw ? JSON.parse(raw) : null
+    if (!Array.isArray(rows) || !rows.length) return null
+    return rows.flatMap((row: any) => row && typeof row.score === 'number' && typeof row.maxPoints === 'number'
+      ? [{ question: String(row.question ?? ''), score: row.score, maxPoints: row.maxPoints, feedback: typeof row.feedback === 'string' ? row.feedback : '' }] : [])
+  } catch { return null }
+}
 
 // AI grade all pending submissions for an assignment
 assignmentsRoutes.post('/assignments/:id/ai-grade', async (c) => {
@@ -558,13 +409,18 @@ assignmentsRoutes.post('/assignments/:id/ai-grade', async (c) => {
   const assignmentId = c.req.param('id')
 
   const assignment = (await db.query(`
-    SELECT id, title, subject, instructions, assignment_type, questions, max_score, rubric
+    SELECT id, title, subject, instructions, assignment_type, questions, max_score, rubric, rubric_plan, rubric_version
     FROM published_assignments WHERE id = ? AND teacher_id = ?
   `).get(assignmentId, user.sub)) as any
   if (!assignment) return c.json({ error: 'Tarea no encontrada' }, 404)
 
   const rubric = assignment.rubric?.trim()
   if (!rubric) return c.json({ error: 'Agrega una rúbrica al crear la tarea para calificar con IA.' }, 400)
+  // Optional subset: grade only these submissions. Omitted means every unreleased submission.
+  const payload = await c.req.json().catch(() => ({})) as { submissionIds?: unknown }
+  const onlyIds = Array.isArray(payload?.submissionIds)
+    ? new Set(payload.submissionIds.filter((id): id is string => typeof id === 'string').slice(0, 1000))
+    : null
   const maxScore = assignment.max_score || 100
   await db.run('UPDATE published_assignments SET rubric = ?, max_score = ? WHERE id = ?', [rubric, maxScore, assignmentId])
   if (assignment.assignment_type === 'upload') {
@@ -586,39 +442,43 @@ assignmentsRoutes.post('/assignments/:id/ai-grade', async (c) => {
     JOIN users u ON u.id = s.student_id
     WHERE s.assignment_id = ? AND s.released = 0
   `).all(assignmentId)) as any[]
+  const toGrade = onlyIds ? pending.filter(sub => onlyIds.has(sub.id)) : pending
 
   const results: Array<{ submissionId: string; ai_score: number; ai_feedback: string }> = []
   const failures: Array<{ submissionId: string; error: string }> = []
-  for (const sub of pending) {
+  for (const sub of toGrade) {
     try {
       const graded = await gradeSubmissionWithAI({
         assignmentType: assignment.assignment_type,
         instructions: assignment.instructions,
         questions,
         rubric,
+        rubricPlan: assignment.rubric_plan,
         maxScore,
         submissionContent: sub.content,
         subject: assignment.subject,
         studentName: 'Estudiante',
       })
       const breakdownJson = graded.questionBreakdown ? JSON.stringify(graded.questionBreakdown) : null
-      await db.run(`
+      const saved = await db.query(`
         UPDATE assignment_submissions
         SET ai_score = ?, ai_feedback = ?, grading_method = 'ai', status = 'graded',
-            question_breakdown = ?, grading_error = NULL, grading_attempts = grading_attempts + 1
-        WHERE id = ?
-      `, [graded.score, graded.feedback, breakdownJson, sub.id])
+            question_breakdown = ?, grading_audit = ?, graded_at = ${db.now}, draft_version = ?, grading_error = NULL, grading_attempts = grading_attempts + 1
+        WHERE id = ? AND released = 0 AND (SELECT rubric_version FROM published_assignments WHERE id = assignment_submissions.assignment_id) = ? RETURNING id
+      `).get(graded.score, graded.feedback, breakdownJson, graded.rubricAudit ?? null, assignment.rubric_version, sub.id, assignment.rubric_version)
+      if (!saved) continue
       results.push({ submissionId: sub.id, ai_score: graded.score, ai_feedback: graded.feedback })
     } catch (err) {
       // One bad submission must not abort the batch.
       const message = err instanceof Error ? err.message : String(err)
       log.warn('grading.batch_item_failed', { assignmentId, submissionId: sub.id, reason: errorName(err) })
-      await db.run(
+      const recorded = await db.query(
         `UPDATE assignment_submissions
          SET grading_error = ?, grading_attempts = grading_attempts + 1
-         WHERE id = ?`,
-        [message, sub.id],
+         WHERE id = ? AND released = 0 AND (SELECT rubric_version FROM published_assignments WHERE id = assignment_submissions.assignment_id) = ? RETURNING id`).get(
+        message, sub.id, assignment.rubric_version,
       )
+      if (!recorded) continue
       failures.push({ submissionId: sub.id, error: message })
     }
   }
@@ -651,11 +511,14 @@ assignmentsRoutes.post('/assignments/submissions/:id/confirm', async (c) => {
   score = Math.round((score + extraCredit) * 100) / 100
   feedback = feedback ? String(feedback).trim() : null
 
-  await db.run(`
+  const saved = await db.query(`
     UPDATE assignment_submissions
     SET score = ?, extra_credit = ?, feedback = ?, status = 'graded', graded_at = ${db.now}, released = 1, grading_token = NULL
     WHERE id = ?
-  `, [score, extraCredit, feedback, submissionId])
+      AND (? = 1 OR ${readyDraftSql()})
+      AND (SELECT rubric_version FROM published_assignments WHERE id = assignment_submissions.assignment_id) = ? RETURNING id
+  `).get(score, extraCredit, feedback, submissionId, body?.manualOverride === true && typeof body?.score === 'number' ? 1 : 0, body?.rubricVersion ?? 0)
+  if (!saved) return c.json({error:'Rubric changed. Reload before publishing.',errorCode:'grade_rubric_changed'},409)
   return c.json({ ok: true, score, feedback, released: true })
 })
 
@@ -705,10 +568,9 @@ assignmentsRoutes.post('/assignments/:id/publish-all', async (c) => {
   const overrides: Record<string, { score?: number; feedback?: string }> = body?.overrides ?? {}
 
   const candidates = (await db.query(`
-    SELECT id, ai_score, ai_feedback, score, feedback, extra_credit
+    SELECT id, draft_version, ai_score, ai_feedback, score, feedback, extra_credit
     FROM assignment_submissions
-    WHERE assignment_id = ? AND released = 0
-      AND (ai_score IS NOT NULL OR (status = 'graded' AND score IS NOT NULL))
+    WHERE assignment_id = ? AND ${releasableSql()}
   `).all(assignmentId)) as any[]
 
   let published = 0
@@ -716,16 +578,16 @@ assignmentsRoutes.post('/assignments/:id/publish-all', async (c) => {
     const ov = overrides[sub.id]
     const rawScore = ov?.score !== undefined
       ? Number(ov.score)
-      : (sub.ai_score ?? sub.score) + (sub.extra_credit ?? 0)
-    const score = Math.round(Number(rawScore))
-    if (Number.isNaN(score) || score < 0 || score > maxScore) continue
+      : sub.ai_score == null ? sub.score : sub.ai_score + (sub.extra_credit ?? 0)
+    const score = Math.round(Number(rawScore) * 100) / 100
+    if (Number.isNaN(score) || score < 0 || score > maxScore + (sub.extra_credit ?? 0)) continue
     const feedback = ov?.feedback ?? sub.ai_feedback ?? sub.feedback ?? null
-    await db.run(`
+    const saved = await db.query(`
       UPDATE assignment_submissions
-      SET score = ?, feedback = ?, status = 'graded', graded_at = ${db.now}, released = 1, grading_method = 'ai'
-      WHERE id = ? AND released = 0
-    `, [score, feedback, sub.id])
-    published++
+      SET score = ?, feedback = ?, status = 'graded', graded_at = ${db.now}, released = 1, grading_token = NULL, grading_method = COALESCE(grading_method, 'ai')
+      WHERE id = ? AND ${releasableSql()} AND (ai_score IS NULL OR draft_version = ?)
+    RETURNING id`).get(score, feedback, sub.id, sub.draft_version)
+    if (saved) published++
   }
 
   return c.json({ ok: true, published })
@@ -844,3 +706,20 @@ assignmentsRoutes.get('/assignments/:id/csv', async (c) => {
 // ── Pedagogy endpoints ──────────────────────────────────────────────────────
 
 assignmentsRoutes.get('/submissions/:id/file', c => downloadAssignmentFile(c, 'docente'))
+
+assignmentsRoutes.post('/assignments/:id/release-selected', async c => {
+  const body = await c.req.json().catch(() => null)
+  const ids = body?.submissionIds
+  if (!Array.isArray(ids) || !ids.length || ids.length > 1000 || !ids.every(id => typeof id === 'string')) {
+    return c.json({error:'Invalid submission selection',errorCode:'grade_invalid_selection'},400)
+  }
+  const rows = await db.query(`UPDATE assignment_submissions
+    SET score = CASE WHEN grading_method = 'manual' THEN score
+                     ELSE ROUND(CAST(ai_score + COALESCE(extra_credit, 0) AS NUMERIC), 2) END,
+        feedback = CASE WHEN grading_method = 'manual' THEN feedback ELSE ai_feedback END,
+        graded_at = ${db.now}, grading_token = NULL, released = 1
+    WHERE id IN (${ids.map(() => '?').join(',')}) AND ${releasableSql()}
+    AND assignment_id IN (SELECT id FROM published_assignments WHERE id = ? AND teacher_id = ? AND rubric_version = ?)
+    RETURNING id`).all(...ids,c.req.param('id'),c.get('user').sub,body.rubricVersion ?? 0)
+  return c.json({published:rows.length})
+})

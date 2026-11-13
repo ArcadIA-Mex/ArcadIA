@@ -26,6 +26,10 @@ try {
   const [{ applied }] = await pg`SELECT count(*)::int AS applied FROM arcadia_schema_migrations`
   assert.equal(applied,1,'Startup must not apply a pending migration')
   await applyMigrations(pg, migrations)
+  const [{ total }] = await pg`SELECT count(*)::int AS total FROM arcadia_schema_migrations`
+  assert.equal(total, migrations.length, 'Every discovered migration must be applied')
+  const columns = await pg`SELECT table_name, column_name FROM information_schema.columns WHERE table_schema='public' AND ((table_name='assignment_submissions' AND column_name='regrade_guidance') OR (table_name='bulk_grading_documents' AND column_name='heartbeat_at'))`
+  assert.equal(columns.length, 2, 'Worker guidance and heartbeat columns must exist after migration')
   await runtime.initializeDatabase()
   const { app, bootstrap } = await import('../../src/index')
   await bootstrap()
@@ -60,12 +64,48 @@ try {
     assert.equal(response.status,expected,`${method} ${path}: ${JSON.stringify(data)}`)
     return data
   }
+  // Content-free usage ingestion, deduplication, tenant boundaries, and expiry on PostgreSQL.
+  const usageEvent = { id: crypto.randomUUID(), feature: 'trends', action: 'view' }
+  assert.deepEqual(await request('teacher', '/api/usage/events', 'POST', { events: [usageEvent] }), { accepted: 1 })
+  assert.deepEqual(await request('teacher', '/api/usage/events', 'POST', { events: [usageEvent] }), { accepted: 0 })
+  await request('student', '/api/usage/events', 'POST', { events: [usageEvent] }, 403)
+  await request('teacher', '/api/usage/events', 'POST', { events: [{ ...usageEvent, content: 'must reject' }] }, 400)
+  await pg`INSERT INTO schools (id, name, code) VALUES ('usage-other', 'Other', 'USAGEOTHER')`
+  await pg`INSERT INTO feature_usage_events VALUES ('usage-other', ${usageEvent.id}, 'docente', 'trends', 'view', 'ui', extract(epoch FROM now())::bigint)`
+  const usageReport = await request('admin', '/api/admin/feature-usage?days=7')
+  assert.deepEqual(usageReport.summary, [{ feature: 'trends', action: 'view', origin: 'ui', count: 1 }])
+  assert.equal(usageReport.daily.reduce((sum: number, row: any) => sum + row.count, 0), 1)
+  assert.equal(JSON.stringify(usageReport).includes(usageEvent.id), false)
+  const { purgeExpiredFeatureUsage, usageCutoff } = await import('../../src/services/featureUsage')
+  await pg`INSERT INTO feature_usage_events VALUES (${SCHOOL_ID}, ${crypto.randomUUID()}, 'docente', 'trends', 'view', 'ui', ${usageCutoff()})`
+  await purgeExpiredFeatureUsage()
+  const [{ expired }] = await pg`SELECT count(*)::int AS expired FROM feature_usage_events WHERE created_at <= ${usageCutoff()}`
+  assert.equal(expired, 0)
   const login=await request('student','/api/auth/login','POST',{email:'student1@test.com',password:'test-password-123'})
   assert.ok(login.token); assert.equal(login.user.grade,7); assert.equal('password_hash' in login.user,false)
   await request('student','/api/auth/me')
   await request('student','/api/auth/change-password','POST',{currentPassword:'test-password-123',newPassword:'replacement-test-password'})
   await request('student','/api/student/work','GET',undefined,401)
   tokens.student = await signAccessToken({sub:IDS.student1,role:'estudiante',schoolId:SCHOOL_ID,grade:7,groupName:'A'})
+  // Private chat files: inline extraction, dedupe, preview only, owner scoping and delete.
+  const fileText = 'Guía de la unidad 3 sobre ecosistemas y cadenas alimenticias. '.repeat(30).trim()
+  const fileBody = (clientUploadId: string, text = fileText) => ({clientUploadId,file:{filename:'guia.txt',mime_type:'text/plain',file_data:Buffer.from(text).toString('base64')}})
+  const storedFile = await request('teacher','/api/teacher/files','POST',fileBody('pg-upload-0000000001'),201)
+  assert.equal(storedFile.status,'ready')
+  assert.equal((await request('teacher','/api/teacher/files','POST',fileBody('pg-upload-0000000001'))).id,storedFile.id)
+  assert.equal((await request('teacher','/api/teacher/files','POST',fileBody('pg-upload-0000000002'))).id,storedFile.id)
+  await request('teacher','/api/teacher/files','POST',fileBody('pg-upload-0000000001','Otro texto distinto.'),409)
+  const listedFiles = await request('teacher','/api/teacher/files')
+  assert.deepEqual(listedFiles.files.map((file: any) => file.id),[storedFile.id])
+  const fileDetail = await request('teacher',`/api/teacher/files/${storedFile.id}`)
+  assert.equal(fileDetail.preview,fileText.slice(0,600))
+  assert.equal(JSON.stringify([storedFile,listedFiles,fileDetail]).includes('text_content'),false)
+  await request('student',`/api/teacher/files/${storedFile.id}`,'GET',undefined,403)
+  const [{ text_content: storedText }] = await pg`SELECT text_content FROM user_files WHERE id=${storedFile.id}`
+  assert.equal(storedText,fileText)
+  await request('teacher',`/api/teacher/files/${storedFile.id}`,'DELETE')
+  await request('teacher',`/api/teacher/files/${storedFile.id}`,'GET',undefined,404)
+  console.log('PostgreSQL user files passed')
   for(const path of ['classes','monitor','trends','concepts','quiz-history','assignments','pedagogy','class-stats?grade=7&group=A','class-activity?grade=7&group=A',`classes/${IDS.class1}`,`student/${IDS.student1}`,`student/${IDS.student1}/prompts`,'students/7/A',`class-notes/${IDS.class1}`,`curriculum?classId=${IDS.class1}`]) {
     await request('teacher','/api/teacher/'+path)
   }
@@ -95,6 +135,73 @@ try {
   await request('student','/api/student/agent','POST',{agent:'destaca',prompt:'Explica las fracciones',subject:SUBJECT_1})
   const stats=await request('student','/api/student/stats')
   assert.ok(stats)
+  // Mi estudio on Postgres: one reserved prompt per item, revision compare-and-swap, attempts, privacy, idempotency.
+  const study = (await request('student','/api/student/study','POST',{kind:'practice_quiz',subject:SUBJECT_1,topic:'Triángulos y ángulos'},201)).item
+  assert.ok(study.content.questions.length > 0)
+  const [{ planifica }] = await pg`SELECT count(*)::int AS planifica FROM prompt_logs WHERE user_id=${IDS.student1} AND agent='planifica'`
+  assert.equal(planifica, 1)
+  assert.equal((await request('student','/api/student/study')).items[0].id, study.id)
+  await request('outsider',`/api/student/study/${study.id}`,'GET',undefined,404)
+  await request('teacher',`/api/student/study/${study.id}`,'GET',undefined,403)
+  await request('student',`/api/student/study/${study.id}`,'PUT',{revision:1,content:study.content,title:'Práctica'})
+  await request('student',`/api/student/study/${study.id}`,'PUT',{revision:1,content:study.content},409)
+  const tried = await request('student',`/api/student/study/${study.id}/attempt`,'POST',{answers:study.content.questions.map((q: any) => q.answer)})
+  assert.equal(tried.lastAttempt.score, study.content.questions.length)
+  await request('student',`/api/student/study/${study.id}`,'DELETE')
+  const { setAIHandler } = await import('../../src/services/openai')
+  const { defaultReply } = await import('../helpers/ai')
+  const { FLASHCARDS_MARKER, createStudyItem } = await import('../../src/services/studyItems')
+  const deck = JSON.stringify({ titulo: 'Tarjetas', tarjetas: [{ frente: '¿Qué es un triángulo rectángulo?', reverso: 'Tiene un ángulo de 90 grados.', fuentes: ['F1'] }] })
+  setAIHandler(async opts => ({ text: opts.systemPrompt.includes(FLASHCARDS_MARKER) ? deck : defaultReply(opts), tokensUsed: 1, fromCache: false }))
+  const studyOwner = { sub: IDS.student1, role: 'estudiante' as const, schoolId: SCHOOL_ID, grade: 7, groupName: 'A' }
+  const deckInput = { kind: 'flashcards', subject: SUBJECT_1, topic: 'Triángulos y ángulos' }
+  const [deckA, deckB] = await Promise.all([1, 2].map(() => createStudyItem(studyOwner, deckInput, { sourceActionId: 'pg-study-action' })))
+  assert.equal(deckA!.id, deckB!.id)
+  const [{ decks }] = await pg`SELECT count(*)::int AS decks FROM student_study_items WHERE source_action_id='pg-study-action'`
+  assert.equal(decks, 1)
+  installDefaultAI()
+  console.log('PostgreSQL study items passed')
+  // Student assistant on Postgres: one prompt per turn under the turn's id, the context column, and idempotency.
+  const studentAsk = { clientMessageId: 'pg-student-assistant-1', chatId: 'pg-student-chat', message: 'Explica los triángulos', subject: SUBJECT_1, language: 'es' }
+  const studentTurn = (await request('student', '/api/student/assistant', 'POST', studentAsk)).turn
+  assert.equal(studentTurn.status, 'done')
+  assert.equal(studentTurn.actions[0].status, 'completed')
+  assert.equal(studentTurn.context.subject, SUBJECT_1)
+  assert.equal((await request('student', '/api/student/assistant', 'POST', studentAsk)).turn.id, studentTurn.id)
+  const [{ turnLogs }] = await pg`SELECT count(*)::int AS "turnLogs" FROM prompt_logs WHERE id = ${studentTurn.id} AND agent = 'explica' AND subject = ${SUBJECT_1}`
+  assert.equal(turnLogs, 1)
+  await request('teacher', `/api/student/assistant/turns/${studentTurn.id}`, 'GET', undefined, 403)
+  console.log('PostgreSQL student assistant passed')
+  const upload = await request('teacher', '/api/teacher/assignments', 'POST', {
+    classId: IDS.class1, title: 'Retry regression', instructions: 'Explain fractions',
+    assignmentType: 'upload', rubric: 'Reward reasoning', maxScore: 100,
+  }, 201)
+  await pg`INSERT INTO assignment_submissions (id, assignment_id, student_id, content, status, grading_error)
+    VALUES ('retry-one', ${upload.id}, ${IDS.student1}, '', 'pending', 'failed'),
+           ('retry-two', ${upload.id}, ${IDS.student2}, '', 'pending', 'failed')`
+  // Retry needs the paper file, the same as the grading worker.
+  await pg`INSERT INTO assignment_files (submission_id, filename, mime_type, size_bytes, file_data)
+    VALUES ('retry-one', 'paper.png', 'image/png', 1, 'AA=='), ('retry-two', 'paper.png', 'image/png', 1, 'AA==')`
+  const retryPath = `/api/teacher/mass-grading/${upload.id}/retry-grading`
+  assert.equal((await request('teacher', retryPath, 'POST', { submissionId: 'retry-one' })).queued, 1)
+  assert.equal((await request('teacher', retryPath, 'POST', {})).queued, 1)
+  assert.equal((await request('teacher', retryPath, 'POST', {})).queued, 0)
+  // Assistant on Postgres: a quiz request saves one draft, a repeat returns the same turn, and a draft publishes once.
+  const ask = { clientMessageId: 'pg-assistant-1', chatId: 'pg-assistant-chat', message: 'Haz un cuestionario de triángulos', classId: IDS.class1, language: 'es' }
+  const turn = (await request('teacher', '/api/teacher/assistant', 'POST', ask)).turn
+  assert.equal(turn.status, 'done')
+  assert.equal(turn.actions[0].status, 'completed')
+  assert.equal((await request('teacher', '/api/teacher/assistant', 'POST', ask)).turn.id, turn.id)
+  assert.equal((await request('teacher', `/api/teacher/assistant/turns?chatId=${ask.chatId}`)).turns.length, 1)
+  const draftId = turn.actions[0].result.resource.id
+  const draft = await request('teacher', `/api/teacher/drafts/${draftId}`)
+  assert.equal(draft.origin, 'assistant')
+  await request('teacher', `/api/teacher/drafts/${draftId}`, 'PUT', { revision: draft.revision, content: { ...draft.content, title: 'Triángulos revisado' } })
+  await request('teacher', `/api/teacher/drafts/${draftId}`, 'PUT', { revision: draft.revision, content: draft.content }, 409)
+  const fromDraft = { classId: IDS.class1, questions: draft.content.questions, draftId }
+  await request('teacher', '/api/teacher/quizzes/publish', 'POST', fromDraft, 201)
+  await request('teacher', '/api/teacher/quizzes/publish', 'POST', fromDraft, 409)
+  await request('teacher', `/api/teacher/assignments/${upload.id}`, 'DELETE')
   const assignment=await request('teacher','/api/teacher/assignments','POST',{classId:IDS.class1,instructions:'Explain fractions',assignmentType:'comprehension',maxScore:20},201)
   await request('outsider',`/api/student/assignments/${assignment.id}`,'GET',undefined,404)
   await request('student',`/api/student/assignments/${assignment.id}/submit`,'POST',{content:'Una fracción representa partes de un todo.'},201)

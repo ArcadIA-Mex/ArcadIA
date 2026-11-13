@@ -1,4 +1,9 @@
-import type { AssignmentQuestion, AssignmentType, CurriculumNode, CurriculumResponse } from '@/api';
+import type { AssessmentDraft } from '@shared/assessments/draftContract';
+import type { AssistantTurn } from '@shared/assistant/contract';
+import type { StudentAssistantTurn } from '@shared/assistant/studentContract';
+import type { LessonPlan } from '@shared/lessons/lessonPlanContract';
+import type { StudyItem } from '@shared/study/studyContract';
+import type { AssignmentQuestion, AssignmentType, CurriculumNode, CurriculumResponse, SubmissionFile } from '@/api';
 import type { GradeAuditEntry, OpenAnswerGrade, ReviewStatus, Rubric, SubmissionReview } from '@/api/proposed';
 
 /**
@@ -69,6 +74,10 @@ export interface MockAssignment {
   created_at: number;
   assignment_number: number;
   rubric: Rubric | null;
+  rubricSource?: string;
+  rubricPlan?: import('@/api/rubric').RubricPlan;
+  rubricVersion?: number;
+  papers?: Array<{id:string; file:SubmissionFile; studentId?:string; submissionId?:string; status:'pending'|'error'|'graded'}>;
 }
 
 export interface MockQuizQuestion {
@@ -141,6 +150,8 @@ export interface MockLimit {
 }
 
 export interface MockSubmission {
+  gradingError?: string;
+  regradeGuidance?: string;
   id: string;
   assignment_id: string;
   student_id: string;
@@ -400,7 +411,167 @@ function seed() {
     'c-2': curriculumFor('c-2', 8),
   };
 
-  return { students, teachers, invites, aiSettings, classes, assignments, submissions, audit, curriculum, quizzes, attempts, concepts, promptCounts, notes, teacherLimits };
+  /** Unpublished assessments, stored with their owner the way the backend's assessment_drafts table does. */
+  const drafts: Array<AssessmentDraft & { teacherId: string }> = [];
+  /** Assistant turns, like the backend's assistant_turns and assistant_actions tables. */
+  const assistantTurns: Array<AssistantTurn & { teacherId: string }> = [];
+  /** Lesson plans, stored with their owner the way the backend's lesson_plans table does. */
+  const lessons: MockLesson[] = seedLessons();
+  /** Mi estudio items, stored with their owner the way the backend's student_study_items table does. */
+  const studyItems: MockStudyItem[] = seedStudyItems();
+  /** Student assistant turns, like the backend's assistant_turns rows with role estudiante. */
+  const studentTurns: Array<StudentAssistantTurn & { studentId: string }> = [];
+  return { students, teachers, invites, aiSettings, classes, assignments, submissions, audit, curriculum, quizzes, attempts, concepts, promptCounts, notes, teacherLimits, drafts, assistantTurns, lessons, studyItems, studentTurns };
+}
+
+export type MockLesson = LessonPlan & { teacherId: string };
+export type MockStudyItem = StudyItem & { studentId: string };
+
+const BOOK_2 = 'Saberes y pensamiento científico. Segundo grado';
+const BOOK_3 = 'Saberes y pensamiento científico. Tercer grado';
+const SABERES = 'Saberes y pensamiento científico';
+const isoDay = (offsetDays: number) => new Date((now + offsetDays * 86400) * 1000).toISOString().slice(0, 10);
+
+/** Two plans for the demo teacher. The first one's cierre has no textbook source, so the editor shows "sin fuente". */
+function seedLessons(): MockLesson[] {
+  const source = (libro: string, pagina: number, excerpt: string) => ({ chunkId: `chunk-demo-${libro.length}-${pagina}`, libro, materia: SABERES, pagina, excerpt });
+  return [
+    {
+      id: 'l-1', teacherId: 'u-doc-1', classId: 'c-1', grade: 7, groupName: 'B', subject: SABERES,
+      title: 'Despejar la incógnita en ecuaciones lineales', topic: 'Ecuaciones lineales', unitId: 'c-1-u1',
+      minutes: 50, lessonDate: isoDay(1), revision: 1, createdAt: now - 2 * 86400, updatedAt: now - 2 * 86400,
+      content: {
+        version: 1,
+        objective: 'Resolver ecuaciones lineales de la forma ax + b = c despejando la incógnita paso a paso.',
+        sections: {
+          inicio: {
+            minutes: 10,
+            activities: [
+              'Plantea en el pizarrón: "Pensé un número, lo multipliqué por 3 y le sumé 4; obtuve 19. ¿Qué número pensé?"',
+              'Pide a tres alumnos que expliquen cómo lo resolvieron sin escribir una ecuación.',
+            ],
+            fuentes: [source(BOOK_2, 80, 'Una ecuación es una igualdad en la que hay un valor desconocido, llamado incógnita.')],
+          },
+          desarrollo: {
+            minutes: 30,
+            activities: [
+              'Con el libro, muestra cómo traducir el acertijo a la ecuación 3x + 4 = 19.',
+              'Resuelve con el grupo dos ecuaciones despejando la incógnita: primero se resta y después se divide en ambos lados.',
+              'En parejas, resuelven los problemas de la página 86 y comprueban su resultado sustituyendo el valor de x.',
+            ],
+            fuentes: [
+              source(BOOK_2, 81, 'Para despejar la incógnita se aplica la misma operación en ambos miembros de la igualdad.'),
+              source(BOOK_2, 86, 'Resuelve los siguientes problemas planteando una ecuación de primer grado.'),
+            ],
+          },
+          cierre: {
+            minutes: 10,
+            activities: [
+              'Cada pareja escribe un acertijo propio y otra pareja lo resuelve con una ecuación.',
+              'Recapitula en grupo los pasos para despejar una incógnita.',
+            ],
+            fuentes: [],
+          },
+        },
+        materials: ['Libro de texto, páginas 80 a 96', 'Cuaderno', 'Tarjetas con acertijos'],
+        assessment: 'Boleto de salida: resuelve 5x − 7 = 18 y explica cada paso en una línea.',
+      },
+    },
+    {
+      id: 'l-2', teacherId: 'u-doc-1', classId: 'c-2', grade: 8, groupName: 'A', subject: SABERES,
+      title: 'Tablas de variación proporcional', topic: 'Proporcionalidad directa', unitId: 'c-2-u2',
+      minutes: 45, lessonDate: null, revision: 3, createdAt: now - 6 * 86400, updatedAt: now - 5 * 86400,
+      content: {
+        version: 1,
+        objective: 'Reconocer una relación de proporcionalidad directa en una tabla y calcular su constante.',
+        sections: {
+          inicio: {
+            minutes: 8,
+            activities: ['Pregunta cuánto cuestan 2, 4 y 8 cuadernos si uno cuesta 15 pesos y anota las respuestas en una tabla.'],
+            fuentes: [source(BOOK_3, 98, 'Dos cantidades son directamente proporcionales cuando al multiplicar una por un número, la otra se multiplica por el mismo número.')],
+          },
+          desarrollo: {
+            minutes: 30,
+            activities: [
+              'Lee con el grupo la explicación de la página 98 sobre la constante de proporcionalidad.',
+              'En equipos, completan las tablas de variación del libro y calculan la constante de cada una.',
+            ],
+            fuentes: [source(BOOK_3, 100, 'La constante de proporcionalidad se obtiene al dividir cualquier valor de una cantidad entre su correspondiente.')],
+          },
+          cierre: {
+            minutes: 7,
+            activities: ['Cada equipo presenta una tabla y explica si es proporcional o no.'],
+            fuentes: [source(BOOK_3, 104, 'No toda tabla de variación representa una relación proporcional.')],
+          },
+        },
+        materials: ['Libro de texto, páginas 97 a 104', 'Calculadora'],
+        assessment: 'Ejercicio breve: decide si dos tablas son proporcionales y calcula la constante de la que sí lo es.',
+      },
+    },
+  ];
+}
+
+/**
+ * Mi estudio for the demo student: flashcards on a section, a study plan that links a
+ * section and open work, and a practice quiz with a last attempt.
+ */
+function seedStudyItems(): MockStudyItem[] {
+  const src = (pagina: number, excerpt: string) => ({ chunkId: `chunk-demo-study-${pagina}`, libro: BOOK_2, materia: SABERES, pagina, excerpt });
+  const section = (id: string, title: string) => ({ type: 'textbook_section' as const, subject: SABERES, id, title });
+  return [
+    {
+      id: 'st-1', studentId: 'u-stu-1', kind: 'flashcards', subject: SABERES, sectionId: 'c-1-u1s1',
+      title: 'Despejar una incógnita', revision: 1, createdAt: now - 3 * day, updatedAt: now - 2 * day,
+      lastAttempt: { score: 3, total: 5, known: [0, 1, 3], submittedAt: now - 2 * day },
+      content: {
+        version: 1,
+        topic: 'Despejar una incógnita',
+        cards: [
+          { front: '¿Qué es una incógnita?', back: 'El valor desconocido de una ecuación, casi siempre representado con una letra como x.', sources: [src(80, 'Una ecuación es una igualdad en la que hay un valor desconocido, llamado incógnita.')] },
+          { front: '¿Qué significa despejar?', back: 'Dejar sola a la incógnita en un lado de la igualdad para conocer su valor.', sources: [src(81, 'Despejar una incógnita es dejarla sola en uno de los miembros de la igualdad.')] },
+          { front: '¿Por qué se hace la misma operación en ambos lados?', back: 'Porque así la igualdad se mantiene, como una balanza que sigue equilibrada.', sources: [src(81, 'Para despejar la incógnita se aplica la misma operación en ambos miembros de la igualdad.')] },
+          { front: '¿Qué operación deshace una suma?', back: 'La resta. Si a la x le suman 4, restas 4 en ambos lados.', sources: [src(82, 'La resta es la operación inversa de la suma.')] },
+          { front: '¿Cómo compruebas tu resultado?', back: 'Sustituye el valor de x en la ecuación original y revisa que ambos lados den lo mismo.', sources: [] },
+        ],
+      },
+    },
+    {
+      id: 'st-2', studentId: 'u-stu-1', kind: 'study_plan', subject: SABERES, sectionId: 'c-1-u1',
+      title: 'Plan para ecuaciones lineales', revision: 2, createdAt: now - day, updatedAt: now - 3600, lastAttempt: null,
+      content: {
+        version: 1,
+        goal: 'Resolver ecuaciones lineales sin ayuda antes de entregar la práctica.',
+        days: [
+          { day: 1, date: isoDay(0), tasks: [
+            { text: 'Lee la sección y anota en tu cuaderno los pasos para despejar.', done: true, link: section('c-1-u1s1', 'Despejar una incógnita') },
+            { text: 'Repasa tus tarjetas de despejes.', done: true },
+          ] },
+          { day: 2, date: isoDay(1), tasks: [
+            { text: 'Resuelve los problemas del libro con ecuaciones.', done: false, link: section('c-1-u1s2', 'Problemas con ecuaciones') },
+            { text: 'Empieza la práctica de ecuaciones.', done: false, link: { type: 'student_work', kind: 'assignment', id: 'a-1', title: 'Ecuaciones lineales: práctica', dueAt: now + 3 * day } },
+          ] },
+          { day: 3, date: isoDay(2), tasks: [
+            { text: 'Contesta el cuestionario 3.', done: false, link: { type: 'student_work', kind: 'quiz', id: 'q-1', title: 'Cuestionario 3', dueAt: null } },
+            { text: 'Repasa los errores que tuviste y termina la práctica.', done: false },
+          ] },
+        ],
+      },
+    },
+    {
+      id: 'st-3', studentId: 'u-stu-1', kind: 'practice_quiz', subject: SABERES, sectionId: 'c-1-u2',
+      title: 'Proporcionalidad directa', revision: 1, createdAt: now - 5 * day, updatedAt: now - 4 * day,
+      lastAttempt: { score: 2, total: 3, answers: ['45 pesos', '3', 'No'], submittedAt: now - 4 * day },
+      content: {
+        version: 1,
+        topic: 'Proporcionalidad directa',
+        questions: [
+          { question: 'Si un cuaderno cuesta 15 pesos, ¿cuánto cuestan 3 cuadernos?', options: ['30 pesos', '45 pesos', '18 pesos', '60 pesos'], answer: '45 pesos', explanation: 'Es proporcional: 3 × 15 = 45.', sources: [src(98, 'Dos cantidades son directamente proporcionales cuando al multiplicar una por un número, la otra se multiplica por el mismo número.')] },
+          { question: 'En una tabla, 2 kg cuestan 60 pesos y 4 kg cuestan 120 pesos. ¿Cuál es la constante de proporcionalidad?', options: ['30', '2', '60', '3'], answer: '30', explanation: 'Divide cualquier precio entre su cantidad: 60 ÷ 2 = 30.', sources: [src(100, 'La constante de proporcionalidad se obtiene al dividir cualquier valor de una cantidad entre su correspondiente.')] },
+          { question: '¿Toda tabla de variación es proporcional?', options: ['Sí', 'No'], answer: 'No', explanation: 'Solo lo es cuando el cociente entre las cantidades es siempre el mismo.', sources: [src(104, 'No toda tabla de variación representa una relación proporcional.')] },
+        ],
+      },
+    },
+  ];
 }
 
 function node(id: string, title: string, depth: number, pageStart: number, pageEnd: number, children: CurriculumNode[] = []): CurriculumNode {
@@ -449,7 +620,10 @@ function curriculumFor(classId: string, grade: number): CurriculumResponse {
 }
 
 export let db = seed();
+/** Mock uploaded files share the session lifetime of the rest of the in-memory database. */
+export const submissionFiles = new Map<string, SubmissionFile>();
 
 export function resetDb() {
   db = seed();
+  submissionFiles.clear();
 }

@@ -5,7 +5,7 @@
 }
 
 .sub {
-  font-size: var(--text-label);
+  font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
 

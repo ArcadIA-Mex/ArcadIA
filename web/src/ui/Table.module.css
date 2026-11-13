@@ -14,7 +14,7 @@
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--text-button);
+  font-size: var(--font-size-xl);
 }
 
 .table th {
@@ -24,7 +24,7 @@
   background: var(--color-surface);
   border-bottom: 1.5px solid var(--color-border);
   font-family: var(--font-heading);
-  font-size: var(--text-overline);
+  font-size: var(--font-size-xs);
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.04em;

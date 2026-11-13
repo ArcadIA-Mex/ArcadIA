@@ -1,89 +1,45 @@
 import type { KeyboardEvent } from 'react';
-import { useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, CircleAlert, Lightbulb, RotateCcw, Send } from 'lucide-react';
-import type { AgentName, AgentOptions, AgentResponse } from '@/api';
-import { ApiError, isRetryable, messageForError, student, chats as chatsApi } from '@/api';
-import type { AgentResponseExtras } from '@/api/proposed';
+import { useState } from 'react';
+import { RotateCcw, Send } from 'lucide-react';
+import type { AgentName } from '@/api';
 import { useAuth } from '@/auth';
 import { useI18n } from '@/i18n';
-import { Button, Muted, Row, RichText, Spinner, TextArea } from '@/ui';
+import { Button, Muted, Row, Spinner, TextArea } from '@/ui';
 import { cx } from '@/ui/cx';
+import { MessageList } from '@/features/assistant/shared/MessageList';
+import { StudentTurnBody, studentRequestError } from '@/features/assistant/student/StudentActionCard';
+import { useStudentChat } from '@/features/assistant/student/useStudentChat';
+import type { StudentAssistantTurn } from '@shared/assistant/studentContract';
 import styles from './agents.module.css';
 
-type Answer = AgentResponse & AgentResponseExtras;
-
-type Message =
-  | { id: number; role: 'user'; text: string }
-  | { id: number; role: 'assistant'; answer: Answer }
-  | { id: number; role: 'error'; text: string; retryable: boolean; prompt: string };
-
-/** Account-backed chat for the book and unit exploration screens. */
-export function AgentChat(props: {agent:AgentName;options?:AgentOptions;storageKey:string;presets?:string[]}) {
-  const {user}=useAuth();
-  return <AccountAgentChat key={`${user?.id}:${props.storageKey}`} {...props}/>;
-}
-
-function AccountAgentChat({
-  agent,
-  options,
-  storageKey,
-  presets = [],
-}: {
+interface Props {
+  /** Names the panel in its empty state; the assistant picks how to answer from the message. */
   agent: AgentName;
-  options?: AgentOptions;
+  subject?: string;
+  /** The unit or section the panel is on, sent with every message. */
+  sectionId?: string;
+  /** The chat's key: the panel finds its conversation again on any device. */
   storageKey: string;
   presets?: string[];
-}) {
-  const { t } = useI18n();
-  const qc = useQueryClient();
-  const {user}=useAuth();
-  const cacheKey=['account-chat-context',user?.id,storageKey];
-  const history=useQuery({queryKey:cacheKey,queryFn:()=>chatsApi.byContext(storageKey),refetchOnWindowFocus:false,staleTime:10_000});
-  const saved=history.data;
-  const threadQuery=useQuery({queryKey:['account-chat',user?.id,saved?.id],queryFn:()=>chatsApi.get(saved!.id),enabled:!!saved?.id,refetchOnWindowFocus:false,staleTime:10_000});
-  const [fresh,setFresh]=useState(false);
-  const chatId=useRef(crypto.randomUUID());
-  const [localMessages,setMessages]=useState<Message[] | null>(null);
-  const messages:Message[]=localMessages ?? (fresh ? [] : threadQuery.data?.messages.map((m,id)=>m.role==='user' ? {id,role:'user',text:m.text} : {id,role:'assistant',answer:{respuesta:m.text,fuentes:m.sources,promptsUsedToday:0,dailyLimit:0}}) ?? []);
+}
+
+/** The book and unit pages' chat, on the student assistant: hints for open work, study tools, sources. */
+export function AgentChat(props: Props) {
+  const { user } = useAuth();
+  return <StudentPanelChat key={`${user?.id}:${props.storageKey}`} {...props} />;
+}
+
+function StudentPanelChat({ agent, subject, sectionId, storageKey, presets = [] }: Props) {
+  const { t, locale } = useI18n();
+  const chat = useStudentChat({ contextKey: storageKey, subject, sectionId });
   const [input, setInput] = useState('');
-  const limits = useQuery({ queryKey: ['student', 'limits'], queryFn: () => student.limits() });
-
-  const ask = useMutation({
-    mutationFn: (prompt: string) => student.agent(agent, prompt, {...options,chatId:(!fresh && saved?.id) || chatId.current,contextKey:storageKey}) as Promise<Answer>,
-    onSuccess: (answer) => {
-      setMessages((m) => [...(m ?? messages), { id: Date.now(), role: 'assistant', answer }]);
-      if(answer.chat) {
-        qc.setQueryData(cacheKey,{id:answer.chat.id,title:answer.chat.title,agent:answer.chat.agent,contextKey:answer.chat.contextKey,subject:answer.chat.subject,sectionId:answer.chat.sectionId,book:answer.chat.book,updatedAt:answer.chat.updatedAt});
-        qc.setQueryData(['account-chat',user?.id,answer.chat.id],answer.chat);
-        void qc.invalidateQueries({queryKey:['account-chats',user?.id]});
-      }
-      void qc.invalidateQueries({ queryKey: ['student', 'limits'] });
-    },
-    onError: (err, prompt) => {
-      const limit = err instanceof ApiError && err.status === 429;
-      setMessages((m) => [
-        ...(m ?? messages),
-        { id: Date.now(), role: 'error', text: limit ? t('chat.limitReached') : messageForError(err, t('chat.failed')), retryable: !limit && isRetryable(err), prompt },
-      ]);
-      if (limit) void qc.invalidateQueries({ queryKey: ['student', 'limits'] });
-    },
-  });
-
-  const used = agent === 'busca' ? limits.data?.buscaUsedToday : limits.data?.promptsUsedToday;
-  const cap = agent === 'busca' ? limits.data?.buscaDailyLimit : limits.data?.dailyLimit;
-  const atLimit = used !== undefined && cap !== undefined && used >= cap;
 
   function send(text: string) {
-    const prompt = text.trim();
-    if (!prompt || ask.isPending || atLimit || history.isPending || history.isError || !!saved && (threadQuery.isPending||threadQuery.isError)) return;
-    setMessages((m) => [...(m ?? messages), { id: Date.now(), role: 'user', text: prompt }]);
-    setInput('');
-    ask.mutate(prompt);
+    if (chat.send(text)) setInput('');
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       send(input);
     }
@@ -91,117 +47,42 @@ function AccountAgentChat({
 
   return (
     <div className={styles.chat}>
-      {history.isPending && <Spinner label={t('chat.sending')}/>}
-      {history.isError && <p role="alert">{t('errors.generic')} <Button onClick={()=>void history.refetch()}>{t('chat.retry')}</Button></p>}
-      {!!saved && threadQuery.isPending && <Spinner label={t('chat.sending')}/>}
-      {!!saved && threadQuery.isError && <p role="alert">{t('errors.generic')} <Button onClick={()=>void threadQuery.refetch()}>{t('chat.retry')}</Button></p>}
-      {messages.length === 0 ? (
-        <Muted>{t('chat.empty', { agent: t(`agents.${agent}`) })}</Muted>
+      {chat.loading && <Spinner label={t('chat.sending')} />}
+      {chat.failed && <p role="alert">{t('errors.generic')} <Button onClick={chat.reload}>{t('chat.retry')}</Button></p>}
+      {chat.entries.length === 0 ? (
+        !chat.loading && <Muted>{t('chat.empty', { agent: t(`agents.${agent}`) })}</Muted>
       ) : (
-        <ol className={styles.messages} aria-live="polite">
-          {messages.map((m) =>
-            m.role === 'user' ? (
-              <li key={m.id} className={styles.user}>
-                <span className="sr-only">{t('chat.you')}: </span>
-                {m.text}
-              </li>
-            ) : m.role === 'assistant' ? (
-              <li key={m.id} className={styles.assistant}>
-                <AnswerView answer={m.answer} />
-              </li>
-            ) : (
-              <li key={m.id} className={cx(styles.notice, styles.noSource)} role="alert">
-                <CircleAlert size={16} aria-hidden />
-                <span>{m.text}</span>
-                {m.retryable && (
-                  <Button variant="ghost" size="sm" onClick={() => send(m.prompt)}>
-                    {t('chat.retry')}
-                  </Button>
-                )}
-              </li>
-            ),
-          )}
-          {ask.isPending && (
-            <li className={styles.thinking}>
-              <Spinner label={t('chat.sending')} /> {t('chat.sending')}
-            </li>
-          )}
-        </ol>
+        <MessageList<StudentAssistantTurn> entries={chat.entries} busy={chat.busy} onSend={send} onRetrySend={chat.retrySend}
+          onRetryTurn={chat.retryTurn} retrying={chat.retrying}
+          renderTurn={(turn, controls) => <StudentTurnBody turn={turn} {...controls} />}
+          requestError={error => studentRequestError(t, error, locale)} />
       )}
 
       <div className={styles.composer}>
-        {messages.length === 0 && presets.length > 0 && (
+        {chat.entries.length === 0 && presets.length > 0 && (
           <div className={styles.presets} aria-label={t('chat.suggestions')}>
-            {presets.map((p) => (
-              <button key={p} type="button" className={styles.preset} onClick={() => send(p)} disabled={atLimit || history.isPending || history.isError || !!saved && (threadQuery.isPending||threadQuery.isError)}>
-                {p}
-              </button>
+            {presets.map(p => (
+              <button key={p} type="button" className={styles.preset} onClick={() => send(p)} disabled={chat.busy}>{p}</button>
             ))}
           </div>
         )}
-        {atLimit && (
-          <p className={cx(styles.notice, styles.noSource)} role="status">
-            {t('chat.limitReached')}
-          </p>
-        )}
+        {chat.atLimit && <p className={cx(styles.notice, styles.noSource)} role="status">{t('chat.limitReached')}</p>}
         <div className={styles.composerRow}>
-          <TextArea
-            label={t('chat.input')}
-            hideLabel
-            rows={2}
-            placeholder={t('chat.inputPh')}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={onKeyDown}
-            disabled={atLimit || history.isPending || history.isError || !!saved && (threadQuery.isPending||threadQuery.isError)}
-          />
-          <Button icon={<Send size={16} />} onClick={() => send(input)} loading={ask.isPending} disabled={!input.trim() || atLimit || history.isPending || history.isError}>
+          <TextArea label={t('chat.input')} hideLabel rows={2} placeholder={t('chat.inputPh')} value={input}
+            onChange={e => setInput(e.target.value)} onKeyDown={onKeyDown} disabled={chat.busy && !chat.sending} />
+          <Button icon={<Send size={16} />} onClick={() => send(input)} loading={chat.sending} disabled={!input.trim() || chat.busy}>
             {t('chat.send')}
           </Button>
         </div>
         <Row justify="space-between">
-          {cap !== undefined && used !== undefined ? (
-            <Muted className="tabular">{t('chat.remaining', { left: Math.max(0, cap - used), limit: cap })}</Muted>
-          ) : (
-            <span />
-          )}
-          {messages.length > 0 && (
-            <Button variant="ghost" size="sm" icon={<RotateCcw size={14} />} disabled={ask.isPending} onClick={() => {setMessages([]);setFresh(true);chatId.current=crypto.randomUUID();}}>
-              {t('chat.clear')}
-            </Button>
+          {chat.limit !== undefined && chat.used !== undefined
+            ? <Muted className="tabular">{t('chat.remaining', { left: Math.max(0, chat.limit - chat.used), limit: chat.limit })}</Muted>
+            : <span />}
+          {chat.entries.length > 0 && (
+            <Button variant="ghost" size="sm" icon={<RotateCcw size={14} />} disabled={chat.sending} onClick={chat.clear}>{t('chat.clear')}</Button>
           )}
         </Row>
       </div>
     </div>
-  );
-}
-
-function AnswerView({ answer }: { answer: Answer }) {
-  const { t } = useI18n();
-  const sources = answer.fuentes_detalle ?? (answer.fuentes ?? (answer.fuente ? [answer.fuente] : [])).map((f) => ({ ...f, seccion: null })) ?? [];
-  return (
-    <>
-      {answer.modo === 'pista' && (
-        <p className={cx(styles.notice, styles.hint)}>
-          <Lightbulb size={16} aria-hidden /> {t('chat.hint')}
-        </p>
-      )}
-      <RichText text={answer.respuesta} />
-      {answer.modo === 'sin_fuente' || sources.length === 0 ? (
-        <p className={cx(styles.notice, styles.noSource)}>
-          <CircleAlert size={16} aria-hidden /> {t('chat.noSource')}
-        </p>
-      ) : (
-        <div className={styles.sources} aria-label={t('chat.sources')}>
-          {sources.map((s, i) => (
-            <span key={i} className={styles.source}>
-              <BookOpen size={12} aria-hidden />
-              {t('chat.sourceChip', { book: s.libro, page: s.pagina ?? '—' })}
-              {s.seccion ? ` · ${s.seccion}` : ''}
-            </span>
-          ))}
-        </div>
-      )}
-    </>
   );
 }

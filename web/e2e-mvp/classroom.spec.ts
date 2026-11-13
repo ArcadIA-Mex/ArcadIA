@@ -58,7 +58,9 @@ test('real API: admin setup, teacher assignment, student submission, reviewed re
   await page.getByLabel('¿Qué tarea quieres crear?').fill('Practicar triángulos');
   await page.getByRole('button', { name: 'Generar preguntas' }).click();
   await page.getByRole('button', { name: 'Continuar' }).click();
-  // Step 3: review and publish.
+  // Step 3: review and publish with a date that can be found in the calendar.
+  const dueDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City', year: 'numeric', month: '2-digit', day: '2-digit' }).format(Date.now() + 3 * 86400_000);
+  await page.getByLabel('Fecha de entrega', { exact: true }).fill(dueDay);
   await page.getByRole('button', { name: 'Publicar tarea' }).click();
   await expect(page).not.toHaveURL(/\/nueva$/);
   await expect(page).toHaveURL(/\/docente\/tareas\/[a-z0-9-]+$/);
@@ -74,7 +76,8 @@ test('real API: admin setup, teacher assignment, student submission, reviewed re
   await page.getByRole('link', { name: /Saberes y Pensamiento Científico/ }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'Saberes y Pensamiento Científico' })).toBeVisible();
   await page.goto('/estudiante/agentes/explica');
-  await page.getByLabel('Tu pregunta').fill('¿Cómo construyo un triángulo?');
+  // The student assistant: the old agent link opens it with a starter prompt, replaced here.
+  await page.getByRole('textbox', { name: 'Tu mensaje' }).fill('¿Cómo construyo un triángulo?');
   await translateButton(page.getByRole('button', { name: 'Enviar mensaje' }));
   await page.getByRole('button', { name: 'Enviar mensaje' }).click();
   await expect(page.getByText('Respuesta de prueba.')).toBeVisible();
@@ -95,7 +98,9 @@ test('real API: admin setup, teacher assignment, student submission, reviewed re
   await page.getByRole('button', { name: 'Entregar tarea', exact: true }).click();
   await translateButton(page.getByRole('dialog').getByRole('button', { name: 'Entregar tarea' }));
   await page.getByRole('dialog').getByRole('button', { name: 'Entregar tarea' }).click();
-  await expect(page.getByRole('heading', { name: 'En revisión' })).toBeVisible();
+  // The submitted view titles the card and shows the status as a badge.
+  await expect(page.getByRole('heading', { name: 'Tu docente está revisando tu tarea' })).toBeVisible();
+  await expect(page.getByText('En revisión', { exact: true })).toBeVisible();
   await expect(page.getByText('17 / 20')).toHaveCount(0);
   await page.goto('/estudiante/trabajo');
   await page.getByRole('tab', { name: 'Entregadas', exact: true }).first().click();
@@ -105,7 +110,14 @@ test('real API: admin setup, teacher assignment, student submission, reviewed re
   await login(page, 'teacher1@test.com', '/docente');
   await page.goto('/docente/monitor');
   await expect(page.getByText('¿Cómo construyo un triángulo?', { exact: true })).toBeVisible();
-  await page.goto(teacherUrl);
+  await page.goto('/docente/calendario');
+  await page.getByLabel('Semana de la fecha').fill(dueDay);
+  const reviewQueue = page.getByRole('complementary', { name: 'Por revisar' });
+  await expect(reviewQueue.getByRole('link', { name: /Triángulos: práctica/ })).toHaveAttribute('href', `/docente/tareas/${assignmentId}`);
+  await expect(page.locator('section[aria-labelledby="calendar-week-title"]').getByRole('link', { name: /Fecha de entrega.*Triángulos: práctica/ })).toBeVisible();
+  await reviewQueue.getByRole('link', { name: /Triángulos: práctica/ }).click();
+  // The review page opens on the class roster; the student's name opens their submission.
+  await page.getByRole('link', { name: 'Ana Prueba', exact: true }).click();
   await expect(page.getByText('Propuesta de la IA: 17')).toBeVisible();
   await page.getByLabel('Calificación (0–20)').fill('18');
   await page.getByLabel('Comentarios para el estudiante').fill('Buen trabajo; revisa la justificación.');
@@ -116,12 +128,21 @@ test('real API: admin setup, teacher assignment, student submission, reviewed re
   await translateButton(page.getByRole('dialog').getByRole('button', { name: 'Revisar y publicar calificación' }));
   await page.getByRole('dialog').getByRole('button', { name: 'Revisar y publicar calificación' }).click();
   await expect(page.getByText('Calificación publicada.')).toBeVisible();
+  await page.getByRole('navigation').getByRole('link', { name: 'Calendario', exact: true }).click();
+  await expect(page.getByRole('complementary', { name: 'Por revisar' }).getByRole('link', { name: /Triángulos: práctica/ })).toHaveCount(0);
   await logout(page);
 
   await login(page, 'student1@test.com', '/estudiante', false);
   await page.goto(`/estudiante/trabajo/tarea/${assignmentId}`);
   await expect(page.getByText('18 / 20')).toBeVisible();
   await expect(page.getByText('Buen trabajo; revisa la justificación.')).toBeVisible();
+  await logout(page);
+  await login(page, 'admin@test.com', '/admin', false);
+  await page.goto('/admin/uso-docente');
+  await expect(page.getByRole('heading', { name: 'Uso de funciones docentes', exact: true })).toBeVisible();
+  await expect(page.getByText('Creación completada · Servidor', { exact: true })).toBeVisible();
+  await expect(page.getByText('Publicación completada · Servidor', { exact: true })).toBeVisible();
+  await expect(page.getByText('Intento · Navegador', { exact: true }).first()).toBeVisible();
   expect(errors).toEqual([]);
   expect(crashes).toEqual([]);
 });

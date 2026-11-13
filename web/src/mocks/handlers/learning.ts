@@ -9,7 +9,7 @@ import { api, badRequest, isResponse, latency, newId, notFound, nowS, requireRol
 const LIBRO = 'Saberes y pensamiento científico. Segundo grado';
 const GRACE_SECONDS = 30;
 
-function capFor(studentId: string) {
+export function capFor(studentId: string) {
   const override = db.aiSettings.class_overrides.find((o) => db.classes.find((c) => c.id === o.class_id)?.student_ids.includes(studentId));
   return { daily: override?.daily_cap ?? db.aiSettings.daily_cap, busca: db.aiSettings.busca_daily_cap };
 }
@@ -39,6 +39,22 @@ function answerFor(agent: AgentName, _prompt: string, extra: { tipo?: string; se
 }
 
 const demoChats = new Map<string,SavedChat[]>();
+
+/** Mirrors appendAssistantExchange in the backend: each message carries the turn it belongs to. */
+export function appendDemoAssistantExchange(userId: string, chatId: string, exchange: {
+  prompt: string; reply: string; turnId: string; classId?: string
+  /** The student assistant's chip and the chat's own key, like the backend's chat metadata. */
+  meta?: { subject?: string; sectionId?: string; contextKey?: string }
+}) {
+  const all = demoChats.get(userId) ?? [];
+  // The backend stores 'asistente' as the agent of assistant chats; the web type only lists the student agents.
+  const chat: SavedChat = all.find(c => c.id === chatId) ?? { id: chatId, title: exchange.prompt.slice(0, 70), agent: 'asistente' as unknown as AgentName, subject: '', messages: [] };
+  chat.classId = exchange.classId;
+  if (exchange.meta) Object.assign(chat, { subject: exchange.meta.subject ?? chat.subject, sectionId: exchange.meta.sectionId, contextKey: exchange.meta.contextKey ?? chat.contextKey });
+  chat.messages.push({ role: 'user', text: exchange.prompt, turnId: exchange.turnId }, { role: 'assistant', text: exchange.reply, sources: [], turnId: exchange.turnId });
+  if (chat.messages.length > 100) chat.messages = chat.messages.slice(-100);
+  demoChats.set(userId, [chat, ...all.filter(c => c.id !== chatId)]);
+}
 export const learningHandlers = [
   http.get(api('/chats/context'), ({request})=>{
     const user=userFromRequest(request);
@@ -140,6 +156,28 @@ export const learningHandlers = [
   }),
 
   // Demo text per page: the unit that covers the page, as the real endpoint returns OCR text.
+  // A textbook section of one of the student's classes, with a page of demo text (Mi estudio plans and the assistant link here).
+  http.get(api('/student/textbook-sections/:id'), async ({ request, params }) => {
+    const u = requireRole(request, 'estudiante');
+    if (isResponse(u)) return u;
+    await latency(200);
+    for (const cls of db.classes.filter(c => c.student_ids.includes(u.id) && c.is_active)) {
+      for (const book of db.curriculum[cls.id]?.books ?? []) {
+        for (const discipline of book.disciplines) {
+          const node = discipline.units.flatMap((unit): CurriculumNode[] => [unit, ...unit.children]).find(n => n.id === params.id);
+          if (!node) continue;
+          const content = `${node.title}\n\nEn esta sección del libro de ${cls.subject} estudiarás ${node.title.toLowerCase()} con ejemplos resueltos paso a paso y ejercicios para practicar en tu cuaderno.`;
+          return HttpResponse.json({
+            section: { id: node.id, unit_name: node.title, subject: cls.subject, book_title: book.title, file_name: `${cls.id}.pdf`, page_number: node.pageStart, page_end: node.pageEnd },
+            totalPages: 220,
+            pages: [{ page: node.pageStart, content }],
+          });
+        }
+      }
+    }
+    return notFound();
+  }),
+
   http.get(api('/student/book-page'), async ({ request }) => {
     const u = requireRole(request, 'estudiante');
     if (isResponse(u)) return u;

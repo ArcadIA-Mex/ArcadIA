@@ -1,4 +1,6 @@
-import { teacher } from '@/api';
+import { get } from '@/api/client';
+import type { SubmissionFile } from '@/api';
+import { student, teacher } from '@/api';
 import { messageForError } from '@/api';
 import { useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -7,9 +9,13 @@ import { FormError } from '@/ui';
 import styles from './submissionPreview.module.css';
 import { FileDownload } from './FileDownload';
 
-export function SubmissionPreview({id, filename}: {id:string; filename:string}) {
+export function SubmissionPreview({id, filename, audience = 'teacher', matchingPaper = false}: {id:string; filename:string; audience?: 'student' | 'teacher'; matchingPaper?: boolean}) {
   const {t} = useI18n();
-  const preview = useQuery({queryKey:['teacher','submission-preview',id], queryFn:() => teacher.submissionPreview(id)});
+  const loadPaper = () => get<SubmissionFile & { preview_text?: string | null }>(`/api/teacher/mass-grading/papers/${encodeURIComponent(id)}/file`);
+  const preview = useQuery({
+    queryKey: [audience, matchingPaper ? 'matching-paper-preview' : 'submission-preview', id],
+    queryFn: () => matchingPaper ? loadPaper() : audience === 'student' ? student.submissionPreview(id) : teacher.submissionPreview(id),
+  });
   const file = preview.data;
   const documentRef = useRef<HTMLIFrameElement & HTMLImageElement>(null);
   const linkRef = useRef<HTMLAnchorElement>(null);
@@ -26,7 +32,7 @@ export function SubmissionPreview({id, filename}: {id:string; filename:string}) 
   }, [file]);
   const text = file?.preview_text ?? (file?.mime_type === 'text/plain' ? new TextDecoder().decode(Uint8Array.from(atob(file.file_data), c => c.charCodeAt(0))) : null);
   return <div className={styles.preview}>
-    <header className={styles.toolbar}><strong>{filename}</strong><div className={styles.fileActions}>{file?.mime_type === 'application/pdf' && previewUrl && <a ref={linkRef} target="_blank" rel="noreferrer">{t('teacherUiOpenPdf')}</a>}<FileDownload filename={filename} load={() => teacher.submissionFile(id)} /></div></header>
+    <header className={styles.toolbar}><strong>{filename}</strong><div className={styles.fileActions}>{file?.mime_type === 'application/pdf' && previewUrl && <a ref={linkRef} target="_blank" rel="noreferrer">{t('teacherUiOpenPdf')}</a>}<FileDownload filename={filename} load={() => matchingPaper ? loadPaper() : audience === 'student' ? student.submissionFile(id) : teacher.submissionFile(id)} /></div></header>
     {preview.isPending && <p role="status">{t('teacherUiLoadingDocument')}</p>}
     {preview.error && <FormError>{messageForError(preview.error, t('errors.generic'))}</FormError>}
     {file?.mime_type === 'application/pdf' && !previewUrl && <p role="status">{t('teacherUiPreparingPreview')}</p>}

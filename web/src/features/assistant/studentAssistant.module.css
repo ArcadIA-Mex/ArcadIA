@@ -1,0 +1,11 @@
+/* Student-only pieces of the assistant page: the subject and section chips and the daily count. */
+.toolbarRow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.chip { display: inline-flex; align-items: center; gap: var(--space-2); max-width: 100%; padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); border: 1px solid var(--color-green-83); border-radius: 999px; background: var(--color-gray-95); color: var(--color-green-deep); font-size: var(--font-size-sm); font-weight: 600; }
+.chip select { min-width: 0; max-width: 240px; border: 0; background: transparent; color: var(--color-green-deep); font: inherit; text-overflow: ellipsis; cursor: pointer; padding: 2px var(--space-1); border-radius: 999px; }
+.chip select:focus-visible, .workChip button:focus-visible { outline: 2px solid var(--color-green-43b); outline-offset: 1px; }
+.workChip { display: inline-flex; align-items: center; gap: var(--space-2); max-width: 100%; padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); border: 1px solid var(--color-orange-78); border-radius: 999px; background: var(--color-orange-93); color: var(--color-orange-22); font-size: var(--font-size-sm); font-weight: 600; }
+.workChip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workChip button { display: grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: 999px; background: transparent; color: inherit; cursor: pointer; }
+.quota { margin: 0; color: var(--color-slate); font-size: var(--font-size-sm); font-weight: 600; }
+.quotaFull { margin: 0; color: var(--color-red-38); font-size: var(--font-size-sm); font-weight: 700; }
+@media (max-width: 700px) { .chip select { max-width: 170px; } }

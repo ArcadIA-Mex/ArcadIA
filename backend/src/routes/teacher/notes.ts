@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { db } from '../../db/runtime'
 import type { AppEnv } from '../../middleware/auth'
 import { newId } from '../../utils/id'
+import { getTeacherClass } from './shared'
 
 /** Class notes and their attached files. */
 export const notesRoutes = new Hono<AppEnv>()
@@ -12,7 +13,7 @@ notesRoutes.get('/class-notes/:classId', async (c) => {
   const classId = c.req.param('classId')
   const dateFilter = c.req.query('date')
 
-  const cls = (await db.query(`SELECT id FROM classes WHERE id = ? AND teacher_id = ? AND is_active = 1`).get(classId, user.sub)) as any
+  const cls = await getTeacherClass(user, classId)
   if (!cls) return c.json({ error: 'Clase no encontrada' }, 404)
 
   const whereClause = dateFilter
@@ -45,7 +46,7 @@ notesRoutes.put('/class-notes/:classId', async (c) => {
   const body = await c.req.json().catch(() => null)
   if (!body?.note_date) return c.json({ error: 'note_date requerido' }, 400)
 
-  const cls = (await db.query(`SELECT id FROM classes WHERE id = ? AND teacher_id = ? AND is_active = 1`).get(classId, user.sub)) as any
+  const cls = await getTeacherClass(user, classId)
   if (!cls) return c.json({ error: 'Clase no encontrada' }, 404)
 
   const existing = (await db.query(`SELECT id FROM class_notes WHERE class_id = ? AND teacher_id = ? AND note_date = ?`)
@@ -74,7 +75,7 @@ notesRoutes.post('/class-notes/:classId/files', async (c) => {
     return c.json({ error: 'Archivo demasiado grande (máx 10 MB)' }, 413)
   }
 
-  const cls = (await db.query(`SELECT id FROM classes WHERE id = ? AND teacher_id = ? AND is_active = 1`).get(classId, user.sub)) as any
+  const cls = await getTeacherClass(user, classId)
   if (!cls) return c.json({ error: 'Clase no encontrada' }, 404)
 
   let noteId: string

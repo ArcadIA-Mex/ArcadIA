@@ -66,9 +66,10 @@ export function StudentDashboardPage() {
     <div className={s.layout}>
       <div className={s.primary}>
         <h2 className={s.srOnly}>{locale === 'es' ? 'Inicio' : 'Home'}</h2>
+        {/* The assistant comes first, then what's due today. */}
+        <DashboardChatPreview />
         <TodayCard />
         <ContinueCard schoolId={user?.schoolId} userId={user?.id} locale={locale} />
-        <DashboardChatPreview />
 
         <section className={s.subjectSection} aria-labelledby="student-subjects">
           <div className={s.sectionHeading}>
@@ -97,10 +98,10 @@ export function StudentDashboardPage() {
           </QueryState>
         </section>
 
-        <section className={s.aiCard}>
-          <h2>{t('home.student.aiTitle')}</h2>
-          <p>{t('home.student.aiText')}</p>
-          <Link className={s.aiButton} to="/estudiante/agentes">{t('home.student.openAssistant')}</Link>
+        <section className={s.studyCard} aria-labelledby="student-study">
+          <h2 id="student-study">{t('study.title')}</h2>
+          <p>{t('study.linkText')}</p>
+          <Link className={s.studyButton} to="/estudiante/estudio">{t('study.open')}</Link>
         </section>
       </aside>
     </div>

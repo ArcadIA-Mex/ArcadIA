@@ -1,3 +1,5 @@
+import { featureUsageRoutes } from './routes/featureUsage'
+import { startFeatureUsageCleanup } from './services/featureUsage'
 import { chatRoutes } from './routes/chats'
 import { startSubmissionGradingWorker } from './services/submissionGradingQueue'
 import { Hono } from 'hono'
@@ -87,6 +89,7 @@ app.get('/ready', async (c) => {
   return c.json({ status: ready ? 'ready' : 'incomplete', grades: readiness }, ready ? 200 : 503)
 })
 
+app.route('/api/usage', featureUsageRoutes)
 app.route('/api/auth', authRoutes)
 app.route('/api/admin', adminRoutes)
 app.route('/api/teacher', teacherRoutes)
@@ -184,6 +187,7 @@ export async function bootstrap(): Promise<void> {
 if (import.meta.main) {
   await bootstrap()
   startSubmissionGradingWorker()
+  startFeatureUsageCleanup()
   const aiKey = env('OPENROUTER_API_KEY') ?? env('OPENAI_API_KEY')
   log.info('server.started', {
     port: envNumber('PORT', 3001),

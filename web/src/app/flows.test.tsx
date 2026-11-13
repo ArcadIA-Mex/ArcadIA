@@ -168,13 +168,29 @@ it('keeps double submissions from creating two login requests',async()=>{
   await act(async()=>resolve(response({token:'unit-test-session',user:student})));
 });
 
-it('opens the student chat from home, sends once, and preserves follow-up context', async () => {
+/** A student assistant turn with one answer, echoing the request's ids like the backend. */
+function answerTurn(init: RequestInit | undefined, text: string, id = 'turn-1') {
+  const body = JSON.parse(init!.body as string);
+  return { id, chatId: body.chatId, clientMessageId: body.clientMessageId, message: body.message, status: 'done', context: {}, createdAt: 1,
+    actions: [{ id: `${id}-a`, ordinal: 0, intent: 'answer', status: 'completed', retryable: false, assumptions: {},
+      result: { answer: { text, sources: [{ libro: 'Matemáticas', pagina: 12 }], mode: 'respuesta' } } }] };
+}
+const assistantPosts = () => fetchMock.mock.calls.filter(([u, init]) => String(u).endsWith('/student/assistant') && init?.method === 'POST');
+
+it('opens the student assistant from home, sends once, and keeps the conversation', async () => {
   tokenStore.set('unit-test-session'); localStorage.setItem('arcadia.user.v3',JSON.stringify(student));
-  fetchMock.mockImplementation(async (url) => {
+  const turns: unknown[] = [];
+  fetchMock.mockImplementation(async (url, init) => {
     const path = String(url);
     if(path.endsWith('/auth/me')) return response(student);
     if(path.endsWith('/student/limits')) return response({dailyLimit:30,promptsUsedToday:1,isEnabled:true});
-    if(path.endsWith('/student/agent')) return response({respuesta:'Los triángulos tienen tres lados.',fuentes:[{libro:'Matemáticas',pagina:12,materia:'Matemáticas'}],dailyLimit:30,promptsUsedToday:1});
+    if(path.endsWith('/student/assistant') && init?.method === 'POST') {
+      const turn = answerTurn(init, turns.length ? 'Sus ángulos suman 180°.' : 'Los triángulos tienen tres lados.', `turn-${turns.length + 1}`);
+      turns.push(turn);
+      return response({ turn, quota: { used: 1 + turns.length, limit: 30 } });
+    }
+    if(path.includes('/student/assistant/turns?chatId=')) return response({ turns });
+    if(path.includes('/chats?offset=')) return response({items:[],nextOffset:null});
     if(path.endsWith('/student/stats')) return response({});
     if(path.endsWith('/student/work')) return response({assignments:[],quizzes:[]});
     return response([]);
@@ -185,90 +201,102 @@ it('opens the student chat from home, sends once, and preserves follow-up contex
   await screen.findByText('Los triángulos tienen tres lados.');
   expect(router.state.location.pathname).toBe('/estudiante/agentes');
   expect(screen.getByText('Fuentes: Matemáticas · p. 12')).toBeInTheDocument();
-  expect(fetchMock.mock.calls.filter(([u])=>String(u).endsWith('/student/agent'))).toHaveLength(1);
-  const input = screen.getByRole('textbox',{name:'Tu pregunta'});
-  await userEvent.type(input,'¿Y sus ángulos?{Enter}');
-  await waitFor(()=>expect(fetchMock.mock.calls.filter(([u])=>String(u).endsWith('/student/agent'))).toHaveLength(2));
-  const calls = fetchMock.mock.calls.filter(([u])=>String(u).endsWith('/student/agent'));
-  expect(JSON.parse(calls[1]![1]!.body as string).conversation).toEqual(expect.arrayContaining([expect.objectContaining({role:'assistant',text:'Los triángulos tienen tres lados.'})]));
-  await waitFor(()=>expect(screen.getByRole('button',{name:'Nueva conversación'})).toBeEnabled());
+  expect(assistantPosts()).toHaveLength(1);
+  await userEvent.type(screen.getByRole('textbox',{name:'Tu mensaje'}),'¿Y sus ángulos?{Enter}');
+  await screen.findByText('Sus ángulos suman 180°.');
+  const [first, second] = assistantPosts().map(([, init]) => JSON.parse(init!.body as string));
+  // The same conversation: the server keeps the history, the page sends the chat id.
+  expect(second.chatId).toBe(first.chatId);
+  expect(router.state.location.search).toContain(`chat=${first.chatId}`);
   await userEvent.click(screen.getByRole('button',{name:'Nueva conversación'}));
-  expect(screen.getByRole('heading',{name:'¿Qué te gustaría aprender hoy?'})).toBeInTheDocument();
+  expect(screen.getByRole('heading',{name:'¿Qué quieres aprender hoy?'})).toBeInTheDocument();
 });
 
-it('keeps a failed student prompt for retry and Shift+Enter does not send', async () => {
+it('keeps a failed student message for retry and Shift+Enter does not send', async () => {
   tokenStore.set('unit-test-session'); localStorage.setItem('arcadia.user.v3',JSON.stringify(student));
-  fetchMock.mockImplementation(async url => {
-    if(String(url).endsWith('/auth/me')) return response(student);
-    if(String(url).endsWith('/student/limits')) return response({dailyLimit:30,promptsUsedToday:0,isEnabled:true});
-    if(String(url).endsWith('/student/agent')) return response({error:'Try again'},503);
+  fetchMock.mockImplementation(async (url, init) => {
+    const path = String(url);
+    if(path.endsWith('/auth/me')) return response(student);
+    if(path.endsWith('/student/limits')) return response({dailyLimit:30,promptsUsedToday:0,isEnabled:true});
+    if(path.endsWith('/student/schedule')) return response([{id:'c-1',subject:'Math'}]);
+    if(path.endsWith('/student/assistant') && init?.method === 'POST') return response({error:'Try again'},503);
     return response([]);
   });
   show('/estudiante/agentes?subject=Math&agent=resumia');
-  const input = await screen.findByRole('textbox',{name:'Tu pregunta'});
-  await userEvent.type(input,'Resumen');
+  const input = await screen.findByRole('textbox',{name:'Tu mensaje'});
+  expect(input).toHaveValue('Resume este tema');
   await userEvent.keyboard('{Shift>}{Enter}{/Shift}');
-  expect(fetchMock.mock.calls.filter(([u])=>String(u).endsWith('/student/agent'))).toHaveLength(0);
+  expect(assistantPosts()).toHaveLength(0);
+  await screen.findByRole('combobox',{name:'Materia'});
   await userEvent.click(screen.getByRole('button',{name:'Enviar mensaje'}));
-  await waitFor(()=>expect(input).toHaveValue('Resumen'));
-  const call = fetchMock.mock.calls.find(([u])=>String(u).endsWith('/student/agent'))!;
-  expect(JSON.parse(call[1]!.body as string)).toMatchObject({agent:'resumia',subject:'Math',prompt:'Resumen'});
+  expect(await screen.findByRole('button',{name:'Reintentar'})).toBeInTheDocument();
+  expect(JSON.parse(assistantPosts()[0]![1]!.body as string)).toMatchObject({subject:'Math',message:'Resume este tema'});
+  await userEvent.click(screen.getByRole('button',{name:'Reintentar'}));
+  await waitFor(()=>expect(assistantPosts()).toHaveLength(2));
+  // The retry keeps the message id, so the server can't run it twice.
+  const [a, b] = assistantPosts().map(([, i]) => JSON.parse(i!.body as string).clientMessageId);
+  expect(b).toBe(a);
 });
 
-it('sends the selected textbook section as a reference and displays a no-charge refusal', async () => {
+it('sends the subject and section chips and shows a refusal that cost nothing', async () => {
   tokenStore.set('unit-test-session'); localStorage.setItem('arcadia.user.v3',JSON.stringify(student));
-  fetchMock.mockImplementation(async url => {
+  fetchMock.mockImplementation(async (url, init) => {
     const path=String(url);
     if(path.endsWith('/auth/me')) return response(student);
     if(path.endsWith('/student/limits')) return response({dailyLimit:30,promptsUsedToday:0,isEnabled:true});
-    if(path.endsWith('/student/books')) return response([{book_title:'Matemáticas',file_name:'math.pdf',subject:'Math',unit_count:1}]);
-    if(path.includes('/student/toc-book/')) return response([{id:'section-1',unit_name:'Fracciones',page_number:40,book_title:'Matemáticas'}]);
-    if(path.endsWith('/student/agent')) return response({respuesta:'No se utilizó ninguna consulta.',questionUsed:false,outOfScope:true,promptsUsedToday:0,dailyLimit:30});
+    if(path.endsWith('/student/schedule')) return response([{id:'c-1',subject:'Math'}]);
+    if(path.includes('/student/toc/Math')) return response([{id:'section-1',unit_name:'Fracciones',depth:1,item_order:0,book_title:'Matemáticas'}]);
+    if(path.endsWith('/student/assistant') && init?.method === 'POST') {
+      const body = JSON.parse(init.body as string);
+      return response({turn:{id:'turn-1',chatId:body.chatId,clientMessageId:body.clientMessageId,message:body.message,status:'failed',errorCode:'out_of_scope',actions:[],context:{},createdAt:1},quota:{used:0,limit:30}});
+    }
     return response([]);
   });
   show('/estudiante/agentes');
-  await screen.findByRole('option',{name:'Matemáticas'});
-  await userEvent.selectOptions(screen.getByRole('combobox',{name:'Libro de texto'}),'Matemáticas');
-  await screen.findByRole('option',{name:'Fracciones · p. 40'});
-  await userEvent.selectOptions(screen.getByRole('combobox',{name:'Sección del libro'}),'section-1');
-  await userEvent.type(screen.getByRole('textbox',{name:'Tu pregunta'}),'Pregunta ajena a la clase');
-  await userEvent.click(screen.getByRole('button',{name:'Enviar mensaje'}));
-  await screen.findByText('No se utilizó ninguna consulta.');
-  const call=fetchMock.mock.calls.find(([u])=>String(u).endsWith('/student/agent'))!;
-  expect(JSON.parse(call[1]!.body as string)).toMatchObject({sectionId:'section-1',subject:'Math',language:'es'});
-  expect(screen.getByText('0 / 30 consultas hoy')).toBeInTheDocument();
+  await userEvent.selectOptions(await screen.findByRole('combobox',{name:'Sección'}),'section-1');
+  await userEvent.type(screen.getByRole('textbox',{name:'Tu mensaje'}),'Pregunta ajena a la clase{Enter}');
+  await screen.findByText(/No se utilizó ninguna consulta\./);
+  expect(JSON.parse(assistantPosts()[0]![1]!.body as string)).toMatchObject({sectionId:'section-1',subject:'Math',language:'es'});
+  expect(screen.getByText('0 de 30 consultas hoy')).toBeInTheDocument();
 });
 
-it('restores complete account chats after a fresh app load and continues the same conversation',async()=>{
+it('restores account chats after a fresh app load and continues the same conversation',async()=>{
   tokenStore.set('unit-test-session');localStorage.setItem('arcadia.user.v3',JSON.stringify(student));
-  const chat={id:'account-chat',title:'Polígonos',agent:'explica',subject:'',messages:[{role:'user',text:'¿Qué es un polígono regular?'},{role:'assistant',text:'Todos sus lados y ángulos interiores son iguales.',sources:[{libro:'Geometría',pagina:22,materia:'Matemáticas'}]}]};
+  // An older chat from the five agents: plain messages, no turns. The assistant continues it.
+  const chat={id:'account-chat',title:'Polígonos',agent:'explica',subject:'',messages:[{role:'user',text:'¿Qué es un polígono regular?'},{role:'assistant',text:'Todos sus lados y ángulos interiores son iguales.',sources:[{libro:'Geometría',pagina:22,materia:'Matemáticas'}]}] as Array<Record<string, unknown>>};
+  const turns: unknown[] = [];
   fetchMock.mockImplementation(async(url,init)=>{
     const path=String(url);
     if(path.endsWith('/auth/me')) return response(student);
     if(path.includes('/chats?offset=')) return response({items:[{id:chat.id,title:chat.title,agent:chat.agent,subject:chat.subject}],nextOffset:null});
     if(path.endsWith('/chats/account-chat')) return response(chat);
     if(path.endsWith('/student/limits')) return response({dailyLimit:30,promptsUsedToday:1,isEnabled:true});
-    if(path.endsWith('/student/agent')) {
-      const body=JSON.parse(init!.body as string);
-      chat.messages.push({role:'user',text:body.prompt},{role:'assistant',text:'Un cuadrado es regular.'});
-      return response({respuesta:'Un cuadrado es regular.',chat});
+    if(path.includes('/student/assistant/turns?chatId=account-chat')) return response({turns});
+    if(path.endsWith('/student/assistant') && init?.method === 'POST') {
+      const turn=answerTurn(init,'Un cuadrado es regular.');
+      turns.push(turn);
+      chat.messages.push({role:'user',text:'Dame un ejemplo',turnId:'turn-1'},{role:'assistant',text:'Un cuadrado es regular.',turnId:'turn-1'});
+      return response({turn,quota:{used:2,limit:30}});
     }
     return response([]);
   });
   show('/estudiante/agentes');
+  const savedChat = await screen.findByRole('button',{name:'Polígonos'});
+  expect(screen.queryByText('Todos sus lados y ángulos interiores son iguales.')).not.toBeInTheDocument();
+  await userEvent.click(savedChat);
   await screen.findByText('Todos sus lados y ángulos interiores son iguales.');
   expect(screen.getByText('Fuentes: Geometría · p. 22')).toBeInTheDocument();
-  await userEvent.type(screen.getByRole('textbox',{name:'Tu pregunta'}),'Dame un ejemplo{Enter}');
+  await userEvent.type(screen.getByRole('textbox',{name:'Tu mensaje'}),'Dame un ejemplo{Enter}');
   await screen.findByText('Un cuadrado es regular.');
-  const call=fetchMock.mock.calls.find(([url])=>String(url).endsWith('/student/agent'))!;
-  expect(JSON.parse(call[1]!.body as string).chatId).toBe('account-chat');
+  expect(JSON.parse(assistantPosts()[0]![1]!.body as string).chatId).toBe('account-chat');
   cleanup();
   show('/estudiante/agentes');
+  await userEvent.click(await screen.findByRole('button',{name:'Polígonos'}));
   await screen.findByText('Un cuadrado es regular.');
   expect(screen.getByText('Todos sus lados y ángulos interiores son iguales.')).toBeInTheDocument();
 });
 
-it('shows a retry when account history fails instead of silently starting over',async()=>{
+it('shows a retry when account history fails instead of hiding it',async()=>{
  tokenStore.set('unit-test-session');localStorage.setItem('arcadia.user.v3',JSON.stringify(student));
  fetchMock.mockImplementation(async url=>{
    if(String(url).endsWith('/auth/me')) return response(student);
@@ -277,21 +305,28 @@ it('shows a retry when account history fails instead of silently starting over',
  });
  show('/estudiante/agentes');
  await screen.findByText('No se pudieron cargar tus conversaciones.');
- await userEvent.type(screen.getByRole('textbox',{name:'Tu pregunta'}),'Mi pregunta');
- expect(screen.getByRole('button',{name:'Enviar mensaje'})).toBeDisabled();
  expect(screen.getByRole('button',{name:'Reintentar'})).toBeInTheDocument();
 });
 
-it('loads a textbook conversation from the account and uses its ID for the next question',async()=>{
+it('loads a textbook conversation from the account and continues it on the student assistant',async()=>{
  tokenStore.set('unit-test-session');localStorage.setItem('arcadia.user.v3',JSON.stringify(student));
- const chat={id:'textbook-chat',title:'Fracciones',agent:'explica',subject:'Math',sectionId:'section-1',book:'Math book',messages:[{role:'user',text:'Explica fracciones'},{role:'assistant',text:'Una fracción representa parte de un entero.'}]};
- fetchMock.mockImplementation(async url=>{
+ // An older section chat from the five agents: plain messages. The side panel now runs on the assistant.
+ const chat={id:'textbook-chat',title:'Fracciones',agent:'explica',subject:'Math',sectionId:'section-1',book:'Math book',contextKey:'textbook:section-1',messages:[{role:'user',text:'Explica fracciones'},{role:'assistant',text:'Una fracción representa parte de un entero.'}] as Array<Record<string, unknown>>};
+ const turns: unknown[] = [];
+ fetchMock.mockImplementation(async (url, init)=>{
   const path=String(url);
   if(path.endsWith('/auth/me')) return response(student);
-  if(path.includes('/chats/context?')) return response({id:chat.id,title:chat.title,agent:chat.agent,contextKey:`textbook:section-1`,subject:chat.subject,sectionId:chat.sectionId,book:chat.book});
+  if(path.includes('/chats/context?')) return response({id:chat.id,title:chat.title,agent:chat.agent,contextKey:chat.contextKey,subject:chat.subject,sectionId:chat.sectionId,book:chat.book});
   if(path.endsWith('/chats/textbook-chat')) return response(chat);
   if(path.endsWith('/student/limits')) return response({dailyLimit:30,promptsUsedToday:1,isEnabled:true});
-  if(path.endsWith('/student/agent')) return response({respuesta:'Por ejemplo, un medio.'});
+  if(path.endsWith('/student/schedule')) return response([{id:'c-1',subject:'Math'}]);
+  if(path.includes('/student/assistant/turns?chatId=textbook-chat')) return response({turns});
+  if(path.endsWith('/student/assistant') && init?.method === 'POST') {
+    const turn=answerTurn(init,'Por ejemplo, un medio.');
+    turns.push(turn);
+    chat.messages.push({role:'user',text:'Dame un ejemplo',turnId:'turn-1'},{role:'assistant',text:'Por ejemplo, un medio.',turnId:'turn-1'});
+    return response({turn,quota:{used:2,limit:30}});
+  }
   if(path.includes('textbook-section')) return response({section:{id:'section-1',unit_name:'Fracciones',book_title:'Math book'},pages:[]});
   return response([]);
  });
@@ -299,6 +334,9 @@ it('loads a textbook conversation from the account and uses its ID for the next 
  await screen.findByText('Una fracción representa parte de un entero.');
  await userEvent.type(screen.getByRole('textbox',{name:'Pregunta sobre esta sección'}),'Dame un ejemplo{Enter}');
  await screen.findByText('Por ejemplo, un medio.');
- const call=fetchMock.mock.calls.find(([url])=>String(url).endsWith('/student/agent'))!;
- expect(JSON.parse(call[1]!.body as string).chatId).toBe('textbook-chat');
+ const body = JSON.parse(assistantPosts()[0]![1]!.body as string);
+ // The same account chat, with the section as context and its key to find it again.
+ expect(body).toMatchObject({ chatId:'textbook-chat', sectionId:'section-1', subject:'Math', contextKey:'textbook:section-1' });
+ expect(fetchMock.mock.calls.some(([u])=>String(u).endsWith('/student/agent'))).toBe(false);
+ expect(screen.getByText('2 de 30 consultas hoy')).toBeInTheDocument();
 });

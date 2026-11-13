@@ -4,8 +4,7 @@ import { bodyLimit } from 'hono/body-limit'
 import { atomicRoute } from '../db/atomicRoute'
 import { validateAssignmentFile, downloadAssignmentFile } from '../services/assignmentFiles'
 import { Hono } from 'hono'
-import { db, isPostgres, withTransaction } from '../db/runtime'
-import { mexicoDayStart } from '../utils/calendar'
+import { db, withTransaction } from '../db/runtime'
 import { authMiddleware, requireRole, type AppEnv } from '../middleware/auth'
 import { newId } from '../utils/id'
 import { errorName, log } from '../utils/logger'
@@ -17,43 +16,20 @@ import { runPlanifica } from '../services/agents/planifica'
 import { runBusca } from '../services/agents/busca'
 import { gradeSubmissionWithAI } from '../services/assignmentGrading'
 import { getBookPage } from '../services/bookPages'
+import { loadOpenWork, matchOpenWork, workIdFromContext } from '../services/assistant/openWork'
+import { loadAnswerKeys } from '../services/assistant/hintGuard'
+import { answerWithHints } from '../services/assistant/hints'
+import { countTodayPrompts, getPromptLimits, reservePrompt, type PromptAgent } from '../services/studentQuota'
+import { studyRoutes } from './studentStudy'
+import { studentAssistantRoutes } from './studentAssistant'
+import { studentFilesRoutes } from './studentFiles'
 
 export const studentRoutes = new Hono<AppEnv>()
 studentRoutes.use('*', authMiddleware)
 studentRoutes.use('*', requireRole('estudiante'))
-
-async function getPromptLimits(schoolId: string, grade: number, groupName: string | null, studentId: string) {
-  // Student-specific limit takes priority, then group/grade limit, then school default
-  const specific = (await db.query(`
-    SELECT daily_limit, busca_daily_limit, is_enabled FROM prompt_limits
-    WHERE school_id = ? AND student_id = ?
-    ORDER BY updated_at DESC LIMIT 1
-  `).get(schoolId, studentId)) as any
-
-  const group = (await db.query(`
-    SELECT daily_limit, busca_daily_limit, is_enabled FROM prompt_limits
-    WHERE school_id = ? AND grade = ? AND (group_name = ? OR group_name IS NULL) AND student_id IS NULL
-    ORDER BY group_name DESC NULLS LAST, updated_at DESC NULLS LAST LIMIT 1
-  `).get(schoolId, grade, groupName)) as any
-
-  return {
-    dailyLimit: specific?.daily_limit ?? group?.daily_limit ?? 30,
-    buscaDailyLimit: specific?.busca_daily_limit ?? group?.busca_daily_limit ?? 10,
-    isEnabled: (specific?.is_enabled ?? group?.is_enabled ?? 1) === 1,
-  }
-}
-
-async function countTodayPrompts(userId: string, agent?: string): Promise<number> {
-  const dayStart = mexicoDayStart()
-  if (agent) {
-    const row = (await db.query('SELECT COUNT(*) as cnt FROM prompt_logs WHERE user_id = ? AND agent = ? AND created_at >= ?')
-      .get(userId, agent, dayStart)) as any
-    return row?.cnt ?? 0
-  }
-  const row = (await db.query('SELECT COUNT(*) as cnt FROM prompt_logs WHERE user_id = ? AND created_at >= ?')
-    .get(userId, dayStart)) as any
-  return row?.cnt ?? 0
-}
+studentRoutes.route('/', studyRoutes)
+studentRoutes.route('/', studentAssistantRoutes)
+studentRoutes.route('/', studentFilesRoutes)
 
 async function dispatchAgent(agent: string, body: any, user: any) {
   const grade = user.grade ?? 7
@@ -105,32 +81,9 @@ studentRoutes.post('/agent', async (c) => {
     return c.json({ error: 'El uso de IA está deshabilitado por tu maestro en este momento' }, 403)
   }
 
-  const reservationId = newId()
-  const rejected = await withTransaction(async () => {
-    if (isPostgres) await db.query('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))').get(`quota:${user.sub}`)
-    const dailyTotal = await countTodayPrompts(user.sub)
-    const effectiveLimit = agent === 'busca' ? limits.buscaDailyLimit : limits.dailyLimit
-    const agentCount = (await countTodayPrompts(user.sub, agent))
-
-    if (agentCount >= effectiveLimit) {
-      return c.json({
-        error: `Alcanzaste el límite diario de ${effectiveLimit} consulta(s) para ${agent}. Intenta mañana.`,
-        limitReached: true,
-      }, 429)
-    }
-
-    if (agent !== 'busca' && dailyTotal >= limits.dailyLimit) {
-      return c.json({
-        error: `Alcanzaste el límite diario de ${limits.dailyLimit} consultas. Intenta mañana.`,
-        limitReached: true,
-      }, 429)
-    }
-    await db.run(`INSERT INTO prompt_logs (id, user_id, school_id, grade, group_name, agent, subject, prompt, response_preview, tokens_used)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [reservationId, user.sub, user.schoolId, user.grade ?? 7,
-        user.groupName ?? null, agent, body.subject ?? null, prompt.slice(0, 500), '', 0])
-    return null
-  })
-  if (rejected) return rejected
+  const reservation = await reservePrompt(user, limits, { agent: agent as PromptAgent, subject: body.subject ?? null, prompt })
+  if (!reservation.ok) return c.json(reservation.body, reservation.status)
+  const reservationId = reservation.id
 
   try {
     const scope = await checkStudentChatScope(body,user)
@@ -142,12 +95,19 @@ studentRoutes.post('/agent', async (c) => {
     }
     const chatBody = {...body}
     body.subject = scope.subject
+    // Hints only while the work is open. The deterministic match decides; the
+    // classifier's homework flag can add hint mode but never remove it.
+    const openWork = await loadOpenWork(user)
+    const matches = matchOpenWork({prompt, history: body.conversation ?? [], workId: workIdFromContext(body.contextKey)}, openWork)
+    const hintMode = matches.length > 0 || scope.homework
     const contextualBody = { ...body, prompt: withConversationContext(prompt, body.conversation ?? []) }
-    const result = ('generalEducation' in scope && scope.generalEducation) ? await answerGeneralEducation(body,user.grade ?? 7) : scope.section ? await answerTextbookSection(scope,contextualBody) : await dispatchAgent(agent,contextualBody,user)
+    const result = hintMode
+      ? await answerWithHints({prompt, conversation: body.conversation ?? [], language: body.language, grade: user.grade ?? 7, matches, keys: await loadAnswerKeys(user, matches)})
+      : ('generalEducation' in scope && scope.generalEducation) ? await answerGeneralEducation(body,user.grade ?? 7) : scope.section ? await answerTextbookSection(scope,contextualBody) : await dispatchAgent(agent,contextualBody,user)
     const chat = await withTransaction(async () => {
       const saved = await saveChat(chatBody,user,result)
       await db.run('UPDATE prompt_logs SET subject = ?, response_preview = ?, tokens_used = ? WHERE id = ?',
-      [scope.subject, String((result as any).respuesta ?? '').slice(0, 300), (result as any).tokensUsed ?? 0, reservationId])
+      [scope.subject ?? matches[0]?.item.subject ?? null, String((result as any).respuesta ?? '').slice(0, 300), (result as any).tokensUsed ?? 0, reservationId])
       return saved
     })
     return c.json({ ...result, chat, promptsUsedToday: await countTodayPrompts(user.sub), dailyLimit: limits.dailyLimit })
@@ -663,7 +623,7 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
   let released = false
 
   const assignment = (await db.query(`
-    SELECT instructions, assignment_type, max_score, subject, questions, rubric
+    SELECT instructions, assignment_type, max_score, subject, questions, rubric, rubric_plan, rubric_version
     FROM published_assignments WHERE id = ?
   `).get(assignmentId)) as any
 
@@ -677,6 +637,7 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
     }
 
     const gradeResult = await gradeSubmissionWithAI({
+      rubricPlan: assignment.rubric_plan,
       assignmentType: assignment.assignment_type ?? 'comprehension',
       instructions: assignment.instructions ?? '',
       questions,
@@ -700,22 +661,23 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
     await db.run(`
       UPDATE assignment_submissions
       SET ai_score = ?, ai_feedback = ?, grading_method = 'ai', status = 'graded',
-          released = ?, score = ?, feedback = ?, question_breakdown = ?,
+          released = ?, score = ?, feedback = ?, question_breakdown = ?, grading_audit = ?, draft_version = ?,
           grading_attempts = grading_attempts + 1, grading_error = NULL,
           graded_at = ${db.now}
-      WHERE id = ?
+      WHERE id = ? AND released = 0 AND (SELECT rubric_version FROM published_assignments WHERE id = assignment_submissions.assignment_id) = ?
     `, [
       aiScore, aiFeedback,
       released ? 1 : 0,
       released ? aiScore : null,
       released ? aiFeedback : null,
       breakdownJson,
-      id,
+      gradeResult.rubricAudit ?? null, assignment.rubric_version,
+      id, assignment.rubric_version,
     ])
   } catch (err) {
     // Leave the row pending for the teacher, but record WHY. Swallowing this
     // made a provider outage indistinguishable from nobody having submitted.
-    gradingError = err instanceof Error ? err.message : String(err)
+    gradingError = 'grade_evaluation_failed'
     // Left pending for the teacher with the reason saved. Error class only: the
     // message can quote the model's reply; AI failures are in ai.* lines.
     log.warn('grading.submit_failed', { assignmentId, submissionId: id, reason: errorName(err) })
@@ -758,4 +720,5 @@ studentRoutes.post('/assignments/:id/submit-file', bodyLimit({ maxSize: 15 * 102
     VALUES (?, ?, ?, ?, ?)`, [id, file.filename, file.mime_type, file.size_bytes, file.file_data])
   return c.json({ id, status: 'pending' }, 201)
 }))
+studentRoutes.get('/submissions/:id/preview', c => downloadAssignmentFile(c, 'estudiante', true))
 studentRoutes.get('/submissions/:id/file', c => downloadAssignmentFile(c, 'estudiante'))

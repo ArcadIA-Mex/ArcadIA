@@ -1,8 +1,11 @@
 import { http, HttpResponse } from 'msw';
 import type { AdminClass, ClassNote, PromptLimit, QuizQuestion, SetLimitsData, StudentQuizHistoryItem, SubmissionFile, TocItem } from '@/api';
 import type { MockClass, MockNote } from '../db';
-import { db } from '../db';
+import { db, submissionFiles } from '../db';
 import { api, badRequest, forbidden, isResponse, latency, newId, notFound, nowS, requireRole } from './util';
+import { QUIZ_GENERATION_COUNT, validateQuizQuestions } from '@shared/assessments/quizQuestions';
+import { draftPublishedResponse, markMockDraftPublished } from './drafts';
+import { mockFileSource, mockFileSourceRef } from './files';
 
 /**
  * Endpoints the redesigned screens added that the original mocks never needed:
@@ -11,9 +14,6 @@ import { api, badRequest, forbidden, isResponse, latency, newId, notFound, nowS,
  */
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
-
-/** Uploaded submission files by submission id (kept for the session, like the rest of the mock db). */
-const submissionFiles = new Map<string, SubmissionFile>();
 
 /** A tiny text file so downloads work in mock mode without real storage. */
 const sampleFile = (filename: string): SubmissionFile => ({
@@ -141,6 +141,18 @@ export const v2Handlers = [
     return HttpResponse.json({ id: sub.id, status: 'pending', released: false, score: null, feedback: null, grade_pending: true });
   }),
 
+  http.get(api('/student/submissions/:id/preview'), ({ request, params }) => {
+    const u = requireRole(request, 'estudiante');
+    if (isResponse(u)) return u;
+    const sub = db.submissions.find((s) => s.id === params.id && s.student_id === u.id);
+    if (!sub) return notFound();
+    const file = submissionFiles.get(sub.id) ?? sampleFile('entrega.txt');
+    const preview_text = file.mime_type === 'text/plain'
+      ? new TextDecoder().decode(Uint8Array.from(atob(file.file_data), character => character.charCodeAt(0)))
+      : undefined;
+    return HttpResponse.json({ ...file, preview_text });
+  }),
+
   http.get(api('/student/submissions/:id/file'), ({ request, params }) => {
     const u = requireRole(request, 'estudiante');
     if (isResponse(u)) return u;
@@ -150,13 +162,13 @@ export const v2Handlers = [
   }),
 
   // ── Teacher ────────────────────────────────────────────────────────────────
-  http.get(api('/teacher/submissions/:id/file'), ({ request, params }) => {
+  http.get(api('/teacher/submissions/:id/:action'), ({ request, params }) => {
     const u = requireRole(request, 'docente');
     if (isResponse(u)) return u;
+    if (params.action !== 'file' && params.action !== 'preview') return notFound();
     const sub = db.submissions.find((s) => s.id === params.id);
     const a = sub && db.assignments.find((x) => x.id === sub.assignment_id);
-    const c = a && db.classes.find((x) => x.id === a.class_id);
-    if (!sub || !c?.teacher_ids.includes(u.id)) return notFound();
+    if (!sub || a?.teacher_id !== u.id) return notFound();
     return HttpResponse.json(submissionFiles.get(sub.id) ?? sampleFile('entrega.txt'));
   }),
 
@@ -201,25 +213,46 @@ export const v2Handlers = [
     const u = requireRole(request, 'docente');
     if (isResponse(u)) return u;
     await latency(1200);
-    const body = (await request.json()) as { topic: string; grade: number; subject?: string; questions?: number; language?: 'es' | 'en' };
-    const count = Math.min(Math.max(Number(body.questions) || 5, 1), 20);
+    const body = (await request.json()) as { classId?: string; topic: string; questions?: number; language?: 'es' | 'en'; fileIds?: unknown };
+    const cls = db.classes.find((c) => c.id === body.classId && c.teacher_ids.includes(u.id));
+    if (!cls) return notFound();
+    const sourceFiles = mockFileSource(u.id, body.fileIds);
+    if (isResponse(sourceFiles)) return sourceFiles;
+    const count = Math.min(Math.max(Number(body.questions) || 5, QUIZ_GENERATION_COUNT.min), QUIZ_GENERATION_COUNT.max);
     const questions = Array.from({ length: count }, (_, i) => QUIZ_BANK[i % QUIZ_BANK.length]!);
-    return HttpResponse.json({ questions, topic: body.topic, grade: body.grade, subject: body.subject, language: body.language ?? 'es' });
+    return HttpResponse.json({
+      questions, topic: body.topic, grade: cls.grade, subject: cls.subject, language: body.language ?? 'es',
+      ...(sourceFiles.length ? {
+        books: sourceFiles.map((f) => f.filename),
+        fuentes: sourceFiles.map((file) => mockFileSourceRef(file, cls.subject)),
+        files: sourceFiles.map(({ id, filename }) => ({ id, filename })),
+        truncated: false,
+      } : {}),
+    });
   }),
 
   http.post(api('/teacher/quizzes/publish'), async ({ request }) => {
     const u = requireRole(request, 'docente');
     if (isResponse(u)) return u;
-    const body = (await request.json()) as { classId: string; questions: QuizQuestion[] };
+    const body = (await request.json()) as { classId: string; questions: unknown; draftId?: unknown };
+    if (!body.classId || !Array.isArray(body.questions) || !body.questions.length) return badRequest('Clase y preguntas son requeridos');
+    const checked = validateQuizQuestions(body.questions);
+    if (!checked.ok) {
+      return HttpResponse.json({
+        error: 'Preguntas del cuestionario inválidas',
+        errorCode: 'quiz_questions_invalid',
+        errorParams: { question: checked.index === null ? '' : checked.index + 1, problem: checked.problem },
+      }, { status: 400 });
+    }
     const cls = db.classes.find((c) => c.id === body.classId && c.teacher_ids.includes(u.id));
-    if (!cls) return forbidden();
-    if (!body.questions?.length) return badRequest('Agrega al menos una pregunta');
+    if (!cls) return notFound();
     const number = Math.max(0, ...db.quizzes.filter((q) => q.class_id === cls.id).map((q) => q.quiz_number)) + 1;
     const quiz = {
       id: newId('q'), class_id: cls.id, teacher_id: u.id, teacher_nombre: u.nombre, teacher_apellido: u.apellido,
       title: `Cuestionario ${number}`, topic: '', time_limit_minutes: null, quiz_number: number, created_at: nowS(),
-      questions: body.questions.map((q) => ({ ...q, type: 'mcq' as const, fuentes: [] })),
+      questions: checked.questions.map((q) => ({ ...q, type: 'mcq' as const, fuentes: [] })),
     };
+    if (!markMockDraftPublished(u.id, body.draftId, 'quiz', quiz.id)) return draftPublishedResponse();
     db.quizzes.push(quiz);
     return HttpResponse.json({ id: quiz.id, title: quiz.title });
   }),

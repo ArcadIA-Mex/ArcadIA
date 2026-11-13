@@ -8,6 +8,7 @@ import avatar from '@/assets/teacher/avatar.svg';
 import chevron from '@/assets/teacher/chevron.svg';
 import s from '@/features/teacher/dashboard.module.css';
 import w from '@/features/teacher/workspace.module.css';
+import { TeacherFrameSkeleton } from '@/features/teacher/TeacherFrame';
 
 /** The teacher workspace header (Sean's TeacherLayout) with the admin destinations. */
 export function AdminLayout({ children }: { children: ReactNode }) {
@@ -28,6 +29,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         <NavLink to="/admin/clases">{t('nav.classes')}</NavLink>
         <NavLink to="/admin/usuarios">{t('nav.users')}</NavLink>
         <NavLink to="/admin/analitica">{t('nav.analytics')}</NavLink>
+        <NavLink to="/admin/uso-docente">{t('featureUsage.nav')}</NavLink>
         <NavLink to="/admin/limites">{t('nav.caps')}</NavLink>
       </nav>
       <Link to="/admin/analitica" aria-label={t('nav.analytics')} className={s.bell}><img src={bell} alt="" /></Link>
@@ -49,6 +51,11 @@ export function AdminLayout({ children }: { children: ReactNode }) {
 }
 
 /** Admin pages other than the home dashboard: same padding as the teacher workspace, so TeacherFrame fits. */
-export function AdminWorkspace() {
-  return <AdminLayout><div className={w.workspaceFull}><div className={w.content}><Outlet /></div></div></AdminLayout>;
+export function AdminWorkspace({ children }: { children?: ReactNode }) {
+  return <AdminLayout><div className={w.workspaceFull}><div className={w.content}>{children ?? <Outlet />}</div></div></AdminLayout>;
+}
+
+/** Header and frame with placeholder shapes while a page's code downloads. */
+export function AdminWorkspaceFallback() {
+  return <AdminWorkspace><TeacherFrameSkeleton /></AdminWorkspace>;
 }

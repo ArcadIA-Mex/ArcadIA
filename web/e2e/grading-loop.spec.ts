@@ -11,7 +11,7 @@ test('assignment: publish, submit, review the AI draft, release, student sees th
 
   await test.step('teacher generates and publishes an assignment', async () => {
     await login(page, 'docente');
-    await navTo(page, 'Actividad');
+    await navTo(page, 'CrearIA');
     await page.getByRole('link', { name: /^Tarea/ }).click();
     // Step 1: title, class and unit.
     await page.getByLabel('Título').fill('Despejar x: práctica guiada');
@@ -40,17 +40,21 @@ test('assignment: publish, submit, review the AI draft, release, student sees th
     await page.getByLabel('Tu respuesta (4)').fill('Repartir el costo de una compra entre amigos.');
     await page.getByRole('button', { name: 'Entregar tarea' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Entregar tarea' }).click();
-    await expect(page.getByRole('heading', { name: 'En revisión' })).toBeVisible();
+    // The submitted view titles the card and shows the status as a badge.
+    await expect(page.getByRole('heading', { name: 'Tu docente está revisando tu tarea' })).toBeVisible();
+    await expect(page.getByText('En revisión', { exact: true })).toBeVisible();
     await expect(page.getByText(/\d+ \/ 100/)).toHaveCount(0);
     await logout(page);
   });
 
   await test.step('teacher reviews the AI draft and releases the grade', async () => {
     await login(page, 'docente', { navigate: false });
-    await navTo(page, 'Evaluaciones');
-    await page.getByRole('heading', { name: title }).locator('..').getByRole('link', { name: 'Revisar tarea' }).click();
-    // Each submission card is labelled with the student's name.
-    const card = page.locator('[aria-label*="Valeria Ortiz Ramírez"]').first();
+    await navTo(page, 'Calificar');
+    // Each assignment is a table row; its action opens the submissions waiting for review.
+    await page.getByRole('row', { name: new RegExp(title) }).getByRole('link', { name: /^Revisar \d+ entregas?$/ }).click();
+    // The roster links to each student's review panel, which is labelled with their name.
+    await page.getByRole('link', { name: 'Valeria Ortiz Ramírez' }).click();
+    const card = page.locator('[aria-label="Entrega de Valeria Ortiz Ramírez"]');
     await expect(card.getByText(/Propuesta de la IA: \d+/)).toBeVisible();
     await card.getByRole('button', { name: 'Revisar y publicar calificación' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Revisar y publicar calificación' }).click();

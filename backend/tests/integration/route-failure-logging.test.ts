@@ -83,9 +83,9 @@ test('an unreadable AI grade is named GradeParseError on submit and in the teach
   expect(submitted.status).toBeLessThan(300)
   const [onSubmit] = events('grading.submit_failed')
   expect(onSubmit).toMatchObject({ level: 'warn', assignmentId, reason: 'GradeParseError' })
-  // The teacher still sees the full reason on the submission.
+  // The submission keeps the reason code the teacher's screen translates.
   expect((db.query('SELECT grading_error FROM assignment_submissions WHERE id = ?').get(String(onSubmit.submissionId)) as any).grading_error)
-    .toContain('No se pudo interpretar la calificación de la IA')
+    .toBe('grade_evaluation_failed')
 
   db.query('UPDATE published_assignments SET rubric = ? WHERE id = ?').run('Claridad y precisión.', assignmentId)
   await app.request(`/api/teacher/assignments/${assignmentId}/ai-grade`, authed(await asTeacher1(), { method: 'POST' }))

@@ -24,3 +24,7 @@ processing, a completed server request still saves the exchange. A failed reques
 can be retried; there is currently no per-message idempotency key for retries after
 an ambiguous network failure. Simultaneous requests append atomically but may have
 been generated using the same previous context.
+
+## Teacher assistant
+
+Teacher assistant conversations use the same table with `agent: 'asistente'`. Each saved message has the `turnId` of the assistant turn it belongs to. The assistant does have a per-message idempotency key: `clientMessageId`, unique per user in `assistant_turns`, so a retried send returns the original turn instead of running again. What a turn created lives in `assistant_actions`, not in the message text. See [TEACHER_ASSISTANT.md](TEACHER_ASSISTANT.md).

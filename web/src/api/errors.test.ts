@@ -15,3 +15,9 @@ describe('messageForError', () => {
     );
   });
 });
+
+it('localizes mass grading errors without exposing server exception text', () => {
+  const error = new ApiError('internal database detail', 409, { errorCode: 'mass_grading_match_failed' });
+  expect(messageForError(error, 'fallback', 'es')).toBe('No se pudo asignar el trabajo');
+  expect(messageForError(error, 'fallback', 'en')).toBe('Matching failed');
+});

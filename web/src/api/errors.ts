@@ -41,12 +41,53 @@ export class NetworkError extends Error {
 }
 
 const errorTranslations: Record<string, MessageKey> = {
+  rubric_generation_invalid: 'rubric_generation_invalid',
+  rubric_too_large: 'rubric_too_large',
+  rubric_file_invalid: 'rubric_file_invalid',
+  rubric_unreadable: 'rubric_unreadable',
+  grade_rubric_changed:'grade_rubric_changed',
+  grade_invalid_selection:'grade_invalid_selection',
+  grade_invalid_guidance: 'grade_invalid_guidance',
+  grade_draft_unavailable:'grade_draft_unavailable',
+  rubric_interpretation_failed: 'rubricInterpretationFailed',
+  rubric_plan_invalid: 'rubricPlanRequired',
+  monitor_response_invalid: 'monitorResponseInvalid',
+  mass_grading_request_failed: 'teacherUiMassGradingRequestFailed',
+  mass_grading_match_failed: 'teacherUiMassGradingMatchingFailed',
   book_content_missing: 'errors.bookContentMissing',
   book_topic_not_in_index: 'errors.bookTopicNotInIndex',
   book_topic_content_missing: 'errors.bookTopicContentMissing',
   book_topic_off_topic: 'errors.bookTopicOffTopic',
   book_unit_content_missing: 'errors.bookUnitContentMissing',
   book_description_content_missing: 'errors.bookDescriptionContentMissing',
+  quiz_questions_invalid: 'errors.quizQuestionsInvalid',
+  draft_published: 'errors.draftPublished',
+  draft_changed: 'errors.draftChanged',
+  draft_not_found: 'errors.draftNotFound',
+  draft_invalid: 'errors.draftInvalid',
+  assistant_daily_limit: 'errors.assistantDailyLimit',
+  lesson_changed: 'errors.lessonChanged',
+  lesson_not_found: 'errors.lessonNotFound',
+  lesson_invalid: 'errors.lessonInvalid',
+  lesson_too_large: 'errors.lessonTooLarge',
+  lesson_topic_required: 'errors.lessonTopicRequired',
+  lesson_unit_invalid: 'errors.lessonUnitInvalid',
+  lesson_unit_content_missing: 'errors.lessonUnitContentMissing',
+  lesson_generation_failed: 'errors.lessonGenerationFailed',
+  file_not_found: 'errors.fileNotFound',
+  file_ids_invalid: 'errors.fileIdsInvalid',
+  file_content_missing: 'errors.fileContentMissing',
+  study_changed: 'errors.studyChanged',
+  study_not_found: 'errors.studyNotFound',
+  study_invalid: 'errors.studyInvalid',
+  study_too_large: 'errors.studyTooLarge',
+  study_subject_not_found: 'errors.studySubjectNotFound',
+  study_section_not_found: 'errors.studySectionNotFound',
+  study_topic_required: 'errors.studyTopicRequired',
+  study_generation_failed: 'errors.studyGenerationFailed',
+  study_attempt_invalid: 'errors.studyAttemptInvalid',
+  study_attempt_unsupported: 'errors.studyAttemptUnsupported',
+  study_full: 'errors.studyFull',
 };
 
 /**
@@ -103,4 +144,18 @@ export function isRetryable(err: unknown): boolean {
   if (err instanceof NetworkError) return true;
   if (err instanceof ApiError) return err.status >= 500 || err.status === 429;
   return false;
+}
+
+
+export function storedGradeErrorKey(code: string): MessageKey {
+  switch (code) {
+    case 'grade_uncertain_ocr':
+    case 'Uncertain transcription. Review the original paper before assigning a grade.': return 'grade_uncertain_ocr';
+    case 'grade_claim_expired':
+    case 'Final grading attempt expired. Retry grading.': return 'grade_claim_expired';
+    case 'grade_rubric_changed':
+    case 'Rubric changed. Regrading required.': return 'grade_rubric_changed';
+    case 'grade_extraction_failed': return 'grade_extraction_failed';
+    default: return 'grade_evaluation_failed';
+  }
 }

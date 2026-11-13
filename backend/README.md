@@ -38,6 +38,7 @@ On first start with an empty SQLite database, the server imports the curriculum 
 | `bun test` / `test:watch` | Unit, integration and lifecycle tests (in-memory SQLite, stubbed AI) |
 | `bun run test:postgres` | PostgreSQL tests; needs `ARCADIA_TEST_DATABASE_URL` (a disposable local `*_test` database) |
 | `bun run seed:test` | Reset the local database to a test school with demo accounts |
+| `bun run eval:assistant` | Opt-in: run about 27 teacher and 13 student requests, Spanish and English, through both assistants against the real model. Needs a seeded local backend running with `OPENROUTER_API_KEY`. Never point it at staging |
 | `bun run seed` | Create a real school and admin (needs `ADMIN_PASSWORD`) |
 | `bun run import-indices` | Re-import the curriculum indexes from `indices/` |
 | `bun run ingest` | OCR source PDFs into textbook text (needs the PDFs plus `pdfinfo`, `pdftoppm` and `tesseract`) |
@@ -107,21 +108,24 @@ Runtime logs are one JSON object per line (`src/utils/logger.ts`), so Render's l
   | `http.unhandled` | error | An error reached the global handler; carries the stack. |
   | `ai.retry` / `ai.failed` | warn / error | The AI provider was retried / gave up (model, attempts, status, provider code). |
   | `ai.call` | debug | A successful AI call (model, attempts, ms, tokens). |
+  | `ai.schema_unsupported` | warn | No provider supports the requested JSON schema; the call was retried without it. |
   | `search.expand_fallback` | warn | Query expansion or translation failed; the raw text was used instead. |
   | `rag.search_failed` | warn | A SQLite search strategy errored and returned no passages. |
   | `pedagogy.labels_empty`, `pedagogy.misconceptions_unparsed`, `pedagogy.prescription_failed` | warn | Part of the teacher's pedagogy report came back empty. |
   | `data.parse_failed` | warn | A stored JSON column could not be read (table and row id). |
-  | `grading.file.graded` | info | The background worker graded an uploaded file (submission id, attempt, ms). |
-  | `grading.file.failed` | warn, error on the 3rd and last attempt | Automatic file grading failed at `load`, `extract` or `grade`. Grading jobs run outside requests, so their lines use `requestId` = `grading-<submissionId>-a<attempt>`. |
-  | `grading.worker_failed` | error | The grading worker's whole tick failed (usually the database). |
+  | `grading.file.started`, `grading.file.extracted` | debug | A grading job began / read its file (characters, low confidence, whether a rubric plan exists). |
+  | `grading.file.graded`, `grading.file.superseded` | info | The background worker graded an uploaded file, or its result was discarded because the rubric changed or the teacher took over (assignment and submission ids, `queueAttempt`, ms). |
+  | `grading.file.needs_review` | info | The transcript was too uncertain to grade, so the file was left for the teacher. |
+  | `grading.file.failed` | warn, error on the 3rd and last attempt | Automatic file grading failed at `loading`, `extraction`, `evaluation` or `saving`. Grading jobs run outside requests, so their lines use `requestId` = `grading-<submissionId>-a<attempt>`. |
+  | `grading.worker_failed` | error | A worker's whole tick failed (usually the database); `worker` is `submission-grading` or `mass-grading`. |
   | `document.parse_failed` | warn | A PDF, DOCX, text or image parser threw (file type and size, never the filename). |
   | `auth.oauth_failed` | info (`oauth_denied`), warn, error (configuration and provider failures) | Google sign-in failed; `code` matches the `oauth_error` the browser received. |
   | `auth.login_failed`, `auth.register_failed`, `auth.password_change_failed` | info | Why a password login, registration or password change was refused (`reason`, user id when known). The access line already marks it as a 4xx warning. |
-  | `ratelimit.blocked` | warn | A client hit a rate limit (scope, IP, limit), logged once per client per window. |
+  | `ratelimit.blocked` | warn | A client hit a rate limit (scope, limit, and the IP, or the user id for per-account limits), logged once per client per window. |
   | `admin.rebuild_fts_failed`, `admin.reimport_indices_failed`, `pedagogy.refresh_failed` | error | The cause behind those routes' 500 responses. |
   | `student.agent_failed`, `teacher.agent_failed` | error | An AI agent request failed (agent, prompt length, error). User and school are on the access line. |
   | `grading.submit_failed`, `grading.batch_item_failed` | warn | Grading a text submission on submit, or in the teacher's "grade with AI" batch, failed. `reason: GradeParseError` means the model's reply was unreadable; AI outages show as `ai.failed`. |
-  | `assignments.generate_unparsed` | warn | A generated assignment wasn't valid JSON (reply length, `looksLikeJson`, `looksTruncated`). |
+  | `assignments.generate_unparsed` | warn | A generated assignment wasn't valid JSON (`source` book or files, reply length, `looksLikeJson`, `looksTruncated`). |
   | `quizzes.publish_failed` | error | Saving a published quiz failed. |
   | `pedagogy.refresh_scope` | debug | How many prompts a pedagogy refresh found, and how many survived subject scoping. |
   | `cors.rejected` | warn | A browser origin was refused, once per origin. Add it to `ALLOWED_ORIGINS` if it's yours. |
@@ -134,3 +138,5 @@ Runtime logs are one JSON object per line (`src/utils/logger.ts`), so Render's l
 ## Deploys
 
 The staging API runs on Render from the `staging` branch (`bun run start`). Secrets live in Render's environment, never in the repo.
+
+Teacher feature usage uses migration `027_feature_usage`, authenticated `POST /api/usage/events` and school-scoped `GET /api/admin/feature-usage`. Raw events expire after 30 days by default. See [the event contract and deployment notes](../docs/TEACHER_FEATURE_USAGE.md).

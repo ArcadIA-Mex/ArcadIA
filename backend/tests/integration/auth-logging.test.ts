@@ -80,6 +80,19 @@ describe('rate limiting', () => {
     // Each 429 still gets its own access line.
     expect(events('http.request').filter((e) => e.status === 429)).toHaveLength(3)
   })
+
+  test('a per-account limit blocks and is logged once with the user id, not the ip', async () => {
+    const token = await asTeacher1()
+    const send = () => app.request('/api/usage/events', authed(token, {
+      method: 'POST', body: { events: [{ id: crypto.randomUUID(), feature: 'trends', action: 'view' }] },
+    }))
+    for (let i = 0; i < 60; i++) expect((await send()).status).toBe(200)
+    for (let i = 0; i < 2; i++) expect((await send()).status).toBe(429)
+    expect(events('ratelimit.blocked')).toEqual([
+      expect.objectContaining({ level: 'warn', scope: 'feature-usage', userId: IDS.teacher1, limit: 60, windowSeconds: 60 }),
+    ])
+    expect('ip' in events('ratelimit.blocked')[0]).toBe(false)
+  })
 })
 
 describe('Google sign-in', () => {

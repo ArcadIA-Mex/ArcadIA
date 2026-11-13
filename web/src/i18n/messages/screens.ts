@@ -118,7 +118,7 @@ export const screensEs = {
       rubricLabel: 'Criterios',
       rubricPh: 'Procedimiento correcto (40)\nResultado correcto (40)\nExplica su razonamiento (20)',
       rubricHint: 'Un criterio por línea, con sus puntos entre paréntesis. Opcional: si lo dejas vacío, la IA califica con un criterio general.',
-      rubricFromQuestions: 'Partir de las preguntas',
+      rubricFromQuestions: 'Generar a partir de las preguntas',
       rubricLine: 'Pregunta {n}: {text} ({points})',
     },
     admin: {
@@ -252,7 +252,7 @@ export const screensEn = {
       rubricLabel: 'Criteria',
       rubricPh: 'Correct procedure (40)\nCorrect result (40)\nExplains the reasoning (20)',
       rubricHint: 'One criterion per line, with its points in parentheses. Optional: leave it empty and the AI grades with general criteria.',
-      rubricFromQuestions: 'Start from the questions',
+      rubricFromQuestions: 'Generate from questions',
       rubricLine: 'Question {n}: {text} ({points})',
     },
     admin: {

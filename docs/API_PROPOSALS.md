@@ -334,21 +334,20 @@ screens never call these endpoints while the flag is `soon` or `off`.
 500 MB per teacher (413 `{ code: 'quota' }`); a unit and at least one class are required;
 ingestion is a job. Screen: `/docente/materiales`.
 
-### Lesson plans — flag `lessons` (US-11)
+### Lesson plans: what is left (US-11, TCH-08)
+
+Generating, listing, editing and deleting plans is built: `/api/teacher/lessons`, with the
+contract in `shared/lessons/lessonPlanContract.ts`. Still proposed:
 
 | Method | Path | Request | Response |
 |---|---|---|---|
-| POST | `/api/teacher/lessons` | `{ classId, unitId, minutes, source }` | `LessonPlan` |
-| GET | `/api/teacher/lessons` | — | `LessonPlan[]` |
-| GET | `/api/teacher/lessons/:id` | — | `LessonPlan` |
-| PUT | `/api/teacher/lessons/:id` | `LessonPlan` | `LessonPlan` |
-| POST | `/api/teacher/lessons/:id/regenerate` | `{ section, line }` or `{ part, line }` | `{ text }` |
-| POST | `/api/teacher/lessons/:id/regenerate-block` | `{ part: 'sections' \| 'reading', index }` | `LessonBlock` (+ `minutes` for a section) |
+| POST | `/api/teacher/lessons/:id/regenerate-section` | `{ section: 'inicio' \| 'desarrollo' \| 'cierre' }` | `LessonSection` |
 
-30–120 minutes; `source` is `textbook | materials`. TCH-08 adds `reading`: a short text for
-students in blocks, next to the plan (`sections`) and the teacher script. A regenerated block
-replaces one section or reading block and keeps the rest.
-Screens: `/docente/lecciones`, `/docente/lecciones/:id` (DOCX and PPTX export are client-side).
+- A regenerated section keeps its minutes and the rest of the plan, and must come back grounded
+  or as an error (TCH-09).
+- Generating from the teacher's own files waits on private teacher files.
+- TCH-08's short reading for students is not in the contract yet.
+- Word export would be client-side.
 
 ### Slide decks — flag `slides` (TCH-07)
 

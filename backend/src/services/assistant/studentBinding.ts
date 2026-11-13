@@ -1,0 +1,144 @@
+import type { StudyKind } from '@shared/study/studyContract'
+import type { AnswerStyle, StudentClarification, StudentIntent, StudentResolverOutput, StudyEditMode } from '@shared/assistant/studentContract'
+
+/** A student action with real ids, built only from server-side lists. */
+export interface StudentBoundAction {
+  intent: StudentIntent
+  subject: string | null
+  /** The textbook section to use: the chat's section when the student named no other topic. */
+  sectionId: string | null
+  sectionTitle: string | null
+  topic: string | null
+  instructions: string | null
+  style: AnswerStyle | null
+  work: { kind: 'quiz' | 'assignment'; id: string; title: string } | null
+  item: { kind: StudyKind; id: string; title: string } | null
+  editMode: StudyEditMode | null
+  count: number | null
+  /**
+   * Decided by the server before the model ran, never by the model: hints only, because the
+   * message matched open work (or the scope check called it homework).
+   */
+  hint: boolean
+  /** The open work the message matched, for the hint prompt. */
+  workIds: string[]
+  /** The scope check's call: a standalone school question that needs no textbook. */
+  generalEducation: boolean
+  /** The student's attachments an answer reads. Bound actions stored before attachments have none. */
+  fileIds?: string[]
+  fileNames?: string[]
+}
+
+export type StudentBinding =
+  | { kind: 'actions'; actions: StudentBoundAction[] }
+  | { kind: 'clarify'; clarification: StudentClarification }
+
+export interface StudentBindingContext {
+  language: 'es' | 'en'
+  subjects: Array<{ ref: string; subject: string }>
+  selectedSubject: string | null
+  section: { id: string; title: string; subject: string } | null
+  work: Array<{ ref: string; kind: 'quiz' | 'assignment'; id: string; title: string }>
+  /** The work the chat was opened from (`work:<id>`), if it is the student's. */
+  contextWork: { kind: 'quiz' | 'assignment'; id: string; title: string } | null
+  items: Array<{ ref: string; kind: StudyKind; id: string; title: string; fromThisChat: boolean }>
+  hint: boolean
+  workIds: string[]
+  generalEducation: boolean
+  /** Attachments of the message, already checked against the student. */
+  files?: Array<{ id: string; filename: string }>
+}
+
+const CREATE: Partial<Record<StudentIntent, StudyKind>> = {
+  create_practice_quiz: 'practice_quiz',
+  create_flashcards: 'flashcards',
+  create_study_plan: 'study_plan',
+}
+export const studyKindFor = (intent: StudentIntent) => CREATE[intent] ?? null
+
+const COPY = {
+  es: { subject: '¿De qué materia?', topic: '¿Sobre qué tema?', item: '¿Cuál quieres?', work: '¿Qué tarea o cuestionario?', section: '¿Qué sección del libro?' },
+  en: { subject: 'Which subject?', topic: 'What topic?', item: 'Which one?', work: 'Which assignment or quiz?', section: 'Which textbook section?' },
+} as const
+
+/**
+ * Deterministic rules after the model: map handles to ids, fill in the chat's subject and
+ * section, and ask one short question when something required is missing. A handle the
+ * model invented counts as missing. Hint mode is copied from the server's own decision.
+ */
+export function bindStudentActions(output: StudentResolverOutput, ctx: StudentBindingContext): StudentBinding {
+  if (output.kind === 'clarify') return output
+  const copy = COPY[ctx.language]
+  const subjectByRef = new Map(ctx.subjects.map(s => [s.ref.toUpperCase(), s.subject]))
+  const workByRef = new Map(ctx.work.map(w => [w.ref.toUpperCase(), w]))
+  const itemByRef = new Map(ctx.items.map(i => [i.ref.toUpperCase(), i]))
+  const clarify = (code: StudentClarification['code'], question: string, options: string[] = []): StudentBinding =>
+    ({ kind: 'clarify', clarification: { code, question, options: options.slice(0, 4) } })
+
+  const actions: StudentBoundAction[] = []
+  for (const resolved of output.actions) {
+    // On the page of their own work, "¿Me ayudas con la primera pregunta?" is a request for help:
+    // the real model sometimes calls it open_work, which would only link back to the page they're on.
+    const sameWork = ctx.contextWork && resolved.intent === 'open_work' &&
+      (!resolved.workRef || workByRef.get(resolved.workRef.toUpperCase())?.id === ctx.contextWork.id)
+    const action = sameWork ? { ...resolved, intent: 'answer' as const, workRef: null, style: resolved.style ?? 'explain' } : resolved
+    const named = action.subjectRef ? subjectByRef.get(action.subjectRef.toUpperCase()) ?? null : null
+    if (action.subjectRef && !named) return clarify('subject_required', copy.subject, ctx.subjects.map(s => s.subject))
+    const subject = named ?? ctx.selectedSubject ?? ctx.section?.subject ?? (ctx.subjects.length === 1 ? ctx.subjects[0]!.subject : null)
+    // The chat's section applies when the student named no other topic and the subject agrees.
+    const section = !action.topic && ctx.section && (!subject || ctx.section.subject === subject) ? ctx.section : null
+
+    let work: StudentBoundAction['work'] = null
+    let item: StudentBoundAction['item'] = null
+    const kind = studyKindFor(action.intent)
+    if (kind) {
+      if (!subject) return clarify('subject_required', copy.subject, ctx.subjects.map(s => s.subject))
+      if (!action.topic && !section) return clarify('topic_required', copy.topic)
+    }
+    if (action.intent === 'edit_study_item' || action.intent === 'open_study_item') {
+      if (action.itemRef) {
+        const found = itemByRef.get(action.itemRef.toUpperCase())
+        if (!found) return clarify('item_required', copy.item, ctx.items.map(i => i.title))
+        item = { kind: found.kind, id: found.id, title: found.title }
+      } else if (action.intent === 'edit_study_item') {
+        const fromChat = ctx.items.filter(i => i.fromThisChat)
+        if (fromChat.length !== 1) return clarify('item_required', copy.item, (fromChat.length ? fromChat : ctx.items).map(i => i.title))
+        item = { kind: fromChat[0]!.kind, id: fromChat[0]!.id, title: fromChat[0]!.title }
+      } else if (!action.topic) {
+        return clarify('item_required', copy.item, ctx.items.map(i => i.title))
+      }
+    }
+    if (action.intent === 'open_work') {
+      if (action.workRef) {
+        const found = workByRef.get(action.workRef.toUpperCase())
+        if (!found) return clarify('work_required', copy.work, ctx.work.map(w => w.title))
+        work = { kind: found.kind, id: found.id, title: found.title }
+      } else if (!action.topic) {
+        if (!ctx.contextWork) return clarify('work_required', copy.work, ctx.work.map(w => w.title))
+        work = ctx.contextWork
+      }
+    }
+    if (action.intent === 'open_section' && !action.topic && !section) return clarify('section_required', copy.section)
+
+    actions.push({
+      intent: action.intent,
+      subject,
+      sectionId: section?.id ?? null,
+      sectionTitle: section?.title ?? null,
+      topic: action.topic,
+      instructions: action.instructions,
+      style: action.intent === 'answer' ? action.style ?? 'explain' : null,
+      work,
+      item,
+      editMode: action.intent === 'edit_study_item' ? action.editMode ?? 'rewrite' : null,
+      count: action.count,
+      hint: ctx.hint,
+      workIds: ctx.workIds,
+      generalEducation: ctx.generalEducation,
+      // Only an answer reads the attachments; study tools are made from the textbook.
+      fileIds: action.intent === 'answer' ? (ctx.files ?? []).map(f => f.id) : [],
+      fileNames: action.intent === 'answer' ? (ctx.files ?? []).map(f => f.filename) : [],
+    })
+  }
+  return { kind: 'actions', actions }
+}

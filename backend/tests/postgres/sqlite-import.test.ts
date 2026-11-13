@@ -70,6 +70,9 @@ test.skipIf(!testUrl)('SQLite transfer preserves values, orders self references,
     source.run(`INSERT INTO schema_meta(key,value) VALUES (?,?)`, ['literal', 'JSON: {"spacing":  "kept"}\nUnicode: México; SQL: \'); DROP TABLE users; --'])
     source.run(`INSERT INTO bulk_grading_sessions(id,teacher_id,title,rubric,max_score)
       VALUES (?,?,?,?,?)`, ['fractional', IDS.teacher1, 'Test', 'Test rubric', 20.5])
+    source.run(`INSERT INTO user_files(id,client_upload_id,user_id,school_id,owner_role,filename,mime_type,size_bytes,sha256,status,text_content,char_count)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, ['file', 'upload-0000000001', IDS.teacher1, SCHOOL_ID, 'docente', 'notas.txt', 'text/plain', 12, 'a'.repeat(64), 'ready', 'Notas: México', 13])
+    source.run('INSERT INTO feature_usage_events VALUES (?, ?, ?, ?, ?, ?, ?)', [SCHOOL_ID, '11111111-1111-4111-8111-111111111111', 'docente', 'trends', 'view', 'ui', Math.floor(Date.now() / 1000)])
     source.run('CREATE TABLE unexpected (id TEXT)')
     await expect(importSqliteSnapshot(pg, source)).rejects.toThrow('table set')
     source.run('DROP TABLE unexpected')
@@ -86,14 +89,14 @@ test.skipIf(!testUrl)('SQLite transfer preserves values, orders self references,
     }
     source.run('UPDATE users SET created_by=? WHERE id=?', ['extra-104', IDS.student1])
     const preflight = await preflightSqliteSnapshot(pg, source)
-    expect(preflight).toHaveLength(23)
+    expect(preflight).toHaveLength(30)
     for (const table of importTables) {
       const [row] = await pg.unsafe(`SELECT count(*)::int AS count FROM public."${table}"`)
       expect(row.count).toBe(0)
     }
     const imported = await importSqliteSnapshot(pg, source)
     expect(imported).toEqual(preflight)
-    expect(imported).toHaveLength(23)
+    expect(imported).toHaveLength(30)
     const [fraction] = await pg`SELECT max_score FROM bulk_grading_sessions WHERE id='fractional'`
     expect(fraction.max_score).toBe(20.5)
     expect(await verifySqliteSnapshot(pg, source)).toEqual(imported)

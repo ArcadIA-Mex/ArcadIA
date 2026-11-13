@@ -124,19 +124,21 @@ classesRoutes.get('/monitor', async (c) => {
   const matches: any[] = []
   let scanned = 0
   let exhausted = false
-  while (matches.length < limit && scanned < 2000) {
+  while (scanned < 2000) {
     const boundary = cursor ? ' AND (p.created_at < ? OR (p.created_at = ? AND p.id < ?))' : ''
     const args = cursor ? [...params, cursor.created_at, cursor.created_at, cursor.id] : params
     const rows = await db.query(`${query}${boundary} ORDER BY p.created_at DESC, p.id DESC LIMIT 200`).all(...args) as any[]
     if (!rows.length) { exhausted = true; break }
     for (const row of rows) {
       scanned++
-      cursor = { created_at: row.created_at, id: row.id }
       const subjects = classSubjectMap.get(`${row.grade}-${row.group_name}`) ?? []
-      if (row.subject && normalizeSubject(row.subject, subjects) !== null) matches.push(row)
-      if (matches.length === limit) break
+      if (row.subject && normalizeSubject(row.subject, subjects) !== null) {
+        if (matches.length === limit) return c.json(paged ? {items:matches,nextCursor:JSON.stringify(cursor)} : matches)
+        matches.push(row)
+      }
+      cursor = { created_at: row.created_at, id: row.id }
     }
-    if (matches.length < limit && rows.length < 200) { exhausted = true; break }
+    if (rows.length < 200) { exhausted = true; break }
   }
   return c.json(paged ? { items: matches, nextCursor: exhausted || !cursor ? null : JSON.stringify(cursor) } : matches)
 })
@@ -145,10 +147,10 @@ classesRoutes.get('/monitor', async (c) => {
 classesRoutes.get('/class-stats-all', async (c) => {
   const user = c.get('user')
   const rows = await db.query(`
-    SELECT u.grade, u.group_name, COUNT(DISTINCT CASE WHEN u.is_active = 1 THEN u.id END) AS "totalStudents",
+    SELECT u.grade, u.group_name, COUNT(DISTINCT u.id) AS "totalStudents",
       COUNT(DISTINCT p.user_id) AS "activeToday", COUNT(p.id) AS "promptsToday"
     FROM users u LEFT JOIN prompt_logs p ON p.user_id = u.id AND p.school_id = ? AND p.created_at >= ?
-    WHERE u.school_id = ? AND u.role = 'estudiante' AND EXISTS (
+    WHERE u.school_id = ? AND u.role = 'estudiante' AND u.is_active = 1 AND EXISTS (
       SELECT 1 FROM classes c WHERE c.teacher_id = ? AND c.school_id = u.school_id
       AND c.grade = u.grade AND c.group_name = u.group_name AND c.is_active = 1)
     GROUP BY u.grade, u.group_name
@@ -176,12 +178,12 @@ classesRoutes.get('/class-stats', async (c) => {
 
   const activeToday = ((await db.query(
     `SELECT COUNT(DISTINCT p.user_id) as cnt FROM prompt_logs p JOIN users u ON p.user_id = u.id
-     WHERE p.school_id = ? AND u.grade = ? AND u.group_name = ? AND p.created_at >= ?`
+     WHERE p.school_id = ? AND u.school_id = p.school_id AND u.is_active = 1 AND u.role = 'estudiante' AND u.grade = ? AND u.group_name = ? AND p.created_at >= ?`
   ).get(user.schoolId, Number(grade), group, todayStart)) as any)?.cnt ?? 0
 
   const promptsToday = ((await db.query(
     `SELECT COUNT(*) as cnt FROM prompt_logs p JOIN users u ON p.user_id = u.id
-     WHERE p.school_id = ? AND u.grade = ? AND u.group_name = ? AND p.created_at >= ?`
+     WHERE p.school_id = ? AND u.school_id = p.school_id AND u.is_active = 1 AND u.role = 'estudiante' AND u.grade = ? AND u.group_name = ? AND p.created_at >= ?`
   ).get(user.schoolId, Number(grade), group, todayStart)) as any)?.cnt ?? 0
 
   return c.json({ totalStudents, activeToday, promptsToday })

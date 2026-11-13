@@ -1,6 +1,6 @@
 import type { DragEvent } from 'react';
 import { useId, useRef, useState } from 'react';
-import { Upload } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { cx } from '@/ui';
 import styles from './FileDrop.module.css';
@@ -63,12 +63,12 @@ export function FileDrop({
       className={cx(styles.drop, over && styles.over, disabled && styles.disabled)}
       onDragOver={(e) => {
         e.preventDefault();
-        setOver(true);
+        if (!disabled) setOver(true);
       }}
       onDragLeave={() => setOver(false)}
       onDrop={onDrop}
     >
-      <Upload size={22} aria-hidden />
+      <Download className={styles.icon} size={88} strokeWidth={1.5} aria-hidden="true" />
       <label htmlFor={inputId} className={styles.label}>
         {label}
       </label>

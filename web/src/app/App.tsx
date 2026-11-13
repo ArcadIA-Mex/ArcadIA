@@ -1,14 +1,15 @@
-import { StudentWorkspace } from '@/features/work/StudentWorkspace';
+import { StudentWorkspace, StudentWorkspaceFallback } from '@/features/work/StudentWorkspace';
 import { StudentDashboardPage } from '@/features/work/StudentDashboardPage';
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Navigate, Outlet, RouterProvider, createBrowserRouter, isRouteErrorResponse, useLocation, useRouteError } from 'react-router';
 import type { RouteObject } from 'react-router';
-import { AuthProvider, RequireRole, RedirectIfAuthed } from '@/auth';
+import { AuthProvider, RequireRole, RedirectIfAuthed, useAuth } from '@/auth';
 import { ROLES } from '@/global';
+import type { Role } from '@/global';
 import { I18nProvider, useI18n } from '@/i18n';
-import { ConfirmProvider, ToastProvider } from '@/ui';
+import { CenteredSpinner, ConfirmProvider, ToastProvider } from '@/ui';
 import { HomePage } from '@/features/site/HomePage';
 import { LevelPage, PricingPage, ContactPage, LegalPage } from '@/features/site/PublicPages';
 import { siteStyles as s } from '@/features/site/SiteLayout';
@@ -16,12 +17,12 @@ import { AuthPage, GoogleCallbackPage } from '@/features/auth/AuthPages';
 import { AccountPage } from '@/features/auth/AccountPage';
 import { NotFound } from './pages/SystemPages';
 import { TeacherDashboard } from '@/features/teacher/TeacherDashboard';
-import { TeacherWorkspace } from '@/features/teacher/TeacherWorkspace';
+import { TeacherWorkspace, TeacherWorkspaceFallback } from '@/features/teacher/TeacherWorkspace';
 import { teacherRoutes } from './teacherRoutes';
 import { studentRoutes } from './studentRoutes';
 import { adminRoutes } from './adminRoutes';
 import { AdminDashboard } from '@/features/admin/AdminDashboard';
-import { AdminWorkspace } from '@/features/admin/AdminLayout';
+import { AdminWorkspace, AdminWorkspaceFallback } from '@/features/admin/AdminLayout';
 import { reportError } from '@/lib/monitoring';
 
 export function Providers({children, client}: {children:ReactNode; client:QueryClient}) {
@@ -34,7 +35,8 @@ function FeedbackProviders({children}: {children:ReactNode}) {
 function RouteEffects() {
   const location = useLocation();
   const { t } = useI18n();
-  useEffect(() => {
+  // A layout effect runs before every page's own effects, so a page that names its tab wins.
+  useLayoutEffect(() => {
     document.title = `ArcadIA · ${location.pathname === '/ingresar' ? t('auth.login.title') : location.pathname === '/registro' ? t('auth.register.title') : t('v2.home')}`;
   },[location.pathname,t]);
   useEffect(() => {
@@ -42,6 +44,16 @@ function RouteEffects() {
     else { window.scrollTo(0,0); document.getElementById('main-content')?.focus({preventScroll:true}); }
   },[location.pathname,location.search,location.hash]);
   return <Outlet />;
+}
+/**
+ * Workspace pages load their code on first visit. On a direct load or refresh the router has nothing
+ * to show until that code arrives, so show the workspace with placeholder shapes instead of a blank
+ * page. Before the session is known, or for another role, a spinner keeps the wrong shell from flashing.
+ */
+function WorkspaceFallback({ role, children }: { role: Role; children: ReactNode }) {
+  const { user } = useAuth();
+  const { t } = useI18n();
+  return user?.role === role ? <>{children}</> : <CenteredSpinner label={t('ui.loading')} />;
 }
 // Error objects already reported, so a remount showing the same error doesn't send a second beacon.
 const reportedRouteErrors = new WeakSet<object>();
@@ -84,12 +96,12 @@ export function buildRoutes(): RouteObject[] {
     {path:'/ingresar/google',element:<RedirectIfAuthed><GoogleCallbackPage /></RedirectIfAuthed>},
     {path:'/registro',element:<RedirectIfAuthed><AuthPage register /></RedirectIfAuthed>},
     {path:'/docente',element:<RequireRole role="docente"><TeacherDashboard /></RequireRole>},
-    {element:<RequireRole role="docente"><TeacherWorkspace /></RequireRole>, children:teacherRoutes},
+    {element:<RequireRole role="docente"><TeacherWorkspace /></RequireRole>, hydrateFallbackElement:<WorkspaceFallback role="docente"><TeacherWorkspaceFallback /></WorkspaceFallback>, children:teacherRoutes},
     // Limits moved from teacher to admin; old teacher links land on the dashboard.
     {path:'/docente/limites', element:<Navigate to="/docente" replace />},
     {path:'/admin', element:<RequireRole role="admin"><AdminDashboard /></RequireRole>},
-    {element:<RequireRole role="admin"><AdminWorkspace /></RequireRole>, children:adminRoutes},
-    {element:<RequireRole role="estudiante"><StudentWorkspace /></RequireRole>, children:[
+    {element:<RequireRole role="admin"><AdminWorkspace /></RequireRole>, hydrateFallbackElement:<WorkspaceFallback role="admin"><AdminWorkspaceFallback /></WorkspaceFallback>, children:adminRoutes},
+    {element:<RequireRole role="estudiante"><StudentWorkspace /></RequireRole>, hydrateFallbackElement:<WorkspaceFallback role="estudiante"><StudentWorkspaceFallback /></WorkspaceFallback>, children:[
       {path:'/estudiante', element:<StudentDashboardPage />},
       ...studentRoutes,
     ]},

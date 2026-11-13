@@ -185,6 +185,28 @@ export function initDB() {
   db.run('CREATE INDEX IF NOT EXISTS chat_conversations_owner ON chat_conversations(user_id,school_id,updated_at)')
   db.run('CREATE INDEX IF NOT EXISTS chat_conversations_context ON chat_conversations(user_id,school_id,context_key,updated_at)')
 
+  // Private chat uploads. Only the extracted text is kept, never the original bytes.
+  db.run(`CREATE TABLE IF NOT EXISTS user_files (
+    id TEXT PRIMARY KEY,
+    client_upload_id TEXT NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+    owner_role TEXT NOT NULL CHECK(owner_role IN ('estudiante','docente','admin')),
+    filename TEXT NOT NULL,
+    mime_type TEXT NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    sha256 TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'processing' CHECK(status IN ('processing','ready','failed')),
+    error_code TEXT,
+    text_content TEXT,
+    char_count INTEGER NOT NULL DEFAULT 0,
+    expires_at INTEGER,
+    heartbeat_at INTEGER,
+    created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+    UNIQUE(user_id, client_upload_id),
+    UNIQUE(user_id, sha256)
+  )`)
+
   db.run(`CREATE TABLE IF NOT EXISTS invite_codes (
     code TEXT PRIMARY KEY,
     role TEXT NOT NULL,
@@ -433,7 +455,10 @@ export function initDB() {
     `ALTER TABLE assignment_submissions ADD COLUMN grading_started_at INTEGER`,
     `ALTER TABLE assignment_submissions ADD COLUMN grading_token TEXT`,
     `ALTER TABLE users ADD COLUMN google_subject TEXT`,
-  ]) { try { db.run(col) } catch {} }
+  ]) {
+    try { db.run(col) } catch { /* column already exists */ }
+  }
+
 
   repairInvisibleGrades()
 
@@ -477,7 +502,24 @@ export function initDB() {
 
   // Add low_confidence column to bulk_grading_documents (vision transcription flag)
   try { db.run(`ALTER TABLE bulk_grading_documents ADD COLUMN low_confidence INTEGER NOT NULL DEFAULT 0`) } catch {}
+  if (db.query("SELECT 1 FROM pragma_table_info('bulk_grading_documents') WHERE name='grading_audit'").get()) {
+    db.run('ALTER TABLE bulk_grading_documents DROP COLUMN grading_audit')
+  }
 
+  const hasDocumentLink = db.query("SELECT 1 FROM pragma_table_info('assignment_files') WHERE name='bulk_document_id'").get()
+  if (!hasDocumentLink) db.transaction(() => {
+    db.run('ALTER TABLE assignment_files ADD COLUMN bulk_document_id TEXT')
+    db.run(`UPDATE assignment_files AS f SET file_data = '', bulk_document_id = d.id
+      FROM bulk_grading_documents d JOIN bulk_grading_sessions b ON b.id = d.session_id
+      JOIN assignment_submissions s ON s.assignment_id = b.assignment_id AND s.student_id = d.student_name
+      WHERE d.status = 'graded' AND s.id = f.submission_id AND CASE WHEN json_valid(d.content_text)
+        THEN f.filename = json_extract(d.content_text,'$.file.filename')
+          AND f.file_data = json_extract(d.content_text,'$.file.file_data') ELSE 0 END`)
+  })()
+  // Same order as migrations 013 and 016.
+  try { db.run('ALTER TABLE bulk_grading_documents ADD COLUMN transcript TEXT') } catch {}
+  try { db.run('ALTER TABLE bulk_grading_documents ADD COLUMN heartbeat_at INTEGER') } catch {}
+  db.run("CREATE INDEX IF NOT EXISTS idx_bulk_matching_jobs ON bulk_grading_documents(created_at,id) WHERE status IN ('pending','grading')")
   // ── High-school migrations ──────────────────────────────────────────────────
   // Add school_type to pdf_chunks and toc_items if not present
   for (const col of [
@@ -511,6 +553,135 @@ export function initDB() {
     `ALTER TABLE published_quizzes     ADD COLUMN unit_id TEXT`,
   ]) { try { db.run(col) } catch {} }
 
+  // Grading workflow columns come after every older column, in Postgres migration order
+  // (011, 012, 015), so a fresh SQLite database lists columns the same way as Postgres.
+  let addedDraftVersion = false
+  for (const col of [
+    `ALTER TABLE published_assignments ADD COLUMN rubric_plan TEXT`,
+    `ALTER TABLE assignment_submissions ADD COLUMN grading_audit TEXT`,
+    `ALTER TABLE published_assignments ADD COLUMN rubric_version INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE assignment_submissions ADD COLUMN draft_version INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE assignment_submissions ADD COLUMN regrade_guidance TEXT`,
+  ]) {
+    try {
+      db.run(col)
+      if (col.includes('ADD COLUMN draft_version')) addedDraftVersion = true
+    } catch { /* column already exists */ }
+  }
+  if (addedDraftVersion) db.run(`UPDATE assignment_submissions SET ai_score = NULL, ai_feedback = NULL, grading_audit = NULL,
+  question_breakdown = NULL, status = 'pending', grading_attempts = 0, grading_started_at = NULL,
+  grading_token = NULL, grading_error = 'Rubric changed. Regrading required.'
+WHERE released = 0 AND ai_score IS NOT NULL AND EXISTS (
+  SELECT 1 FROM published_assignments a WHERE a.id = assignment_submissions.assignment_id AND a.rubric_plan IS NOT NULL
+    AND substr(COALESCE(assignment_submissions.grading_audit,''),1,length(a.rubric_plan)+8) <> '{"plan":' || a.rubric_plan
+)`)
+
+  // Unpublished assessments (migration 018). Students never read this table.
+  db.run(`CREATE TABLE IF NOT EXISTS assessment_drafts (
+    id TEXT PRIMARY KEY,
+    teacher_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+    class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK(kind IN ('tarea','asignacion','cuestionario','examen')),
+    title TEXT NOT NULL,
+    content_json TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    origin TEXT NOT NULL CHECK(origin IN ('assistant','wizard')),
+    source_action_id TEXT UNIQUE,
+    status TEXT NOT NULL CHECK(status IN ('draft','published','discarded')),
+    published_kind TEXT CHECK(published_kind IN ('assignment','quiz')),
+    published_id TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    published_at INTEGER
+  )`)
+  db.run(`CREATE INDEX IF NOT EXISTS idx_assessment_drafts_teacher ON assessment_drafts(teacher_id, school_id, status, updated_at)`)
+
+  // Assistant turns and their actions (migration 019).
+  db.run(`CREATE TABLE IF NOT EXISTS assistant_turns (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+    role TEXT NOT NULL CHECK(role IN ('docente','estudiante')),
+    chat_id TEXT NOT NULL,
+    client_message_id TEXT NOT NULL,
+    message TEXT NOT NULL,
+    class_id TEXT,
+    language TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('resolving','clarify','executing','done','failed')),
+    clarification_json TEXT,
+    error_code TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    tokens_used INTEGER NOT NULL DEFAULT 0,
+    file_ids_json TEXT,
+    context_json TEXT,
+    UNIQUE (user_id, client_message_id)
+  )`)
+  db.run(`CREATE INDEX IF NOT EXISTS idx_assistant_turns_chat ON assistant_turns(user_id, chat_id, created_at)`)
+  db.run(`CREATE TABLE IF NOT EXISTS assistant_actions (
+    id TEXT PRIMARY KEY,
+    turn_id TEXT NOT NULL REFERENCES assistant_turns(id) ON DELETE CASCADE,
+    ordinal INTEGER NOT NULL,
+    intent TEXT NOT NULL,
+    params_json TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('pending','processing','completed','failed','unavailable')),
+    result_json TEXT,
+    error_code TEXT,
+    attempts INTEGER NOT NULL,
+    claim_token TEXT,
+    heartbeat_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    tokens_used INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (turn_id, ordinal)
+  )`)
+  // Token tracking (migration 020) for databases created before it.
+  for (const table of ['assistant_turns', 'assistant_actions']) {
+    try { db.run(`ALTER TABLE ${table} ADD COLUMN tokens_used INTEGER NOT NULL DEFAULT 0`) } catch { /* column already exists */ }
+  }
+  // Attached files (migration 026) for databases created before it.
+  try { db.run('ALTER TABLE assistant_turns ADD COLUMN file_ids_json TEXT') } catch { /* column already exists */ }
+  // Student assistant context (migration 029) for databases created before it.
+  try { db.run('ALTER TABLE assistant_turns ADD COLUMN context_json TEXT') } catch { /* column already exists */ }
+
+  // Teacher lesson plans (migration 023). Students never read this table.
+  db.run(`CREATE TABLE IF NOT EXISTS lesson_plans (
+    id TEXT PRIMARY KEY,
+    teacher_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+    class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    topic TEXT NOT NULL,
+    unit_id TEXT,
+    minutes INTEGER NOT NULL CHECK(minutes >= 30 AND minutes <= 120),
+    lesson_date TEXT,
+    content_json TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    source_action_id TEXT UNIQUE,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`)
+  db.run(`CREATE INDEX IF NOT EXISTS idx_lesson_plans_teacher ON lesson_plans(teacher_id, school_id, updated_at)`)
+
+  // Student study items (migration 028). Private to the student; teachers never read this table.
+  db.run(`CREATE TABLE IF NOT EXISTS student_study_items (
+    id TEXT PRIMARY KEY,
+    student_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK(kind IN ('practice_quiz','flashcards','study_plan')),
+    subject TEXT NOT NULL,
+    section_id TEXT,
+    title TEXT NOT NULL,
+    content_json TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    last_attempt_json TEXT,
+    source_action_id TEXT UNIQUE,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`)
+  db.run(`CREATE INDEX IF NOT EXISTS idx_student_study_items_owner ON student_study_items(student_id, school_id, updated_at)`)
+
   db.run(`CREATE INDEX IF NOT EXISTS idx_toc_items_discipline  ON toc_items(grade, subject, discipline)`)
   db.run(`CREATE INDEX IF NOT EXISTS idx_toc_items_parent      ON toc_items(parent_id)`)
   db.run(`CREATE INDEX IF NOT EXISTS idx_pdf_chunks_discipline ON pdf_chunks(grade, subject, discipline)`)
@@ -518,6 +689,20 @@ export function initDB() {
 
   // Tracks which structural rebuilds have run, so an existing database picks up
   // a re-import instead of being skipped by the "grade has zero rows" gate.
+  // Unix seconds match the existing dual-engine timestamp contract.
+  db.run(`CREATE TABLE IF NOT EXISTS feature_usage_events (
+  school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+  event_id TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role = 'docente'),
+  feature TEXT NOT NULL CHECK (feature IN ('assessment_creation','grading_review','grade_release','trends','teaching_analysis','textbook_exercises','assistant','draft_review','lesson_plans','teacher_files','calendar')),
+  action TEXT NOT NULL CHECK (action IN ('attempt','view','generated','created','released','refreshed')),
+  origin TEXT NOT NULL CHECK (origin IN ('ui','server')),
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (school_id, event_id)
+)`)
+  db.run(`CREATE INDEX IF NOT EXISTS idx_feature_usage_school_time ON feature_usage_events(school_id, created_at)`)
+  db.run(`CREATE INDEX IF NOT EXISTS idx_feature_usage_expiry ON feature_usage_events(created_at)`)
+
   db.run(`CREATE TABLE IF NOT EXISTS schema_meta (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL,

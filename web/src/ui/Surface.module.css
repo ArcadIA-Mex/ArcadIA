@@ -10,6 +10,13 @@
   box-shadow: none;
 }
 
+/* Cards usually sit inside a page surface; on phones the two paddings together left too little width. */
+@media (max-width: 600px) {
+  .card {
+    padding: var(--space-4);
+  }
+}
+
 .cardHeader {
   display: flex;
   align-items: center;
@@ -30,7 +37,7 @@
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-pill);
   font-family: var(--font-heading);
-  font-size: var(--text-overline);
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-bold);
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -99,7 +106,7 @@
 
 .overline {
   font-family: var(--font-heading);
-  font-size: var(--text-overline);
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-bold);
   text-transform: uppercase;
   color: var(--color-primary-strong);

@@ -1,6 +1,28 @@
 // Endpoint wrappers and response types for the backend API (first ported from the Expo app on main).
 // Keep shapes in sync with the route handlers in backend/src/routes.
 import { del, get, patch, post, put } from './client';
+import { ApiError } from './errors';
+import { withUsageAttempt } from '@/lib/featureUsage';
+import type { FeatureUsageReport, UsageFeature } from '@shared/featureUsage';
+import type { GradeStatusResponse, MassGradingProgress, QueuedResponse } from '@shared/grading/api';
+import type { GradingMethod, GradingState, SubmissionStatus } from '@shared/grading/gradingState';
+import type { RubricPlan } from '@shared/grading/rubricContract';
+import type { QuizQuestion } from '@shared/assessments/quizQuestions';
+import type { AssessmentDraft, DraftContent, DraftKind, DraftListResponse } from '@shared/assessments/draftContract';
+import type { AssistantRequest, AssistantTurnResponse, AssistantTurnsResponse } from '@shared/assistant/contract';
+import type { LessonPlan, LessonPlanListResponse, LessonPlanRequest, LessonPlanUpdate } from '@shared/lessons/lessonPlanContract';
+import type { UploadUserFileRequest, UserFile, UserFileDetail, UserFileList } from '@shared/files/contract';
+import type { StudentAssistantRequest, StudentAssistantTurnResponse, StudentAssistantTurnsResponse } from '@shared/assistant/studentContract';
+import type { StudyAttemptRequest, StudyCreateRequest, StudyCreateResponse, StudyItem, StudyListResponse, StudyUpdate } from '@shared/study/studyContract';
+
+export type { UploadUserFileRequest, UserFile, UserFileDetail, UserFileErrorCode, UserFileList, UserFileStatus } from '@shared/files/contract';
+export type { GradeStatusResponse, GradeStatusSubmission, MassGradingPaper, MassGradingProgress, MassGradingStudent } from '@shared/grading/api';
+export type { GradingMethod, GradingState, PaperStatus, SubmissionStatus } from '@shared/grading/gradingState';
+
+const massGrading = (assignmentId: string, path = '') => `/api/teacher/mass-grading/${encodeURIComponent(assignmentId)}${path}`;
+const massPaper = (paperId: string, path = '') => `/api/teacher/mass-grading/papers/${encodeURIComponent(paperId)}${path}`;
+const teacherFile = (id: string) => `/api/teacher/files/${encodeURIComponent(id)}`;
+const studyPath = (id: string, path = '') => `/api/student/study/${encodeURIComponent(id)}${path}`;
 
 // Auth endpoints
 export const auth = {
@@ -45,9 +67,28 @@ export const student = {
     post<QuizSubmitResult>(`/api/student/quizzes/${id}/submit`, { answers }),
   assignment: (id: string) => get<StudentAssignmentDetail>(`/api/student/assignments/${id}`),
   submitFile: (id: string, file: { filename: string; file_data: string }, content: string) => post(`/api/student/assignments/${id}/submit-file`, { file, content }),
+  submissionPreview: (id: string) => get<SubmissionFile & { preview_text?: string }>(`/api/student/submissions/${encodeURIComponent(id)}/preview`),
   submissionFile: (id: string) => get<SubmissionFile>(`/api/student/submissions/${id}/file`),
   submitAssignment: (id: string, data: { content?: string; answers?: string[] }) =>
     post<AssignmentSubmitResult>(`/api/student/assignments/${id}/submit`, data),
+  // Mi estudio: the student's private practice quizzes, flashcards and study plans.
+  studyItems: (params?: { subject?: string }) =>
+    get<StudyListResponse>(`/api/student/study${toQuery(params as Record<string, unknown>)}`),
+  studyItem: (id: string) => get<StudyItem>(studyPath(id)),
+  /** Generates an item with AI; it uses one prompt of the daily quota. */
+  createStudyItem: (body: StudyCreateRequest) => post<StudyCreateResponse>('/api/student/study', body),
+  updateStudyItem: (id: string, body: StudyUpdate) => put<StudyItem>(studyPath(id), body),
+  studyAttempt: (id: string, body: StudyAttemptRequest) => post<StudyItem>(studyPath(id, '/attempt'), body),
+  deleteStudyItem: (id: string) => del(studyPath(id)),
+  /** Runs one student assistant message. 202 means it is still working: poll assistantTurn. */
+  assistant: (body: StudentAssistantRequest) => post<StudentAssistantTurnResponse>('/api/student/assistant', body),
+  assistantTurn: (id: string) => get<StudentAssistantTurnResponse>(`/api/student/assistant/turns/${encodeURIComponent(id)}`),
+  assistantTurns: (chatId: string) => get<StudentAssistantTurnsResponse>(`/api/student/assistant/turns?chatId=${encodeURIComponent(chatId)}`),
+  retryAssistantTurn: (id: string) => post<StudentAssistantTurnResponse>(`/api/student/assistant/turns/${encodeURIComponent(id)}/retry`, {}),
+  /** A photo or PDF for the assistant. The text is read before this returns; each new file uses one prompt. */
+  uploadFile: (body: UploadUserFileRequest) => post<UserFile>('/api/student/files', body),
+  files: () => get<UserFileList>('/api/student/files'),
+  deleteFile: (id: string) => del(`/api/student/files/${encodeURIComponent(id)}`),
 };
 
 // Teacher endpoints
@@ -55,14 +96,21 @@ export const teacher = {
   agent: (agent: AgentName, prompt: string, opts?: AgentOptions & { classId?: string }) =>
     post<AgentResponse>('/api/teacher/agent', { agent, prompt, ...opts }),
   uploadRubric: (file: { filename: string; file_data: string }) =>
-    post<{ filename: string; text: string }>('/api/teacher/assignments/rubric', { file }),
+    post<{ filename: string; text: string; lowConfidence?: boolean }>('/api/teacher/assignments/rubric', { file }),
   submissionPreview: (id: string) =>
     get<SubmissionFile & { preview_text?: string }>(`/api/teacher/submissions/${encodeURIComponent(id)}/preview`),
   submissionFile: (id: string) => get<SubmissionFile>(`/api/teacher/submissions/${id}/file`),
   classes: () => get<ClassRow[]>('/api/teacher/classes'),
   classById: (id: string) => get<ClassRow>(`/api/teacher/classes/${id}`),
-  monitorPage: (params: MonitorParams) =>
-    get<{ items: MonitorRow[]; nextCursor: string | null }>(`/api/teacher/monitor${toQuery({ ...params, paged: true })}`),
+  monitorPage: async (params: MonitorParams) => {
+    const result = await get<unknown>(`/api/teacher/monitor${toQuery({ ...params, paged: true })}`);
+    // Older servers return an array and cannot guarantee the requested pagination.
+    if (!result || typeof result !== 'object' || !('items' in result) || !Array.isArray(result.items)
+      || !('nextCursor' in result) || (result.nextCursor !== null && typeof result.nextCursor !== 'string')) {
+      throw new ApiError('Invalid monitor response', 502, { errorCode: 'monitor_response_invalid' });
+    }
+    return result as { items: MonitorRow[]; nextCursor: string | null };
+  },
   allClassStats: () => get<Array<ClassStats & { grade: number; group_name: string }>>('/api/teacher/class-stats-all'),
   monitor: (params?: MonitorParams) =>
     get<MonitorRow[]>(`/api/teacher/monitor${toQuery(params as Record<string, unknown>)}`),
@@ -76,35 +124,83 @@ export const teacher = {
   setConcepts: (data: SetConceptsData) => put('/api/teacher/concepts', data),
   curriculum: (classId: string) =>
     get<CurriculumResponse>(`/api/teacher/curriculum?classId=${encodeURIComponent(classId)}`),
-  quiz: (
-    topic: string,
-    grade: number,
-    subject: string,
-    questions?: number,
-    language?: 'en' | 'es',
-  ) =>
-    post<QuizResponse>('/api/teacher/quiz', { topic, grade, subject, questions, language }),
+  /** Generates questions for one of the teacher's classes; the class sets the grade and subject. */
+  /** `fileIds` grounds the quiz on the teacher's own files instead of the textbook. */
+  quiz: (body: { classId: string; topic: string; questions?: number; language?: QuizLanguage; fileIds?: string[] }) =>
+    withUsageAttempt('assessment_creation', () => post<QuizResponse>('/api/teacher/quiz', body)),
   quizHistory: (params?: TeacherQuizHistoryParams) =>
     get<TeacherQuizHistoryResponse>(`/api/teacher/quiz-history${toQuery(params as Record<string, unknown>)}`),
-  publishQuiz: (classId: string, questions: QuizQuestion[]) =>
-    post<{ id: string; title: string }>('/api/teacher/quizzes/publish', { classId, questions }),
+  /** `draftId` marks that draft published in the same request; publishing it twice fails with draft_published. */
+  publishQuiz: (classId: string, questions: QuizQuestion[], draftId?: string) =>
+    withUsageAttempt('assessment_creation', () => post<{ id: string; title: string }>('/api/teacher/quizzes/publish', { classId, questions, ...(draftId ? { draftId } : {}) })),
+  drafts: (params?: { status?: 'draft' | 'published'; kind?: DraftKind; classId?: string }) =>
+    get<DraftListResponse>(`/api/teacher/drafts${toQuery(params as Record<string, unknown>)}`),
+  draft: (id: string) => get<AssessmentDraft>(`/api/teacher/drafts/${encodeURIComponent(id)}`),
+  createDraft: (body: { classId: string; kind: DraftKind; content: DraftContent }) => post<AssessmentDraft>('/api/teacher/drafts', body),
+  /** Fails with draft_changed when `revision` is stale, and draft_published once the draft is published. */
+  updateDraft: (id: string, body: { revision: number; content: DraftContent; classId?: string }) =>
+    put<AssessmentDraft>(`/api/teacher/drafts/${encodeURIComponent(id)}`, body),
+  discardDraft: (id: string) => del(`/api/teacher/drafts/${encodeURIComponent(id)}`),
+  lessons: (params?: { classId?: string }) =>
+    get<LessonPlanListResponse>(`/api/teacher/lessons${toQuery(params as Record<string, unknown>)}`),
+  lesson: (id: string) => get<LessonPlan>(`/api/teacher/lessons/${encodeURIComponent(id)}`),
+  /** Generates a plan from the class textbook and saves it. */
+  generateLesson: (body: LessonPlanRequest) => withUsageAttempt('lesson_plans', () => post<LessonPlan>('/api/teacher/lessons', body)),
+  /** Fails with lesson_changed when `revision` is stale; the error body carries the saved plan. */
+  updateLesson: (id: string, body: LessonPlanUpdate) => put<LessonPlan>(`/api/teacher/lessons/${encodeURIComponent(id)}`, body),
+  deleteLesson: (id: string) => del(`/api/teacher/lessons/${encodeURIComponent(id)}`),
+  /** Runs one assistant message. 202 means it is still working: poll assistantTurn. */
+  assistant: (body: AssistantRequest) => withUsageAttempt('assistant', () => post<AssistantTurnResponse>('/api/teacher/assistant', body)),
+  assistantTurn: (id: string) => get<AssistantTurnResponse>(`/api/teacher/assistant/turns/${encodeURIComponent(id)}`),
+  assistantTurns: (chatId: string) => get<AssistantTurnsResponse>(`/api/teacher/assistant/turns?chatId=${encodeURIComponent(chatId)}`),
+  retryAssistantTurn: (id: string) => post<AssistantTurnResponse>(`/api/teacher/assistant/turns/${encodeURIComponent(id)}/retry`, {}),
   deletePublishedQuiz: (id: string) => del(`/api/teacher/quizzes/${id}`),
   /** Deletes a student's attempt so they can take the quiz again. */
   deleteQuizAttempt: (id: string) => del(`/api/teacher/quiz-attempts/${id}`),
   generateAssignment: (data: GenerateAssignmentData) =>
-    post<GenerateAssignmentResult>('/api/teacher/assignments/generate', data),
+    withUsageAttempt('assessment_creation', () => post<GenerateAssignmentResult>('/api/teacher/assignments/generate', data)),
   createAssignment: (data: CreateAssignmentData) =>
-    post<PublishedAssignmentMeta>('/api/teacher/assignments', data),
+    withUsageAttempt('assessment_creation', () => post<PublishedAssignmentMeta>('/api/teacher/assignments', data)),
   assignments: () => get<TeacherAssignmentListItem[]>('/api/teacher/assignments'),
   assignmentSubmissions: (id: string) =>
     get<AssignmentSubmissionsResponse>(`/api/teacher/assignments/${id}/submissions`),
-  aiGradeAssignment: (assignmentId: string, rubric: string, maxScore?: number) =>
-    post<AIGradeAssignmentResult>(`/api/teacher/assignments/${assignmentId}/ai-grade`, { rubric, maxScore }),
+  /** Grades unreleased submissions with AI; pass submissionIds to grade only those. */
+  aiGradeAssignment: (assignmentId: string, rubric: string, maxScore?: number, submissionIds?: string[]) =>
+    post<AIGradeAssignmentResult>(`/api/teacher/assignments/${assignmentId}/ai-grade`, { rubric, maxScore, ...(submissionIds ? { submissionIds } : {}) }),
   assignmentCsv: (id: string) =>
     get<{ csv: string; filename: string }>(`/api/teacher/assignments/${id}/csv`),
-  confirmSubmission: (id: string, data: { score: number; feedback: string; extraCredit?: number }) =>
-    post<{ ok: boolean; score: number; released: boolean }>(`/api/teacher/assignments/submissions/${id}/confirm`, data),
+  confirmSubmission: (id: string, data: { score: number; feedback: string; extraCredit?: number; rubricVersion?: number; manualOverride?: boolean }) =>
+    withUsageAttempt('grade_release', () => post<{ ok: boolean; score: number; released: boolean }>(`/api/teacher/assignments/submissions/${id}/confirm`, data)),
   deletePublishedAssignment: (id: string) => del(`/api/teacher/assignments/${id}`),
+  releaseSelected: (assignmentId: string, submissionIds: string[], rubricVersion: number) =>
+    post<{ published: number }>(`/api/teacher/assignments/${encodeURIComponent(assignmentId)}/release-selected`, { submissionIds, rubricVersion }),
+  interpretRubric: (source: string, maxScore: number) =>
+    post<RubricPlan>('/api/teacher/assignments/rubric/interpret', { source, maxScore }),
+  generateRubric: (instructions: string, maxScore: number, language: 'es' | 'en' = 'es') =>
+    post<{ source: string }>('/api/teacher/assignments/rubric/generate', { instructions, maxScore, language }),
+
+  // ── Mass grading ──────────────────────────────────────────────────────────
+  massGradingProgress: (assignmentId: string) => get<MassGradingProgress>(massGrading(assignmentId)),
+  /** Uploads one paper. The client id makes a repeated upload a no-op. */
+  uploadPaper: (assignmentId: string, paper: { id: string; filename: string; file_data: string }) =>
+    post<{ id: string }>(massGrading(assignmentId, '/files'), { id: paper.id, file: { filename: paper.filename, file_data: paper.file_data } }),
+  retryMatching: (assignmentId: string) => post<QueuedResponse>(massGrading(assignmentId, '/retry'), {}),
+  matchPaper: (paperId: string, studentId: string) => post(massPaper(paperId, '/match'), { studentId }),
+  unmatchPaper: (paperId: string) => post(massPaper(paperId, '/unmatch'), {}),
+  removePaper: (paperId: string) => del(massPaper(paperId)),
+  gradeStatus: (assignmentId: string) => get<GradeStatusResponse>(massGrading(assignmentId, '/grade-status')),
+  retryGrading: (assignmentId: string, submissionId?: string) =>
+    post<QueuedResponse>(massGrading(assignmentId, '/retry-grading'), { submissionId }),
+  regradePaper: (assignmentId: string, submissionId: string, guidance: string) =>
+    post<QueuedResponse>(massGrading(assignmentId, `/papers/${encodeURIComponent(submissionId)}/regrade`), { guidance }),
+
+  // ── Private chat files ────────────────────────────────────────────────────
+  /** Uploads and extracts one file. Repeating the client id, or the same bytes, returns the existing file. */
+  uploadFile: (data: UploadUserFileRequest) => withUsageAttempt('teacher_files', () => post<UserFile>('/api/teacher/files', data)),
+  files: () => get<UserFileList>('/api/teacher/files'),
+  /** Metadata plus a short preview. The full text never leaves the server. */
+  file: (id: string) => get<UserFileDetail>(teacherFile(id)),
+  deleteFile: (id: string) => del<{ ok: true }>(teacherFile(id)),
 
   // ── Bulk grading ──────────────────────────────────────────────────────────
   classNotes: (classId: string, date?: string) =>
@@ -126,14 +222,13 @@ export const teacher = {
   pedagogy: (params?: { grade?: number; group?: string; days?: number }) =>
     get<PedagogyData>(`/api/teacher/pedagogy${toQuery(params as Record<string, unknown>)}`),
   refreshPedagogy: (params?: { grade?: number; group?: string; days?: number }) =>
-    post<{ ok: boolean; prompt_count: number; message?: string }>(
-      `/api/teacher/pedagogy/refresh${toQuery(params as Record<string, unknown>)}`,
-      {}
-    ),
+    withUsageAttempt('teaching_analysis', () => post<{ ok: boolean; prompt_count: number; message?: string }>(
+      `/api/teacher/pedagogy/refresh${toQuery(params as Record<string, unknown>)}`, {})),
 };
 
 // Admin endpoints
 export const admin = {
+  featureUsage: (days: number, feature?: UsageFeature) => get<FeatureUsageReport>(`/api/admin/feature-usage${toQuery({ days, feature })}`),
   users: (role?: string) => get<AdminUser[]>(`/api/admin/users${role ? `?role=${role}` : ''}`),
   createUser: (data: CreateUserData) => post<{ id: string }>('/api/admin/users', data),
   updateUser: (id: string, data: Partial<{ is_active: boolean; password: string }>) =>
@@ -200,7 +295,8 @@ export interface AgentOptions {
   conversation?: Array<{ role: 'user' | 'assistant'; text: string }>;
 }
 
-export type SavedChat = ChatSummary & {messages:Array<{role:'user'|'assistant';text:string;sources?:AgentResponse['fuentes']}>};
+/** `turnId` marks messages written by the assistant; its turn record says what was created. */
+export type SavedChat = ChatSummary & {messages:Array<{role:'user'|'assistant';text:string;sources?:AgentResponse['fuentes'];turnId?:string}>};
 export interface ChatSummary {
   id: string; title: string; subject: string; sectionId?: string; book?: string; classId?: string; topic?: string;
   agent: AgentName; contextKey?: string; updatedAt?: number;
@@ -366,12 +462,12 @@ export interface SetConceptsData {
   concepts: string[];
 }
 
-export interface QuizQuestion {
-  pregunta: string;
-  opciones: string[];
-  respuesta: string;
-  explicacion: string;
-}
+export type { QuizQuestion };
+export type { AssessmentDraft, AssignmentDraftContent, DraftContent, DraftKind, QuizDraftContent } from '@shared/assessments/draftContract';
+export type { LessonPlan, LessonPlanContent, LessonPlanSummary, LessonSection, LessonSectionKey } from '@shared/lessons/lessonPlanContract';
+export type { AssistantAction, AssistantIntent, AssistantRequest, AssistantTurn, ResourceRef } from '@shared/assistant/contract';
+export type { StudentAssistantAction, StudentAssistantRequest, StudentAssistantTurn, StudentIntent, StudentResourceRef } from '@shared/assistant/studentContract';
+export type { Flashcard, PracticeQuestion, StudyAttempt, StudyContent, StudyItem, StudyItemSummary, StudyKind, StudyLink, StudyPlanDay, StudyTask } from '@shared/study/studyContract';
 
 /** A curriculum node: discipline > unit > section > subsection. */
 export interface CurriculumNode {
@@ -409,6 +505,10 @@ export interface QuizResponse {
   books?: string[];
   chunkCount?: number;
   language?: QuizLanguage;
+  /** Only for a quiz grounded on files: every passage it drew on. */
+  fuentes?: QuestionSource[];
+  files?: Array<{ id: string; filename: string }>;
+  truncated?: boolean;
 }
 
 export interface TeacherQuizHistoryParams {
@@ -476,9 +576,13 @@ export type AssignmentType = 'comprehension' | 'qa' | 'upload';
  */
 export type QuestionType = 'open' | 'short' | 'mcq' | 'true_false' | 'fill_blank';
 
-/** Where a generated item came from, resolved from the chunk row server-side. */
+/**
+ * Where a generated item came from, resolved server-side. A textbook passage has a
+ * `chunkId`; a passage from the teacher's own file has a `fileId`, and `libro` holds its filename.
+ */
 export interface QuestionSource {
-  chunkId: string;
+  chunkId?: string;
+  fileId?: string;
   libro: string;
   materia: string;
   pagina: number | null;
@@ -513,6 +617,8 @@ export interface GenerateAssignmentData {
   questionCount?: number;
   /** Question formats to distribute across the generated questions. */
   questionTypes?: QuestionType[];
+  /** The teacher's own files to ground on instead of the textbook. Someone else's file is a 404. */
+  fileIds?: string[];
 }
 
 export interface GeneratedQuestion {
@@ -536,6 +642,10 @@ export interface GenerateAssignmentResult {
   unitId: string | null;
   unitName: string | null;
   discipline: string | null;
+  /** Only for an assignment grounded on files. */
+  files?: Array<{ id: string; filename: string }>;
+  /** True when a long file didn't fit and only the best matching passages were used. */
+  truncated?: boolean;
 }
 
 export interface ClassNoteFile {
@@ -561,6 +671,9 @@ export interface ClassNote {
 }
 
 export interface CreateAssignmentData {
+  /** Marks that draft published in the same request; publishing it twice fails with draft_published. */
+  draftId?: string;
+  rubricPlan?: import('./rubric').RubricPlan | null;
   unitId?: string;
   fuentes?: QuestionSource[];
   classId: string;
@@ -616,7 +729,11 @@ export interface AssignmentSubmissionsResponse {
     questions: AssignmentQuestion[];
     max_score: number;
     rubric: string | null;
+    rubric_plan?: string | null;
+    rubric_version?: number;
+    due_at: number | null;
   };
+  students: Array<{ id: string; nombre: string; apellido: string }>;
   submissions: Array<{
     filename?: string | null;
     mime_type?: string | null;
@@ -625,14 +742,25 @@ export interface AssignmentSubmissionsResponse {
     content: string;
     score: number | null;
     feedback: string | null;
-    status: 'pending' | 'graded';
+    status: SubmissionStatus;
     submitted_at: number;
     graded_at: number | null;
     ai_score: number | null;
     ai_feedback: string | null;
-    grading_method: 'manual' | 'ai' | null;
+    grading_method: GradingMethod | null;
     grading_error?: string | null;
+    // Eligibility flags from the shared gradingState rules.
+    state: GradingState;
+    canRelease: boolean;
+    canRegrade: boolean;
+    canRetry: boolean;
+    reviewRequired: boolean;
+    /** Per-criterion AI results when graded with a confirmed rubric plan. */
+    criteria_scores?: Array<{ id: string; label: string; maxPoints: number | null; score: number | null; explanation: string; evidence: string[] }> | null;
+    /** Per-question AI results for question-and-answer work. */
+    question_breakdown?: Array<{ question: string; score: number; maxPoints: number; feedback: string }> | null;
     grading_attempts?: number;
+    grading_token?: string | null;
     extra_credit?: number;
     released: number;
     nombre: string;

@@ -65,6 +65,20 @@ export function ipRateLimit(limit: number, windowMs: number, scope = 'global') {
   }
 }
 
+/** Ephemeral abuse-control keys only; never retained in events. */
+export function userRateLimit(limit: number, windowMs: number, scope: string) {
+  return async (c: Context, next: Next) => {
+    const user = c.get('user')
+    if (!user) return c.json({ error: 'Demasiadas solicitudes, intenta más tarde' }, 429)
+    const result = check(`${scope}:user:${user.schoolId}:${user.sub}`, limit, windowMs)
+    if (result !== 'allowed') {
+      // The access line already carries the user and school; this names the limit, once per window.
+      if (result === 'first-block') log.warn('ratelimit.blocked', { scope, userId: user.sub, limit, windowSeconds: windowMs / 1000 })
+      return c.json({ error: 'Demasiadas solicitudes, intenta más tarde' }, 429)
+    }
+    await next()
+  }
+}
 export function loginRateLimit() {
   return ipRateLimit(10, 15 * 60 * 1000, 'login')
 }

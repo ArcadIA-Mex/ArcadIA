@@ -14,17 +14,17 @@ const WEB_URLS = [
   '/estudiante/explorar', '/estudiante/explorar/materia/Lenguajes', '/estudiante/explorar/libro/Lenguajes',
   '/estudiante/explorar/libro/Lenguajes/unidad/u-1', '/estudiante/trabajo', '/estudiante/trabajo/tarea/a-1',
   '/estudiante/trabajo/quiz/q-1', '/estudiante/perfil', '/estudiante/cuenta',
-  '/docente', '/docente/actividades/nueva', '/docente/tareas', '/docente/tareas/nueva', '/docente/tareas/a-1',
+  '/docente', '/docente/calendario', '/docente/actividades/nueva', '/docente/tareas', '/docente/tareas/nueva', '/docente/tareas/a-1',
   '/docente/clases', '/docente/clases/c-1', '/docente/clases/c-1/sesion', '/docente/alumnos/s-1',
   '/docente/quizzes', '/docente/quizzes/nuevo', '/docente/quizzes/q-1', '/docente/conceptos', '/docente/notas', '/docente/monitor', '/docente/tendencias',
-  '/docente/preguntas', '/docente/limites', '/docente/exportar', '/docente/cuenta',
+  '/docente/preguntas', '/docente/limites', '/docente/exportar', '/docente/cuenta', '/docente/lecciones', '/docente/lecciones/l-1',
   '/admin', '/admin/usuarios', '/admin/clases', '/admin/clases/c-1', '/admin/limites', '/admin/analitica', '/admin/cuenta',
 ];
 
 /** Prototype screens for features the backend never shipped; they moved to docs/ROADMAP.md and now 404. */
 const ROADMAP_URLS = [
   '/docente/tareas/a-1/lote', '/docente/materiales', '/docente/presentaciones', '/docente/presentaciones/d-1',
-  '/docente/lecciones', '/docente/lecciones/l-1', '/admin/consentimiento', '/admin/aprendizaje', '/admin/libros', '/admin/libros/revision',
+  '/admin/consentimiento', '/admin/aprendizaje', '/admin/libros', '/admin/libros/revision',
 ];
 
 function leaf(url: string): RouteObject | undefined {

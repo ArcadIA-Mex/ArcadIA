@@ -3,7 +3,7 @@ import { I18nProvider } from '@/i18n';
 import type { AssignmentSubmissionsResponse } from '@/api';
 import { SubmissionWork } from './ReviewPage';
 vi.mock('@/features/work/SubmissionPreview', () => ({ SubmissionPreview: ({filename}:{filename:string}) => <div data-testid="file-preview">{filename}</div> }));
-const assignment: AssignmentSubmissionsResponse['assignment'] = { id:'a1',title:'Task',subject:'Math',grade:7,group_name:'A',instructions:'Answer',max_score:10,rubric:null,assignment_type:'qa', questions:[{text:'Which number?',options:['One','Two']},{text:'Explain'}] };
+const assignment: AssignmentSubmissionsResponse['assignment'] = { id:'a1',title:'Task',subject:'Math',grade:7,group_name:'A',instructions:'Answer',due_at:null,max_score:10,rubric:null,assignment_type:'qa', questions:[{text:'Which number?',options:['One','Two']},{text:'Explain'}] };
 const submission = { id:'s1', filename:'work.pdf',content:JSON.stringify({answers:['Two','']}) } as AssignmentSubmissionsResponse['submissions'][number];
 it('shows questions, options, answers, and missing-answer labels for Q&A work', () => {
   render(<I18nProvider locale="en"><SubmissionWork assignment={assignment} submission={submission} /></I18nProvider>);

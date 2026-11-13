@@ -70,10 +70,12 @@ Google login is configured only on the backend (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIE
 | `npm run build` | Production build: the app into `dist/client`, the Worker into `dist/worker` |
 | `npm run preview` | Serve the client build (no Worker) |
 | `npm run typecheck` | TypeScript check |
-| `npm run lint` | ESLint |
+| `npm run lint` | ESLint, then `scripts/check-css-tokens.mjs` (no raw hex colors or font sizes in CSS) |
 | `npm test` | Unit and integration tests (Vitest + jsdom + Testing Library) |
 | `npm run e2e` | Smoke, accessibility and responsive tests in Chromium (see below) |
 | `npm run e2e:mvp` | Classroom workflow against a disposable real backend (Bun required, AI stubbed) |
+| `npm run e2e:visual:docker` | Screenshot checks for seven main screens, in the CI Playwright image (Docker) |
+| `npm run e2e:visual:update` | Rewrite those screenshot baselines after an intended visual change |
 | `npm run e2e:headed` | The same, desktop only, with a visible browser |
 | `npm run e2e:report` | Open the last Playwright HTML report |
 | `npm run preview:worker` | Build, then run the Worker locally with `wrangler dev` (SSR homepage + assets) |
@@ -82,7 +84,8 @@ Google login is configured only on the backend (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIE
 | `npm run deploy:production` | Build and deploy to the `arcadia-web-production` Worker |
 
 CI (`.github/workflows/ci.yml`) runs typecheck, lint, unit tests and the build (`web` job), and
-both Playwright suites (`web-e2e` job) on every pull request. Both are required by `CI required`.
+both Playwright suites (`web-e2e` job) and the screenshot checks (`web-visual` job) on every pull
+request. All of them are required by `CI required`.
 
 ## Cloudflare Worker and deploys
 
@@ -130,6 +133,7 @@ real screen, and that URLs for roadmap features show the 404 page.
 | `/estudiante/agentes`, `/estudiante/agentes/:agent` | AI chat with the five assistants |
 | `/estudiante/trabajo`, `…/tarea/:id`, `…/quiz/:id` | Work list, assignment hand-in (including file uploads), quiz |
 | `/estudiante/perfil` | Schedule and question history |
+| `/docente/calendario` | Weekly class/deadline agenda and all-date pending review queue ([details](../docs/TEACHER_CALENDAR.md)) |
 | `/docente` | Dashboard: needs your attention, upcoming work, classes |
 | `/docente/recursos`, `/docente/ia`, `/docente/actividades/nueva`, `/docente/calificar` | Resources, AI assistant, new activity, assessments |
 | `/docente/clases/…`, `/docente/alumnos/:id` | Classes (with the student spotlight), live session, student detail |
@@ -158,6 +162,11 @@ real screen, and that URLs for roadmap features show the 404 page.
 
   First run: `npx playwright install chromium`.
 - **Real backend** (`npm run e2e:mvp`, in `e2e-mvp/`): starts `backend/tests/mvp-server.ts`.
+- **Screenshots** (`e2e-visual/`): the teacher home, assistant, Mis clases, quiz wizard and grading
+  page, and the student home and assistant, at 1440 and 375 px, with a fixed clock. Baselines are
+  Linux renders from `mcr.microsoft.com/playwright:v1.63.0-noble` (linux/amd64), the image the
+  `web-visual` job runs in, so run them through Docker: `npm run e2e:visual:docker` to compare,
+  `npm run e2e:visual:update` after an intended change (commit the new PNGs with it).
 
 ## Layout
 
@@ -174,13 +183,15 @@ src/
   styles/     Design tokens (tokens.css) and global styles
   ui/         Shared components
   worker/     Cloudflare Worker (SSR homepage)
-e2e/, e2e-mvp/  Playwright suites
+e2e/, e2e-mvp/, e2e-visual/  Playwright suites
 ```
 
 ## Conventions
 
 - **Styling:** CSS Modules plus the variables in `src/styles/tokens.css` (Figma color guide
-  313:350, type guide 313:462). Prefer tokens over hard-coded colors. Secondary text on tinted
+  313:350, type guide 313:462). Colors come from color tokens, font sizes from the
+  `--font-size-*` scale and paddings, gaps and margins from the `--space-*` scale; `npm run lint`
+  rejects raw hex colors and font sizes. Secondary text on tinted
   cards uses `--color-text-subtle` (`#606773`), which reaches WCAG AA on every card tint.
 - **Frames:** teacher and admin pages use `TeacherFrame` (hero plus cream card); student pages
   outside the Figma dashboards use `StudentFrame`.
@@ -190,3 +201,5 @@ e2e/, e2e-mvp/  Playwright suites
 - **New endpoints:** add the wrapper to `src/api/endpoints.ts` (or `proposed.ts` while the backend
   catches up) and a mock in `src/mocks/handlers/` so the e2e suite can use it.
 - **Test IDs:** keep `login-email`, `login-password`, `login-submit`.
+
+Teacher feature usage: school administrators can open `/admin/uso-docente`. See [the tracking contract and retention policy](../docs/TEACHER_FEATURE_USAGE.md).

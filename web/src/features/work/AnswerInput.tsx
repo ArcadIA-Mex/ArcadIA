@@ -1,6 +1,6 @@
 import type { AssignmentQuestion } from '@/api';
 import { useI18n } from '@/i18n';
-import { TextArea, TextField } from '@/ui';
+import { MathText, TextArea, TextField } from '@/ui';
 import styles from './work.module.css';
 
 /** Answer control by question type: options for mcq/true-false, text otherwise. */
@@ -25,7 +25,7 @@ export function AnswerInput({
         {question.options.map((opt) => (
           <label key={opt} className={styles.option}>
             <input type="radio" name={`q-${index}`} value={opt} checked={value === opt} onChange={() => onChange(opt)} />
-            {opt === 'Verdadero' ? t('work.trueLabel') : opt === 'Falso' ? t('work.falseLabel') : opt}
+            {opt === 'Verdadero' ? t('work.trueLabel') : opt === 'Falso' ? t('work.falseLabel') : <MathText text={opt} />}
           </label>
         ))}
       </fieldset>

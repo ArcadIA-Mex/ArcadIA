@@ -30,14 +30,14 @@
 
 .label {
   font-family: var(--font-heading);
-  font-size: var(--text-overline);
+  font-size: var(--font-size-xs);
   font-weight: 800;
   text-transform: uppercase;
   color: var(--color-primary-strong);
 }
 
 .description {
-  font-size: var(--text-button);
+  font-size: var(--font-size-xl);
   color: var(--color-text-muted);
 }
 

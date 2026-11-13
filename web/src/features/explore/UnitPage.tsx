@@ -125,7 +125,7 @@ export function UnitPage() {
               </button>
             ))}
           </div>
-          <AgentChat key={agent} agent={agent} options={{ subject, topic: unitName }} storageKey={`arcadia.chat.unit.${unitId}.${agent}`} presets={presetsFor(agent, unitName, locale)} />
+          <AgentChat key={agent} agent={agent} subject={subject || undefined} sectionId={current?.item.id || undefined} storageKey={`arcadia.chat.unit.${unitId}.${agent}`} presets={presetsFor(agent, unitName, locale)} />
         </section>
       </div>
     </div>

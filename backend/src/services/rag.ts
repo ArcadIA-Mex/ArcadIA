@@ -612,13 +612,13 @@ export function buildCitedContext(chunks: RagChunk[]): {
  * A handle the model invented means it was not working from the context, so the
  * question it belongs to is dropped rather than shown with a fabricated source.
  */
-export function resolveCitations(
+export function resolveCitations<T = Citation>(
   handles: unknown,
-  byHandle: Map<string, Citation>,
-): Citation[] {
+  byHandle: Map<string, T>,
+): T[] {
   if (!Array.isArray(handles)) return []
   const seen = new Set<string>()
-  const out: Citation[] = []
+  const out: T[] = []
   for (const raw of handles) {
     const key = String(raw ?? '').trim().toUpperCase()
     const hit = byHandle.get(key)

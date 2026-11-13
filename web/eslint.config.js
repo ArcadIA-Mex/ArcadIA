@@ -12,6 +12,8 @@ export default tseslint.config(
     plugins: { 'react-hooks': reactHooks },
     rules: {
       ...reactHooks.configs.recommended.rules,
+      // Web code shares contracts through @shared, never by reaching into the backend source tree.
+      'no-restricted-imports': ['error', { patterns: [{ group: ['**/backend/**'], message: 'Import shared contracts from @shared instead.' }] }],
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true }],
     },
   },

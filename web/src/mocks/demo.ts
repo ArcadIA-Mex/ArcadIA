@@ -1,6 +1,7 @@
 import { storage } from '@/lib/storage';
-import { db } from './db';
+import { db, submissionFiles } from './db';
 import { resetMocks } from './reset';
+import { continueIdsAfter } from './handlers/util';
 
 const KEY = 'arcadia.demo.v1';
 
@@ -12,6 +13,12 @@ export function restoreDemoState() {
   const saved = storage.getJson<{ db: typeof db }>(KEY);
   if (!saved) return;
   Object.assign(db, saved.db);
+  continueIdsAfter(saved.db);
+  for (const assignment of db.assignments) {
+    for (const paper of assignment.papers ?? []) {
+      if (paper.submissionId) submissionFiles.set(paper.submissionId,paper.file);
+    }
+  }
 }
 
 export function saveDemoState() {

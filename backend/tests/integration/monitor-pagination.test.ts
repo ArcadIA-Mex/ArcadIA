@@ -18,7 +18,9 @@ test('new arrivals do not shift the next page, including equal timestamps', asyn
   const first = await page()
   expect(first.items.map(p=>p.id)).toEqual(['d','c'])
   prompt('new',101)
-  expect((await page(first.nextCursor!)).items.map(p=>p.id)).toEqual(['b','a'])
+  const final = await page(first.nextCursor!)
+  expect(final.items.map(p=>p.id)).toEqual(['b','a'])
+  expect(final.nextCursor).toBeNull()
 })
 test('sparse subject matches return a bounded continuation', async () => {
   prompt('visible',1)
@@ -35,4 +37,15 @@ test('bulk stats count each cohort once', async () => {
   const rows = await response.json() as any[]
   expect(rows.filter(r=>r.grade===7 && r.group_name==='A')).toHaveLength(1)
   expect(rows.find(r=>r.grade===7 && r.group_name==='A').promptsToday).toBe(1)
+})
+
+test('inactive students and their prompts are excluded from both cohort summaries', async () => {
+  prompt('inactive-today',Math.floor(Date.now()/1000))
+  db.run('UPDATE users SET is_active=0 WHERE id=?',[IDS.student1])
+  const auth = authed(await asTeacher1())
+  const all = await (await app.request('/api/teacher/class-stats-all',auth)).json() as any[]
+  const one = await (await app.request('/api/teacher/class-stats?grade=7&group=A',auth)).json()
+  for (const row of [one,all.find(r=>r.grade===7 && r.group_name==='A')]) {
+    expect(row).toMatchObject({totalStudents:1,activeToday:0,promptsToday:0})
+  }
 })

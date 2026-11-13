@@ -16,10 +16,13 @@ export function CurriculumPicker({
   classId,
   value,
   onChange,
+  hint,
 }: {
   classId: string;
   value: SelectedUnit | null;
   onChange: (unit: SelectedUnit | null) => void;
+  /** What choosing a unit does; defaults to the assessment wording. */
+  hint?: string;
 }) {
   const { t } = useI18n();
   const [search, setSearch] = useState('');
@@ -55,7 +58,7 @@ export function CurriculumPicker({
   return (
     <div className={styles.picker}>
       <p className={styles.stepTitle}>{t('assign.unit')}</p>
-      <Muted>{value ? value.title : t('assign.unitNone')} · {t('assign.unitHint')}</Muted>
+      <Muted>{value ? value.title : t('assign.unitNone')} · {hint ?? t('assign.unitHint')}</Muted>
       <QueryState query={curriculum} skeleton={<Skeleton height={200} />}>
         {(data) =>
           data.books.length === 0 ? (
@@ -67,7 +70,7 @@ export function CurriculumPicker({
                 {groups.map((g) => (
                   <li key={g.name}>
                     <p className={styles.treeGroup}>{g.name}</p>
-                    <ul className={styles.questions}>{g.items.map(item)}</ul>
+                    <ul className={styles.treeList}>{g.items.map(item)}</ul>
                   </li>
                 ))}
               </ul>

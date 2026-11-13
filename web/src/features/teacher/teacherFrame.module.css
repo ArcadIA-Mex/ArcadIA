@@ -1,27 +1,25 @@
 .page {
   min-width: 0;
   min-height: calc(100vh - 91px);
-  margin: -32px -40px -64px;
-  background: #faf8f3;
-  color: #151515;
+  margin: calc(-1 * var(--space-8)) calc(-1 * var(--space-10)) calc(-1 * var(--space-16));
+  background: var(--color-paper);
+  color: var(--palette-black);
 }
 
 .hero { composes: hero from '../../ui/WorkspaceHero.module.css'; }
 
 .heroCopy { composes: heroCopy from '../../ui/WorkspaceHero.module.css'; }
 
-.breadcrumb {
-  position: absolute;
-  top: 24px;
-  left: 48px;
-  right: 48px;
-}
+.breadcrumb { margin-bottom: var(--space-3); }
+/* A breadcrumb takes the place of the top padding. */
+.heroCopy:has(> .breadcrumb) { padding-top: var(--space-5); }
+.skeletonLine { margin-top: var(--space-3); }
 
 .breadcrumb a {
   max-width: 100%;
   margin: 0;
-  color: #15533e;
-  font-size: 14px;
+  color: var(--palette-green-ink);
+  font-size: var(--font-size-sm);
 }
 
 .breadcrumb svg { flex-shrink: 0; }
@@ -33,39 +31,30 @@
   min-width: 0;
   position: relative;
   z-index: 2;
-  max-width: min(1284px, calc(100% - 48px));
-  margin: -101px auto 0;
-  padding: 0 0 80px;
+  width: var(--layout-container);
+  margin: calc(-1 * var(--hero-overlap)) auto 0;
+  padding: 0 0 var(--space-16);
 }
 
 .surface {
   display: grid;
-  gap: 24px;
+  gap: var(--section-gap);
   min-width: 0;
-  padding: 28px 36px 36px;
-  border: 1px solid #e8e5d3;
+  padding: var(--surface-pad-block) var(--surface-pad-inline) calc(var(--surface-pad-block) + 4px);
+  border: 1px solid var(--color-line-warm);
   border-radius: 16px;
   background: rgb(250 248 243 / 94%);
   box-shadow: 0 10px 30px rgb(21 83 62 / 7%);
 }
 
 .surface > * { min-width: 0; }
-.toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 16px; }
-
-@media (max-width: 1250px) {
-  .breadcrumb { left: 32px; right: 32px; }
-  .content { margin-left: 24px; margin-right: 24px; }
-}
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-4); }
 
 @media (max-width: 900px) {
-  .page { margin: -20px -16px -48px; }
-  .breadcrumb { top: 20px; left: 24px; right: 24px; }
-  .content { max-width: none; margin: -40px 16px 0; }
-  .surface { padding: 24px 20px 28px; }
+  .page { margin: calc(-1 * var(--space-5)) calc(-1 * var(--space-4)) calc(-1 * var(--space-12)); }
 }
 
 @media (max-width: 600px) {
-  .surface { padding: 20px 16px 24px; }
   .toolbar { justify-content: stretch; }
   .toolbar > * { width: 100%; }
 }

@@ -13,7 +13,7 @@ Every item below was once a front-end prototype running against mock data, but t
 |---|---|---|---|
 | 1 | **Batch grading** (US-01) | Upload a stack of scanned submissions, match them to students and grade them in one pass with AI drafts. | `/teacher/assignments/:id/batch` and `/teacher/batch-documents/*`, plus uploads (see below). An older `/teacher/bulk-grade` API with a different contract was removed; its `bulk_grading_*` tables are still in the schema and could be reused. |
 | 2 | **Rubric review with AI draft caps** (US-02, US-03) | Criteria-based rubrics, per-criterion scores, an approve-then-release flow and an audit trail of grade changes. | `/teacher/assignments/:id/review`, `/teacher/submissions/:id/approve` and `/release`, and rubric storage per assignment. |
-| 3 | **Lesson plans** (US-11) | Generate a lesson plan from a unit, edit block by block, export to Word. | `/teacher/lessons/*`, grounded in the textbook (TCH-09). |
+| 3 | **Lesson plan extras** (US-11, TCH-08) | Plans are generated and edited at `/docente/lecciones`. Still missing: regenerate one section, a short reading for students, Word export. | `POST /teacher/lessons/:id/regenerate-section`, grounded in the textbook (TCH-09). |
 | 4 | **Slide decks** (TCH-07) | Generate a slide deck from a unit, edit slides, export to PowerPoint. | `/teacher/decks/*`, grounded in the textbook. |
 | 5 | **Teacher materials** (US-04) | Upload a teacher's own PDFs and slides so the AI can use them alongside the textbook. | `/teacher/materials`, with a storage quota and uploads. |
 | 6 | **Timed quizzes with open answers** (US-05) | Mixed multiple-choice and open questions, a timer, teacher review of open answers before release. | `/teacher/quizzes/generate`, `/student/quizzes/:id/start`, and `/teacher/quiz-attempts/*` approval and release. |
@@ -39,3 +39,7 @@ Every item below was once a front-end prototype running against mock data, but t
 - **Uploads and background jobs.** Batch grading, materials and class-note attachments all need signed uploads (R2) and job status: `/files/uploads`, `/files/:id/complete` and `/jobs/:id`.
 - **Privacy notice acknowledgements.** Students see the privacy summary once per browser session today. Recording it server side (`/me/privacy-ack`) would show it once per notice version instead.
 - **Per-school feature flags.** If features ship one school at a time, add `/school/features` and bring back a small flag check in the router.
+
+## Teacher usage tracking (#114)
+
+Local implementation adds content-free teacher events and a school-admin-only dashboard at `/admin/uso-docente`. Brian approved school scoping and 30-day raw retention. See [implementation and deployment notes](TEACHER_FEATURE_USAGE.md). Maintainer review and deployment remain pending; textbook exercise producers are reserved until that feature exists.

@@ -2,8 +2,12 @@ import type { RouteObject } from 'react-router';
 import { lazyPage as page } from './lazyPage';
 
 export const teacherRoutes: RouteObject[] = [
+  page('/docente/calificar/subir', () => import('@/features/teacher/MassGradingPage'), 'MassGradingPage'),
+  page('/docente/calendario', () => import('@/features/calendar/CalendarPage'), 'CalendarPage'),
   page('/docente/recursos', () => import('@/features/teacher/ResourcesPage'), 'ResourcesPage'),
-  page('/docente/ia', () => import('@/features/chat/StudentChatPage'), 'StudentChatPage'),
+  page('/docente/lecciones', () => import('@/features/lessons/LessonsPage'), 'LessonsPage'),
+  page('/docente/lecciones/:id', () => import('@/features/lessons/LessonEditorPage'), 'LessonEditorPage'),
+  page('/docente/ia', () => import('@/features/assistant/TeacherAssistantPage'), 'TeacherAssistantPage'),
   page('/docente/actividades/nueva', () => import('@/features/teacher/NewActivityPage'), 'NewActivityPage'),
   page('/docente/calificar', () => import('@/features/teacher/AssessmentsPage'), 'AssessmentsPage'),
   page('/docente/tareas', () => import('@/features/assignments/AssignmentsPage'), 'AssignmentsPage'),
