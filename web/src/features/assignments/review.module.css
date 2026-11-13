@@ -177,3 +177,9 @@
 .initials { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%; background: var(--color-gray-92); color: var(--color-primary); font-size: var(--font-size-sm); font-weight: 700; }
 .headActions { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-3); }
 .profileLink { font-size: var(--font-size-sm); font-weight: 600; color: var(--color-link); text-underline-offset: 3px; }
+
+/* A single written response (not split per question) reads like the answer boxes above it. */
+.writtenResponse { display: grid; gap: var(--space-3); margin: var(--space-5) 0 0 var(--space-8); padding: var(--space-4); border: 1px solid var(--color-line-warm); border-radius: 12px; }
+.writtenResponse h4 { margin: 0; font-size: var(--font-size-md); font-weight: 700; }
+.writtenResponse .studentAnswer > * { margin: 0; }
+.writtenResponse .studentAnswer { margin: 0; }
