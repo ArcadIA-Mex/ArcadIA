@@ -118,12 +118,24 @@ Runtime logs are one JSON object per line (`src/utils/logger.ts`), so Render's l
   | `grading.file.needs_review` | info | The transcript was too uncertain to grade, so the file was left for the teacher. |
   | `grading.file.failed` | warn, error on the 3rd and last attempt | Automatic file grading failed at `loading`, `extraction`, `evaluation` or `saving`. Grading jobs run outside requests, so their lines use `requestId` = `grading-<submissionId>-a<attempt>`. |
   | `grading.worker_failed` | error | A worker's whole tick failed (usually the database); `worker` is `submission-grading` or `mass-grading`. |
-  | `document.parse_failed` | warn | A PDF, DOCX, text or image parser threw (file type and size, never the filename). |
+  | `grading.retry_queued` | info | A teacher re-queued failed grading (assignment id, the submissions queued). |
+  | `rubric.grade_attempt_failed` | warn | One rubric grading attempt failed (stage, reason; validator messages name criteria, never student text). After two, the job's `grading.file.failed` follows. |
+  | `rubric.plan_invalid`, `rubric.interpret_failed` | error, warn | A saved rubric plan could not be read / a teacher's rubric could not be interpreted (validator reason, never the rubric text). |
+  | `mass_grading.identity` | info | How a scanned paper's student was identified (confidence, whether a name and a roster match were found; never the name). |
+  | `mass_grading.paper_failed` | info for an uncertain name or a duplicate, warn otherwise | A paper could not be matched automatically (`stage`, the saved `code`, error class). |
+  | `document.parse_failed` | warn | A PDF, DOCX, text or image parser threw (file type, size and, for uploads and materials, the profile; never the filename). |
   | `auth.oauth_failed` | info (`oauth_denied`), warn, error (configuration and provider failures) | Google sign-in failed; `code` matches the `oauth_error` the browser received. |
   | `auth.login_failed`, `auth.register_failed`, `auth.password_change_failed` | info | Why a password login, registration or password change was refused (`reason`, user id when known). The access line already marks it as a 4xx warning. |
   | `ratelimit.blocked` | warn | A client hit a rate limit (scope, limit, and the IP, or the user id for per-account limits), logged once per client per window. |
   | `admin.rebuild_fts_failed`, `admin.reimport_indices_failed`, `pedagogy.refresh_failed` | error | The cause behind those routes' 500 responses. |
   | `student.agent_failed`, `teacher.agent_failed` | error | An AI agent request failed (agent, prompt length, error). User and school are on the access line. |
+  | `student.study_failed` | error | Creating a study item failed unexpectedly (`kind`, error). |
+  | `assistant.action_failed`, `assistant.turn_failed` | error | An assistant action failed unexpectedly (assistant, action id, intent, error class) / a turn's background work failed. |
+  | `assistant.generation_failed` | error, or warn when the generator gave a reason | Creating material from the assistant failed. |
+  | `assistant.hint_retry_failed` | warn | The stricter hint retry failed; the student got the generic hint. |
+  | `files.extract_failed` | warn | Text could not be extracted from an uploaded file (file id, error code). |
+  | `usage.cleanup_failed` | error | Deleting expired feature usage events failed. |
+  | `process.uncaught`, `process.pdf_font_error_ignored` | error, warn | The cause of a crash (`kind` exception or rejection), logged just before the process exits / a harmless pdf.js font error was ignored. |
   | `grading.submit_failed`, `grading.batch_item_failed` | warn | Grading a text submission on submit, or in the teacher's "grade with AI" batch, failed. `reason: GradeParseError` means the model's reply was unreadable; AI outages show as `ai.failed`. |
   | `assignments.generate_unparsed` | warn | A generated assignment wasn't valid JSON (`source` book or files, reply length, `looksLikeJson`, `looksTruncated`). |
   | `quizzes.publish_failed` | error | Saving a published quiz failed. |
