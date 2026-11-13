@@ -755,6 +755,10 @@ export interface AssignmentSubmissionsResponse {
     canRegrade: boolean;
     canRetry: boolean;
     reviewRequired: boolean;
+    /** Per-criterion AI results when graded with a confirmed rubric plan. */
+    criteria_scores?: Array<{ id: string; label: string; maxPoints: number | null; score: number | null; explanation: string; evidence: string[] }> | null;
+    /** Per-question AI results for question-and-answer work. */
+    question_breakdown?: Array<{ question: string; score: number; maxPoints: number; feedback: string }> | null;
     grading_attempts?: number;
     grading_token?: string | null;
     extra_credit?: number;

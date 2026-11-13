@@ -86,3 +86,73 @@ test('saved rubric produces a private draft and extra credit is added once', asy
   await processPendingFileGrades()
   expect(calls.length).toBe(1)
 })
+
+test('file grading logs each attempt under its own job id, at error once retries are exhausted', async () => {
+  const { processPendingFileGrades } = await import('../../src/services/submissionGradingQueue')
+  const { installFailingAI, installFixedAI } = await import('../helpers/ai')
+  const { __setLogSink } = await import('../../src/utils/logger')
+  const entries: any[] = []
+  process.env.LOG_LEVEL = 'debug'
+  __setLogSink((e) => entries.push(e))
+  try {
+    const id = await publish()
+    db.query('UPDATE published_assignments SET rubric = ? WHERE id = ?').run('Reward clear reasoning.', id)
+    const sub = (await (await app.request(`/api/student/assignments/${id}/submit-file`, authed(await asStudent1(), { method: 'POST', body: { file } }))).json() as any).id
+    // Let the next tick reclaim the job instead of waiting out the 60s back-off.
+    const reopen = () => db.query('UPDATE assignment_submissions SET grading_started_at = NULL WHERE id = ?').run(sub)
+
+    installFailingAI()
+    for (let i = 0; i < 3; i++) { await processPendingFileGrades(); reopen() }
+    const failed = entries.filter((e) => e.event === 'grading.file.failed')
+    expect(failed.map((e) => [e.level, e.queueAttempt, e.final, e.stage])).toEqual([
+      ['warn', 1, false, 'evaluation'], ['warn', 2, false, 'evaluation'], ['error', 3, true, 'evaluation'],
+    ])
+    expect(failed[0]).toMatchObject({ submissionId: sub, fileType: 'text/plain', errorClass: 'Error', requestId: `grading-${sub}-a1` })
+    expect('error' in failed[0]).toBe(false)
+    // Exhausted: a further tick does nothing and logs nothing.
+    const before = entries.length
+    await processPendingFileGrades()
+    expect(entries.length).toBe(before)
+    expect(JSON.stringify(entries)).not.toContain('My work')
+
+    // A fresh submission that grades cleanly logs its stages at debug and one info line.
+    db.query('DELETE FROM assignment_files WHERE submission_id = ?').run(sub)
+    db.query('DELETE FROM assignment_submissions WHERE id = ?').run(sub)
+    const sub2 = (await (await app.request(`/api/student/assignments/${id}/submit-file`, authed(await asStudent1(), { method: 'POST', body: { file } }))).json() as any).id
+    installFixedAI(JSON.stringify({ score: 80, feedback: 'Bien.' }))
+    entries.length = 0
+    await processPendingFileGrades()
+    // Debug lines trace the stages; the info line is the outcome.
+    expect(entries.filter((e) => e.event.startsWith('grading.')).map((e) => `${e.event}:${e.level}`)).toEqual([
+      'grading.file.started:debug', 'grading.file.extracted:debug', 'grading.file.graded:info',
+    ])
+    expect(entries.find((e) => e.event === 'grading.file.graded')).toMatchObject({ submissionId: sub2, queueAttempt: 1, fileType: 'text/plain', requestId: `grading-${sub2}-a1` })
+    expect(entries.find((e) => e.event === 'grading.file.extracted')).toMatchObject({ characters: expect.any(Number), hasRubricPlan: false })
+  } finally {
+    __setLogSink(null)
+    delete process.env.LOG_LEVEL
+  }
+})
+
+test('an unreadable file is logged at the extraction stage with its error class', async () => {
+  const { processPendingFileGrades } = await import('../../src/services/submissionGradingQueue')
+  const { __setLogSink } = await import('../../src/utils/logger')
+  const entries: any[] = []
+  process.env.LOG_LEVEL = 'debug'
+  __setLogSink((e) => entries.push(e))
+  try {
+    const id = await publish()
+    db.query('UPDATE published_assignments SET rubric = ? WHERE id = ?').run('Reward clear reasoning.', id)
+    const sub = (await (await app.request(`/api/student/assignments/${id}/submit-file`, authed(await asStudent1(), { method: 'POST', body: { file } }))).json() as any).id
+    // Stored file is now empty text: extraction finds nothing to grade.
+    db.query('UPDATE assignment_files SET file_data = ? WHERE submission_id = ?').run(Buffer.from(' ').toString('base64'), sub)
+    await processPendingFileGrades()
+    const [failed] = entries.filter((e) => e.event === 'grading.file.failed')
+    // Error class only: an extraction or loading message can quote the stored file.
+    expect(failed).toMatchObject({ level: 'warn', stage: 'extraction', queueAttempt: 1, errorClass: 'Error' })
+    expect('error' in failed).toBe(false)
+  } finally {
+    __setLogSink(null)
+    delete process.env.LOG_LEVEL
+  }
+})

@@ -9,6 +9,8 @@ import { csvCell } from '../../utils/csv'
 import { db, lockPublication } from '../../db/runtime'
 import type { AppEnv } from '../../middleware/auth'
 import { newId } from '../../utils/id'
+import { errorName, log } from '../../utils/logger'
+import { parseStoredJson } from '../../utils/storedJson'
 import { callAI } from '../../services/openai'
 import { renumberPublishedAssignments } from '../../services/publishedAssignments'
 import { validateTypedQuestion } from '@shared/assessments/questionTypes'
@@ -32,7 +34,8 @@ assignmentsRoutes.post('/assignments/rubric/interpret', bodyLimit({ maxSize: 100
   try { return c.json(await interpretRubric(body.source.trim(), body.maxScore)) }
   catch (error) {
     const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : undefined
-    console.error('[rubric-interpretation] failed', error instanceof Error ? error.message : 'Unknown error', cause ?? '')
+    // Validator and provider messages only; the rubric text never goes in the log.
+    log.warn('rubric.interpret_failed', { detail: error instanceof Error ? error.message : errorName(error), causeDetail: cause })
     return c.json({ error: 'Could not interpret rubric', errorCode: 'rubric_interpretation_failed' }, 422)
   }
 })
@@ -332,6 +335,7 @@ assignmentsRoutes.get('/assignments/:id/submissions', async (c) => {
   const submissions = (await db.query(`
     SELECT s.id, s.content, s.score, s.feedback, s.status, s.submitted_at, s.graded_at,
            s.ai_score, s.ai_feedback, s.grading_method, s.released, s.extra_credit, s.grading_error, s.grading_attempts, s.grading_token, s.draft_version,
+           s.grading_audit, s.question_breakdown,
            u.nombre, u.apellido, u.id as student_id, f.filename, f.mime_type, f.size_bytes
     FROM assignment_submissions s
     LEFT JOIN assignment_files f ON f.submission_id = s.id
@@ -356,9 +360,50 @@ assignmentsRoutes.get('/assignments/:id/submissions', async (c) => {
       questions: parseQuestions(assignment.questions),
     },
     students,
-    submissions:submissions.map(s => ({...s,...gradingState(assignment,s)})),
+    // The raw audit holds prompts and model output; send only the per-criterion results.
+    submissions:submissions.map(({ grading_audit, question_breakdown, ...s }) => ({
+      ...s,
+      ...gradingState(assignment,s),
+      criteria_scores: criteriaScores(grading_audit, assignment.rubric_plan),
+      question_breakdown: questionBreakdown(question_breakdown),
+    })),
   })
 })
+
+type CriterionScore = { id: string; label: string; maxPoints: number | null; score: number | null; explanation: string; evidence: string[] }
+
+/** Per-criterion AI results from a rubric-plan grading audit, labelled from the plan it used. */
+export function criteriaScores(audit: string | null, planJson: string | null): CriterionScore[] | null {
+  try {
+    const parsed = audit ? JSON.parse(audit) : null
+    const rows = parsed?.response?.criteria
+    if (!Array.isArray(rows) || !rows.length) return null
+    const plan = parsed.plan ?? (planJson ? JSON.parse(planJson) : null)
+    const criteria: Array<{ id: string; label: string; maxPoints: number | null }> = Array.isArray(plan?.criteria) ? plan.criteria : []
+    return rows.flatMap((row: any) => {
+      if (!row || typeof row !== 'object') return []
+      const criterion = criteria.find(c => c.id === row.id)
+      return [{
+        id: String(row.id),
+        label: criterion?.label ?? String(row.id),
+        maxPoints: typeof criterion?.maxPoints === 'number' ? criterion.maxPoints : null,
+        score: typeof row.score === 'number' && Number.isFinite(row.score) ? row.score : null,
+        explanation: typeof row.explanation === 'string' ? row.explanation : '',
+        evidence: Array.isArray(row.evidence) ? row.evidence.filter((e: unknown): e is string => typeof e === 'string').slice(0, 5) : [],
+      }]
+    })
+  } catch { return null }
+}
+
+/** Per-question AI results for question-and-answer work. */
+export function questionBreakdown(raw: string | null): Array<{ question: string; score: number; maxPoints: number; feedback: string }> | null {
+  try {
+    const rows = raw ? JSON.parse(raw) : null
+    if (!Array.isArray(rows) || !rows.length) return null
+    return rows.flatMap((row: any) => row && typeof row.score === 'number' && typeof row.maxPoints === 'number'
+      ? [{ question: String(row.question ?? ''), score: row.score, maxPoints: row.maxPoints, feedback: typeof row.feedback === 'string' ? row.feedback : '' }] : [])
+  } catch { return null }
+}
 
 // AI grade all pending submissions for an assignment
 assignmentsRoutes.post('/assignments/:id/ai-grade', async (c) => {
@@ -428,7 +473,7 @@ assignmentsRoutes.post('/assignments/:id/ai-grade', async (c) => {
     } catch (err) {
       // One bad submission must not abort the batch.
       const message = err instanceof Error ? err.message : String(err)
-      console.error(`[teacher/ai-grade] submission=${sub.id} failed:`, err)
+      log.warn('grading.batch_item_failed', { assignmentId, submissionId: sub.id, errorClass: errorName(err) })
       const recorded = await db.query(
         `UPDATE assignment_submissions
          SET grading_error = ?, grading_attempts = grading_attempts + 1
@@ -572,10 +617,7 @@ assignmentsRoutes.get('/assignments/:id/csv', async (c) => {
     ORDER BY u.apellido, u.nombre
   `).all(assignmentId)) as any[]
 
-  let questions: Array<{ text: string }> = []
-  if (assignment.questions) {
-    try { questions = JSON.parse(assignment.questions) } catch { questions = [] }
-  }
+  const questions = parseStoredJson<Array<{ text: string }>>(assignment.questions, [], { table: 'published_assignments', rowId: assignmentId })
 
   const esc = csvCell
   const today = new Date().toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' })

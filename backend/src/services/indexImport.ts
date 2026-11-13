@@ -8,6 +8,7 @@ import { db, initializeDatabase, withTransaction, closeDatabase } from '../db/ru
 import { newId } from '../utils/id'
 import { normalizeText } from './queryExpander'
 import { env } from '../utils/env'
+import { log } from '../utils/logger'
 import { readdirSync, readFileSync, existsSync } from 'fs'
 import { join, basename } from 'path'
 
@@ -415,7 +416,7 @@ export async function importAllIndices(grades?: number[]): Promise<number> {
     for (const index of prepared) total += await insertIndexFile(index)
     return total
   })
-  console.log(`✨ Total: ${totalImported} entradas importadas`)
+  log.info('curriculum.imported', { grades: gradesToRun, entries: totalImported })
   return totalImported
 }
 

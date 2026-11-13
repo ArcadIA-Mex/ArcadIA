@@ -12,9 +12,16 @@ import { adminRoutes } from './routes/admin'
 import { teacherRoutes } from './routes/teacher'
 import { studentRoutes } from './routes/student'
 import { ipRateLimit } from './middleware/rateLimit'
+import { logPath, requestLog } from './middleware/requestLog'
+import type { AppEnv } from './middleware/auth'
 import { env, envList, envNumber } from './utils/env'
+import { log } from './utils/logger'
 
-const app = new Hono()
+const app = new Hono<AppEnv>()
+
+// First, so every request — including CORS preflights and rate-limited ones —
+// gets an id and an access line.
+app.use('*', requestLog)
 
 const allowedOrigins = [
   'https://arcadialearning.org',
@@ -26,7 +33,10 @@ const allowedOrigins = [
 ]
 
 // Origins already reported, so one misconfigured deploy doesn't flood the log.
+// Capped: every distinct Origin header would otherwise be kept (and logged) forever.
+const MAX_REPORTED_ORIGINS = 100
 const rejectedOrigins = new Set<string>()
+let rejectedOriginsCapped = false
 
 app.use('*', cors({
   origin: (origin) => {
@@ -41,16 +51,22 @@ app.use('*', cors({
     // "Load failed", while the server logs a perfectly successful request.
     // Omitting the header blocks it just the same, but the cause is now visible.
     if (!rejectedOrigins.has(origin)) {
-      rejectedOrigins.add(origin)
-      console.error(
-        `[cors] Origen RECHAZADO: ${origin} — agrégalo a ALLOWED_ORIGINS ` +
-          `si es legítimo. Permitidos: ${allowedOrigins.join(', ')}`,
-      )
+      if (rejectedOrigins.size < MAX_REPORTED_ORIGINS) {
+        rejectedOrigins.add(origin)
+        // warn, not error: a scanner or a stray tab triggers this too. A real
+        // deployment's origin showing up here means ALLOWED_ORIGINS needs it.
+        log.warn('cors.rejected', { origin: logPath(origin), allowed: allowedOrigins })
+      } else if (!rejectedOriginsCapped) {
+        rejectedOriginsCapped = true
+        log.warn('cors.rejected_suppressed', { reported: MAX_REPORTED_ORIGINS })
+      }
     }
     return undefined
   },
   allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowHeaders: ['Content-Type', 'Authorization'],
+  allowHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
+  // Lets the web client read the id back, so its support code matches our log.
+  exposeHeaders: ['X-Request-Id'],
   credentials: true,
   maxAge: 86400,
 }))
@@ -93,7 +109,13 @@ app.onError((err, c) => {
   if (err instanceof DatabaseError && err.sqlstate === '23505') {
     return c.json({ error: 'El registro ya existe.' }, 409)
   }
-  console.error('[Error]', err)
+  // The access line records status and timing; this one carries the cause.
+  log.error('http.unhandled', {
+    method: c.req.method,
+    path: logPath(c.req.path),
+    userId: c.get('user')?.sub,
+    error: err,
+  })
   return c.json({ error: 'Error interno del servidor' }, 500)
 })
 
@@ -143,11 +165,7 @@ export async function importBundledContent(): Promise<void> {
 
   const toImport = stale ? allGrades : missing
   if (toImport.length > 0) {
-    console.log(
-      stale
-        ? `📚 Reimportando índices (estructura v${CURRICULUM_SCHEMA_VERSION}) para grados: ${toImport.join(', ')}...`
-        : `📚 Importando índices para grados: ${toImport.join(', ')}...`,
-    )
+    log.info('curriculum.import_started', { grades: toImport, reason: stale ? 'schema_changed' : 'missing', schemaVersion: CURRICULUM_SCHEMA_VERSION })
     await importAllIndices(toImport)
     await setMeta('curriculum_version', CURRICULUM_SCHEMA_VERSION)
   }
@@ -167,7 +185,7 @@ export async function importBundledContent(): Promise<void> {
 /** Prepare the database and load bundled content. Server entrypoint only. */
 export async function bootstrap(): Promise<void> {
   await initializeDatabase()
-  console.log('✅ Base de datos lista')
+  log.info('db.ready', { engine: isPostgres ? 'postgres' : 'sqlite' })
   if (!isPostgres) await importBundledContent()
 }
 
@@ -177,9 +195,15 @@ if (import.meta.main) {
   await bootstrap()
   startSubmissionGradingWorker()
   startFeatureUsageCleanup()
-  console.log(`🚀 Servidor ArcadIA corriendo en http://localhost:${envNumber('PORT', 3001)}`)
   const aiKey = env('OPENROUTER_API_KEY') ?? env('OPENAI_API_KEY')
-  console.log(`🤖 IA: ${aiKey ? '✅ Activa' : '⚠️  Sin API key — configura OPENROUTER_API_KEY en .env'}`)
+  log.info('server.started', {
+    port: envNumber('PORT', 3001),
+    ai: !!aiKey,
+    branch: env('RENDER_GIT_BRANCH'),
+    commit: env('RENDER_GIT_COMMIT')?.slice(0, 7),
+  })
+  // Every AI feature answers with a placeholder until this is fixed.
+  if (!aiKey) log.warn('ai.not_configured', { hint: 'Set OPENROUTER_API_KEY' })
 }
 
 export { app }

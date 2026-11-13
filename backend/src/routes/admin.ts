@@ -4,6 +4,7 @@ import { db, isPostgres } from '../db/runtime'
 import { authMiddleware, requireRole, type AppEnv } from '../middleware/auth'
 import { hashPassword } from '../utils/crypto'
 import { newId, newInviteCode } from '../utils/id'
+import { log } from '../utils/logger'
 
 export const adminRoutes = new Hono<AppEnv>()
 adminRoutes.use('*', authMiddleware)
@@ -366,6 +367,7 @@ adminRoutes.post('/rebuild-fts', async (c) => {
     const row = (await db.query(isPostgres ? "SELECT COUNT(*) as cnt FROM pdf_chunks" : "SELECT COUNT(*) as cnt FROM pdf_chunks_fts").get()) as any
     return c.json({ ok: true, ftsRows: row?.cnt ?? 0 })
   } catch (err: any) {
+    log.error('admin.rebuild_fts_failed', { error: err })
     return c.json({ ok: false, error: String(err?.message ?? err) }, 500)
   }
 })
@@ -404,6 +406,7 @@ adminRoutes.post('/reimport-indices', async (c) => {
 
     return c.json({ ok: true, entriesImported: imported, bound, perGrade })
   } catch (err: any) {
+    log.error('admin.reimport_indices_failed', { grades, error: err })
     return c.json({ ok: false, error: String(err?.message ?? err) }, 500)
   }
 })

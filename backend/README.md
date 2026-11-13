@@ -21,6 +21,7 @@ cp .env.example .env
 | `OPENROUTER_API_KEY` | Real AI answers. (`OPENAI_API_KEY` is read as a fallback.) |
 | `JWT_SECRET` | Anything except `bun run dev`: at least 32 bytes. Startup refuses short or known development secrets. |
 | `ALLOWED_ORIGINS` | Extra browser origins. `http://localhost:3002` (the web dev server) and arcadialearning.org are allowed by default. |
+| `LOG_LEVEL` | Optional. `debug`, `info` (default), `warn`, `error` or `silent`. Logs are one JSON object per line; see [Logging](#logging). |
 | `DATABASE_ENGINE=postgres` + `DATABASE_URL` | Run on PostgreSQL instead of SQLite. |
 | `ADMIN_PASSWORD` (+ `SCHOOL_NAME`, `ADMIN_EMAIL`, …) | Only for `bun run seed`, which creates a real school and its admin. |
 
@@ -88,6 +89,87 @@ The model never sees the open internet. When the text doesn't cover a question, 
 - A column change has to be made in both places: the SQLite schema in `client.ts`, and a new migration.
 
 Operations runbook: [docs/POSTGRES_OPERATIONS.md](../docs/POSTGRES_OPERATIONS.md). Schema reference: [docs/POSTGRES_SCHEMA.md](../docs/POSTGRES_SCHEMA.md).
+
+## Logging
+
+Runtime logs are one JSON object per line (`src/utils/logger.ts`), so Render's log search can filter on any field:
+
+```json
+{"ts":"2026-11-11T18:40:02.114Z","level":"info","event":"http.request","requestId":"1a2b3c4d-…","method":"GET","path":"/api/teacher/classes","status":200,"ms":42,"userId":"…","role":"docente","schoolId":"…"}
+```
+
+- **Every request** writes one `http.request` line: info below 400, warn for 4xx, error for 5xx. CORS preflights and healthy `/health` / `/ready` probes are debug only. Paths longer than 200 characters are cut.
+- **Request ids.** The web client sends `X-Request-Id` and the API echoes it back. The 8-character "código" a user sees on a server error is the start of that id: search the logs for it to find the request and any `http.unhandled` line with the cause.
+- **Lines inside a request inherit its id**, so a service-level warning sits next to the access line it belongs to.
+- **Field conventions.** `reason` is always a short code (`wrong_password`, `lease_lost`); `errorClass` is the thrown error's class (`SyntaxError`, `GradeParseError`); `detail` is a validator or provider message written by us, never user text; `error` is a full summary (class, message with quoted fragments removed, a few stack frames, and its `cause`).
+- **Events beyond `http.request`, by area:**
+
+  **Requests and startup**
+
+  | Event | Level | Meaning |
+  |---|---|---|
+  | `http.unhandled` | error | An error reached the global handler; carries the error and stack. |
+  | `cors.rejected`, `cors.rejected_suppressed` | warn | A browser origin was refused, once per origin, up to 100 origins; after that one `suppressed` line. Add a real origin to `ALLOWED_ORIGINS`. |
+  | `ratelimit.blocked` | warn | A client hit a rate limit (scope, limit, and the IP, or the user id for per-account limits), once per client per window. |
+  | `server.started`, `db.ready`, `ai.not_configured` | info, info, warn | Startup: port, branch, commit, and whether an AI key is set. |
+  | `logger.invalid_level` | warn | `LOG_LEVEL` held an unknown value; info is used instead. Logged once. |
+  | `db.quarantined`, `db.quarantine_failed`, `db.started_empty`, `db.repaired_invisible_grades` | error, error, error, warn | SQLite recovery at startup. |
+  | `curriculum.import_started`, `curriculum.imported`, `content.chunks_imported`, `content.chunks_bound`, `content.chunks_missing`, `content.fts_rebuild_failed` | info or warn | Curriculum and textbook content loading. |
+  | `process.uncaught`, `process.pdf_font_error_ignored` | error, warn | The cause of a crash (`kind` exception or rejection), written just before the process exits even when `LOG_LEVEL=silent` / a harmless pdf.js font error was ignored. |
+  | `data.parse_failed` | warn | A stored JSON column could not be read (table, row id, error class); the page used a fallback. |
+
+  **Sign-in and accounts**
+
+  | Event | Level | Meaning |
+  |---|---|---|
+  | `auth.oauth_failed` | info (`oauth_denied`), warn, error (configuration and provider failures) | Google sign-in failed; `code` matches the `oauth_error` the browser received. |
+  | `auth.login_failed`, `auth.register_failed`, `auth.password_change_failed` | info | Why a password login, registration or password change was refused (`reason`, user id when known). The access line already marks it as a 4xx warning. |
+  | `usage.cleanup_failed` | error | Deleting expired feature usage events failed. |
+
+  **AI and search**
+
+  | Event | Level | Meaning |
+  |---|---|---|
+  | `ai.retry` / `ai.failed` | warn / error | The AI provider was retried / gave up (model, attempts, status, provider code, `errorClass` for network failures). |
+  | `ai.call` | debug | A successful AI call (model, attempts, ms, tokens). |
+  | `ai.schema_unsupported` | warn | No provider supports the requested JSON schema; the call was retried without it. |
+  | `search.expand_fallback` | warn | Query expansion or translation failed; the raw text was used instead. |
+  | `rag.search_failed` | warn | A SQLite search strategy errored and returned no passages. |
+  | `student.agent_failed`, `teacher.agent_failed` | error | An AI agent request failed (agent, prompt length, error). User and school are on the access line. |
+  | `student.study_failed` | error | Creating a study item failed unexpectedly (`kind`, error). |
+  | `assistant.action_failed`, `assistant.turn_failed` | error | An assistant action failed unexpectedly (assistant, action id, intent, error class) / a turn's background work failed. |
+  | `assistant.generation_failed` | error, or warn with the generator's `detail` | Creating material from the assistant failed. |
+  | `assistant.hint_retry_failed` | warn | The stricter hint retry failed; the student got the generic hint. |
+  | `assignments.generate_unparsed` | warn | A generated assignment wasn't valid JSON (`source` book or files, reply length, `looksLikeJson`, `looksTruncated`). |
+  | `quizzes.publish_failed` | error | Saving a published quiz failed. |
+
+  **Grading**
+
+  | Event | Level | Meaning |
+  |---|---|---|
+  | `grading.file.started`, `grading.file.extracted` | debug | A grading job began / read its file (characters, low confidence, whether a rubric plan exists). |
+  | `grading.file.graded`, `grading.file.superseded` | info | The background worker graded an uploaded file, or dropped its result because the rubric changed, the teacher took over, or the job's lease ran out (`reason: lease_lost`). Assignment and submission ids, `queueAttempt`, ms. |
+  | `grading.file.needs_review` | info | The transcript was too uncertain to grade, so the file was left for the teacher. |
+  | `grading.file.failed` | warn, error on the 3rd and last attempt | Automatic file grading failed at `loading`, `extraction`, `evaluation` or `saving` (`errorClass` only). Grading jobs run outside requests, so their lines use `requestId` = `grading-<submissionId>-a<attempt>`. |
+  | `grading.worker_failed` | error | A worker's whole tick failed (usually the database); `worker` is `submission-grading` or `mass-grading`. |
+  | `grading.retry_queued` | info | A teacher re-queued failed grading (assignment id, the submissions queued). |
+  | `grading.submit_failed`, `grading.batch_item_failed` | warn | Grading a text submission on submit, or in the teacher's "grade with AI" batch, failed. `errorClass: GradeParseError` means the model's reply was unreadable; AI outages show as `ai.failed`. |
+  | `grading.mass.identity` | info | How a scanned paper's student was identified (confidence, whether a name and a roster match were found; never the name). |
+  | `grading.mass.paper_failed` | info for an uncertain name or a duplicate, warn otherwise | A paper could not be matched automatically (`stage`, the saved `code`, `errorClass`). |
+  | `rubric.grade_attempt_failed` | warn | One rubric grading attempt failed (stage, and `detail` for validation or `errorClass` otherwise). After two, the job's `grading.file.failed` follows. |
+  | `rubric.plan_invalid`, `rubric.interpret_failed` | error, warn | A saved rubric plan could not be read / a teacher's rubric could not be interpreted (`detail`, never the rubric text). |
+  | `document.parse_failed` | warn | A PDF, DOCX, text or image parser threw (file type, size and, for uploads and materials, the profile; never the filename). |
+  | `file.extract_failed` | warn | Text could not be extracted from an uploaded file (file id, error code). |
+
+  **Teacher reports and admin**
+
+  | Event | Level | Meaning |
+  |---|---|---|
+  | `pedagogy.labels_empty`, `pedagogy.misconceptions_unparsed`, `pedagogy.prescription_failed` | warn | Part of the teacher's pedagogy report came back empty. |
+  | `pedagogy.refresh_scope` | debug | How many prompts a pedagogy refresh found, and how many survived subject scoping. |
+  | `admin.rebuild_fts_failed`, `admin.reimport_indices_failed`, `pedagogy.refresh_failed` | error | The cause behind those routes' 500 responses. |
+- **Content stays out.** Log ids, statuses, durations and sizes only. Never prompts, answers, file contents, emails, names, tokens or query strings.
+- Command-line scripts (`src/scripts/`) keep their plain console output.
 
 ## Deploys
 

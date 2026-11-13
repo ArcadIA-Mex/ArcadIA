@@ -31,6 +31,9 @@ export type NetworkErrorKind = 'timeout' | 'offline';
  * how WebKit's "Load failed" ended up in front of students.
  */
 export class NetworkError extends Error {
+  /** X-Request-Id sent with the request. A timed-out request may still appear in backend logs. */
+  public requestId?: string;
+
   constructor(public kind: NetworkErrorKind) {
     super(kind === 'timeout' ? 'request-timeout' : 'network-offline');
     this.name = 'NetworkError';
