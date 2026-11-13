@@ -444,8 +444,6 @@ it('keeps a typed score while filling untouched feedback when a grade arrives', 
   const score = await screen.findByRole('spinbutton',{name:/Score/});
   await userEvent.type(score,'75');
   clients[0]!.setQueryData(['teacher','assignment-submissions','a1'],{...detail,submissions:[{...submission,status:'graded',ai_score:90,ai_feedback:'New AI feedback'}]});
-  // Feedback sits behind Edit feedback; untouched, it follows the newest AI draft.
-  await userEvent.click(screen.getByRole('button',{name:'Edit feedback'}));
   await waitFor(()=>expect(screen.getByLabelText('Feedback for the student')).toHaveValue('New AI feedback'));
   expect(screen.getByRole('spinbutton',{name:/Score/})).toHaveValue(75);
 });

@@ -414,8 +414,6 @@ function SubmissionCard({ assignment, submission: s }: { assignment: AssignmentS
   const [scoreEdit,setScore] = useState<string>()
   const [creditEdit,setExtraCredit] = useState<string>()
   const [feedbackEdit,setFeedback] = useState<string>()
-  const [editingFeedback, setEditingFeedback] = useState(false);
-  const [showCredit, setShowCredit] = useState(() => (s.extra_credit ?? 0) > 0);
   const score = scoreEdit ?? String(s.score != null ? s.score - (s.extra_credit ?? 0) : s.ai_score ?? '')
   const extraCredit = creditEdit ?? String(s.extra_credit ?? 0)
   const feedback = feedbackEdit ?? s.feedback ?? s.ai_feedback ?? ''
@@ -434,65 +432,45 @@ function SubmissionCard({ assignment, submission: s }: { assignment: AssignmentS
     setError(null);
     if (await confirm({ title: t('mvp.release'), message: t('mvp.releaseBody'), confirmLabel: t('mvp.release') })) release.mutate();
   }
-  const statusKey = s.released ? 'reviewStatus.released' : s.grading_method === 'manual' && s.score != null ? 'reviewStatus.manualDraft' : s.ai_score !== null ? 'reviewStatus.draft' : 'reviewStatus.ungraded';
-  const finalScore = score.trim() && Number.isFinite(Number(score)) && Number.isFinite(Number(extraCredit)) ? Number(score) + Number(extraCredit) : null;
+  return <Card aria-label={t('review.panelTitle', { name: `${s.nombre} ${s.apellido}` })}><Stack gap={3}>
+    <CardHeader title={`${s.nombre} ${s.apellido}`} action={<Badge tone={s.released ? 'success' : 'info'}>{t(s.released ? 'reviewStatus.released' : s.grading_method === 'manual' && s.score != null ? 'reviewStatus.manualDraft' : s.ai_score !== null ? 'reviewStatus.draft' : 'reviewStatus.ungraded')}</Badge>} />
+    <div className={styles.workspace}><div className={styles.work}>
+    <SubmissionWork assignment={assignment} submission={s} />
+    </div><aside className={styles.review}>
+    {assignment.assignment_type === 'upload' && !s.released && <RetryGrading assignmentId={assignment.id} submissionId={s.id} />}
+    {s.grading_error && <FormError>{t(storedGradeErrorKey(s.grading_error))}</FormError>}
+    {assignment.assignment_type === 'upload' && !assignment.rubric && s.ai_score === null && !s.grading_error && <Muted>{t('teacherUiMissingRubric')}</Muted>}
+    {!s.released && s.status === 'pending' && assignment.rubric && !s.grading_error && <Muted>{t('teacherUiAiGradingIsQueuedOrInProgress')}</Muted>}
+    {s.ai_score !== null && <section className={styles.aiFeedback}><strong>{t('teacherUiAiAssessment')}</strong><Muted>{t('mvp.draft', { score: s.ai_score })}</Muted>{s.ai_feedback && <RichText text={s.ai_feedback} />}</section>}
+    <Breakdown assignment={assignment} submission={s} />
+    <TextField type="number" min={0} max={assignment.max_score} step={1} label={t('mvp.score', { max: assignment.max_score })} value={score} onChange={e => setScore(e.target.value)} />
+    <TextField type="number" min={0} max={100} step={0.5} label={t('teacherUiExtraCreditPoints')} value={extraCredit} onChange={event => setExtraCredit(event.target.value)} />
+    <Muted>{t('teacherUiFinalScore')}: {score.trim() && Number.isFinite(Number(score)) && Number.isFinite(Number(extraCredit)) ? Number(score) + Number(extraCredit) : '—'} / {assignment.max_score}</Muted>
+    <TextArea label={t('review.feedback')} value={feedback} onChange={e => setFeedback(e.target.value)} />
+    {staleEdits && <><FormError>{t('grade_rubric_changed')}</FormError><Button variant="secondary" onClick={() => {setScore(undefined);setFeedback(undefined);setExtraCredit(undefined);setEditVersion(assignment.rubric_version);setError(null);}}>{t('gradingResetEdits')}</Button></>}
+    <FormError>{error}</FormError>
+    {!s.released && !s.canRelease && <label><input type="checkbox" checked={manualOverride} onChange={event => setManualOverride(event.target.checked)} />{t('gradingManualOverride')}</label>}
+    <div><Button disabled={staleEdits || (!s.canRelease && !manualOverride)} loading={release.isPending} onClick={publish}>{t('mvp.release')}</Button></div>
+    </aside></div>
+  </Stack></Card>;
+}
+
+/** Per-criterion (or per-question) AI results, when the grader produced them. */
+function Breakdown({ assignment, submission: s }: { assignment: AssignmentSubmissionsResponse['assignment']; submission: Submission }) {
+  const { t } = useI18n();
   const criteria = s.criteria_scores ?? null;
   const questions = !criteria?.length ? s.question_breakdown ?? null : null;
-  const breakdownTotal = criteria?.every(row => row.maxPoints !== null) ? criteria.reduce((sum, row) => sum + (row.maxPoints ?? 0), 0) : assignment.max_score;
-
-  return <section className={styles.reviewLayout} aria-label={t('review.panelTitle', { name: `${s.nombre} ${s.apellido}` })}>
-    <div className={`${styles.panel} ${styles.workPanel}`}>
-      <SubmissionWork assignment={assignment} submission={s} />
-    </div>
-    <div className={styles.reviewColumn}>
-      <section className={styles.panel} aria-labelledby={`ai-${s.id}`}>
-        <div className={styles.panelHead}>
-          <div className={styles.panelTitle}><Sparkles size={24} aria-hidden="true" /><h2 id={`ai-${s.id}`}>{t('teacherUiAiAssessment')}</h2></div>
-          <span className={`${styles.status} ${s.released ? styles.statusDone : styles.statusAi}`}>{!s.released && <Sparkles size={14} aria-hidden="true" />}{t(statusKey)}</span>
-        </div>
-        {assignment.assignment_type === 'upload' && !s.released && <RetryGrading assignmentId={assignment.id} submissionId={s.id} />}
-        {s.grading_error && <FormError>{t(storedGradeErrorKey(s.grading_error))}</FormError>}
-        {assignment.assignment_type === 'upload' && !assignment.rubric && s.ai_score === null && !s.grading_error && <Muted>{t('teacherUiMissingRubric')}</Muted>}
-        {!s.released && s.status === 'pending' && assignment.rubric && !s.grading_error && <Muted>{t('teacherUiAiGradingIsQueuedOrInProgress')}</Muted>}
-        {s.ai_score !== null ? <div className={styles.aiSummary}>
-          <p className={styles.aiScore}><span>{t('mvp.draft', { score: s.ai_score })}</span><span> / {assignment.max_score}</span></p>
-          {s.ai_feedback && <div className={styles.aiText}><RichText text={s.ai_feedback} /></div>}
-        </div> : !s.grading_error && s.status !== 'pending' && <Muted>{t('gradeFlowNoAiYet')}</Muted>}
-      </section>
-
-      {(criteria?.length || questions?.length) ? <section className={styles.panel} aria-labelledby={`breakdown-${s.id}`}>
-        <h2 id={`breakdown-${s.id}`}>{t('gradeFlowBreakdown')} <span className={styles.points}>({t('gradeFlowPointsTotal', { points: breakdownTotal })})</span></h2>
-        <div className={styles.tableWrap}><table className={styles.breakdownTable}>
-          <thead><tr><th scope="col">{t('gradeFlowCriterion')}</th><th scope="col" className={styles.center}>{t('gradeFlowAiScore')}</th><th scope="col">{t('gradeFlowFeedback')}</th></tr></thead>
-          <tbody>
-            {criteria?.map(row => <BreakdownRow key={row.id} label={row.label} sub={row.maxPoints === null ? null : t('gradeFlowPointsTotal', { points: row.maxPoints })} score={row.score} max={row.maxPoints} text={row.explanation} evidence={row.evidence} />)}
-            {questions?.map((row, index) => <BreakdownRow key={index} label={t('gradeFlowQuestion', { n: index + 1 })} sub={row.question} score={row.score} max={row.maxPoints} text={row.feedback} evidence={[]} />)}
-          </tbody>
-        </table></div>
-      </section> : null}
-
-      <section className={`${styles.panel} ${styles.finalPanel}`} aria-labelledby={`final-${s.id}`}>
-        <h2 id={`final-${s.id}`}>{t('teacherUiFinalScore')}</h2>
-        <div className={styles.finalRow}>
-          <div className={styles.scoreField}>
-            <TextField type="number" min={0} max={assignment.max_score} step={1} label={t('mvp.score', { max: assignment.max_score })} value={score} onChange={e => setScore(e.target.value)} />
-            <span aria-hidden="true">/ {assignment.max_score}</span>
-          </div>
-          <Button variant="secondary" size="sm" icon={<Pencil size={16} />} aria-expanded={editingFeedback} onClick={() => setEditingFeedback(!editingFeedback)}>{t(editingFeedback ? 'gradeFlowDoneFeedback' : 'gradeFlowEditFeedback')}</Button>
-        </div>
-        {showCredit ? <div className={styles.creditRow}>
-          <TextField type="number" min={0} max={100} step={0.5} label={t('teacherUiExtraCreditPoints')} value={extraCredit} onChange={event => setExtraCredit(event.target.value)} />
-          <Muted>{t('teacherUiFinalScore')}: {finalScore ?? '—'} / {assignment.max_score}</Muted>
-        </div> : <button type="button" className={styles.linkButton} onClick={() => setShowCredit(true)}>{t('gradeFlowAddExtraCredit')}</button>}
-        {editingFeedback ? <TextArea label={t('review.feedback')} value={feedback} onChange={e => setFeedback(e.target.value)} /> : feedbackEdit !== undefined && feedbackEdit !== (s.feedback ?? s.ai_feedback ?? '') && <p className={styles.editedNote}>{t('gradeFlowFeedbackEdited')}</p>}
-        {staleEdits && <><FormError>{t('grade_rubric_changed')}</FormError><Button variant="secondary" onClick={() => {setScore(undefined);setFeedback(undefined);setExtraCredit(undefined);setEditVersion(assignment.rubric_version);setError(null);}}>{t('gradingResetEdits')}</Button></>}
-        <FormError>{error}</FormError>
-        {!s.released && !s.canRelease && <label className={styles.override}><input type="checkbox" checked={manualOverride} onChange={event => setManualOverride(event.target.checked)} />{t('gradingManualOverride')}</label>}
-        <div className={styles.finalActions}>
-          <Button icon={<Check size={18} />} disabled={staleEdits || (!s.canRelease && !manualOverride)} loading={release.isPending} onClick={publish}>{t('mvp.release')}</Button>
-        </div>
-      </section>
-    </div>
+  if (!criteria?.length && !questions?.length) return null;
+  const total = criteria?.every(row => row.maxPoints !== null) ? criteria.reduce((sum, row) => sum + (row.maxPoints ?? 0), 0) : assignment.max_score;
+  return <section className={styles.breakdown} aria-labelledby={`breakdown-${s.id}`}>
+    <strong id={`breakdown-${s.id}`}>{t('gradeFlowBreakdown')} <span className={styles.points}>({t('gradeFlowPointsTotal', { points: total })})</span></strong>
+    <div className={styles.tableWrap}><table className={styles.breakdownTable}>
+      <thead><tr><th scope="col">{t('gradeFlowCriterion')}</th><th scope="col" className={styles.center}>{t('gradeFlowAiScore')}</th><th scope="col">{t('gradeFlowFeedback')}</th></tr></thead>
+      <tbody>
+        {criteria?.map(row => <BreakdownRow key={row.id} label={row.label} sub={row.maxPoints === null ? null : t('gradeFlowPointsTotal', { points: row.maxPoints })} score={row.score} max={row.maxPoints} text={row.explanation} evidence={row.evidence} />)}
+        {questions?.map((row, index) => <BreakdownRow key={index} label={t('gradeFlowQuestion', { n: index + 1 })} sub={row.question} score={row.score} max={row.maxPoints} text={row.feedback} evidence={[]} />)}
+      </tbody>
+    </table></div>
   </section>;
 }
 
