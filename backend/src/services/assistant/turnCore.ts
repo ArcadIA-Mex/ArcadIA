@@ -4,6 +4,7 @@ import { withLease } from '../workLease'
 import { withAIMeter, type AIUsage } from '../openai'
 import type { ActionStatus, TurnStatus } from '@shared/assistant/contract'
 import { ActionFailure, isRetryable, type ActionResult } from './executors'
+import { errorName, log } from '../../utils/logger'
 
 /**
  * The role-generic half of the assistant: how turns and actions are stored, claimed,
@@ -134,7 +135,7 @@ export async function runActionsWithinBudget(turnId: string, actionIds: string[]
     for (const id of actionIds) await run(id)
     await finishTurnIfSettled(turnId)
     await afterSettled?.()
-  })().catch(error => console.error('[assistant] turn failed', { turnId, error: error instanceof Error ? error.message : 'unknown' }))
+  })().catch(error => log.error('assistant.turn_failed', { turnId, error }))
   let timer: ReturnType<typeof setTimeout> | undefined
   await Promise.race([work, new Promise(resolve => { timer = setTimeout(resolve, inlineBudget()) })])
   clearTimeout(timer)
@@ -177,7 +178,7 @@ export async function runClaimedAction<P>(actionId: string, opts: {
           retryable: error.options.retryable ?? isRetryable(error.code),
         })
       } else {
-        console.error(`[${opts.logLabel ?? 'assistant'}] action failed`, { actionId, intent: claimed.intent, error: error instanceof Error ? error.name : 'unknown' })
+        log.error('assistant.action_failed', { assistant: opts.logLabel ?? 'assistant', actionId, intent: claimed.intent, reason: errorName(error) })
         await settle('failed', 'generation_failed', { retryable: true })
       }
     }

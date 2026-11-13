@@ -8,6 +8,7 @@ import {
   StudyItemError, deleteStudyItem, getStudyItem, listStudyItems, recordStudyAttempt, studyNotFound, updateStudyItem,
 } from '../services/studyItemStore'
 import { STUDY_LIMITS, type StudyCreateResponse, type StudyItem, type StudyListResponse } from '@shared/study/studyContract'
+import { log } from '../utils/logger'
 
 /**
  * Mi estudio: a student's private practice quizzes, flashcards and study plans. Mounted
@@ -53,7 +54,8 @@ studyRoutes.post('/study', bodyLimit({ maxSize: 8_000 }), async c => {
   } catch (error) {
     await refundPrompt(reservation.id)
     if (error instanceof GenerationError || error instanceof StudyItemError) return failure(c, error)
-    console.error(`[student/study] kind=${request.kind} user=${user.sub} school=${user.schoolId} failed:`, error)
+    // User and school are on the access line.
+    log.error('student.study_failed', { kind: request.kind, error })
     return c.json({ error: 'No se pudo crear el material. Intenta de nuevo.', errorCode: 'study_generation_failed' }, 500)
   }
 })
