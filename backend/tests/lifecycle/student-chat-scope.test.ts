@@ -116,3 +116,31 @@ test('general educational answer in English is labelled as AI general knowledge'
  expect(body.fuentes).toEqual([{libro:'AI general knowledge (not from your textbooks)',materia:'',pagina:null,externa:true}])
  expect(body.chat.messages.at(-1).sources).toEqual(body.fuentes)
 })
+
+test('with external sources off, a general question with no matching class is refused without spending quota',async()=>{
+ const calls=installSequencedAI([JSON.stringify({allowed:true,subject:null,generalEducation:true})])
+ const r=await ask({prompt:'¿Qué es un polígono regular?',language:'es',allowExternal:false})
+ expect(r.status).toBe(200)
+ const body=await r.json() as any
+ expect(body).toMatchObject({outOfScope:true,externalBlocked:true,questionUsed:false,promptsUsedToday:0})
+ expect(body.respuesta).toContain('Permitir fuentes externas')
+ expect(calls).toHaveLength(1);expect(used()).toBe(0)
+})
+
+test('with external sources off, a general question in a class subject is answered only from the textbook',async()=>{
+ insertChunk({grade:7,subject:SUBJECT_1,bookTitle:'Math book',page:12,content:'Un polígono regular tiene todos sus lados iguales. UNIQUE_POLYGON.'})
+ const calls=installSequencedAI([JSON.stringify({allowed:true,subject:SUBJECT_1,generalEducation:true}),'Según tu libro, un polígono regular tiene todos sus lados iguales.'])
+ const r=await ask({prompt:'¿Qué es un polígono regular?',language:'es',allowExternal:false})
+ expect(r.status).toBe(200)
+ const body=await r.json() as any
+ expect(body.externalBlocked).toBeUndefined()
+ expect(body.fuentes.some((f:any)=>f.externa)).toBe(false)
+ expect(calls.some(c=>c.systemPrompt.includes('using established general knowledge'))).toBe(false)
+ expect(used()).toBe(1)
+})
+
+test('with external sources on, a general question still gets the AI general knowledge answer',async()=>{
+ installSequencedAI([JSON.stringify({allowed:true,subject:null,generalEducation:true}),'Un polígono regular tiene lados iguales.'])
+ const r=await ask({prompt:'¿Qué es un polígono regular?',language:'es',allowExternal:true})
+ expect(await r.json()).toMatchObject({fuentes:[EXTERNAL_ES],promptsUsedToday:1})
+})

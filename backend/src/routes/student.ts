@@ -136,7 +136,12 @@ studentRoutes.post('/agent', async (c) => {
     const scope = await checkStudentChatScope(body,user)
     if (!scope.allowed) {
       await db.run('DELETE FROM prompt_logs WHERE id = ?', [reservationId])
-      const refusal = {respuesta:body.language === 'en' ? 'I can help with educational questions and studying. Please ask a learning question or choose a textbook section. No question was used.' : 'Puedo ayudarte con preguntas educativas y a estudiar. Haz una pregunta de aprendizaje o elige una sección del libro. No se utilizó ninguna consulta.',outOfScope:true,questionUsed:false,promptsUsedToday:await countTodayPrompts(user.sub),dailyLimit:limits.dailyLimit}
+      const externalBlocked = 'externalBlocked' in scope && scope.externalBlocked === true
+      if (externalBlocked) log.info('student.external_sources_blocked', { agent, grade: user.grade })
+      const respuesta = externalBlocked
+        ? (body.language === 'en' ? 'I could not find this in your textbooks. Turn on "Allow external sources" to get an answer from AI general knowledge. No question was used.' : 'No encontré esto en tus libros. Activa "Permitir fuentes externas" para obtener una respuesta con conocimiento general de la IA. No se utilizó ninguna consulta.')
+        : (body.language === 'en' ? 'I can help with educational questions and studying. Please ask a learning question or choose a textbook section. No question was used.' : 'Puedo ayudarte con preguntas educativas y a estudiar. Haz una pregunta de aprendizaje o elige una sección del libro. No se utilizó ninguna consulta.')
+      const refusal = {respuesta,outOfScope:true,...(externalBlocked ? {externalBlocked:true} : {}),questionUsed:false,promptsUsedToday:await countTodayPrompts(user.sub),dailyLimit:limits.dailyLimit}
       const chat = await saveChat(body,user,refusal)
       return c.json({...refusal,chat})
     }

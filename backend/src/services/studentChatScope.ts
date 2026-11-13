@@ -32,12 +32,16 @@ Reject unrelated entertainment, non-educational personal requests, and requests 
   if (typeof decision.allowed !== 'boolean') throw new Error('Invalid scope decision')
   if (decision.generalEducation !== undefined && typeof decision.generalEducation !== 'boolean') throw new Error('Invalid education decision')
   if (!decision.allowed) return {allowed:false as const}
-  if ('generalEducation' in decision && decision.generalEducation === true) {
+  // The student's "Allow external sources" switch. Absent means allowed, as
+  // before it existed; off sends general questions down the textbook-only path.
+  const allowExternal = body.allowExternal !== false
+  const externalBlocked = decision.generalEducation === true && !allowExternal
+  if (decision.generalEducation === true && allowExternal) {
     if (decision.subject !== null && !subjects.includes(decision.subject)) throw new Error('Invalid educational subject')
     return {allowed:true as const, generalEducation:true as const, subject:decision.subject as string | null, section:null, context:''}
   }
-  if (!subjects.length || (requestedSubject && !subjects.includes(requestedSubject))) return {allowed:false as const}
-  if (!subjects.includes(decision.subject) || (subject && decision.subject !== subject)) return {allowed:false as const}
+  if (!subjects.length || (requestedSubject && !subjects.includes(requestedSubject))) return {allowed:false as const, externalBlocked}
+  if (!subjects.includes(decision.subject) || (subject && decision.subject !== subject)) return {allowed:false as const, externalBlocked}
   let context = ''
   if (section) {
     const next = await db.query(`SELECT MIN(page_number) AS page FROM toc_items WHERE grade = ? AND book_title = ? AND file_name = ? AND page_number > ?`).get(user.grade ?? 7,section.book_title,section.file_name,section.page_number)
