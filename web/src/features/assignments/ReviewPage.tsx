@@ -505,6 +505,6 @@ export function SubmissionWork({ assignment, submission: s }: { assignment: Assi
         {q.options && <ul className={styles.options}>{q.options.map((option, j) => <li key={j}><MathText text={option} /></li>)}</ul>}
         <p className={styles.studentAnswer}><strong>{t('teacherUiAnswer')}</strong> {answers?.[i]?.trim() || (assignment.questions.length === 1 && !answers ? s.content.trim() : '') || (t('teacherUiNoAnswer'))}</p>
       </li>)}</ol> : <RichText text={s.content || (t('teacherUiNoAnswer'))} />}
-      {!answers && assignment.questions.length > 1 && s.content.trim() && <section><h4>{t('teacherUiWrittenResponse')}</h4><RichText text={s.content} /></section>}
+      {!answers && assignment.questions.length > 1 && s.content.trim() && <section className={styles.writtenResponse} aria-labelledby={`written-${s.id}`}><h4 id={`written-${s.id}`}>{t('teacherUiWrittenResponse')}</h4><div className={styles.studentAnswer}><RichText text={s.content} /></div></section>}
     </Stack>}</>;
 }
