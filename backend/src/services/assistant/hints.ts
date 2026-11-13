@@ -2,6 +2,7 @@ import { callAI } from '../openai'
 import { gradeLabelFor } from '../agents/shared'
 import type { OpenWorkMatch } from './openWork'
 import { leaksAnswer, type AnswerKey } from './hintGuard'
+import { errorName, log } from '../../utils/logger'
 
 /** Stable text the test stubs use to recognize the hint prompt. */
 export const HINT_PROMPT_MARKER = 'tutor socrático de ArcadIA'
@@ -96,7 +97,8 @@ export async function answerWithHints(input: {
     tokensUsed += second.tokensUsed
     if (usable(second.text)) return hint(second.text, tokensUsed)
   } catch (error) {
-    console.error('[student/agent] strict hint retry failed:', error instanceof Error ? error.message : 'unknown error')
+    // The student still gets the generic hint; AI failures are in ai.* lines.
+    log.warn('assistant.hint_retry_failed', { errorClass: errorName(error) })
   }
   return hint(genericHint(input.language), tokensUsed)
 }

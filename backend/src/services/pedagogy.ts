@@ -1,5 +1,6 @@
 import { callAI } from './openai'
 import { normalizeSubject } from './subjects'
+import { errorName, log } from '../utils/logger'
 
 /** The AI pedagogy pipeline behind /teacher/pedagogy: label prompts with concepts, cluster them, explain misconceptions and suggest what to reteach. */
 
@@ -32,6 +33,7 @@ REGLA CLAVE: agrupa prompts sobre el MISMO TEMA bajo un concepto idéntico y bre
   })
 
   const map = new Map<string, string>()
+  let parseFailure: string | undefined
   try {
     const jsonMatch = result.text.match(/\[[\s\S]*\]/)
     if (jsonMatch) {
@@ -40,7 +42,13 @@ REGLA CLAVE: agrupa prompts sobre el MISMO TEMA bajo un concepto idéntico y bre
         if (l.id && l.concept) map.set(l.id, l.concept.toLowerCase().trim().slice(0, 80))
       }
     }
-  } catch {}
+  } catch (err) {
+    parseFailure = errorName(err)
+  }
+  if (map.size === 0 && promptItems.length > 0) {
+    // Without labels there are no clusters, so the teacher sees an empty analysis.
+    log.warn('pedagogy.labels_empty', { prompts: promptItems.length, replyChars: result.text.length, reason: parseFailure ? 'unparseable_reply' : 'no_labels_in_reply', errorClass: parseFailure })
+  }
 
   // Post-process: merge over-specific labels into their shorter root concept.
   // e.g., "causas revolución francesa" → "revolución francesa" (if that root also exists)
@@ -180,7 +188,9 @@ Devuelve:
       }
       mondayOpener = parsed.monday_opener ?? ''
     }
-  } catch {}
+  } catch (err) {
+    log.warn('pedagogy.misconceptions_unparsed', { clusters: clusters.length, replyChars: result.text.length, errorClass: errorName(err) })
+  }
   return { misconceptions: map, mondayOpener }
 }
 
@@ -206,7 +216,10 @@ Genera:
         temperature: 0.3,
       })
       result.set(cluster.concept, r.text.trim())
-    } catch {}
+    } catch (err) {
+      // An AI failure was already logged as ai.failed; this records which step lost its output.
+      log.warn('pedagogy.prescription_failed', { grade, severity: cluster.severity, errorClass: errorName(err) })
+    }
   }
   return result
 }

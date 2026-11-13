@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 import { db, lockPublication } from '../../db/runtime'
 import type { AppEnv } from '../../middleware/auth'
 import { newId } from '../../utils/id'
+import { log } from '../../utils/logger'
 import { renumberPublishedQuizzes } from '../../services/publishedQuizzes'
 import { GenerationError } from '../../services/generationError'
 import { generateQuiz } from '../../services/quizGeneration'
@@ -78,7 +79,7 @@ quizzesRoutes.post('/quizzes/publish', atomicRoute(async (c) => {
     `, [id, user.sub, cls.school_id, cls.id, cls.grade, cls.group_name, cls.subject,
         title, JSON.stringify(checked.questions), quizNumber])
   } catch (err) {
-    console.error('[quizzes/publish]', err)
+    log.error('quizzes.publish_failed', { classId: cls.id, error: err })
     return c.json({ error: 'No se pudo guardar el quiz. Reinicia el servidor backend para aplicar migraciones.' }, 500)
   }
   // Publishing from a draft marks it used in the same transaction; a second publish rolls back.

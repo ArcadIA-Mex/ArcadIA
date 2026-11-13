@@ -1,4 +1,5 @@
 import { db } from '../db/runtime'
+import { log } from '../utils/logger'
 import { callAI, generationModel } from './openai'
 import { GenerationError } from './generationError'
 import { avoidStemsBlock, dropSimilarStems, isExactScience, normalizeAvoidStems } from './quizPipeline'
@@ -286,11 +287,17 @@ ${context}`
     // there was no way to tell "the model refused" from "the model produced
     // malformed JSON" from "the model hit a length limit mid-object" without
     // reproducing the request by hand.
-    console.error(
-      `[assignments/generate] JSON parse failed for prompt="${prompt.slice(0, 80)}":`,
-      // A reply to a file-grounded prompt can quote the teacher's files, which never go in logs.
-      '\nRaw model output:', grounding ? `(${result.text.length} characters, not logged for file sources)` : result.text.slice(0, 2000),
-    )
+    // Shape, not content: enough to tell a refusal (no JSON at all) from a
+    // reply cut off at the token limit from malformed JSON.
+    const reply = result.text.trim()
+    log.warn('assignments.generate_unparsed', {
+      source: grounding ? 'files' : 'book',
+      promptChars: prompt.length,
+      replyChars: reply.length,
+      maxTokens: maxTok,
+      looksLikeJson: /^(```(json)?\s*)?\{/.test(reply),
+      looksTruncated: !/[}`]$/.test(reply),
+    })
     throw new GenerationError(422, { error: 'La IA no pudo generar una tarea válida. Intenta con una descripción más específica.' })
   }
 

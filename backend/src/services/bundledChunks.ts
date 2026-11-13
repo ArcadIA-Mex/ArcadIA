@@ -10,6 +10,7 @@ import { db, initDB } from '../db/client'
 import { gunzipSync } from 'node:zlib'
 import { readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { log } from '../utils/logger'
 
 interface ChunkRow {
   id: string
@@ -42,11 +43,11 @@ export async function importBundledChunks(level: Level): Promise<number> {
   const { file, grades, rows: pick } = BUNDLES[level]
   const path = join(import.meta.dir, '../../data', file)
   if (!existsSync(path)) {
-    console.log(`⏭️  ${file} not found, skipping`)
+    // /ready stays 503 for these grades until the file is restored.
+    log.warn('content.chunks_missing', { level, file })
     return 0
   }
 
-  console.log(`📖 Leyendo ${file}...`)
   const rows = pick(JSON.parse(gunzipSync(readFileSync(path)).toString('utf-8')))
 
   const insert = db.prepare(`
@@ -69,9 +70,10 @@ export async function importBundledChunks(level: Level): Promise<number> {
   try {
     db.run("INSERT INTO pdf_chunks_fts(pdf_chunks_fts) VALUES('rebuild')")
   } catch (err) {
-    console.warn('⚠️  FTS rebuild failed (búsqueda por texto seguirá usando LIKE):', err)
+    // Search keeps working through the slower LIKE fallback.
+    log.warn('content.fts_rebuild_failed', { level, error: err })
   }
-  console.log(`✅ ${rows.length} fragmentos de ${level} importados`)
+  log.info('content.chunks_imported', { level, file, rows: rows.length })
   return rows.length
 }
 

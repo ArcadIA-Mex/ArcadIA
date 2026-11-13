@@ -1,5 +1,6 @@
 import { createHash } from 'crypto'
 import { callAI } from './openai'
+import { errorName, log } from '../utils/logger'
 
 // Accent map for normalization
 const ACCENT_MAP: Record<string, string> = {
@@ -92,8 +93,9 @@ Si la consulta no tiene sentido educativo, devuelve las palabras más cercanas p
     const merged = [...new Set([...aiTerms, ...baseTerms])]
     setCached(cacheKey, merged)
     return merged
-  } catch {
+  } catch (err) {
     // AI unavailable — fall back to normalized base terms
+    log.warn('search.expand_fallback', { kind: 'query', errorClass: errorName(err) })
     setCached(cacheKey, baseTerms)
     return baseTerms
   }
@@ -131,7 +133,9 @@ export async function translateToSpanish(text: string): Promise<string> {
     })
     const translated = result.text.trim()
     return translated.length > 0 ? translated : text
-  } catch {
+  } catch (err) {
+    // The agent then answers the untranslated message, which often yields a "no encontré" refusal.
+    log.warn('search.expand_fallback', { kind: 'translate', errorClass: errorName(err) })
     return text
   }
 }
@@ -187,7 +191,8 @@ Responde SOLO con palabras separadas por comas.`,
         : [...new Set([...aiTerms, ...baseTerms])]
     setCached(cacheKey, merged)
     return merged
-  } catch {
+  } catch (err) {
+    log.warn('search.expand_fallback', { kind: 'quiz_topic', errorClass: errorName(err) })
     setCached(cacheKey, baseTerms)
     return baseTerms
   }

@@ -2,6 +2,8 @@ import { Hono } from 'hono'
 import { db } from '../../db/runtime'
 import type { AppEnv } from '../../middleware/auth'
 import { newId } from '../../utils/id'
+import { log } from '../../utils/logger'
+import { parseStoredJson } from '../../utils/storedJson'
 import { normalizeSubject } from '../../services/subjects'
 import { buildConceptClusters, labelConceptsBatch, articulateMisconceptions, generatePrescriptions, computeConceptRephrasers } from '../../services/pedagogy'
 
@@ -434,7 +436,7 @@ insightsRoutes.get('/pedagogy', async (c) => {
   // ── Read cached analysis ──
   const SIX_HOURS = 6 * 3600
   const cached = (await db.query(
-    `SELECT analysis_json, analyzed_at, prompt_count FROM pedagogy_cache
+    `SELECT id, analysis_json, analyzed_at, prompt_count FROM pedagogy_cache
      WHERE teacher_id = ? AND school_id = ? AND grade_group = ? AND analysis_json LIKE '%"scope_version":2%'`
   ).get(user.sub, user.schoolId, gradeGroupKey)) as any
 
@@ -448,14 +450,13 @@ insightsRoutes.get('/pedagogy', async (c) => {
     const ageSeconds = Math.floor(Date.now() / 1000) - cached.analyzed_at
     analysisAgeHours = Math.round(ageSeconds / 360) / 10
     analysisPending = ageSeconds > SIX_HOURS
-    try {
-      const parsed = JSON.parse(cached.analysis_json)
-      if (parsed.schema_version === 2) {
-        frictionClusters = parsed.friction_clusters ?? []
-        mondayOpener = parsed.monday_opener ?? null
-        cachedRephrasers = parsed.rephrasers ?? []
-      }
-    } catch {}
+    // A damaged row reads as "analysis pending" instead of the cached report.
+    const parsed = parseStoredJson<any>(cached.analysis_json, null, { table: 'pedagogy_cache', rowId: cached.id })
+    if (parsed?.schema_version === 2) {
+      frictionClusters = parsed.friction_clusters ?? []
+      mondayOpener = parsed.monday_opener ?? null
+      cachedRephrasers = parsed.rephrasers ?? []
+    }
   }
 
   return c.json({
@@ -517,12 +518,13 @@ insightsRoutes.post('/pedagogy/refresh', async (c) => {
     p.subject && normalizeSubject(p.subject, teacherSubjectNames) !== null
   )
 
-  console.log(`[pedagogy/refresh] teacher=${user.sub} grade=${gradeQ} group=${groupQ} days=${days}`)
-  console.log(`  rawPrompts=${rawPrompts.length} subjectScoped=${subjectScopedPrompts.length} teacherSubjects=${JSON.stringify(teacherSubjectNames)}`)
-  if (rawPrompts.length > 0) {
-    const uniqueSubjects = [...new Set(rawPrompts.map((p: any) => p.subject).filter(Boolean))]
-    console.log(`  prompt subjects: ${JSON.stringify(uniqueSubjects)}`)
-  }
+  // Explains an empty report: prompts found vs. kept after subject scoping.
+  log.debug('pedagogy.refresh_scope', {
+    grade: gradeQ ? Number(gradeQ) : undefined, group: groupQ || undefined, days,
+    rawPrompts: rawPrompts.length, subjectScoped: subjectScopedPrompts.length,
+    teacherSubjects: teacherSubjectNames,
+    promptSubjects: [...new Set(rawPrompts.map((p: any) => p.subject).filter(Boolean))],
+  })
 
   if (subjectScopedPrompts.length === 0) {
     const hasOtherActivity = rawPrompts.length > 0
@@ -604,6 +606,7 @@ insightsRoutes.post('/pedagogy/refresh', async (c) => {
 
     return c.json({ ok: true, prompt_count: subjectScopedPrompts.length })
   } catch (err: any) {
+    log.error('pedagogy.refresh_failed', { grade: gradeQ ? Number(gradeQ) : undefined, group: groupQ || undefined, prompts: subjectScopedPrompts.length, error: err })
     return c.json({ error: err?.message ?? 'Error en análisis' }, 500)
   }
 })

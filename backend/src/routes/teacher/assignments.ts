@@ -9,6 +9,8 @@ import { csvCell } from '../../utils/csv'
 import { db, lockPublication } from '../../db/runtime'
 import type { AppEnv } from '../../middleware/auth'
 import { newId } from '../../utils/id'
+import { errorName, log } from '../../utils/logger'
+import { parseStoredJson } from '../../utils/storedJson'
 import { callAI } from '../../services/openai'
 import { renumberPublishedAssignments } from '../../services/publishedAssignments'
 import { validateTypedQuestion } from '@shared/assessments/questionTypes'
@@ -32,7 +34,8 @@ assignmentsRoutes.post('/assignments/rubric/interpret', bodyLimit({ maxSize: 100
   try { return c.json(await interpretRubric(body.source.trim(), body.maxScore)) }
   catch (error) {
     const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : undefined
-    console.error('[rubric-interpretation] failed', error instanceof Error ? error.message : 'Unknown error', cause ?? '')
+    // Validator and provider messages only; the rubric text never goes in the log.
+    log.warn('rubric.interpret_failed', { detail: error instanceof Error ? error.message : errorName(error), causeDetail: cause })
     return c.json({ error: 'Could not interpret rubric', errorCode: 'rubric_interpretation_failed' }, 422)
   }
 })
@@ -470,7 +473,7 @@ assignmentsRoutes.post('/assignments/:id/ai-grade', async (c) => {
     } catch (err) {
       // One bad submission must not abort the batch.
       const message = err instanceof Error ? err.message : String(err)
-      console.error(`[teacher/ai-grade] submission=${sub.id} failed:`, err)
+      log.warn('grading.batch_item_failed', { assignmentId, submissionId: sub.id, errorClass: errorName(err) })
       const recorded = await db.query(
         `UPDATE assignment_submissions
          SET grading_error = ?, grading_attempts = grading_attempts + 1
@@ -614,10 +617,7 @@ assignmentsRoutes.get('/assignments/:id/csv', async (c) => {
     ORDER BY u.apellido, u.nombre
   `).all(assignmentId)) as any[]
 
-  let questions: Array<{ text: string }> = []
-  if (assignment.questions) {
-    try { questions = JSON.parse(assignment.questions) } catch { questions = [] }
-  }
+  const questions = parseStoredJson<Array<{ text: string }>>(assignment.questions, [], { table: 'published_assignments', rowId: assignmentId })
 
   const esc = csvCell
   const today = new Date().toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' })

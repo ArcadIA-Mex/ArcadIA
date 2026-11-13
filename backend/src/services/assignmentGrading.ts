@@ -1,6 +1,7 @@
 import { type GradeTrace, gradeWithPlan, validateRubricPlan } from './rubricPipeline'
 import { callAI } from './openai'
 import { isDeterministicType, normalizeQuestionType, type QuestionType } from '@shared/assessments/questionTypes'
+import { log } from '../utils/logger'
 
 export type AssignmentType = 'comprehension' | 'qa' | 'upload'
 
@@ -186,9 +187,12 @@ async function gradeWithRubric(opts: {
     // teacher publishes, becomes a real 0 on a student's record for what was
     // only ever an unparseable model response. The caller records the failure
     // and leaves the submission for manual grading.
-    throw new Error(
+    const parseError = new Error(
       `No se pudo interpretar la calificación de la IA: ${err instanceof Error ? err.message : String(err)}`,
     )
+    // Named so logs can say "unreadable grade" without quoting the reply.
+    parseError.name = 'GradeParseError'
+    throw parseError
   }
 }
 
@@ -224,7 +228,7 @@ export async function gradeSubmissionWithAI(opts: {
     let plan
     try { plan = validateRubricPlan(JSON.parse(opts.rubricPlan), opts.rubric.trim(), opts.maxScore) }
     catch (error) {
-      console.error('[rubric-grading] plan-validation failed', {...opts.trace, reason:error instanceof SyntaxError ? 'Invalid stored JSON' : error instanceof Error ? error.message : 'Unknown'})
+      log.error('rubric.plan_invalid', {...opts.trace, detail:error instanceof SyntaxError ? 'Invalid stored JSON' : error instanceof Error ? error.message : 'Unknown'})
       throw error
     }
     confirmedPlan = plan

@@ -1,4 +1,5 @@
 import { db } from '../db/runtime'
+import { parseStoredJson } from '../utils/storedJson'
 import { callAI, generationModel } from './openai'
 import { GenerationError } from './generationError'
 import { normalizeText } from './queryExpander'
@@ -189,19 +190,19 @@ export async function generateQuiz({ user, grade, subject, topic, source = { kin
   // published by this teacher for this grade+subject. Generated questions that
   // match any of these stems are removed before the result is returned.
   const publishedRows = (await db.query(`
-    SELECT questions FROM published_quizzes
+    SELECT id, questions FROM published_quizzes
     WHERE teacher_id = ? AND grade = ? AND subject = ?
     ORDER BY created_at DESC LIMIT 20
-  `).all(user.sub, grade, subject)) as { questions: string }[]
+  `).all(user.sub, grade, subject)) as { id: string; questions: string }[]
 
   const publishedStems = new Set<string>()
   for (const row of publishedRows) {
-    try {
-      const qs = JSON.parse(row.questions) as Array<{ pregunta: string }>
-      for (const q of qs) {
-        if (q?.pregunta) publishedStems.add(duplicateSignature(q.pregunta))
-      }
-    } catch {}
+    // A damaged row's questions escape de-duplication; data.parse_failed names the row.
+    const qs = parseStoredJson<unknown>(row.questions, [], { table: 'published_quizzes', rowId: row.id })
+    if (!Array.isArray(qs)) continue
+    for (const q of qs as Array<{ pregunta?: string }>) {
+      if (q?.pregunta) publishedStems.add(duplicateSignature(q.pregunta))
+    }
   }
   for (const stem of getDraftStems(user.sub, grade, subject)) publishedStems.add(stem)
 

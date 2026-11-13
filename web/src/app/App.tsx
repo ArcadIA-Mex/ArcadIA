@@ -1,9 +1,9 @@
 import { StudentWorkspace, StudentWorkspaceFallback } from '@/features/work/StudentWorkspace';
 import { StudentDashboardPage } from '@/features/work/StudentDashboardPage';
-import { useEffect, useLayoutEffect } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Navigate, Outlet, RouterProvider, createBrowserRouter, useLocation } from 'react-router';
+import { Navigate, Outlet, RouterProvider, createBrowserRouter, isRouteErrorResponse, useLocation, useRouteError } from 'react-router';
 import type { RouteObject } from 'react-router';
 import { AuthProvider, RequireRole, RedirectIfAuthed, useAuth } from '@/auth';
 import { ROLES } from '@/global';
@@ -23,6 +23,7 @@ import { studentRoutes } from './studentRoutes';
 import { adminRoutes } from './adminRoutes';
 import { AdminDashboard } from '@/features/admin/AdminDashboard';
 import { AdminWorkspace, AdminWorkspaceFallback } from '@/features/admin/AdminLayout';
+import { reportError } from '@/lib/monitoring';
 
 export function Providers({children, client}: {children:ReactNode; client:QueryClient}) {
   return <I18nProvider><QueryClientProvider client={client}><AuthProvider><FeedbackProviders>{children}</FeedbackProviders></AuthProvider></QueryClientProvider></I18nProvider>;
@@ -54,8 +55,33 @@ function WorkspaceFallback({ role, children }: { role: Role; children: ReactNode
   const { t } = useI18n();
   return user?.role === role ? <>{children}</> : <CenteredSpinner label={t('ui.loading')} />;
 }
-function RouteError() {
+// Error objects already reported, so a remount showing the same error doesn't send a second beacon.
+const reportedRouteErrors = new WeakSet<object>();
+const NOT_REPORTED = Symbol('not-reported');
+export function RouteError() {
   const {t} = useI18n();
+  const error = useRouteError();
+  // Covers thrown strings and numbers too, which a WeakSet can't hold (StrictMode runs the effect twice).
+  const reportedHere = useRef<unknown>(NOT_REPORTED);
+  useEffect(() => {
+    if (Object.is(reportedHere.current, error)) return;
+    reportedHere.current = error;
+    // Objects (Errors and route responses) are also remembered across remounts.
+    if (typeof error === 'object' && error !== null) {
+      if (reportedRouteErrors.has(error)) return;
+      reportedRouteErrors.add(error);
+    }
+    if (isRouteErrorResponse(error)) {
+      // A thrown 4xx response is an expected outcome, not a crash.
+      if (error.status < 500) return;
+      // A response isn't an Error; reporting it as-is would read "[object Object]".
+      const failure = new Error(`Route responded ${error.status}${error.statusText ? ` ${error.statusText}` : ''}`);
+      failure.name = 'RouteErrorResponse';
+      reportError(failure, {source:'route', status:error.status});
+      return;
+    }
+    reportError(error, {source:'route'});
+  },[error]);
   return <div className={s.site}><div className={s.content} role="alert"><h1>{t('errors.crashTitle')}</h1><p>{t('errors.crashBody')}</p><a href="/">{t('v2.backHome')}</a></div></div>;
 }
 export function buildRoutes(): RouteObject[] {

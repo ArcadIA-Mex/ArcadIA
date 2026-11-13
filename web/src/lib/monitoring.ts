@@ -8,6 +8,8 @@ export interface ErrorContext {
   requestId?: string;
   status?: number;
   source?: 'window' | 'promise' | 'route' | 'api';
+  /** API path that failed, without the query string. */
+  endpoint?: string;
 }
 
 const ENDPOINT = import.meta.env.PUBLIC_ERROR_ENDPOINT?.trim();

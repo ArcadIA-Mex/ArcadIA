@@ -1,5 +1,6 @@
-import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test'
 import { __activeAICalls, __resetAIState, callAI, setAIHandler, type AICallOptions } from '../../src/services/openai'
+import { __setLogSink, withRequestId, type LogEntry } from '../../src/utils/logger'
 
 const realFetch = globalThis.fetch
 const savedKey = process.env.OPENROUTER_API_KEY
@@ -148,4 +149,58 @@ test('hands messages and responseFormat to the test handler', async () => {
   expect(seen[0].messages).toEqual(messages)
   expect(seen[0].userMessage).toBe('3B')
   expect(seen[0].responseFormat).toEqual({ name: 'resolver', schema })
+})
+
+describe('logging', () => {
+  let entries: LogEntry[] = []
+  beforeEach(() => {
+    process.env.LOG_LEVEL = 'debug'
+    entries = []
+    __setLogSink((e) => entries.push(e))
+  })
+  afterEach(() => {
+    __setLogSink(null)
+    delete process.env.LOG_LEVEL
+  })
+
+  test('logs each retry and a debug line for the successful call, under the request id', async () => {
+    const responses = [new Response('', { status: 429 }), ok('fine')]
+    globalThis.fetch = mock(async () => responses.shift()!) as unknown as typeof fetch
+    await withRequestId('req-ai-0001', () => callAI({ systemPrompt: 's', userMessage: 'secret student question' }))
+    expect(entries.map((e) => e.event)).toEqual(['ai.retry', 'ai.call'])
+    expect(entries[0]).toMatchObject({ level: 'warn', status: 429, attempt: 1, model: 'openai/gpt-4o-mini', requestId: 'req-ai-0001' })
+    expect(entries[1]).toMatchObject({ level: 'debug', attempts: 2, tokens: 42, requestId: 'req-ai-0001' })
+    expect(JSON.stringify(entries)).not.toContain('secret student question')
+  })
+
+  test('a final failure logs the provider code and message, never the flagged input', async () => {
+    const body = JSON.stringify({ error: { code: 403, message: 'Input was flagged', metadata: { flagged_input: 'student text here' } } })
+    globalThis.fetch = mock(async () => new Response(body, { status: 403 })) as unknown as typeof fetch
+    await expect(callAI({ systemPrompt: 's', userMessage: 'u' })).rejects.toThrow('status 403')
+    expect(entries).toHaveLength(1)
+    expect(entries[0]).toMatchObject({ level: 'error', event: 'ai.failed', status: 403, attempts: 1, provider: { code: 403, message: 'Input was flagged' } })
+    expect(JSON.stringify(entries)).not.toContain('student text here')
+  })
+
+  test('a network failure after all retries logs once at error with the error name', async () => {
+    globalThis.fetch = mock(async () => { throw new TypeError('fetch failed') }) as unknown as typeof fetch
+    await expect(callAI({ systemPrompt: 's', userMessage: 'u' })).rejects.toThrow('fetch failed')
+    expect(entries.map((e) => `${e.event}:${e.level}`)).toEqual(['ai.retry:warn', 'ai.retry:warn', 'ai.failed:error'])
+    expect(entries[2]).toMatchObject({ attempts: 3, errorClass: 'TypeError' })
+  })
+
+  test('an unsupported JSON schema logs one schema warning, not a failure', async () => {
+    const responses = [noProviderForParameters(), ok('{"kind":"clarify"}')]
+    globalThis.fetch = mock(async () => responses.shift()!) as unknown as typeof fetch
+    await callAI({ systemPrompt: 's', userMessage: 'u', responseFormat: { name: 'resolver', schema } })
+    expect(entries.map((e) => `${e.event}:${e.level}`)).toEqual(['ai.schema_unsupported:warn', 'ai.call:debug'])
+    expect(entries[0]).toMatchObject({ model: 'openai/gpt-4o-mini', schema: 'resolver' })
+  })
+
+  test('a request the caller cancels is not logged as a failure', async () => {
+    const controller = new AbortController()
+    globalThis.fetch = mock(async () => { controller.abort(); throw new DOMException('aborted', 'AbortError') }) as unknown as typeof fetch
+    await expect(callAI({ systemPrompt: 's', userMessage: 'u', signal: controller.signal })).rejects.toThrow()
+    expect(entries.filter((e) => e.event.startsWith('ai.'))).toEqual([])
+  })
 })

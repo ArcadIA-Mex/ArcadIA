@@ -9,6 +9,7 @@ import { Buffer } from 'node:buffer'
 import pdfParse from 'pdf-parse'
 import { PDFDocument } from 'pdf-lib'
 import AdmZip from 'adm-zip'
+import { errorName, log } from '../utils/logger'
 import { MAX_USER_FILE_TEXT_CHARS } from '@shared/files/contract'
 
 // Reading a page's operator list makes pdf.js 1.10 (inside pdf-parse) turn each embedded
@@ -24,13 +25,14 @@ pdfjsSettings.disableFontFace = true
 const isPdfFontLoaderError = (error: unknown) =>
   error instanceof Error && error.name === 'ReferenceError' && /fontLoader(InsertRule|Bind)/.test(error.stack ?? '')
 if (process.env.NODE_ENV !== 'test') {
-  const exitUnlessFontLoader = (error: unknown) => {
-    if (isPdfFontLoaderError(error)) { console.warn('[pdf] ignored a pdf.js font loading error'); return }
-    console.error(error)
+  const exitUnlessFontLoader = (kind: 'exception' | 'rejection') => (error: unknown) => {
+    if (isPdfFontLoaderError(error)) { log.warn('process.pdf_font_error_ignored'); return }
+    // The last line before the process exits: the crash's cause.
+    log.crash('process.uncaught', { kind, error })
     process.exit(1)
   }
-  process.on('uncaughtException', exitUnlessFontLoader)
-  process.on('unhandledRejection', exitUnlessFontLoader)
+  process.on('uncaughtException', exitUnlessFontLoader('exception'))
+  process.on('unhandledRejection', exitUnlessFontLoader('rejection'))
 }
 
 const MAX_DOCX_XML_BYTES = 15 * 1024 * 1024
@@ -129,6 +131,15 @@ function stripXml(xml: string): string {
     .trim()
 }
 
+/**
+ * A parser threw, as opposed to finding no text. Type and size only: the
+ * filename is often the student's name, and the content is their work.
+ * Library messages ("bad XRef entry", "invalid zip") are kept for diagnosis.
+ */
+function logParseFailure(fileType: 'pdf' | 'docx' | 'txt', buffer: Buffer, err: unknown) {
+  log.warn('document.parse_failed', { fileType, bytes: buffer.length, error: err })
+}
+
 // ── Parsers ───────────────────────────────────────────────────────────────────
 
 async function parsePdf(buffer: Buffer, filename: string, profile: ParseProfile = PROFILES.default): Promise<ParsedDocument> {
@@ -221,6 +232,7 @@ async function parsePdf(buffer: Buffer, filename: string, profile: ParseProfile 
       success: true,
     }
   } catch (err: any) {
+    logParseFailure('pdf', buffer, err)
     return {
       text: '',
       studentName: null,
@@ -255,6 +267,7 @@ function parseDocx(buffer: Buffer, filename: string): ParsedDocument {
     }
     return { text, studentName: guessStudentName(text, filename), charCount: text.length, success: true }
   } catch (err: any) {
+    logParseFailure('docx', buffer, err)
     return {
       text: '',
       studentName: null,
@@ -273,6 +286,7 @@ function parseTxt(buffer: Buffer, filename: string): ParsedDocument {
     }
     return { text, studentName: guessStudentName(text, filename), charCount: text.length, success: true }
   } catch (err: any) {
+    logParseFailure('txt', buffer, err)
     return {
       text: '',
       studentName: null,
@@ -367,6 +381,8 @@ TU TAREA: Transcribe TODO el contenido visible en la imagen tal como está escri
       lowConfidence,
     }
   } catch (err: any) {
+    // Almost always the vision call, whose details are already in ai.failed.
+    log.warn('document.parse_failed', { fileType: 'image', bytes: buffer.length, errorClass: errorName(err) })
     return {
       text: '',
       studentName: null,
@@ -462,8 +478,9 @@ export async function extractTextFromDocument(
       : fileType === 'image' ? await parseMaterialImage(buffer, filename, profile)
       : fileType === 'docx' ? parseDocx(buffer, filename)
       : parseTxt(buffer, filename)
-  } catch {
+  } catch (err) {
     // pdf-lib loads some broken files and then throws while counting their pages.
+    log.warn('document.parse_failed', { fileType, profile: options.profile ?? 'default', bytes: buffer.length, errorClass: errorName(err) })
     return { text: '', studentName: null, charCount: 0, success: false, error: 'No se pudo leer el archivo.', errorCode: 'unreadable' }
   }
   if (!result.success) return { ...result, errorCode: result.errorCode ?? (result.providerFailed ? 'provider_failed' : 'unreadable') }

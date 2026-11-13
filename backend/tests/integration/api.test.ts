@@ -2,11 +2,13 @@
  * HTTP-level tests against the real app, an in-memory database and a stubbed AI.
  * Covers CORS (EXTRA-03), tenancy, prompt limits, and the quiz generation path.
  */
-import { describe, expect, test, beforeEach } from 'bun:test'
+import { describe, expect, test, beforeEach, afterEach, spyOn } from 'bun:test'
 import { app } from '../../src/index'
+import { db as runtimeDb } from '../../src/db/runtime'
+import { __setLogSink, type LogEntry } from '../../src/utils/logger'
 import { db } from '../../src/db/client'
 import { installDefaultAI, installFailingAI, installFixedAI } from '../helpers/ai'
-import { IDS, SUBJECT_1, resetAll, seedCurriculum } from '../helpers/fixtures'
+import { IDS, SCHOOL_ID, SUBJECT_1, resetAll, seedCurriculum } from '../helpers/fixtures'
 import { asAdmin, asStudent1, asStudent3, asTeacher1, asTeacher2, authed, tokenFor } from '../helpers/auth'
 
 async function body<T = any>(res: Response): Promise<T> {
@@ -57,6 +59,125 @@ describe('CORS — EXTRA-03', () => {
       },
     })
     expect(res.headers.get('access-control-allow-origin')).toBeNull()
+  })
+
+  test('a preflight from an allowed origin may send X-Request-Id, and responses expose it', async () => {
+    const pre = await app.request('/api/student/agent', {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'http://localhost:3002',
+        'Access-Control-Request-Method': 'POST',
+        'Access-Control-Request-Headers': 'authorization,content-type,x-request-id',
+      },
+    })
+    expect(pre.headers.get('access-control-allow-headers')?.toLowerCase()).toContain('x-request-id')
+    const res = await app.request('/health', { headers: { Origin: 'http://localhost:3002' } })
+    expect(res.headers.get('access-control-expose-headers')?.toLowerCase()).toContain('x-request-id')
+  })
+})
+
+describe('request ids and access log', () => {
+  let entries: LogEntry[] = []
+  beforeEach(() => {
+    process.env.LOG_LEVEL = 'debug'
+    entries = []
+    __setLogSink((e) => entries.push(e))
+  })
+  afterEach(() => {
+    __setLogSink(null)
+    delete process.env.LOG_LEVEL
+  })
+  const accessLines = () => entries.filter((e) => e.event === 'http.request')
+
+  test('echoes a valid client id and logs one line under it', async () => {
+    const sent = 'abcd1234-0000-4000-8000-000000000000'
+    const echoed = await app.request('/health', { headers: { 'X-Request-Id': sent } })
+    expect(echoed.headers.get('x-request-id')).toBe(sent)
+    expect(accessLines().map((e) => e.requestId)).toContain(sent)
+  })
+
+  test('replaces a missing or malformed id with a generated one', async () => {
+    const none = await app.request('/health')
+    expect(none.headers.get('x-request-id')).toMatch(/^[0-9a-f-]{36}$/)
+    const bad = await app.request('/health', { headers: { 'X-Request-Id': 'bad id {"x":1}' } })
+    expect(bad.headers.get('x-request-id')).not.toBe('bad id {"x":1}')
+  })
+
+  test('the access line carries user, status and timing, but no query string', async () => {
+    await app.request('/api/teacher/classes?secret=x', authed(await asTeacher1()))
+    const lines = accessLines()
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatchObject({
+      level: 'info', method: 'GET', path: '/api/teacher/classes', status: 200,
+      userId: IDS.teacher1, role: 'docente',
+    })
+    expect(typeof lines[0].ms).toBe('number')
+    expect(JSON.stringify(lines[0])).not.toContain('secret')
+  })
+
+  test('4xx is logged at warn, healthy probes at debug', async () => {
+    await app.request('/api/teacher/classes')
+    await app.request('/health')
+    const [unauth, health] = accessLines()
+    expect(unauth).toMatchObject({ level: 'warn', status: 401 })
+    expect(health).toMatchObject({ level: 'debug', status: 200 })
+  })
+
+  test('lines logged inside a route carry the same request id as the access line', async () => {
+    seedCurriculum()
+    // A damaged stored quiz: generation still succeeds, and the damage is reported.
+    db.run(
+      `INSERT INTO published_quizzes (id, teacher_id, school_id, class_id, grade, group_name, subject, title, questions, quiz_number)
+       VALUES ('quiz-broken', ?, ?, ?, 7, 'A', ?, 'Roto', '{not json', 1)`,
+      [IDS.teacher1, SCHOOL_ID, IDS.class1, SUBJECT_1],
+    )
+    const res = await app.request('/api/teacher/quiz', authed(await asTeacher1(), {
+      method: 'POST',
+      body: { topic: 'Triángulos y ángulos', grade: 7, subject: SUBJECT_1, questions: 5 },
+    }))
+    expect(res.status).toBe(200)
+    const [access] = accessLines()
+    const parse = entries.filter((e) => e.event === 'data.parse_failed')
+    expect(parse).toEqual([expect.objectContaining({
+      level: 'warn', table: 'published_quizzes', rowId: 'quiz-broken', errorClass: 'SyntaxError', requestId: access.requestId,
+    })])
+  })
+
+  test('a handled admin 500 logs its cause before answering', async () => {
+    const token = await asAdmin()
+    const realQuery = runtimeDb.query.bind(runtimeDb)
+    // Fail only the FTS count; auth still needs the database.
+    const spy = spyOn(runtimeDb, 'query').mockImplementation(((sql: string) => {
+      if (sql.includes('pdf_chunks_fts')) throw new Error('fts gone')
+      return realQuery(sql)
+    }) as typeof runtimeDb.query)
+    let res: Response
+    try {
+      res = await app.request('/api/admin/rebuild-fts', authed(token, { method: 'POST' }))
+    } finally {
+      spy.mockRestore()
+    }
+    expect(res.status).toBe(500)
+    expect(entries.filter((e) => e.event === 'admin.rebuild_fts_failed')).toEqual([
+      expect.objectContaining({ level: 'error', error: expect.objectContaining({ message: 'fts gone' }) }),
+    ])
+  })
+
+  test('an unhandled error logs its cause once with the request id, and the access line at error', async () => {
+    // /ready queries the database with no try/catch, so a failing query reaches app.onError.
+    const spy = spyOn(runtimeDb, 'query').mockImplementation(() => { throw new Error('boom') })
+    let res: Response
+    try {
+      res = await app.request('/ready', { headers: { 'X-Request-Id': 'boomboom-1' } })
+    } finally {
+      spy.mockRestore()
+    }
+    expect(res.status).toBe(500)
+    expect(res.headers.get('x-request-id')).toBe('boomboom-1')
+    const unhandled = entries.filter((e) => e.event === 'http.unhandled')
+    expect(unhandled).toHaveLength(1)
+    expect(unhandled[0]).toMatchObject({ requestId: 'boomboom-1', path: '/ready', error: { name: 'Error', message: 'boom' } })
+    expect(accessLines()[0]).toMatchObject({ level: 'error', status: 500, requestId: 'boomboom-1' })
   })
 })
 

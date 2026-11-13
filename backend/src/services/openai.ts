@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { workSignal } from './workLease'
 import { env } from '../utils/env'
+import { errorName, log } from '../utils/logger'
 
 // OpenRouter speaks the OpenAI chat completions API, so a plain fetch is all we need.
 const CHAT_COMPLETIONS_URL = 'https://openrouter.ai/api/v1/chat/completions'
@@ -146,7 +147,24 @@ function noProviderSupportsParameters(error: unknown): boolean {
     && /Filter by Parameters|can handle the requested parameters/i.test(error.body)
 }
 
-async function postChatCompletion(key: string, body: unknown, signal?: AbortSignal): Promise<ChatCompletion> {
+/**
+ * The provider's error code and message, without anything else from the body:
+ * moderation errors echo the flagged input back, which is student content.
+ */
+function providerError(body: string): { code?: unknown; message?: string } {
+  try {
+    const parsed = JSON.parse(body) as { error?: { code?: unknown; message?: unknown } }
+    const message = typeof parsed?.error?.message === 'string' ? parsed.error.message.slice(0, 200) : undefined
+    return { code: parsed?.error?.code, message }
+  } catch {
+    return {}
+  }
+}
+
+async function postChatCompletion(key: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<ChatCompletion> {
+  const model = String(body.model)
+  const started = performance.now()
+  const elapsed = () => Math.round(performance.now() - started)
   for (let attempt = 0; ; attempt++) {
     signal?.throwIfAborted()
     let response: Response
@@ -163,13 +181,34 @@ async function postChatCompletion(key: string, body: unknown, signal?: AbortSign
         signal: AbortSignal.any([AbortSignal.timeout(AI_CALL_TIMEOUT_MS), ...(signal ? [signal] : [])]),
       })
     } catch (error) {
+      // A caller cancelling is not a failure: let it propagate unlogged.
       signal?.throwIfAborted()
-      if (attempt < MAX_RETRIES) { await Bun.sleep(500 * 2 ** attempt); continue }
+      // Network failure or our 45s timeout (TimeoutError).
+      const errorClass = errorName(error)
+      if (attempt < MAX_RETRIES) {
+        log.warn('ai.retry', { model, attempt: attempt + 1, errorClass })
+        await Bun.sleep(500 * 2 ** attempt)
+        continue
+      }
+      log.error('ai.failed', { model, attempts: attempt + 1, ms: elapsed(), errorClass, error })
       throw error
     }
-    if (response.ok) return (await response.json()) as ChatCompletion
-    if (attempt < MAX_RETRIES && RETRYABLE_STATUS.has(response.status)) { await Bun.sleep(500 * 2 ** attempt); continue }
-    throw new AIRequestError(response.status, await response.text().catch(() => ''))
+    if (response.ok) {
+      const completion = (await response.json()) as ChatCompletion
+      log.debug('ai.call', { model, attempts: attempt + 1, ms: elapsed(), tokens: completion.usage?.total_tokens })
+      return completion
+    }
+    if (attempt < MAX_RETRIES && RETRYABLE_STATUS.has(response.status)) {
+      log.warn('ai.retry', { model, attempt: attempt + 1, status: response.status })
+      await Bun.sleep(500 * 2 ** attempt)
+      continue
+    }
+    const failure = new AIRequestError(response.status, await response.text().catch(() => ''))
+    // The structured-output fallback handles this one and logs it as ai.schema_unsupported.
+    if (!noProviderSupportsParameters(failure)) {
+      log.error('ai.failed', { model, attempts: attempt + 1, ms: elapsed(), status: response.status, provider: providerError(failure.body) })
+    }
+    throw failure
   }
 }
 
@@ -192,7 +231,7 @@ async function postStructuredChatCompletion(
     }, signal)
   } catch (error) {
     if (!noProviderSupportsParameters(error)) throw error
-    console.warn(`⚠️  ${String(body.model)}: no provider supports the JSON schema "${format.name}", retrying without it`)
+    log.warn('ai.schema_unsupported', { model: String(body.model), schema: format.name })
     return postChatCompletion(key, body, signal)
   }
 }

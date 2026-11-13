@@ -10,6 +10,7 @@ import { atomicRoute } from '../../db/atomicRoute'
 import { newId } from '../../utils/id'
 import { validateAssignmentFile } from '../../services/assignmentFiles'
 import { undoPaperMatch, attachPaper, massRoster, PaperMatchConflict } from '../../services/massGrading'
+import { log } from '../../utils/logger'
 
 export const massGradingRoutes = new Hono<AppEnv>()
 massGradingRoutes.post('/mass-grading/:assignmentId/files', bodyLimit({ maxSize:15*1024*1024 }), atomicRoute(async c => {
@@ -85,7 +86,7 @@ massGradingRoutes.post('/mass-grading/:assignmentId/retry-grading', atomicRoute(
     grading_error = NULL, grading_started_at = NULL
     WHERE assignment_id = ? AND ${retryableSql()}
       AND id = COALESCE(?, id) RETURNING id`).all(assignment.id, body.submissionId ?? null)
-  console.info('[submission-grading] retry queued', {assignmentId:assignment.id, requestedSubmissionId:body.submissionId ?? null, count:rows.length, queuedSubmissionIds:rows.map(row => row.id)})
+  log.info('grading.retry_queued', {assignmentId:assignment.id, requestedSubmissionId:body.submissionId ?? null, count:rows.length, queuedSubmissionIds:rows.map(row => row.id)})
   return c.json<QueuedResponse>({queued:rows.length})
 }))
 

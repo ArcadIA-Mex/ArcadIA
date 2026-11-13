@@ -3,6 +3,7 @@ import { mkdirSync, renameSync, existsSync } from 'fs'
 import { join } from 'path'
 import { renumberAllPublishedAssignments } from './sqliteRenumber'
 import { env } from '../utils/env'
+import { log } from '../utils/logger'
 
 /**
  * Resolve where the SQLite file lives.
@@ -72,16 +73,15 @@ function quarantineCorruptDB(path: string): void {
     const dest = `${path}.corrupt-${stamp}${ext}`
     try {
       renameSync(p, dest)
-      console.error(`[db] CORRUPT DATABASE quarantined: ${p} -> ${dest}`)
+      log.error('db.quarantined', { from: p, to: dest })
     } catch (err) {
-      console.error(`[db] Could not quarantine ${p}:`, err)
+      log.error('db.quarantine_failed', { path: p, error: err })
       throw err
     }
   }
-  console.error(
-    '[db] Starting with an EMPTY database. The previous file was preserved above — ' +
-      'restore it before serving traffic if it held real data.',
-  )
+  log.error('db.started_empty', {
+    hint: 'The previous file was preserved (see db.quarantined); restore it before serving traffic if it held real data.',
+  })
 }
 
 function openDB(): Database {
@@ -132,12 +132,10 @@ function repairInvisibleGrades(): void {
        SET released = 0
        WHERE released = 1 AND score IS NULL AND ai_score IS NOT NULL`,
     )
-    console.warn(
-      `[db] Reparadas ${stale.c} entrega(s) con calificación invisible — ` +
-        'ahora aparecen como borrador para revisión del maestro.',
-    )
+    // Released with no visible score; moved back to drafts for teacher review.
+    log.warn('db.repaired_invisible_grades', { submissions: stale.c })
   } catch (err) {
-    console.error('[db] No se pudo reparar entregas con calificación invisible:', err)
+    log.error('db.repair_invisible_grades_failed', { error: err })
   }
 }
 
