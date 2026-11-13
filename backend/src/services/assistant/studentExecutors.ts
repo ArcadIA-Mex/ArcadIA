@@ -82,11 +82,19 @@ const answer: Executor = async (action, ctx) => {
   const agent = AGENT_FOR_STYLE[action.style ?? 'explain']
   const body = { prompt: ctx.message, conversation: ctx.history.slice(-6), language: ctx.language, agent, subject: action.subject ?? undefined }
   let result: { respuesta: string; fuentes?: Array<{ libro?: string; pagina?: number | null; externa?: boolean }> }
+  // "Allow external sources" off: a general question is answered from the textbook of its
+  // subject, and one with no subject to look in is refused (the turn then gives its prompt back).
+  const external = action.generalEducation && action.allowExternal !== false
+  if (action.generalEducation && !external && !action.sectionId && !action.subject) {
+    // Ids and counts only, never the question.
+    console.info('[student-assistant] external sources blocked', { actionId: ctx.actionId, grade })
+    throw new ActionFailure('external_sources_off')
+  }
   try {
     const section = action.sectionId ? await loadSectionContext(ctx.user, action.sectionId) : null
     if (section) {
       result = await answerTextbookSection(section, body)
-    } else if (action.generalEducation) {
+    } else if (external) {
       result = await answerGeneralEducation(body, grade)
     } else {
       const prompt = withConversationContext(ctx.message, ctx.history.slice(-6))

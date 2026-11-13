@@ -106,6 +106,32 @@ describe('external sources', () => {
     } } })
     expect(callsWith(GENERAL_PROMPT)).toHaveLength(1)
   })
+
+  test('with the switch off, a general question with no class to look in is refused for free', async () => {
+    db.run('UPDATE classes SET is_active = 0')
+    installAI({ scope: general, resolver: () => actions(act('answer')) })
+    const { body } = await send(await asStudent1(), { message: '¿Qué es un polígono regular?', subject: undefined, allowExternal: false })
+    expect(body.turn.actions[0]).toMatchObject({ status: 'failed', errorCode: 'external_sources_off', retryable: false })
+    expect(body.turn.context.allowExternal).toBe(false)
+    expect(body.quota.used).toBe(0)
+    expect(callsWith(GENERAL_PROMPT)).toHaveLength(0)
+  })
+
+  test('with the switch off, a general question in a class is answered from the textbook only', async () => {
+    installAI({ scope: general, resolver: () => actions(act('answer')) })
+    const { body } = await send(await asStudent1(), { message: '¿Qué es un polígono regular?', allowExternal: false })
+    expect(body.turn.actions[0]!.status).toBe('completed')
+    expect(body.turn.actions[0]!.result!.answer!.sources.some(s => s.externa)).toBe(false)
+    expect(callsWith(GENERAL_PROMPT)).toHaveLength(0)
+    expect(body.quota.used).toBe(1)
+  })
+
+  test('the switch must be true or false', async () => {
+    installAI()
+    const { status, body } = await send(await asStudent1(), { allowExternal: 'no' })
+    expect(status).toBe(400)
+    expect(body.errorCode).toBe('assistant_invalid')
+  })
 })
 
 describe('the scope check and the quota', () => {

@@ -24,6 +24,8 @@ export interface StudentBoundAction {
   workIds: string[]
   /** The scope check's call: a standalone school question that needs no textbook. */
   generalEducation: boolean
+  /** The student's "Allow external sources" switch. Absent on actions stored before it: allowed. */
+  allowExternal?: boolean
   /** The student's attachments an answer reads. Bound actions stored before attachments have none. */
   fileIds?: string[]
   fileNames?: string[]
@@ -45,6 +47,8 @@ export interface StudentBindingContext {
   hint: boolean
   workIds: string[]
   generalEducation: boolean
+  /** False when the student turned "Allow external sources" off. */
+  allowExternal?: boolean
   /** Attachments of the message, already checked against the student. */
   files?: Array<{ id: string; filename: string }>
 }
@@ -135,6 +139,7 @@ export function bindStudentActions(output: StudentResolverOutput, ctx: StudentBi
       hint: ctx.hint,
       workIds: ctx.workIds,
       generalEducation: ctx.generalEducation,
+      allowExternal: ctx.allowExternal !== false,
       // Only an answer reads the attachments; study tools are made from the textbook.
       fileIds: action.intent === 'answer' ? (ctx.files ?? []).map(f => f.id) : [],
       fileNames: action.intent === 'answer' ? (ctx.files ?? []).map(f => f.filename) : [],

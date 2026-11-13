@@ -185,6 +185,8 @@ export const en = {
   },
   // Assignment creation wizard (NewAssignmentPage).
   studentAssistant: {
+    allowExternal: "Allow external sources",
+    allowExternalHint: "When off, answers come only from your textbooks.",
     askForHelp: "Ask for help",
     workStarter: "Can you help me with this work? Give me a hint to start.",
     workFallback: "this work",
@@ -251,6 +253,7 @@ export const en = {
       notFound: "I couldn't find that. Try naming it another way.",
       changed: "That item changed in another tab. Try again.",
       scopeUnavailable: "I couldn't check your question right now. No question was used. Try again.",
+      externalOff: "This isn't in your textbooks. Turn on “Allow external sources” to get an answer from AI general knowledge. No question was used.",
       busy: "Wait for your other question to finish.",
       subjectNotFound: "That subject isn't one of your classes.",
       sectionNotFound: "We couldn't find that textbook section.",

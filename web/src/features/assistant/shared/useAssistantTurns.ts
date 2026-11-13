@@ -29,7 +29,7 @@ export interface PendingSend {
   /** Uploaded files sent with the message, for its chips and the request's `fileIds`. */
   files?: Array<{ id: string; filename: string }>;
   /** Fields of one role's request, such as the student's subject and section. */
-  extra?: Record<string, string>;
+  extra?: Record<string, string | boolean>;
   status: 'sending' | 'failed';
   error?: unknown;
 }

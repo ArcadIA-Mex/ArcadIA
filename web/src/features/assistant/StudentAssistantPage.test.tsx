@@ -165,3 +165,34 @@ it('"Pedir ayuda" on work that already has a chat reopens that chat', async () =
   expect(await screen.findByText('Lee la primera pregunta con calma.')).toBeInTheDocument();
   await waitFor(() => expect(router.state.location.search).toContain('chat=work-chat-1'));
 });
+
+it('sends textbook-only questions until the student allows external sources, inside the message box', async () => {
+  show('/estudiante/agentes', (url, init) => {
+    if (!(url.endsWith('/student/assistant') && init?.method === 'POST')) return undefined;
+    const { clientMessageId, chatId } = JSON.parse(String(init.body));
+    return json({ turn: turnOf({ id: `turn-${clientMessageId}`, chatId, clientMessageId, message: 'Pregunta', status: 'done', actions: [action({ id: `a-${clientMessageId}`, intent: 'answer', status: 'completed',
+      result: { answer: { text: `Respuesta ${posts().length}`, sources: [{ libro: 'AI general knowledge (not from your textbooks)', pagina: null, externa: true }], mode: 'respuesta' } } })] }), quota: { used: 3, limit: 30 } });
+  });
+  const toggle = await screen.findByRole('switch', { name: 'Permitir fuentes externas' });
+  expect(toggle).not.toBeChecked();
+  // Inside the message box, next to the send button.
+  expect(toggle.closest('form')).toContainElement(screen.getByRole('button', { name: 'Enviar mensaje' }));
+  await userEvent.type(screen.getByRole('textbox', { name: 'Tu mensaje' }), 'Primera{Enter}');
+  await screen.findByText('Respuesta 1');
+  await userEvent.click(toggle);
+  await userEvent.type(screen.getByRole('textbox', { name: 'Tu mensaje' }), 'Segunda{Enter}');
+  await screen.findByText('Respuesta 2');
+  expect(posts().map(body => body.allowExternal)).toEqual([false, true]);
+  expect(localStorage.getItem(`arcadia.allowExternal.${account.id}`)).toBe('1');
+  // An AI general-knowledge source is labelled and comes with the disclaimer.
+  expect(screen.getAllByText('Fuentes: Conocimiento general de la IA (no viene de tus libros)')).not.toHaveLength(0);
+  expect(screen.getAllByRole('note')[0]).toHaveTextContent('no es 100 % verificable. La IA puede cometer errores');
+});
+
+it('explains a refusal when external sources are off', async () => {
+  show('/estudiante/agentes', (url, init) => url.endsWith('/student/assistant') && init?.method === 'POST'
+    ? json({ turn: turnOf({ status: 'done', message: '¿Qué es un polígono?', actions: [action({ intent: 'answer', status: 'failed', errorCode: 'external_sources_off' })] }), quota: { used: 2, limit: 30 } })
+    : undefined);
+  await userEvent.type(await screen.findByRole('textbox', { name: 'Tu mensaje' }), '¿Qué es un polígono?{Enter}');
+  expect(await screen.findByText(/Activa «Permitir fuentes externas»/)).toBeInTheDocument();
+});

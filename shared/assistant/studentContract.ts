@@ -118,6 +118,8 @@ export interface StudentAssistantContext {
   workId?: string
   /** The chat's own key, such as `textbook:<sectionId>`, so a side panel finds its chat again. */
   contextKey?: string
+  /** The student's "Allow external sources" switch when the message was sent, so a retry keeps it. */
+  allowExternal?: boolean
 }
 
 export interface StudentAssistantTurn {
@@ -150,6 +152,11 @@ export interface StudentAssistantRequest {
   /** The student's own uploaded photos or PDFs. Someone else's file is a 404 before any AI call. */
   fileIds?: string[]
   language?: 'es' | 'en'
+  /**
+   * The "Allow external sources" switch. False answers only from the student's textbooks, never
+   * from the AI's general knowledge. Absent counts as true, as before the switch existed.
+   */
+  allowExternal?: boolean
 }
 
 /** The daily prompt count after this turn, for "X de Y consultas hoy". */

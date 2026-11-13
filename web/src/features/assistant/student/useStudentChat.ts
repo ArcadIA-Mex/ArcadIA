@@ -5,6 +5,7 @@ import { chats as chatsApi, student, type ChatSummary } from '@/api';
 import { useAuth } from '@/auth';
 import { useI18n } from '@/i18n';
 import { buildTimeline, newClientMessageId, useAssistantTurns, type AssistantApi } from '../shared/useAssistantTurns';
+import { useAllowExternal } from './useAllowExternal';
 
 interface Options {
   /** Names the chat, so the panel finds it again on any device: `textbook:<sectionId>`, a unit's key… */
@@ -23,6 +24,7 @@ export function useStudentChat({ contextKey, subject: wantedSubject, sectionId }
   const { user } = useAuth();
   const { locale } = useI18n();
   const qc = useQueryClient();
+  const [allowExternal, setAllowExternal] = useAllowExternal(user?.id);
   // Only a subject the student takes goes with a message; the server would refuse any other.
   const schedule = useQuery({ queryKey: ['student', 'schedule'], queryFn: () => student.schedule() });
   const subject = (Array.isArray(schedule.data) ? schedule.data : []).some(row => row.subject === wantedSubject) ? wantedSubject : undefined;
@@ -77,9 +79,9 @@ export function useStudentChat({ contextKey, subject: wantedSubject, sectionId }
   const send = useCallback((text: string) => {
     const message = text.trim();
     if (!message || busy) return false;
-    turns.send(message, undefined, undefined, { contextKey, ...(subject ? { subject } : {}), ...(sectionId ? { sectionId } : {}) });
+    turns.send(message, undefined, undefined, { contextKey, ...(subject ? { subject } : {}), ...(sectionId ? { sectionId } : {}), allowExternal });
     return true;
-  }, [busy, turns, contextKey, subject, sectionId]);
+  }, [busy, turns, contextKey, subject, sectionId, allowExternal]);
 
   return {
     entries,
@@ -97,5 +99,8 @@ export function useStudentChat({ contextKey, subject: wantedSubject, sectionId }
     used,
     limit,
     atLimit,
+    /** The student's "Allow external sources" switch, shared with the assistant page. */
+    allowExternal,
+    setAllowExternal,
   };
 }
