@@ -53,7 +53,7 @@ mock builds.
 | `PUBLIC_API_URL` | Backend API origin. Defaults to `http://localhost:3001`. |
 | `PUBLIC_API_MOCKS` | `1` serves the API from `src/mocks` instead of a backend. Leave unset in production builds. |
 | `PUBLIC_DEMO` | `1` with `PUBLIC_API_MOCKS=1`: demo build (data kept across reloads, demo account buttons). |
-| `PUBLIC_ERROR_ENDPOINT` | Optional. Receives browser error reports (no student content): uncaught errors, crashed screens (`source: route`), API 5xx responses, and at most one timeout and one offline failure every 5 minutes (`source: api`). API reports carry `requestId` and `endpoint` (no query string) to match backend logs. |
+| `PUBLIC_ERROR_ENDPOINT` | Optional. Receives browser error reports (no student content): uncaught errors, crashed screens (`source: route`), 5xx responses that never reached the backend (no `X-Request-Id` echoed, such as Render's proxy during a deploy; one per status code every 5 minutes), and at most one timeout and one offline failure every 5 minutes (`source: api`). A 5xx the backend produced is not reported: its log already has it under the same id. API reports carry `requestId` and `endpoint` (no query string) to match backend logs. |
 | `PUBLIC_RELEASE` | Optional. Release id attached to error reports, e.g. the git SHA. |
 | `PUBLIC_CONTACT_EMAIL` | Optional. Shown as a `mailto:` link when the `/contacto` form cannot send. |
 | `PORT` | Dev server port. Defaults to `3002`. |

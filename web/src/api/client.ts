@@ -24,15 +24,23 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): voi
   onUnauthorized = handler;
 }
 
-// When each network failure kind was last reported. A dropped connection fails every request
-// on screen at once; one report per kind per window says enough, and a later outage in a
-// long-open tab is still reported.
-const NETWORK_REPORT_WINDOW_MS = 5 * 60_000;
-const lastNetworkReport = new Map<string, number>();
+// When each kind of failure was last reported (a network failure kind, or a 5xx status). An
+// outage fails every request on screen at once; one report per kind per window says enough,
+// and a later outage in a long-open tab is still reported.
+const REPORT_WINDOW_MS = 5 * 60_000;
+const lastReport = new Map<string, number>();
 
-/** Test hook: forget which network failures were reported. */
-export function resetReportedNetworkFailures(): void {
-  lastNetworkReport.clear();
+function shouldReport(kind: string): boolean {
+  const now = Date.now();
+  const last = lastReport.get(kind);
+  if (last !== undefined && now - last < REPORT_WINDOW_MS) return false;
+  lastReport.set(kind, now);
+  return true;
+}
+
+/** Test hook: forget which failures were reported. */
+export function __resetReportRateLimits(): void {
+  lastReport.clear();
 }
 
 async function request<T = unknown>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -41,6 +49,8 @@ async function request<T = unknown>(path: string, options: RequestOptions = {}):
   // Sent so the backend logs this request under the same id; its first 8 characters are
   // the support code shown on server errors. The backend's CORS allows and exposes it.
   const requestId = newRequestId();
+  // For reports: the path without its query string, so search text and filters stay out.
+  const endpoint = path.split('?')[0];
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'X-Request-Id': requestId,
@@ -69,13 +79,7 @@ async function request<T = unknown>(path: string, options: RequestOptions = {}):
     if (isAbortError(err) && !timedOut) throw err;
     const failure = classifyFetchError(err, timedOut);
     failure.requestId = requestId;
-    const now = Date.now();
-    const last = lastNetworkReport.get(failure.kind);
-    if (last === undefined || now - last >= NETWORK_REPORT_WINDOW_MS) {
-      lastNetworkReport.set(failure.kind, now);
-      // endpoint without the query string: search text and filters stay out of reports.
-      reportError(failure, { requestId, source: 'api', endpoint: path.split('?')[0] });
-    }
+    if (shouldReport(failure.kind)) reportError(failure, { requestId, source: 'api', endpoint });
     throw failure;
   } finally {
     clearTimeout(timer);
@@ -86,8 +90,14 @@ async function request<T = unknown>(path: string, options: RequestOptions = {}):
     const body = (await res.json().catch(() => ({ error: 'Error de red' }))) as { error?: string };
     if (res.status === 401 && token) onUnauthorized?.();
     const error = new ApiError(body.error ?? 'Error desconocido', res.status, body);
-    error.requestId = res.headers.get('X-Request-Id') ?? requestId;
-    if (res.status >= 500) reportError(error, { requestId: error.requestId, status: res.status, source: 'api', endpoint: path.split('?')[0] });
+    const echoedId = res.headers.get('X-Request-Id');
+    error.requestId = echoedId ?? requestId;
+    // A response our backend produced echoes X-Request-Id and is already in its logs
+    // (http.request, and http.unhandled for a crash) under the same id. Only report 5xx
+    // responses from something in between, such as Render's proxy during a deploy or crash.
+    if (res.status >= 500 && !echoedId && shouldReport(`status:${res.status}`)) {
+      reportError(error, { requestId: error.requestId, status: res.status, source: 'api', endpoint });
+    }
     throw error;
   }
 

@@ -2,7 +2,7 @@ import { http, HttpResponse } from 'msw';
 import { API_URL } from '@/lib/env';
 import { reportError } from '@/lib/monitoring';
 import { server } from '@/mocks/server';
-import { get, resetReportedNetworkFailures, setUnauthorizedHandler } from './client';
+import { get, __resetReportRateLimits, setUnauthorizedHandler } from './client';
 import { ApiError, NetworkError, messageForError } from './errors';
 import { tokenStore } from './tokenStore';
 
@@ -21,7 +21,7 @@ describe('api client', () => {
     server.resetHandlers();
     setUnauthorizedHandler(null);
     tokenStore.clear();
-    resetReportedNetworkFailures();
+    __resetReportRateLimits();
     vi.mocked(reportError).mockClear();
   });
 
@@ -154,6 +154,36 @@ describe('api client', () => {
     now.mockReturnValue(1_000_000 + 5 * 60_000);
     await get('/api/down').catch(() => undefined);
     expect(reportError).toHaveBeenCalledTimes(2);
+    now.mockRestore();
+  });
+
+  it('does not report a 5xx our backend produced, which its logs already hold', async () => {
+    server.use(
+      http.get(url('/api/crash'), () => HttpResponse.json({ error: 'Error interno del servidor' }, { status: 500, headers: { 'X-Request-Id': 'backend-id-1234' } })),
+      http.get(url('/api/rubric'), () => HttpResponse.json({ errorCode: 'rubric_interpretation_failed' }, { status: 502, headers: { 'X-Request-Id': 'backend-id-5678' } })),
+    );
+    const err = (await get('/api/crash').catch((e: unknown) => e)) as ApiError;
+    await get('/api/rubric').catch(() => undefined);
+    expect(reportError).not.toHaveBeenCalled();
+    // The support code still matches the backend's log line.
+    expect(messageForError(err, 'x')).toContain('backend-');
+  });
+
+  it('reports a 5xx from in front of the backend once per status per window', async () => {
+    server.use(
+      http.get(url('/api/a'), () => new HttpResponse('Bad Gateway', { status: 502 })),
+      http.get(url('/api/b'), () => new HttpResponse('Service Unavailable', { status: 503 })),
+    );
+    const now = vi.spyOn(Date, 'now').mockReturnValue(2_000_000);
+    const first = (await get('/api/a?secret=1').catch((e: unknown) => e)) as ApiError;
+    await get('/api/a').catch(() => undefined);
+    await get('/api/b').catch(() => undefined);
+    expect(reportError).toHaveBeenCalledTimes(2);
+    expect(reportError).toHaveBeenNthCalledWith(1, first, { requestId: first.requestId, status: 502, source: 'api', endpoint: '/api/a' });
+    expect(vi.mocked(reportError).mock.calls[1]?.[1]).toMatchObject({ status: 503, endpoint: '/api/b' });
+    now.mockReturnValue(2_000_000 + 5 * 60_000);
+    await get('/api/a').catch(() => undefined);
+    expect(reportError).toHaveBeenCalledTimes(3);
     now.mockRestore();
   });
 });
