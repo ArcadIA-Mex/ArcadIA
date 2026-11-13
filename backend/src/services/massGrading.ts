@@ -4,6 +4,7 @@ import { newId } from '../utils/id'
 import { extractTextFromDocument } from './documentParser'
 import { callAI } from './openai'
 import { validateAssignmentFile } from './assignmentFiles'
+import { errorName, log } from '../utils/logger'
 
 export class PaperMatchConflict extends Error {
   constructor(message: string) {
@@ -129,7 +130,7 @@ export async function processMassGrading() {
         if (!identity || typeof identity !== 'object' || !('name' in identity) || !('confident' in identity)) throw new Error('Invalid identity response')
         const name = typeof identity.name === 'string' ? identity.name : ''
         const match = matchStudentName(name, roster)
-        console.info('[mass-grading] identity decision', {documentId:item.id,ocrLowConfidence:parsed.lowConfidence,identityConfident:identity.confident === true,hasName:!!name,hasRosterMatch:!!match})
+        log.info('mass_grading.identity', {documentId:item.id,ocrLowConfidence:parsed.lowConfidence,identityConfident:identity.confident === true,hasName:!!name,hasRosterMatch:!!match})
         reason = 'mass_name_uncertain'
         if (parsed.lowConfidence || identity.confident !== true || !match) throw new Error('Name uncertain or ambiguous. Match this paper to an unassigned student manually.')
         if (normalize(name) !== normalize(`${match.nombre} ${match.apellido}`)) {
@@ -141,8 +142,11 @@ export async function processMassGrading() {
         reason = 'mass_provider_retry'
         await attachPaper(item.id, match.id, session.teacher_id, lease)
       } catch (error) {
-        console.error('[mass-grading] processing failed', {documentId:item.id,phase}, error instanceof Error ? error.name : 'Unknown error')
-        await db.run("UPDATE bulk_grading_documents SET status = 'error', error_message = ? WHERE id = ? AND status = 'grading' AND graded_at = ?", [error instanceof PaperMatchConflict ? 'mass_duplicate' : reason, item.id, lease])
+        const code = error instanceof PaperMatchConflict ? 'mass_duplicate' : reason
+        // An uncertain name or a duplicate is an expected outcome the teacher resolves by hand.
+        const expected = code === 'mass_name_uncertain' || code === 'mass_duplicate'
+        log[expected ? 'info' : 'warn']('mass_grading.paper_failed', {documentId:item.id, stage:phase, code, reason:errorName(error)})
+        await db.run("UPDATE bulk_grading_documents SET status = 'error', error_message = ? WHERE id = ? AND status = 'grading' AND graded_at = ?", [code, item.id, lease])
       }
     })
   }

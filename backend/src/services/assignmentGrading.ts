@@ -1,6 +1,7 @@
 import { type GradeTrace, gradeWithPlan, validateRubricPlan } from './rubricPipeline'
 import { callAI } from './openai'
 import { isDeterministicType, normalizeQuestionType, type QuestionType } from '@shared/assessments/questionTypes'
+import { log } from '../utils/logger'
 
 export type AssignmentType = 'comprehension' | 'qa' | 'upload'
 
@@ -227,7 +228,7 @@ export async function gradeSubmissionWithAI(opts: {
     let plan
     try { plan = validateRubricPlan(JSON.parse(opts.rubricPlan), opts.rubric.trim(), opts.maxScore) }
     catch (error) {
-      console.error('[rubric-grading] plan-validation failed', {...opts.trace, reason:error instanceof SyntaxError ? 'Invalid stored JSON' : error instanceof Error ? error.message : 'Unknown'})
+      log.error('rubric.plan_invalid', {...opts.trace, reason:error instanceof SyntaxError ? 'Invalid stored JSON' : error instanceof Error ? error.message : 'Unknown'})
       throw error
     }
     confirmedPlan = plan

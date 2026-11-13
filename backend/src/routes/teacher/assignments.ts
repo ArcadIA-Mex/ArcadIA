@@ -33,7 +33,8 @@ assignmentsRoutes.post('/assignments/rubric/interpret', bodyLimit({ maxSize: 100
   try { return c.json(await interpretRubric(body.source.trim(), body.maxScore)) }
   catch (error) {
     const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : undefined
-    console.error('[rubric-interpretation] failed', error instanceof Error ? error.message : 'Unknown error', cause ?? '')
+    // Validator and provider messages only; the rubric text never goes in the log.
+    log.warn('rubric.interpret_failed', { reason: error instanceof Error ? error.message : errorName(error), cause })
     return c.json({ error: 'Could not interpret rubric', errorCode: 'rubric_interpretation_failed' }, 422)
   }
 })
