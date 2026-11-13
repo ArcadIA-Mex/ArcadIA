@@ -1010,6 +1010,35 @@ export interface StudentDetailResponse {
   totalPrompts: number;
   sessions: number;
   subjects: Array<{ subject: string; count: number }>;
+  /** Most recent question to the agent in this teacher's subjects (seconds), if any. */
+  lastActive?: number | null;
+  /** This teacher's assignments for the student's class, newest first. */
+  assignments?: StudentAssignmentRow[];
+  assignmentSummary?: StudentAssignmentSummary;
+}
+
+export interface StudentAssignmentRow {
+  id: string;
+  title: string;
+  subject: string;
+  due_at: number | null;
+  max_score: number;
+  submitted_at: number | null;
+  late: boolean;
+  status: 'missing' | 'not_submitted' | 'submitted' | 'graded';
+  /** Released grade only. */
+  score: number | null;
+}
+
+export interface StudentAssignmentSummary {
+  assigned: number;
+  submitted: number;
+  late: number;
+  missing: number;
+  awaitingReview: number;
+  graded: number;
+  /** Mean released grade as a percentage, or null when nothing is graded yet. */
+  average: number | null;
 }
 
 export interface ClassStats {

@@ -507,3 +507,34 @@ it('requires reconciliation of manual edits after a rubric change',async()=>{
  await userEvent.click(reset);
  expect(score).toHaveValue(81);
 });
+
+it('shows a student profile with grades by assignment and recent questions', async () => {
+  const base = fetchMock.getMockImplementation()!;
+  const prompts = Array.from({ length: 10 }, (_, i) => ({ id: `p${i}`, agent: 'explica', subject: 'Lenguajes', prompt: `Question ${i}`, response_preview: 'Answer', created_at: 1_800_000_000 - i }));
+  fetchMock.mockImplementation(async (input, init) => {
+    const url = path(input);
+    if (url.endsWith('/teacher/student/s1')) return json({
+      id: 's1', nombre: 'Luis', apellido: 'Paz', grade: 7, group_name: 'A', promptsToday: 2, totalPrompts: 10, sessions: 4,
+      subjects: [{ subject: 'Lenguajes', count: 10 }], lastActive: 1_800_000_000,
+      assignments: [
+        { id: 'a1', title: 'Essay', subject: 'Lenguajes', due_at: 1_799_000_000, max_score: 20, submitted_at: 1_799_100_000, late: true, status: 'graded', score: 15 },
+        { id: 'a2', title: 'Poem', subject: 'Lenguajes', due_at: 1_799_000_000, max_score: 100, submitted_at: null, late: false, status: 'missing', score: null },
+      ],
+      assignmentSummary: { assigned: 2, submitted: 1, late: 1, missing: 1, awaitingReview: 0, graded: 1, average: 75 },
+    });
+    if (url.endsWith('/teacher/student/s1/prompts')) return json({ student: { id: 's1' }, prompts });
+    return base(input, init);
+  });
+  show('/docente/alumnos/s1');
+  expect(await screen.findByText('75%')).toBeInTheDocument();
+  expect(screen.getByText('1 / 2')).toBeInTheDocument();
+  const grades = screen.getByRole('table', { name: 'Grades by assignment' });
+  expect(within(grades).getByRole('link', { name: 'Essay' })).toHaveAttribute('href', '/docente/tareas/a1?student=s1');
+  expect(within(grades).getByText('15 / 20')).toBeInTheDocument();
+  expect(within(grades).getByText('Late')).toBeInTheDocument();
+  expect(within(grades).getByText('Missing')).toBeInTheDocument();
+  expect(await screen.findByText('Question 7')).toBeInTheDocument();
+  expect(screen.queryByText('Question 9')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Show all (10)' }));
+  expect(screen.getByText('Question 9')).toBeInTheDocument();
+});
