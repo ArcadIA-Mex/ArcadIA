@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { workSignal } from './workLease'
 import { env } from '../utils/env'
-import { log } from '../utils/logger'
+import { errorName, log } from '../utils/logger'
 
 // OpenRouter speaks the OpenAI chat completions API, so a plain fetch is all we need.
 const CHAT_COMPLETIONS_URL = 'https://openrouter.ai/api/v1/chat/completions'
@@ -184,13 +184,13 @@ async function postChatCompletion(key: string, body: Record<string, unknown>, si
       // A caller cancelling is not a failure: let it propagate unlogged.
       signal?.throwIfAborted()
       // Network failure or our 45s timeout (TimeoutError).
-      const reason = error instanceof Error ? error.name : 'Unknown'
+      const errorClass = errorName(error)
       if (attempt < MAX_RETRIES) {
-        log.warn('ai.retry', { model, attempt: attempt + 1, reason })
+        log.warn('ai.retry', { model, attempt: attempt + 1, errorClass })
         await Bun.sleep(500 * 2 ** attempt)
         continue
       }
-      log.error('ai.failed', { model, attempts: attempt + 1, ms: elapsed(), reason, error })
+      log.error('ai.failed', { model, attempts: attempt + 1, ms: elapsed(), errorClass, error })
       throw error
     }
     if (response.ok) {

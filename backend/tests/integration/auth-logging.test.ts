@@ -8,7 +8,7 @@ import { db } from '../../src/db/client'
 import { IDS, resetAll } from '../helpers/fixtures'
 import { hashPassword } from '../../src/utils/crypto'
 import { asTeacher1, authed } from '../helpers/auth'
-import { setLogSink, type LogEntry } from '../../src/utils/logger'
+import { __setLogSink, type LogEntry } from '../../src/utils/logger'
 
 let entries: LogEntry[] = []
 const events = (name: string) => entries.filter((e) => e.event === name)
@@ -22,10 +22,10 @@ beforeEach(() => {
   resetAll()
   process.env.LOG_LEVEL = 'debug'
   entries = []
-  setLogSink((e) => entries.push(e))
+  __setLogSink((e) => entries.push(e))
 })
 afterEach(() => {
-  setLogSink(null)
+  __setLogSink(null)
   delete process.env.LOG_LEVEL
 })
 

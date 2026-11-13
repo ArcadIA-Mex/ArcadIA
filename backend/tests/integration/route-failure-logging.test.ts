@@ -10,7 +10,7 @@ import { IDS, resetAll, seedCurriculum } from '../helpers/fixtures'
 import { asStudent1, asTeacher1, authed } from '../helpers/auth'
 import { installFailingAI, installFixedAI } from '../helpers/ai'
 import { setAIHandler } from '../../src/services/openai'
-import { setLogSink, type LogEntry } from '../../src/utils/logger'
+import { __setLogSink, type LogEntry } from '../../src/utils/logger'
 
 let entries: LogEntry[] = []
 const events = (name: string) => entries.filter((e) => e.event === name)
@@ -29,10 +29,10 @@ beforeEach(() => {
   seedCurriculum()
   process.env.LOG_LEVEL = 'debug'
   entries = []
-  setLogSink((e) => entries.push(e))
+  __setLogSink((e) => entries.push(e))
 })
 afterEach(() => {
-  setLogSink(null)
+  __setLogSink(null)
   delete process.env.LOG_LEVEL
 })
 
@@ -82,7 +82,7 @@ test('an unreadable AI grade is named GradeParseError on submit and in the teach
   }))
   expect(submitted.status).toBeLessThan(300)
   const [onSubmit] = events('grading.submit_failed')
-  expect(onSubmit).toMatchObject({ level: 'warn', assignmentId, reason: 'GradeParseError' })
+  expect(onSubmit).toMatchObject({ level: 'warn', assignmentId, errorClass: 'GradeParseError' })
   // The submission keeps the reason code the teacher's screen translates.
   expect((db.query('SELECT grading_error FROM assignment_submissions WHERE id = ?').get(String(onSubmit.submissionId)) as any).grading_error)
     .toBe('grade_evaluation_failed')
@@ -90,7 +90,7 @@ test('an unreadable AI grade is named GradeParseError on submit and in the teach
   db.query('UPDATE published_assignments SET rubric = ? WHERE id = ?').run('Claridad y precisión.', assignmentId)
   await app.request(`/api/teacher/assignments/${assignmentId}/ai-grade`, authed(await asTeacher1(), { method: 'POST' }))
   expect(events('grading.batch_item_failed')).toEqual([
-    expect.objectContaining({ level: 'warn', assignmentId, submissionId: onSubmit.submissionId, reason: 'GradeParseError' }),
+    expect.objectContaining({ level: 'warn', assignmentId, submissionId: onSubmit.submissionId, errorClass: 'GradeParseError' }),
   ])
   expect(JSON.stringify(entries)).not.toContain('muy personal')
 })

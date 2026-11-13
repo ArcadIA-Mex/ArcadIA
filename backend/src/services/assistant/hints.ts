@@ -98,7 +98,7 @@ export async function answerWithHints(input: {
     if (usable(second.text)) return hint(second.text, tokensUsed)
   } catch (error) {
     // The student still gets the generic hint; AI failures are in ai.* lines.
-    log.warn('assistant.hint_retry_failed', { reason: errorName(error) })
+    log.warn('assistant.hint_retry_failed', { errorClass: errorName(error) })
   }
   return hint(genericHint(input.language), tokensUsed)
 }

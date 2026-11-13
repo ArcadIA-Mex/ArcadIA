@@ -141,7 +141,7 @@ export async function gradeWithPlan(plan: RubricPlan, submission: string, instru
       return { ...scoreRubricResponse(plan, response, submission), rubricAudit: JSON.stringify({ plan, teacherContext, response, model: 'openai/gpt-4o-mini', gradedAt: new Date().toISOString() }) }
     } catch (error) {
       // Validator messages name criteria, never student text; other stages log the class only.
-      log.warn('rubric.grade_attempt_failed', {...trace, attempt:attempt+1, stage:phase, ms:Date.now()-started, criterionCount:plan.criteria.length, passageCount:passages.length, reason:phase === 'response-validation' && error instanceof Error ? error.message : errorName(error)})
+      log.warn('rubric.grade_attempt_failed', {...trace, attempt:attempt+1, stage:phase, ms:Date.now()-started, criterionCount:plan.criteria.length, passageCount:passages.length, ...(phase === 'response-validation' && error instanceof Error ? {detail:error.message} : {errorClass:errorName(error)})})
       correction = phase === 'response-validation' && error instanceof Error ? error.message : 'Return a complete JSON grading response.'
       lastError = error
     }

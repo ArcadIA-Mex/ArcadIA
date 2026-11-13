@@ -95,7 +95,7 @@ Si la consulta no tiene sentido educativo, devuelve las palabras más cercanas p
     return merged
   } catch (err) {
     // AI unavailable — fall back to normalized base terms
-    log.warn('search.expand_fallback', { kind: 'query', reason: errorName(err) })
+    log.warn('search.expand_fallback', { kind: 'query', errorClass: errorName(err) })
     setCached(cacheKey, baseTerms)
     return baseTerms
   }
@@ -135,7 +135,7 @@ export async function translateToSpanish(text: string): Promise<string> {
     return translated.length > 0 ? translated : text
   } catch (err) {
     // The agent then answers the untranslated message, which often yields a "no encontré" refusal.
-    log.warn('search.expand_fallback', { kind: 'translate', reason: errorName(err) })
+    log.warn('search.expand_fallback', { kind: 'translate', errorClass: errorName(err) })
     return text
   }
 }
@@ -192,7 +192,7 @@ Responde SOLO con palabras separadas por comas.`,
     setCached(cacheKey, merged)
     return merged
   } catch (err) {
-    log.warn('search.expand_fallback', { kind: 'quiz_topic', reason: errorName(err) })
+    log.warn('search.expand_fallback', { kind: 'quiz_topic', errorClass: errorName(err) })
     setCached(cacheKey, baseTerms)
     return baseTerms
   }

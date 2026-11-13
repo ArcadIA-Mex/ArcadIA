@@ -9,7 +9,7 @@ import { errorName, log } from '../utils/logger'
  */
 function logSearchFailure(strategy: 'fts' | 'like', grade: number, error: unknown) {
   const code = (error as { code?: unknown })?.code
-  log.warn('rag.search_failed', { strategy, grade, reason: errorName(error), code: typeof code === 'string' ? code : undefined })
+  log.warn('rag.search_failed', { strategy, grade, errorClass: errorName(error), code: typeof code === 'string' ? code : undefined })
 }
 
 export interface RagChunk {

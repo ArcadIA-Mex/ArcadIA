@@ -47,7 +47,7 @@ REGLA CLAVE: agrupa prompts sobre el MISMO TEMA bajo un concepto idéntico y bre
   }
   if (map.size === 0 && promptItems.length > 0) {
     // Without labels there are no clusters, so the teacher sees an empty analysis.
-    log.warn('pedagogy.labels_empty', { prompts: promptItems.length, replyChars: result.text.length, reason: parseFailure ?? 'no_labels_in_reply' })
+    log.warn('pedagogy.labels_empty', { prompts: promptItems.length, replyChars: result.text.length, reason: parseFailure ? 'unparseable_reply' : 'no_labels_in_reply', errorClass: parseFailure })
   }
 
   // Post-process: merge over-specific labels into their shorter root concept.
@@ -189,7 +189,7 @@ Devuelve:
       mondayOpener = parsed.monday_opener ?? ''
     }
   } catch (err) {
-    log.warn('pedagogy.misconceptions_unparsed', { clusters: clusters.length, replyChars: result.text.length, reason: errorName(err) })
+    log.warn('pedagogy.misconceptions_unparsed', { clusters: clusters.length, replyChars: result.text.length, errorClass: errorName(err) })
   }
   return { misconceptions: map, mondayOpener }
 }
@@ -218,7 +218,7 @@ Genera:
       result.set(cluster.concept, r.text.trim())
     } catch (err) {
       // An AI failure was already logged as ai.failed; this records which step lost its output.
-      log.warn('pedagogy.prescription_failed', { grade, severity: cluster.severity, reason: errorName(err) })
+      log.warn('pedagogy.prescription_failed', { grade, severity: cluster.severity, errorClass: errorName(err) })
     }
   }
   return result

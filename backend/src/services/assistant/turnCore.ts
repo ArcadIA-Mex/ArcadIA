@@ -178,7 +178,7 @@ export async function runClaimedAction<P>(actionId: string, opts: {
           retryable: error.options.retryable ?? isRetryable(error.code),
         })
       } else {
-        log.error('assistant.action_failed', { assistant: opts.logLabel ?? 'assistant', actionId, intent: claimed.intent, reason: errorName(error) })
+        log.error('assistant.action_failed', { assistant: opts.logLabel ?? 'assistant', actionId, intent: claimed.intent, errorClass: errorName(error) })
         await settle('failed', 'generation_failed', { retryable: true })
       }
     }

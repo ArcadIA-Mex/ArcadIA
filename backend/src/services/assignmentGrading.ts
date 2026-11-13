@@ -228,7 +228,7 @@ export async function gradeSubmissionWithAI(opts: {
     let plan
     try { plan = validateRubricPlan(JSON.parse(opts.rubricPlan), opts.rubric.trim(), opts.maxScore) }
     catch (error) {
-      log.error('rubric.plan_invalid', {...opts.trace, reason:error instanceof SyntaxError ? 'Invalid stored JSON' : error instanceof Error ? error.message : 'Unknown'})
+      log.error('rubric.plan_invalid', {...opts.trace, detail:error instanceof SyntaxError ? 'Invalid stored JSON' : error instanceof Error ? error.message : 'Unknown'})
       throw error
     }
     confirmedPlan = plan

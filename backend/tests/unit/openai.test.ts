@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test'
 import { __activeAICalls, __resetAIState, callAI, setAIHandler, type AICallOptions } from '../../src/services/openai'
-import { setLogSink, withRequestId, type LogEntry } from '../../src/utils/logger'
+import { __setLogSink, withRequestId, type LogEntry } from '../../src/utils/logger'
 
 const realFetch = globalThis.fetch
 const savedKey = process.env.OPENROUTER_API_KEY
@@ -156,10 +156,10 @@ describe('logging', () => {
   beforeEach(() => {
     process.env.LOG_LEVEL = 'debug'
     entries = []
-    setLogSink((e) => entries.push(e))
+    __setLogSink((e) => entries.push(e))
   })
   afterEach(() => {
-    setLogSink(null)
+    __setLogSink(null)
     delete process.env.LOG_LEVEL
   })
 
@@ -186,7 +186,7 @@ describe('logging', () => {
     globalThis.fetch = mock(async () => { throw new TypeError('fetch failed') }) as unknown as typeof fetch
     await expect(callAI({ systemPrompt: 's', userMessage: 'u' })).rejects.toThrow('fetch failed')
     expect(entries.map((e) => `${e.event}:${e.level}`)).toEqual(['ai.retry:warn', 'ai.retry:warn', 'ai.failed:error'])
-    expect(entries[2]).toMatchObject({ attempts: 3, reason: 'TypeError' })
+    expect(entries[2]).toMatchObject({ attempts: 3, errorClass: 'TypeError' })
   })
 
   test('an unsupported JSON schema logs one schema warning, not a failure', async () => {

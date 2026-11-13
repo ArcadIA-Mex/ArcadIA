@@ -6,17 +6,17 @@ import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { __resetAIState } from '../../src/services/openai'
 import { labelConceptsBatch } from '../../src/services/pedagogy'
 import { translateToSpanish } from '../../src/services/queryExpander'
-import { setLogSink, type LogEntry } from '../../src/utils/logger'
+import { __setLogSink, type LogEntry } from '../../src/utils/logger'
 import { installFailingAI, installFixedAI } from '../helpers/ai'
 
 let entries: LogEntry[] = []
 beforeEach(() => {
   process.env.LOG_LEVEL = 'debug'
   entries = []
-  setLogSink((e) => entries.push(e))
+  __setLogSink((e) => entries.push(e))
 })
 afterEach(() => {
-  setLogSink(null)
+  __setLogSink(null)
   delete process.env.LOG_LEVEL
   __resetAIState()
 })
@@ -28,7 +28,7 @@ test('unparseable concept labels log one warning with the parse error class, no 
   const labels = await labelConceptsBatch(prompts)
   expect(labels.size).toBe(0)
   expect(entries).toHaveLength(1)
-  expect(entries[0]).toMatchObject({ level: 'warn', event: 'pedagogy.labels_empty', prompts: 1, reason: 'SyntaxError' })
+  expect(entries[0]).toMatchObject({ level: 'warn', event: 'pedagogy.labels_empty', prompts: 1, reason: 'unparseable_reply', errorClass: 'SyntaxError' })
   expect(JSON.stringify(entries)).not.toContain('student words')
 })
 
@@ -47,5 +47,5 @@ test('valid labels log nothing', async () => {
 test('a failed translation falls back to the original text and says so', async () => {
   installFailingAI()
   expect(await translateToSpanish('how does photosynthesis work')).toBe('how does photosynthesis work')
-  expect(entries).toEqual([expect.objectContaining({ level: 'warn', event: 'search.expand_fallback', kind: 'translate', reason: 'Error' })])
+  expect(entries).toEqual([expect.objectContaining({ level: 'warn', event: 'search.expand_fallback', kind: 'translate', errorClass: 'Error' })])
 })

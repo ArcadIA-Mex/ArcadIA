@@ -224,7 +224,7 @@ export async function uploadUserFile(owner: FileOwner, body: unknown, options: {
     await db.run(`UPDATE user_files SET status = ?, error_code = ?, text_content = ?, char_count = ?
       WHERE id = ? AND status = 'processing' AND heartbeat_at = ?`,
       [result.errorCode ? 'failed' : 'ready', result.errorCode, result.text, result.text?.length ?? 0, claim.id, claim.heartbeat])
-    if (result.errorCode) log.warn('files.extract_failed', { fileId: claim.id, errorCode: result.errorCode })
+    if (result.errorCode) log.warn('file.extract_failed', { fileId: claim.id, errorCode: result.errorCode })
   }
   const file = await readOwned(owner, claim.id)
   // Deleted while it was being extracted.
