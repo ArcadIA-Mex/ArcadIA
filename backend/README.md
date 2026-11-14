@@ -22,6 +22,9 @@ cp .env.example .env
 | `JWT_SECRET` | Anything except `bun run dev`: at least 32 bytes. Startup refuses short or known development secrets. |
 | `ALLOWED_ORIGINS` | Extra browser origins. `http://localhost:3002` (the web dev server) and arcadialearning.org are allowed by default. |
 | `LOG_LEVEL` | Optional. `debug`, `info` (default), `warn`, `error` or `silent`. Logs are one JSON object per line; see [Logging](#logging). |
+| `WEB_SEARCH_ENGINE` | Optional. The OpenRouter web search engine for the student chatbot's library and open-web answers: `exa` (default), `auto`, `native`, `firecrawl`, `parallel` or `perplexity`. See [Academic sources](../docs/STUDENT_ASSISTANT.md#academic-sources). |
+| `WEB_SEARCH_MAX_RESULTS` | Optional. Results per web search, 1 to 10 (default 5). Each one is read by the model, so fewer keep answers cheaper. |
+| `WEB_SEARCH_COUNTRY` | Optional. The country web searches are localized to (default `MX`), or `none`. |
 | `DATABASE_ENGINE=postgres` + `DATABASE_URL` | Run on PostgreSQL instead of SQLite. |
 | `ADMIN_PASSWORD` (+ `SCHOOL_NAME`, `ADMIN_EMAIL`, …) | Only for `bun run seed`, which creates a real school and its admin. |
 
@@ -80,9 +83,9 @@ Every agent and generator follows the same path:
 2. Put only those passages into the prompt, with rules to answer from them and say so when they don't cover the question.
 3. Return the answer with the book and page of the passages used.
 
-The model never sees the open internet. When the text doesn't cover a question, the agent says so instead of guessing.
+When the text doesn't cover a question, the agent says so instead of guessing. No answer comes from the model's own general knowledge.
 
-The exception is a standalone school question that isn't about a textbook: the model answers it from its own general knowledge, and the source says so ("AI general knowledge", `externa: true`). Students can switch that off with "Allow academic sources". See [Academic sources](../docs/STUDENT_ASSISTANT.md#academic-sources).
+The student assistant's answers go one step further: when the textbooks don't answer and the student turned on "Allow academic sources", the model searches the web through OpenRouter, first only the [source of truth library](../docs/STUDENT_ASSISTANT.md#source-of-truth-library) sites for the question's topic, then the open web. Every web source is shown as a link, and anything outside the library is marked unverified. See [Academic sources](../docs/STUDENT_ASSISTANT.md#academic-sources).
 
 ## Database
 
@@ -137,6 +140,9 @@ Runtime logs are one JSON object per line (`src/utils/logger.ts`), so Render's l
   | `ai.schema_unsupported` | warn | No provider supports the requested JSON schema; the call was retried without it. |
   | `search.expand_fallback` | warn | Query expansion or translation failed; the raw text was used instead. |
   | `rag.search_failed` | warn | A SQLite search strategy errored and returned no passages. |
+  | `answer.sourced` | info | One per student answer: which step answered (`answeredBy`: `textbook`, `library`, `external`, or null when nothing did), the steps `tried`, the library `topics` (one or two, or `general`), `allowExternal`, whether a `section` was open, the textbook verdict and confidence, the number of sources and of `unverified` ones, agent, grade, ms. Never the question, the answer or the links. |
+  | `answer.tier_failed` | warn | A library or open-web search failed (`tier`, `errorClass`). The flow moves on; if nothing answers, the student gets a retryable error rather than "no source". |
+  | `web_search.call`, `web_search.no_citations`, `web_search.location_rejected` | info, warn, warn | A web search ran (`scope` library or external, `engine`, how many sites were allowed, `citations`, tokens, ms) / the model answered without citing any page, which counts as not found / OpenRouter refused the search as a bad request, so it was retried once without the location (provider code and message). |
   | `source_library.loaded`, `source_library.line_skipped`, `source_library.unreadable` | info, warn, error | The [source of truth library](../docs/STUDENT_ASSISTANT.md#source-of-truth-library) was read (topic count, unique domains, skipped lines, and the domain count of each topic) / a line in a topic file was skipped (topic, line number, `invalid` or `duplicate`) / a topic file couldn't be read, so that topic is empty. |
   | `student.agent_failed`, `teacher.agent_failed` | error | An AI agent request failed (agent, prompt length, error). User and school are on the access line. |
   | `student.study_failed` | error | Creating a study item failed unexpectedly (`kind`, error). |

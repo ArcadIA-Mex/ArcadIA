@@ -39,16 +39,52 @@ Limits: one turn in flight per student, two actions per turn.
 
 ## Academic sources
 
-A general school question that isn't about a textbook (the scope check's `generalEducation`) is answered from the AI's own general knowledge (`answerGeneralEducation`), still without internet access. Its only source is a label, "Conocimiento general de la IA (no viene de tus libros)" / "AI general knowledge (not from your textbooks)", marked `externa: true`. The chat shows it with a note that the answer isn't 100% verifiable and AI can make mistakes. It never names an invented book, page or link.
+Every answer (hint mode and attachments aside) goes through `answerWithSources` in `backend/src/services/sourcedAnswer.ts`, in three steps. The model never answers from its own general knowledge.
 
-Students control this with the "Permitir fuentes académicas" / "Allow academic sources" switch. It sits in the message box, left of the send button, and also in the textbook and unit panels. It's off by default and remembered per student in the browser. The web app sends it as `allowExternal`; requests without it count as `true`, as before the switch existed. The turn's `context.allowExternal` keeps it for retries.
+| Step | Source | Runs | Shown as |
+|---|---|---|---|
+| 1. Textbook | The open section's pages, or else the class textbooks (Explica, ResumIA or Destaca by answer style) | Always | Book and page |
+| 2. Library | Web search limited to the [source of truth library](#source-of-truth-library) sites for the question's topics (usually one, at most two), plus `general` | Switch on | Links |
+| 3. Open web | Web search with no site limit | Switch on | Links, marked "sin verificar" / "unverified" unless the site is in the library, plus the "AI can make mistakes" note |
 
-With `allowExternal: false`:
+**When a step counts as answered:**
+- **Textbook:** passages were found, the model ends its answer with a `CONFIANZA: N` line where N is above 0, and the answer isn't the agents' "No encontré información…" reply. The line is asked for in the same call and removed before the student sees the answer.
+  - If the model leaves the line out, the answer is *unsure*. With the switch off it's still shown; with it on, the flow moves on.
+- **Library and open web:** the model returns a full answer as JSON with a confidence above 0, and cites at least one page. A search that cites nothing counts as not found.
 
-- A general question in one of the student's subjects (the chat's subject, or their only class) is answered from that subject's textbooks, as a material question would be.
-- With no subject to look in, the answer action fails with `external_sources_off` and tells the student to turn the switch on. Nothing was answered, so the turn gives its prompt back.
+**The topics** come from the scope check, which already runs first: it returns `topics`, from the library's topics other than `general`, in the same call.
+- **One topic is the norm.** The prompt asks for exactly one, the area a teacher of that subject would answer the question in. It asks for a second only when the question itself combines two areas that neither could answer alone, such as earthquakes and the economy (`["science","society"]`) or the printing press and European history (`["history","technology"]`).
+- **The server cleans the reply** (`libraryTopicsFrom`): unknown names and `general` are dropped, repeats are removed, and only the first two are kept. The single-topic form (`topic`) still works.
+- **Two topics still mean one search:** their sites are merged with `general`.
+- **The topics are stored on the action**, so a retry searches the same sites. Actions stored before topics became a list carry a single `libraryTopic`, which is still read.
+- **No usable topic** searches `general` only.
+- **No fallback to the rest of the library:** if the topic sites don't answer, the next step is the open web.
 
-Logs (ids and counts only, never the question): `[student] answered from AI general knowledge` (agent, grade) and `[student-assistant] academic sources blocked` (action id, grade), both with `console.info`.
+**Verified or unverified** is decided per link by `isLibraryDomain`, never by the step that found it. A library site that comes up in the open-web search is still shown as verified.
+
+Students control steps 2 and 3 with the "Permitir fuentes académicas" / "Allow academic sources" switch. It sits in the message box, left of the send button, and also in the textbook and unit panels. It's off by default and remembered per student in the browser. The web app sends it as `allowExternal`; requests without it count as `true`, as before the switch existed. The turn's `context.allowExternal` keeps it for retries.
+
+**When nothing answers**, the answer action fails, and since nothing was answered the turn gives its prompt back:
+- `not_in_textbooks` with the switch off: "No encontré esto en ninguno de tus libros…", with a suggestion to turn the switch on.
+- `no_source_found` with it on: "No encontré una fuente confiable que responda esto…".
+- A web search that errors is `ai_unavailable` (retryable) instead, since that's an outage, not proof there's no answer.
+
+`external_sources_off` only appears on turns stored before this flow.
+
+**Web search** is OpenRouter's `openrouter:web_search` tool on the default model (GPT-4o-mini), set by `WEB_SEARCH_ENGINE` (default `exa`), `WEB_SEARCH_MAX_RESULTS` (default 5) and `WEB_SEARCH_COUNTRY` (default `MX`).
+- A staging check accepted up to 193 allowed sites in one search, with every citation inside the list.
+- Sources come from the response's `url_citation` annotations, never from the answer text, so a link can't be invented.
+
+**Cost:** at most 3 model calls and 2 searches, still one student question.
+
+The older `POST /api/student/agent` route uses the same flow for standalone questions (`generalEducation`) and reads `allowExternal` from the body. When nothing answers, it replies with `notFound` (`not_in_textbooks` or `no_source_found`) and `questionUsed: false`.
+
+**Logs** (counts and labels, never the question, answer or links):
+- `answer.sourced` (info), once per answer: which step answered and which were tried.
+- `answer.tier_failed` (warn).
+- `web_search.call` (info), `web_search.no_citations` (warn) and `web_search.location_rejected` (warn).
+
+See the [backend log table](../backend/README.md#logging).
 
 ## Source of truth library
 
@@ -78,7 +114,7 @@ rae.es
 
 - One bare domain per line: no `https://` and no paths. A domain covers all its subdomains. To allow only part of a site, list the subdomain (`docs.arduino.cc`, not `arduino.cc`, keeps its forum out).
 - A domain can be listed under several topics, such as `unam.mx` or `khanacademy.org`.
-- The library tier searches only the question's topic plus `general` (`libraryDomainsFor(topic)`). An unknown topic searches `general` alone. A domain already covered by its parent in the same search is dropped, so `es.khanacademy.org` isn't sent next to `khanacademy.org`.
+- The library tier searches only the question's topics (one, at most two) plus `general` (`libraryDomainsFor(topics)`). Unknown topics search `general` alone. A domain already covered by its parent in the same search is dropped, so `es.khanacademy.org` isn't sent next to `khanacademy.org`.
 - `isLibraryDomain(url)` checks the whole library, every topic: a library site counts as verified even if it came up under another topic's search. It matches the domain or any subdomain, never lookalikes such as `notnasa.gov`.
 - A line that isn't a valid domain, or repeats one in the same file, is skipped with a `source_library.line_skipped` warning (topic, line number, reason). The rest still loads. A missing topic file leaves that topic empty with a `source_library.unreadable` error. `tests/unit/sourceLibrary.test.ts` fails on any skipped line, a missing or extra file, or an empty topic, so mistakes are caught before they ship.
 - Adding a topic means adding a file and its name to `LIBRARY_TOPICS` in `backend/src/services/sourceLibrary.ts`.
