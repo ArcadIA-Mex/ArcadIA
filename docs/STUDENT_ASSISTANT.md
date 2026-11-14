@@ -49,3 +49,38 @@ With `allowExternal: false`:
 - With no subject to look in, the answer action fails with `external_sources_off` and tells the student to turn the switch on. Nothing was answered, so the turn gives its prompt back.
 
 Logs (ids and counts only, never the question): `[student] answered from AI general knowledge` (agent, grade) and `[student-assistant] academic sources blocked` (action id, grade), both with `console.info`.
+
+## Source of truth library
+
+The websites the chatbot may cite as verified sources live in [`backend/source-library/`](../backend/source-library/), one file per topic:
+
+| File | Topic |
+|---|---|
+| `general.txt` | Broad references and K-12 portals. **Searched with every topic** |
+| `math.txt` | Math |
+| `science.txt` | Biology, chemistry, physics, earth science, space, environment |
+| `health.txt` | The body, nutrition, medicine, physical education, socioemotional well-being |
+| `history.txt` | Mexican and world history, archaeology |
+| `society.txt` | Civics, human rights, geography, economics, data |
+| `spanish.txt` | Spanish language and literature |
+| `english.txt` | English as a foreign language, English literature |
+| `technology.txt` | Programming, the web, digital citizenship, design, engineering |
+| `arts.txt` | Visual arts, music, dance, theater, art history |
+| `humanities.txt` | Philosophy, logic, ethics, classics |
+
+Each file is written like a `.gitignore`:
+
+```
+# Comments start with #, also after an entry. Blank lines are ignored.
+sep.gob.mx        # also covers conaliteg.sep.gob.mx and every other subdomain
+rae.es
+```
+
+- One bare domain per line: no `https://` and no paths. A domain covers all its subdomains. To allow only part of a site, list the subdomain (`docs.arduino.cc`, not `arduino.cc`, keeps its forum out).
+- A domain can be listed under several topics, such as `unam.mx` or `khanacademy.org`.
+- The library tier searches only the question's topic plus `general` (`libraryDomainsFor(topic)`). An unknown topic searches `general` alone. A domain already covered by its parent in the same search is dropped, so `es.khanacademy.org` isn't sent next to `khanacademy.org`.
+- `isLibraryDomain(url)` checks the whole library, every topic: a library site counts as verified even if it came up under another topic's search. It matches the domain or any subdomain, never lookalikes such as `notnasa.gov`.
+- A line that isn't a valid domain, or repeats one in the same file, is skipped with a `source_library.line_skipped` warning (topic, line number, reason). The rest still loads. A missing topic file leaves that topic empty with a `source_library.unreadable` error. `tests/unit/sourceLibrary.test.ts` fails on any skipped line, a missing or extra file, or an empty topic, so mistakes are caught before they ship.
+- Adding a topic means adding a file and its name to `LIBRARY_TOPICS` in `backend/src/services/sourceLibrary.ts`.
+- The files are read once per process (`sourceLibrary()`). Restart the backend after editing them.
+- Every entry was approved individually. Ask before adding or removing one.
