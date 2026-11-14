@@ -1,0 +1,40 @@
+# Source of truth library, topic "technology". Technology: programming, the web, computer science, digital citizenship, and design, processes and materials.
+#
+# One domain per line; a domain also covers its subdomains. # starts a comment. Blank lines are ignored.
+# Write bare domains only: no https://, no paths. A domain may also be listed in other topic files.
+# Every entry was approved individually. Ask before adding or removing one.
+# See docs/STUDENT_ASSISTANT.md#source-of-truth-library.
+
+code.org
+geeksforgeeks.org
+developer.mozilla.org
+docs.python.org
+python.org
+learn.microsoft.com
+git-scm.com
+w3.org
+web.dev
+w3schools.com
+cs50.harvard.edu
+khanacademy.org
+ocw.mit.edu
+csunplugged.org
+projects.raspberrypi.org
+javascript.info
+visualgo.net
+freecodecamp.org
+scratch.mit.edu
+docs.arduino.cc  # only the official docs: arduino.cc would also include the user-written forum
+computerhistory.org
+incibe.es
+commonsense.org
+acm.org
+spectrum.ieee.org
+teachengineering.org
+tryengineering.org
+sciencelearn.org.nz
+cooperhewitt.org
+invent.org
+energy.gov
+gcfglobal.org  # beginner level
+newslit.org  # news and media literacy

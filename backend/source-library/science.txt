@@ -1,0 +1,59 @@
+# Source of truth library, topic "science". Science: biology, chemistry, physics, earth science, space and the environment.
+#
+# One domain per line; a domain also covers its subdomains. # starts a comment. Blank lines are ignored.
+# Write bare domains only: no https://, no paths. A domain may also be listed in other topic files.
+# Every entry was approved individually. Ask before adding or removing one.
+# See docs/STUDENT_ASSISTANT.md#source-of-truth-library.
+
+nasa.gov
+esa.int
+eso.org
+iau.org
+rmg.co.uk
+inaoe.mx
+noaa.gov
+weather.gov
+smn.conagua.gob.mx  # only the weather service, not all of conagua.gob.mx
+usgs.gov
+sgm.gob.mx
+nps.gov
+epa.gov
+eia.gov
+nist.gov
+iupac.org
+acs.org
+rsc.org
+iop.org
+hyperphysics.phy-astr.gsu.edu
+physicsclassroom.com
+phet.colorado.edu
+conabio.gob.mx
+inecol.mx
+iucnredlist.org
+gbif.org
+fws.gov
+fao.org
+si.edu
+amnh.org
+nhm.ac.uk
+fieldmuseum.org
+calacademy.org
+ucmp.berkeley.edu
+biointeractive.org
+exploratorium.edu
+snexplores.org
+nobelprize.org
+colnal.mx
+cinvestav.mx
+csic.es
+conicet.gov.ar
+agenciasinc.es
+khanacademy.org
+es.khanacademy.org
+openstax.org
+ck12.org
+ocw.mit.edu
+ipn.mx
+sciencebuddies.org  # beginner level
+ptable.com  # beginner level: interactive periodic table
+biodiversidad.gob.mx  # beginner level: CONABIO's Mexican biodiversity site, with a kids' section

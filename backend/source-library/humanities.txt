@@ -1,0 +1,21 @@
+# Source of truth library, topic "humanities". Humanities: philosophy, logic, ethics, and the history of ideas.
+#
+# One domain per line; a domain also covers its subdomains. # starts a comment. Blank lines are ignored.
+# Write bare domains only: no https://, no paths. A domain may also be listed in other topic files.
+# Every entry was approved individually. Ask before adding or removing one.
+# See docs/STUDENT_ASSISTANT.md#source-of-truth-library.
+
+plato.stanford.edu
+colnal.mx
+colmex.mx
+gutenberg.org
+cervantesvirtual.com
+iep.utm.edu
+ethicsunwrapped.utexas.edu
+filosofia.org
+openlogicproject.org
+perseus.tufts.edu
+scielo.org
+wi-phi.com  # beginner level
+apastyle.apa.org  # citation style for research projects
+redalyc.org  # Latin American open-access journals
