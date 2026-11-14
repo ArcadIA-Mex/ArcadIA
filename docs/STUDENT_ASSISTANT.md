@@ -33,6 +33,9 @@ Teacher intents such as `create_quiz` are outside the student contract: the reso
 4. Hint mode: S1's open-work matcher (message, earlier messages, `work:<id>`) and the classifier's homework flag. Decided here, so the resolver can't turn it off.
 5. Resolver: one strict-schema call that sees handles (S1 subjects, W1 work, E1 study items) and titles, never ids, open questions or answer keys. At most two actions.
 6. Binding: handles to ids, the chat's subject and section filled in, one short question when something is missing.
+   - An "open" action (`open_work`, `open_section`, `open_study_item`) is kept only when the message asks to open, see or find something (`asksToOpen`: *abre, ver, muéstrame, llévame, dónde, busca, open, show, see, find, where, take me to…*).
+   - Otherwise it's dropped, and if nothing else is left the request becomes an answer. The resolver used to attach an unasked "Open assignment" card to plain questions; its prompt also forbids that now.
+   - On the page of the student's own work, opening that same work still becomes help with it.
 7. Actions run one at a time. Once the turn settles, a turn that made or answered nothing gives its prompt back. Otherwise the log keeps the answer preview (never a study item) and the chat keeps the answer for the next turn.
 
 Limits: one turn in flight per student, two actions per turn.
