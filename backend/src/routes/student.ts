@@ -1,5 +1,6 @@
 import { restoreChat, saveChat, ChatRequestError } from '../services/chatHistory'
-import { checkStudentChatScope, answerTextbookSection, answerGeneralEducation } from '../services/studentChatScope'
+import { checkStudentChatScope, answerTextbookSection } from '../services/studentChatScope'
+import { SourcesNotFound, answerWithSources } from '../services/sourcedAnswer'
 import { bodyLimit } from 'hono/body-limit'
 import { atomicRoute } from '../db/atomicRoute'
 import { validateAssignmentFile, downloadAssignmentFile } from '../services/assignmentFiles'
@@ -102,9 +103,31 @@ studentRoutes.post('/agent', async (c) => {
     const matches = matchOpenWork({prompt, history: body.conversation ?? [], workId: workIdFromContext(body.contextKey)}, openWork)
     const hintMode = matches.length > 0 || scope.homework
     const contextualBody = { ...body, prompt: withConversationContext(prompt, body.conversation ?? []) }
-    const result = hintMode
-      ? await answerWithHints({prompt, conversation: body.conversation ?? [], language: body.language, grade: user.grade ?? 7, matches, keys: await loadAnswerKeys(user, matches)})
-      : ('generalEducation' in scope && scope.generalEducation) ? await answerGeneralEducation(body,user.grade ?? 7) : scope.section ? await answerTextbookSection(scope,contextualBody) : await dispatchAgent(agent,contextualBody,user)
+    let result
+    try {
+      result = hintMode
+        ? await answerWithHints({prompt, conversation: body.conversation ?? [], language: body.language, grade: user.grade ?? 7, matches, keys: await loadAnswerKeys(user, matches)})
+        // A standalone question: the textbooks first, then (switch on) the source library and the web.
+        : ('generalEducation' in scope && scope.generalEducation) ? await answerWithSources({
+            message: prompt, history: body.conversation ?? [], language: body.language === 'en' ? 'en' : 'es', grade: user.grade ?? 7,
+            agent: agent === 'resumia' || agent === 'destaca' ? agent : 'explica', subject: scope.subject ?? undefined,
+            libraryTopics: scope.topics ?? [], allowExternal: body.allowExternal !== false,
+            student: { id: user.sub, schoolId: user.schoolId, groupName: user.groupName },
+          })
+        : scope.section ? await answerTextbookSection(scope,contextualBody) : await dispatchAgent(agent,contextualBody,user)
+    } catch (error) {
+      if (!(error instanceof SourcesNotFound)) throw error
+      // Nothing answered it: say so, and give the question back.
+      await db.run('DELETE FROM prompt_logs WHERE id = ?', [reservationId])
+      const en = body.language === 'en'
+      const notFound = {
+        respuesta: error.code === 'not_in_textbooks'
+          ? (en ? "I couldn't find this in any of your textbooks. Turn on “Allow academic sources” to search trusted websites too. No question was used." : 'No encontré esto en ninguno de tus libros. Activa «Permitir fuentes académicas» para buscar también en sitios confiables. No se utilizó ninguna consulta.')
+          : (en ? "I couldn't find a reliable source that answers this. Try asking it another way. No question was used." : 'No encontré una fuente confiable que responda esto. Intenta preguntarlo de otra forma. No se utilizó ninguna consulta.'),
+        notFound: error.code, questionUsed: false, promptsUsedToday: await countTodayPrompts(user.sub), dailyLimit: limits.dailyLimit,
+      }
+      return c.json({ ...notFound, chat: await saveChat(chatBody, user, notFound) })
+    }
     const chat = await withTransaction(async () => {
       const saved = await saveChat(chatBody,user,result)
       await db.run('UPDATE prompt_logs SET subject = ?, response_preview = ?, tokens_used = ? WHERE id = ?',

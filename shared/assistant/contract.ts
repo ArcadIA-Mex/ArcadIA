@@ -95,9 +95,12 @@ export type TurnStatus = 'resolving' | 'clarify' | 'executing' | 'done' | 'faile
 export type ActionStatus = 'pending' | 'processing' | 'completed' | 'failed' | 'unavailable'
 
 export interface AssistantSource {
+  /** The book title, or a web page's title (its site when it has none). */
   libro: string
   pagina: number | null
-  /** The answer came from the AI's general knowledge, not a textbook; `libro` is only a label. */
+  /** A web page the answer came from (the source library or the open web). */
+  url?: string
+  /** Outside the source of truth library: shown as unverified, with the "AI can make mistakes" note. */
   externa?: boolean
 }
 

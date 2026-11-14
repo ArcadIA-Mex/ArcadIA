@@ -8,6 +8,7 @@ import {
   allLibraryDomains,
   isLibraryDomain,
   libraryDomainsFor,
+  libraryTopicsFrom,
   parseSourceList,
   sourceLibrary,
   type SourceLibrary,
@@ -49,9 +50,38 @@ const LIBRARY: SourceLibrary = {
   health: [], history: [], society: [], spanish: [], english: [], technology: [], arts: [], humanities: [],
 }
 
+describe('libraryTopicsFrom', () => {
+  test('keeps one or two known topics, in order, once each', () => {
+    expect(libraryTopicsFrom(['science'])).toEqual(['science'])
+    expect(libraryTopicsFrom(['science', 'society'])).toEqual(['science', 'society'])
+    expect(libraryTopicsFrom(['science', 'science', 'society'])).toEqual(['science', 'society'])
+  })
+
+  test('never more than two: the first two valid topics win', () => {
+    expect(libraryTopicsFrom(['history', 'science', 'arts'])).toEqual(['history', 'science'])
+    expect(libraryTopicsFrom(['astrology', 'history', 'general', 'arts', 'math'])).toEqual(['history', 'arts'])
+  })
+
+  test('drops unknown topics and general, which is searched anyway', () => {
+    expect(libraryTopicsFrom(['astrology', 'general'])).toEqual([])
+    expect(libraryTopicsFrom(['MATH', 3, null])).toEqual([])
+  })
+
+  test('accepts the single-topic form of older actions and replies', () => {
+    expect(libraryTopicsFrom('history')).toEqual(['history'])
+    expect(libraryTopicsFrom(null)).toEqual([])
+    expect(libraryTopicsFrom(undefined)).toEqual([])
+    expect(libraryTopicsFrom({ topic: 'math' })).toEqual([])
+  })
+})
+
 describe('libraryDomainsFor', () => {
   test("searches the topic's domains plus general, without repeats or covered subdomains", () => {
     expect(libraryDomainsFor('math', LIBRARY)).toEqual(['khanacademy.org', 'geogebra.org', 'unam.mx', 'britannica.com'])
+  })
+
+  test('merges two topics with general, without repeats', () => {
+    expect(libraryDomainsFor(['math', 'science'], LIBRARY)).toEqual(['khanacademy.org', 'geogebra.org', 'unam.mx', 'nasa.gov', 'britannica.com'])
   })
 
   test('falls back to general for an unknown, missing or general topic', () => {

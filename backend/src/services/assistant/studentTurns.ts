@@ -329,7 +329,7 @@ async function resolveAndRun(user: JWTPayload, turnId: string, request: StudentA
     // the work context always matches while the work is open.
     let scope: Awaited<ReturnType<typeof checkStudentChatScope>> | null
     if (info.contextWork) {
-      scope = { allowed: true, homework: false, subject: info.contextWork.subject, section: null, context: '' }
+      scope = { allowed: true, homework: false, topics: [], subject: info.contextWork.subject, section: null, context: '' }
     } else {
       try {
         scope = await meter(() => checkStudentChatScope({
@@ -377,6 +377,7 @@ async function resolveAndRun(user: JWTPayload, turnId: string, request: StudentA
       work: work.map(w => ({ ref: w.ref, kind: w.kind, id: w.id, title: w.title })), contextWork: info.contextWork, items,
       hint, workIds: matches.map(m => m.item.id), generalEducation: 'generalEducation' in scope && scope.generalEducation === true,
       allowExternal: request.allowExternal !== false,
+      libraryTopics: scope.topics ?? [],
       files: info.files.map(file => ({ id: file.id, filename: file.filename })),
     })
     // Monitor sees the question under the closest agent, with a subject whenever there is one to give.

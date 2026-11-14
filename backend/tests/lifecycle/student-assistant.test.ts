@@ -7,14 +7,17 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { app } from '../../src/index'
 import { db } from '../../src/db/client'
 import { newId } from '../../src/utils/id'
-import { setAIHandler, type AICallOptions } from '../../src/services/openai'
+import { setAIHandler, type AICallOptions, type AIResult } from '../../src/services/openai'
+import { CONFIDENCE_RULE } from '../../src/services/agents/shared'
+import { WEB_ANSWER_MARKER } from '../../src/services/sourcedAnswer'
+import { libraryDomainsFor } from '../../src/services/sourceLibrary'
 import { HINT_PROMPT_MARKER } from '../../src/services/assistant/hints'
 import { STUDENT_RESOLVER_MARKER } from '../../src/services/assistant/studentResolver'
 import { RESOLVER_MARKER } from '../../src/services/assistant/resolver'
 import { FLASHCARDS_MARKER } from '../../src/services/studyItems'
 import { studentResourcePath, type StudentAssistantTurn } from '@shared/assistant/studentContract'
-import { defaultReply } from '../helpers/ai'
-import { IDS, SCHOOL_ID, SUBJECT_1, insertTocItem, resetAll, seedCurriculum } from '../helpers/fixtures'
+import { LIBRARY_PAGE, OPEN_WEB_PAGE, defaultReply, webReply } from '../helpers/ai'
+import { IDS, SCHOOL_ID, SUBJECT_1, insertChunk, insertTocItem, resetAll, seedCurriculum } from '../helpers/fixtures'
 import { asStudent1, asStudent2, asTeacher1, authed } from '../helpers/auth'
 
 const ok = (text: string) => ({ text, tokensUsed: 3, fromCache: false })
@@ -26,7 +29,7 @@ let calls: AICallOptions[] = []
 const callsWith = (marker: string) => calls.filter(c => c.systemPrompt.includes(marker))
 
 /** The resolver answers with `resolver`; the scope classifier with `scope`; everything else as usual. */
-function installAI(opts: { resolver?: (message: string) => unknown; scope?: Record<string, unknown> | 'throw'; other?: (o: AICallOptions) => string | undefined } = {}) {
+function installAI(opts: { resolver?: (message: string) => unknown; scope?: Record<string, unknown> | 'throw'; other?: (o: AICallOptions) => string | undefined; web?: (o: AICallOptions) => AIResult | null } = {}) {
   calls = []
   setAIHandler(async o => {
     calls.push(o)
@@ -38,7 +41,13 @@ function installAI(opts: { resolver?: (message: string) => unknown; scope?: Reco
       const reply = opts.resolver((JSON.parse(o.userMessage) as { message: string }).message)
       return ok(typeof reply === 'string' ? reply : JSON.stringify(reply))
     }
-    return ok(opts.other?.(o) ?? defaultReply(o))
+    if (opts.web && o.webSearch) return opts.web(o) ?? ok('')
+    const other = opts.other?.(o)
+    if (other === undefined) {
+      const web = webReply(o, 'Respuesta web de prueba.')
+      if (web) return web
+    }
+    return ok(other ?? defaultReply(o))
   })
 }
 
@@ -95,34 +104,124 @@ describe('answers', () => {
 })
 
 describe('academic sources', () => {
-  const general = { allowed: true, subject: null, generalEducation: true, homework: false }
+  const general = { allowed: true, subject: null, generalEducation: true, homework: false, topics: ['math'] }
   const GENERAL_PROMPT = 'using established general knowledge'
+  /** The textbook agents' reply when their passages don't answer the question. */
+  const textbookMiss = (o: AICallOptions) => o.systemPrompt.includes(CONFIDENCE_RULE)
+    ? 'No encontré información sobre este tema en los libros disponibles para tu grado.\nCONFIANZA: 0' : undefined
+  const web = () => callsWith(WEB_ANSWER_MARKER)
 
-  test('a general-knowledge answer names AI general knowledge as its source', async () => {
-    installAI({ scope: general, resolver: () => actions(act('answer')) })
-    const { body } = await send(await asStudent1(), { message: '¿Qué es un polígono regular?' })
-    expect(body.turn.actions[0]).toMatchObject({ status: 'completed', result: { answer: {
-      sources: [{ libro: 'Conocimiento general de la IA (no viene de tus libros)', pagina: null, externa: true }],
-    } } })
-    expect(callsWith(GENERAL_PROMPT)).toHaveLength(1)
+  test('a question the textbook answers stops there, with the book and page', async () => {
+    insertChunk({ grade: 7, subject: SUBJECT_1, bookTitle: 'Libro de prueba', page: 12, content: 'Un triángulo rectángulo tiene un ángulo recto, de 90 grados.' })
+    installAI({ resolver: () => actions(act('answer')) })
+    const { body } = await send(await asStudent1())
+    expect(body.turn.actions[0]!.status).toBe('completed')
+    expect(body.turn.actions[0]!.result!.answer!.sources).toContainEqual({ libro: 'Libro de prueba', pagina: 12 })
+    // The confidence line is the flow's, never the student's.
+    expect(body.turn.actions[0]!.result!.answer!.text).not.toContain('CONFIANZA')
+    expect(web()).toHaveLength(0)
   })
 
-  test('with the switch off, a general question with no class to look in is refused for free', async () => {
-    db.run('UPDATE classes SET is_active = 0')
-    installAI({ scope: general, resolver: () => actions(act('answer')) })
-    const { body } = await send(await asStudent1(), { message: '¿Qué es un polígono regular?', subject: undefined, allowExternal: false })
-    expect(body.turn.actions[0]).toMatchObject({ status: 'failed', errorCode: 'external_sources_off', retryable: false })
+  test("when the textbook can't answer, the library sites for the question's topic do, as verified links", async () => {
+    installAI({ scope: general, resolver: () => actions(act('answer')), other: textbookMiss })
+    const { body } = await send(await asStudent1(), { message: '¿Qué es un polígono regular?' })
+    expect(body.turn.actions[0]).toMatchObject({ status: 'completed', result: { answer: {
+      text: 'Respuesta web de prueba.', sources: [{ libro: 'Página de prueba', pagina: null, url: LIBRARY_PAGE }],
+    } } })
+    expect(body.turn.actions[0]!.result!.answer!.sources[0]!.externa).toBeUndefined()
+    expect(web()).toHaveLength(1)
+    expect(web()[0]!.webSearch).toMatchObject({ scope: 'library' })
+    // Math plus the general sites, nothing from other topics.
+    expect(web()[0]!.webSearch!.allowedDomains).toContain('khanacademy.org')
+    expect(web()[0]!.webSearch!.allowedDomains).toContain('britannica.com')
+    expect(web()[0]!.webSearch!.allowedDomains).not.toContain('nasa.gov')
+    expect(callsWith(GENERAL_PROMPT)).toHaveLength(0)
+    expect(body.quota.used).toBe(1)
+  })
+
+  test('the scope check asks for one topic, and a second only when the question combines two areas', async () => {
+    installAI({ scope: general, resolver: () => actions(act('answer')), other: textbookMiss })
+    await send(await asStudent1(), { message: '¿Qué es un polígono regular?' })
+    const prompt = callsWith('curriculum scope classifier')[0]!.systemPrompt
+    expect(prompt).toContain('"topics":string[]')
+    expect(prompt).toContain('Use exactly ONE topic for almost every question')
+    expect(prompt).toContain('Never more than two')
+  })
+
+  test('a question on two topics searches both sets of sites in one search', async () => {
+    installAI({ scope: { ...general, topics: ['science', 'society'] }, resolver: () => actions(act('answer')), other: textbookMiss })
+    await send(await asStudent1(), { message: '¿Cómo afectan los sismos a la economía de México?' })
+    expect(web()).toHaveLength(1)
+    const sites = web()[0]!.webSearch!.allowedDomains!
+    expect(sites).toEqual(libraryDomainsFor(['science', 'society']))
+    expect(sites).toContain('usgs.gov')
+    expect(sites).toContain('banxico.org.mx')
+    expect(sites).not.toContain('rae.es')
+  })
+
+  test('more than two topics are cut to the first two, and the single-topic reply still works', async () => {
+    installAI({ scope: { ...general, topics: ['history', 'science', 'arts'] }, resolver: () => actions(act('answer')), other: textbookMiss })
+    await send(await asStudent1(), { message: '¿Quién descubrió la penicilina?' })
+    expect(web()[0]!.webSearch!.allowedDomains).toEqual(libraryDomainsFor(['history', 'science']))
+
+    installAI({ scope: { ...general, topics: undefined, topic: 'history' }, resolver: () => actions(act('answer')), other: textbookMiss })
+    await send(await asStudent1(), { message: '¿Quién fue Benito Juárez?' })
+    expect(web()[0]!.webSearch!.allowedDomains).toEqual(libraryDomainsFor(['history']))
+  })
+
+  test('an unknown or missing topic searches the general sites only', async () => {
+    installAI({ scope: { ...general, topics: ['astrology'] }, resolver: () => actions(act('answer')), other: textbookMiss })
+    await send(await asStudent1(), { message: '¿Qué es un polígono regular?' })
+    expect(web()[0]!.webSearch!.allowedDomains).toEqual(libraryDomainsFor([]))
+    expect(web()[0]!.webSearch!.allowedDomains).toContain('britannica.com')
+    expect(web()[0]!.webSearch!.allowedDomains).not.toContain('khanacademy.org')
+  })
+
+  test('when the library has nothing either, the open web answers, marked unverified', async () => {
+    installAI({
+      scope: general, resolver: () => actions(act('answer')), other: textbookMiss,
+      web: o => o.webSearch!.scope === 'library'
+        ? webReply(o, 'Los resultados no responden la pregunta.', { url: null, confidence: 0 })
+        : webReply(o, 'Respuesta de la web abierta.', { url: OPEN_WEB_PAGE }),
+    })
+    const { body } = await send(await asStudent1(), { message: '¿Qué es un polígono regular?' })
+    expect(body.turn.actions[0]).toMatchObject({ status: 'completed', result: { answer: {
+      text: 'Respuesta de la web abierta.', sources: [{ url: OPEN_WEB_PAGE, pagina: null, externa: true }],
+    } } })
+    expect(web().map(c => c.webSearch!.scope)).toEqual(['library', 'external'])
+    expect(web()[1]!.webSearch!.allowedDomains).toBeUndefined()
+  })
+
+  test('nothing answers anywhere: "no reliable source", and the question is given back', async () => {
+    installAI({ scope: general, resolver: () => actions(act('answer')), other: textbookMiss, web: o => webReply(o, '', { url: null, confidence: 0 }) })
+    const { body } = await send(await asStudent1(), { message: '¿Qué es un polígono regular?' })
+    expect(body.turn.actions[0]).toMatchObject({ status: 'failed', errorCode: 'no_source_found', retryable: false })
+    expect(body.quota.used).toBe(0)
+  })
+
+  test('a failed web search is a retryable outage, not "no source"', async () => {
+    installAI({ scope: general, resolver: () => actions(act('answer')), other: textbookMiss, web: () => { throw new Error('search down') } })
+    const { body } = await send(await asStudent1(), { message: '¿Qué es un polígono regular?' })
+    expect(body.turn.actions[0]).toMatchObject({ status: 'failed', errorCode: 'ai_unavailable', retryable: true })
+  })
+
+  test('with the switch off, a question no textbook answers is "not in your textbooks", for free, without searching', async () => {
+    installAI({ scope: general, resolver: () => actions(act('answer')), other: textbookMiss })
+    const { body } = await send(await asStudent1(), { message: '¿Qué es un polígono regular?', allowExternal: false })
+    expect(body.turn.actions[0]).toMatchObject({ status: 'failed', errorCode: 'not_in_textbooks', retryable: false })
     expect(body.turn.context.allowExternal).toBe(false)
     expect(body.quota.used).toBe(0)
+    expect(web()).toHaveLength(0)
     expect(callsWith(GENERAL_PROMPT)).toHaveLength(0)
   })
 
   test('with the switch off, a general question in a class is answered from the textbook only', async () => {
+    insertChunk({ grade: 7, subject: SUBJECT_1, bookTitle: 'Libro de prueba', page: 30, content: 'Un polígono regular tiene todos sus lados y ángulos iguales.' })
     installAI({ scope: general, resolver: () => actions(act('answer')) })
     const { body } = await send(await asStudent1(), { message: '¿Qué es un polígono regular?', allowExternal: false })
     expect(body.turn.actions[0]!.status).toBe('completed')
-    expect(body.turn.actions[0]!.result!.answer!.sources.some(s => s.externa)).toBe(false)
-    expect(callsWith(GENERAL_PROMPT)).toHaveLength(0)
+    expect(body.turn.actions[0]!.result!.answer!.sources.some(s => s.externa || s.url)).toBe(false)
+    expect(web()).toHaveLength(0)
     expect(body.quota.used).toBe(1)
   })
 

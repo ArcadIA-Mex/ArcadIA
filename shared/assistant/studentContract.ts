@@ -153,8 +153,8 @@ export interface StudentAssistantRequest {
   fileIds?: string[]
   language?: 'es' | 'en'
   /**
-   * The "Allow academic sources" switch. False answers only from the student's textbooks, never
-   * from the AI's general knowledge. Absent counts as true, as before the switch existed.
+   * The "Allow academic sources" switch. False answers only from the student's textbooks; true
+   * also searches the source library and then the open web. Absent counts as true, as before the switch existed.
    */
   allowExternal?: boolean
 }

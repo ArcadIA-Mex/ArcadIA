@@ -9,8 +9,8 @@ import { errorName, log } from '../utils/logger'
  * one domain per line, `#` comments, blank lines ignored. A domain covers its subdomains and may
  * be listed under several topics. `general.txt` is searched with every topic.
  *
- * The scope check names the question's topic; the library tier then searches only
- * `libraryDomainsFor(topic)`. Anything outside the whole library is shown as unverified.
+ * The scope check names the question's topics (usually one, at most two); the library tier then
+ * searches only `libraryDomainsFor(topics)`. Anything outside the whole library is shown as unverified.
  */
 export const SOURCE_LIBRARY_DIR = join(import.meta.dir, '../../source-library')
 
@@ -109,12 +109,30 @@ export function allLibraryDomains(library: SourceLibrary = sourceLibrary()): str
   return collapse(LIBRARY_TOPICS.flatMap(topic => library[topic]))
 }
 
+/** Most topics one question can search: one by default, a second only when the question needs both. */
+export const MAX_QUESTION_TOPICS = 2
+
 /**
- * The domains to search for a question: the topic's own plus `general`. An unknown or missing
- * topic searches `general` only.
+ * A question's library topics from untrusted input: the scope check's reply, or an action stored
+ * when there was a single `topic`. Accepts one topic or a list. Keeps known topics only, once each,
+ * in order, without `general` (always searched anyway), at most MAX_QUESTION_TOPICS.
  */
-export function libraryDomainsFor(topic: unknown, library: SourceLibrary = sourceLibrary()): string[] {
-  const own = isLibraryTopic(topic) && topic !== 'general' ? library[topic] : []
+export function libraryTopicsFrom(value: unknown): LibraryTopic[] {
+  const list = Array.isArray(value) ? value : value === undefined || value === null ? [] : [value]
+  const topics: LibraryTopic[] = []
+  for (const item of list) {
+    if (topics.length === MAX_QUESTION_TOPICS) break
+    if (isLibraryTopic(item) && item !== 'general' && !topics.includes(item)) topics.push(item)
+  }
+  return topics
+}
+
+/**
+ * The domains to search for a question: its topics' own (one or two) plus `general`. Unknown or
+ * missing topics search `general` only.
+ */
+export function libraryDomainsFor(topics: unknown, library: SourceLibrary = sourceLibrary()): string[] {
+  const own = libraryTopicsFrom(topics).flatMap(topic => library[topic])
   return collapse([...own, ...library.general])
 }
 

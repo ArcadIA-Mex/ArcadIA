@@ -1,4 +1,5 @@
 import type { StudyKind } from '@shared/study/studyContract'
+import type { LibraryTopic } from '../sourceLibrary'
 import type { AnswerStyle, StudentClarification, StudentIntent, StudentResolverOutput, StudyEditMode } from '@shared/assistant/studentContract'
 
 /** A student action with real ids, built only from server-side lists. */
@@ -26,6 +27,10 @@ export interface StudentBoundAction {
   generalEducation: boolean
   /** The student's "Allow academic sources" switch. Absent on actions stored before it: allowed. */
   allowExternal?: boolean
+  /** The source library topics the scope check named (one, at most two), kept for retries. Empty: general sites only. */
+  libraryTopics?: LibraryTopic[]
+  /** Actions stored before topics became a list carry a single topic here. Read only. */
+  libraryTopic?: LibraryTopic | null
   /** The student's attachments an answer reads. Bound actions stored before attachments have none. */
   fileIds?: string[]
   fileNames?: string[]
@@ -49,6 +54,8 @@ export interface StudentBindingContext {
   generalEducation: boolean
   /** False when the student turned "Allow academic sources" off. */
   allowExternal?: boolean
+  /** The scope check's library topics for the question. */
+  libraryTopics?: LibraryTopic[]
   /** Attachments of the message, already checked against the student. */
   files?: Array<{ id: string; filename: string }>
 }
@@ -140,6 +147,7 @@ export function bindStudentActions(output: StudentResolverOutput, ctx: StudentBi
       workIds: ctx.workIds,
       generalEducation: ctx.generalEducation,
       allowExternal: ctx.allowExternal !== false,
+      libraryTopics: ctx.libraryTopics ?? [],
       // Only an answer reads the attachments; study tools are made from the textbook.
       fileIds: action.intent === 'answer' ? (ctx.files ?? []).map(f => f.id) : [],
       fileNames: action.intent === 'answer' ? (ctx.files ?? []).map(f => f.filename) : [],
