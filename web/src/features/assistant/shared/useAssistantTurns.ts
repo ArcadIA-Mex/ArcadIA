@@ -35,7 +35,7 @@ export interface PendingSend {
 }
 
 export type TimelineEntry<T extends TurnLike = AssistantTurn> =
-  | { kind: 'message'; key: string; role: 'user' | 'assistant'; text: string; sources: Array<{ libro: string; pagina: number | null; externa?: boolean }> }
+  | { kind: 'message'; key: string; role: 'user' | 'assistant'; text: string; sources: Array<{ libro: string; pagina: number | null; url?: string; externa?: boolean }> }
   | { kind: 'turn'; key: string; turn: T }
   | { kind: 'pending'; key: string; send: PendingSend };
 

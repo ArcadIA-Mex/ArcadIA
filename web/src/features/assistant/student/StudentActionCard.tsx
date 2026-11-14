@@ -28,7 +28,10 @@ const FAILURE_KEYS: Record<string, MessageKey> = {
   interrupted: 'assistant.errors.interrupted',
   resolver_invalid: 'assistant.errors.resolverInvalid',
   scope_unavailable: 'studentAssistant.errors.scopeUnavailable',
+  // Stored on turns from before the answer flow; new turns use the two codes below.
   external_sources_off: 'studentAssistant.errors.externalOff',
+  not_in_textbooks: 'studentAssistant.errors.notInTextbooks',
+  no_source_found: 'studentAssistant.errors.noSourceFound',
 };
 
 /** Codes the route answers with before a turn exists. */

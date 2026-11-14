@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { AlertCircle, CheckCircle2, Clock, RotateCcw } from 'lucide-react';
 import { resourcePath, type AssistantAction, type AssistantSource, type ResourceRef } from '@shared/assistant/contract';
@@ -22,9 +22,16 @@ export function SourceList({ sources }: { sources: AssistantSource[] }) {
   const { t } = useI18n();
   if (!sources.length) return null;
   return <>
-    <small className={s.sources}>{t('assistant.sources')}: {sources.map(source =>
-      source.externa ? t('assistant.externalSource') : source.pagina ? t('assistant.source', { book: source.libro, page: source.pagina }) : source.libro).join('; ')}</small>
-    {/* An answer from the AI's own knowledge: say plainly it can be wrong. */}
+    <small className={s.sources}>{t('assistant.sources')}: {sources.map((source, index) => {
+      const label = source.pagina ? t('assistant.source', { book: source.libro, page: source.pagina }) : source.libro;
+      return <Fragment key={`${index}-${source.url ?? source.libro}`}>
+        {index > 0 && '; '}
+        {/* Web pages open in a new tab; a textbook source is plain text. */}
+        {source.url ? <a href={source.url} target="_blank" rel="noopener noreferrer">{label}</a> : label}
+        {source.externa && ` (${t('assistant.unverified')})`}
+      </Fragment>;
+    })}</small>
+    {/* A source outside our verified library: say plainly it can be wrong. */}
     {sources.some(source => source.externa) && <small role="note" className={s.sources}>{t('assistant.externalDisclaimer')}</small>}
   </>;
 }
