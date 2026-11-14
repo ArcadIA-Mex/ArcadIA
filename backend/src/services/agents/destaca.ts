@@ -1,7 +1,7 @@
 import { callAI } from '../openai'
 import { robustSubjectSearch, buildContext } from '../rag'
 import { sanitizePrompt } from '../../utils/crypto'
-import { citations, gradeLabelFor, inSpanish, isStemSubject } from './shared'
+import { CONFIDENCE_RULE, citations, gradeLabelFor, inSpanish, isStemSubject, splitConfidence } from './shared'
 import { db } from '../../db/runtime'
 
 export async function runDestaca(params: {
@@ -12,6 +12,8 @@ export async function runDestaca(params: {
   schoolId: string
   groupName?: string
   topic?: string
+  /** Ask for a CONFIANZA line and return it split off, for the student answer flow. */
+  withConfidence?: boolean
 }) {
   const clean = sanitizePrompt(params.prompt)
 
@@ -64,7 +66,7 @@ ${conceptosMaestro}
 ${hasContext ? `EXTRACTOS DEL LIBRO:\n${context}` : 'No hay contexto disponible en los libros para este tema.'}
 
 Responde con los 5 puntos destacados en español. Formato:
-**[Concepto]**: [Explicación breve de 1-2 oraciones]`
+**[Concepto]**: [Explicación breve de 1-2 oraciones]${params.withConfidence ? `\n\n${CONFIDENCE_RULE}` : ''}`
 
   // See explica.ts for why the message itself is translated rather than
   // relying on the system prompt's "always respond in Spanish" instruction.
@@ -78,9 +80,11 @@ Responde con los 5 puntos destacados en español. Formato:
   })
 
   const sources = citations(chunks)
+  const answer = params.withConfidence ? splitConfidence(result.text) : { text: result.text, confidence: null }
 
   return {
-    respuesta: result.text,
+    respuesta: answer.text,
+    ...(params.withConfidence ? { confidence: answer.confidence, passages: chunks.length } : {}),
     conceptosMaestro: concepts,
     fuentes: sources,
     tokensUsed: result.tokensUsed,

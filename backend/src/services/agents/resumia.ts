@@ -1,7 +1,7 @@
 import { callAI } from '../openai'
 import { robustSubjectSearch, buildContext } from '../rag'
 import { sanitizePrompt } from '../../utils/crypto'
-import { citations, gradeLabelFor, inSpanish, isStemSubject } from './shared'
+import { CONFIDENCE_RULE, citations, gradeLabelFor, inSpanish, isStemSubject, splitConfidence } from './shared'
 
 export async function runResumia(params: {
   prompt: string
@@ -9,6 +9,8 @@ export async function runResumia(params: {
   subject?: string
   tipo?: 'resumen' | 'ideas_clave' | 'antes_examen'
   topic?: string
+  /** Ask for a CONFIANZA line and return it split off, for the student answer flow. */
+  withConfidence?: boolean
 }) {
   const clean = sanitizePrompt(params.prompt)
   // See explica.ts for why `topic` (the specific unit page, not just the
@@ -50,7 +52,7 @@ ${stemNote ? '8. ' + stemNote : ''}
 
 ${hasContext ? `EXTRACTOS DEL LIBRO:\n${context}` : 'No hay contexto disponible.'}
 
-Responde directamente con el resumen en español.`
+Responde directamente con el resumen en español.${params.withConfidence ? `\n\n${CONFIDENCE_RULE}` : ''}`
 
   // See explica.ts for why the message itself is translated rather than
   // relying on the system prompt's "always respond in Spanish" instruction.
@@ -64,6 +66,7 @@ Responde directamente con el resumen en español.`
   })
 
   const sources = citations(chunks)
+  const answer = params.withConfidence ? splitConfidence(result.text) : { text: result.text, confidence: null }
 
-  return { respuesta: result.text, fuentes: sources, tokensUsed: result.tokensUsed }
+  return { respuesta: answer.text, ...(params.withConfidence ? { confidence: answer.confidence, passages: chunks.length } : {}), fuentes: sources, tokensUsed: result.tokensUsed }
 }

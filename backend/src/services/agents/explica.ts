@@ -1,13 +1,15 @@
 import { callAI } from '../openai'
 import { robustSubjectSearch, buildContext } from '../rag'
 import { sanitizePrompt } from '../../utils/crypto'
-import { citations, gradeLabelFor, inSpanish, isStemSubject } from './shared'
+import { CONFIDENCE_RULE, citations, gradeLabelFor, inSpanish, isStemSubject, splitConfidence } from './shared'
 
 export async function runExplica(params: {
   prompt: string
   grade: number
   subject?: string
   topic?: string
+  /** Ask for a CONFIANZA line and return it split off, for the student answer flow. */
+  withConfidence?: boolean
 }) {
   const clean = sanitizePrompt(params.prompt)
   // `topic` is the specific unit the student is actually reading (e.g.
@@ -56,7 +58,7 @@ ${stemNote ? '\n' + stemNote : ''}
 
 ${hasContext ? `EXTRACTOS DEL LIBRO:\n${context}` : 'No hay contexto disponible en los libros para este tema.'}
 
-Responde SOLO con la explicación en español. No saludes ni te despidas extensamente.`
+Responde SOLO con la explicación en español. No saludes ni te despidas extensamente.${params.withConfidence ? `\n\n${CONFIDENCE_RULE}` : ''}`
 
   // The system prompt already says "always respond in Spanish," but a model
   // given both that instruction and an English *user message* consistently
@@ -74,6 +76,7 @@ Responde SOLO con la explicación en español. No saludes ni te despidas extensa
   })
 
   const sources = citations(chunks)
+  const answer = params.withConfidence ? splitConfidence(result.text) : { text: result.text, confidence: null }
 
-  return { respuesta: result.text, fuentes: sources, tokensUsed: result.tokensUsed }
+  return { respuesta: answer.text, ...(params.withConfidence ? { confidence: answer.confidence, passages: chunks.length } : {}), fuentes: sources, tokensUsed: result.tokensUsed }
 }
