@@ -137,6 +137,7 @@ Runtime logs are one JSON object per line (`src/utils/logger.ts`), so Render's l
   | `ai.schema_unsupported` | warn | No provider supports the requested JSON schema; the call was retried without it. |
   | `search.expand_fallback` | warn | Query expansion or translation failed; the raw text was used instead. |
   | `rag.search_failed` | warn | A SQLite search strategy errored and returned no passages. |
+  | `source_library.loaded`, `source_library.line_skipped`, `source_library.unreadable` | info, warn, error | The [source of truth library](../docs/STUDENT_ASSISTANT.md#source-of-truth-library) was read (topic count, unique domains, skipped lines, and the domain count of each topic) / a line in a topic file was skipped (topic, line number, `invalid` or `duplicate`) / a topic file couldn't be read, so that topic is empty. |
   | `student.agent_failed`, `teacher.agent_failed` | error | An AI agent request failed (agent, prompt length, error). User and school are on the access line. |
   | `student.study_failed` | error | Creating a study item failed unexpectedly (`kind`, error). |
   | `assistant.action_failed`, `assistant.turn_failed` | error | An assistant action failed unexpectedly (assistant, action id, intent, error class) / a turn's background work failed. |
