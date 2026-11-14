@@ -378,6 +378,7 @@ async function resolveAndRun(user: JWTPayload, turnId: string, request: StudentA
       hint, workIds: matches.map(m => m.item.id), generalEducation: 'generalEducation' in scope && scope.generalEducation === true,
       allowExternal: request.allowExternal !== false,
       libraryTopics: scope.topics ?? [],
+      message: request.message,
       files: info.files.map(file => ({ id: file.id, filename: file.filename })),
     })
     // Monitor sees the question under the closest agent, with a subject whenever there is one to give.

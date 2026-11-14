@@ -438,6 +438,41 @@ describe('opening', () => {
   })
 })
 
+describe('open actions only when asked', () => {
+  // The real resolver answered this with an answer plus open_work for the newest assignment.
+  const QUESTION_ONLY = 'tell me about community health risks caused by industrial processes, waste management, and material consumption'
+
+  test('an "open" action the student did not ask for is dropped, and the answer stays', async () => {
+    insertOpenQuiz('¿Cuánto es 2 + 2?')
+    installAI({ resolver: () => actions(act('answer', { style: 'explain' }), act('open_work', { workRef: 'W1' })) })
+    const { body } = await send(await asStudent1(), { message: QUESTION_ONLY })
+    expect(body.turn.actions.map(a => a.intent)).toEqual(['answer'])
+    expect(body.turn.actions[0]!.status).toBe('completed')
+  })
+
+  test('a question the resolver called open_work alone becomes an answer', async () => {
+    insertOpenQuiz('¿Cuánto es 2 + 2?')
+    installAI({ resolver: () => actions(act('open_work', { topic: 'equilibrio de Nash' })) })
+    const { body } = await send(await asStudent1(), { message: '¿Qué es el equilibrio de Nash?' })
+    expect(body.turn.actions).toHaveLength(1)
+    expect(body.turn.actions[0]).toMatchObject({ intent: 'answer', status: 'completed', result: { answer: { mode: 'respuesta' } } })
+  })
+
+  test('asking to open still opens, also next to a question', async () => {
+    const quizId = insertOpenQuiz('¿Cuánto es 2 + 2?')
+    installAI({ resolver: () => actions(act('answer', { style: 'explain' }), act('open_work', { workRef: 'W1' })) })
+    const { body } = await send(await asStudent1(), { message: 'Explícame las sumas y abre mi cuestionario' })
+    expect(body.turn.actions.map(a => a.intent)).toEqual(['answer', 'open_work'])
+    expect(body.turn.actions[1]!.result).toEqual({ resource: { type: 'student_work', kind: 'quiz', id: quizId }, title: 'Cuestionario de ecuaciones' })
+  })
+
+  test('the resolver is told never to add an open action on its own', async () => {
+    installAI({ resolver: () => actions(act('answer')) })
+    await send(await asStudent1())
+    expect(callsWith(STUDENT_RESOLVER_MARKER)[0]!.systemPrompt).toContain('Nunca agregues una de esas acciones por tu cuenta')
+  })
+})
+
 describe('ownership', () => {
   test('foreign chats, sections and work fail before any model call, and teachers get 403', async () => {
     installAI()

@@ -1,5 +1,6 @@
 import type { StudyKind } from '@shared/study/studyContract'
 import type { LibraryTopic } from '../sourceLibrary'
+import { log } from '../../utils/logger'
 import type { AnswerStyle, StudentClarification, StudentIntent, StudentResolverOutput, StudyEditMode } from '@shared/assistant/studentContract'
 
 /** A student action with real ids, built only from server-side lists. */
@@ -58,6 +59,8 @@ export interface StudentBindingContext {
   libraryTopics?: LibraryTopic[]
   /** Attachments of the message, already checked against the student. */
   files?: Array<{ id: string; filename: string }>
+  /** The student's message, for `asksToOpen`. Absent: open actions are kept as the resolver gave them. */
+  message?: string
 }
 
 const CREATE: Partial<Record<StudentIntent, StudyKind>> = {
@@ -66,6 +69,40 @@ const CREATE: Partial<Record<StudentIntent, StudyKind>> = {
   create_study_plan: 'study_plan',
 }
 export const studyKindFor = (intent: StudentIntent) => CREATE[intent] ?? null
+
+const OPEN_INTENTS = new Set<StudentIntent>(['open_work', 'open_section', 'open_study_item'])
+
+/**
+ * Wording that asks to open, see or find something, in Spanish or English, accents optional.
+ * Matched as whole words, so "abre" counts but "abrelatas" doesn't.
+ */
+const OPEN_WORDS = [
+  '[aá]br(?:e|ir|o|an|elo|ela|elos|elas|eme|emelo|emela|irlo|irla|irlos|irlas)', '(?<!que )ver(?:lo|la|los|las)?', 'mu[eé]str\\p{L}*', 'mostr\\p{L}*', 'll[eé]v\\p{L}*', 'ir a', 'd[oó]nde',
+  'b[uú]sc\\p{L}*', 'encuentr\\p{L}*', 'encontr\\p{L}*', 'ens[eé][ñn]\\p{L}*',
+  'open\\p{L}*', 'show\\p{L}*', 'see', 'view', 'take me', 'go to', 'find', 'where', 'pull up', 'bring up',
+]
+const ASKS_TO_OPEN = new RegExp(`(?<![\\p{L}\\p{N}])(?:${OPEN_WORDS.join('|')})(?![\\p{L}\\p{N}])`, 'iu')
+
+/** True when the message asks to open, see or find something, the only time an "open" action is wanted. */
+export function asksToOpen(message: string): boolean {
+  return ASKS_TO_OPEN.test(message)
+}
+
+/**
+ * The resolver sometimes adds an "open" action nobody asked for. The real model answered
+ * "tell me about community health risks…" with an answer plus open_work for the student's newest
+ * assignment. Unless the message asks to open something, open actions are dropped, and when
+ * nothing else is left the request becomes an answer.
+ */
+function withoutUnaskedOpens(actions: Extract<StudentResolverOutput, { kind: 'actions' }>['actions'], message: string | undefined) {
+  if (message === undefined || asksToOpen(message) || !actions.some(a => OPEN_INTENTS.has(a.intent))) return actions
+  const kept = actions.filter(a => !OPEN_INTENTS.has(a.intent))
+  // Intents only, never the message.
+  log.info('student_assistant.open_dropped', { intents: actions.filter(a => OPEN_INTENTS.has(a.intent)).map(a => a.intent), becameAnswer: kept.length === 0 })
+  if (kept.length) return kept
+  const first = actions[0]!
+  return [{ ...first, intent: 'answer' as const, workRef: null, itemRef: null, editMode: null, count: null, style: first.style ?? 'explain' }]
+}
 
 const COPY = {
   es: { subject: '¿De qué materia?', topic: '¿Sobre qué tema?', item: '¿Cuál quieres?', work: '¿Qué tarea o cuestionario?', section: '¿Qué sección del libro?' },
@@ -87,7 +124,7 @@ export function bindStudentActions(output: StudentResolverOutput, ctx: StudentBi
     ({ kind: 'clarify', clarification: { code, question, options: options.slice(0, 4) } })
 
   const actions: StudentBoundAction[] = []
-  for (const resolved of output.actions) {
+  for (const resolved of withoutUnaskedOpens(output.actions, ctx.message)) {
     // On the page of their own work, "¿Me ayudas con la primera pregunta?" is a request for help:
     // the real model sometimes calls it open_work, which would only link back to the page they're on.
     const sameWork = ctx.contextWork && resolved.intent === 'open_work' &&
