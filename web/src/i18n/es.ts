@@ -142,6 +142,7 @@ export const es = {
       edited: "Cambios guardados",
       added: "Preguntas agregadas: {n}.",
       rewritten: "Lo rehice con el cambio que pediste.",
+      copiedFromPublished: "Ya estaba publicado, así que hice el cambio en una copia nueva como borrador. La versión publicada y las respuestas de tus estudiantes no cambiaron. Publica la copia cuando esté lista.",
       found: "Esto es lo que encontré.",
       published: "Publicado",
     },

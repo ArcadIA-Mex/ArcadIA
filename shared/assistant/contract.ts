@@ -133,6 +133,8 @@ export interface AssistantAction {
     /** Set on an edit: how the resource changed, and how many questions were added. */
     change?: EditMode
     added?: number
+    /** The edited resource was already published: this is a new draft copy, the published one didn't change. */
+    copiedFromPublished?: boolean
   }
   errorCode?: string
   errorParams?: Record<string, string | number>

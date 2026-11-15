@@ -212,8 +212,18 @@ async function editDraft(id: string, action: BoundAction, ctx: ExecutionContext)
   // A retry of an edit that was already saved returns it instead of applying it twice.
   if (generation.lastActionId === ctx.actionId) return done(draft.content, action.editMode ?? 'rewrite', null, [])
   if (draft.status === 'published') {
-    const published = publishedRef(draft)
-    throw new ActionFailure('draft_published', published ? { result: { resource: published, title: draft.title } } : {})
+    // Students may already have answered it, so it never changes: the edit goes into a new draft
+    // copy the teacher can review and publish. Created under this action's id, so a retry finds the
+    // same copy (and, once edited, the lastActionId check above returns it unchanged).
+    const suffix = ctx.language === 'en' ? ' (edited copy)' : ' (copia editada)'
+    const copy = await createDraft(ctx.owner, {
+      classId: draft.classId, kind: draft.kind, origin: 'assistant', sourceActionId: ctx.actionId,
+      content: { ...draft.content, title: `${draft.content.title.slice(0, DRAFT_LIMITS.titleChars - suffix.length)}${suffix}`,
+        generation: { ...(draft.content.generation ?? {}), lastActionId: undefined } },
+    }).catch(error => { if (error instanceof DraftError) throw new ActionFailure('class_unavailable'); throw error })
+    // Kind only, never titles or content.
+    log.info('assistant.published_copied', { kind: draft.kind })
+    return { ...(await editDraft(copy.id, action, ctx)), copiedFromPublished: true }
   }
   const cls = await getTeacherClass(ctx.owner, draft.classId)
   if (!cls) throw new ActionFailure('class_unavailable')

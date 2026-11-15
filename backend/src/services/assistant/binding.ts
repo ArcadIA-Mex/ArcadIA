@@ -31,6 +31,8 @@ export interface ResourceHandle {
   resource: EditableRef
   title: string
   fromThisChat: boolean
+  /** Already published: an edit makes a new draft copy and leaves the published one as is. */
+  published?: boolean
 }
 
 export interface BindingContext {

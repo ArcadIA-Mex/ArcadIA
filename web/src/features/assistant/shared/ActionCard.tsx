@@ -103,6 +103,8 @@ export function ActionCard({ action, onSend, onRetry, retry, busy }: Props) {
         {result.change === 'add_questions'
           ? result.added !== undefined && <p>{t('assistant.card.added', { n: result.added })}</p>
           : <p>{t('assistant.card.rewritten')}</p>}
+        {/* The published one is untouched: say so, or the teacher may think students now see the change. */}
+        {result.copiedFromPublished && <p className={s.note}>{t('assistant.card.copiedFromPublished')}</p>}
         <Facts action={action} />
         <p className={s.note}>{lesson ? t('assistant.card.lessonNote') : t('assistant.card.draftNote')}</p>
         <OpenLink resource={resource} />

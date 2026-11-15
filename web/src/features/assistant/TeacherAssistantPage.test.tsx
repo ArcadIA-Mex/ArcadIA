@@ -308,6 +308,23 @@ it('says why a file could not be used, and leaves it out of the message', async 
   expect(sends()[0]).not.toHaveProperty('fileIds');
 });
 
+it('says an edit of a published assignment went into a new draft copy', async () => {
+  const chat: SavedChat = {
+    id: 'chat-1', title: 'Planeación', agent: 'explica', subject: '', classId: cls7a.id,
+    messages: [{ role: 'user' as const, text: 'Haz las preguntas más difíciles', turnId: 'turn-1' }, { role: 'assistant' as const, text: 'Trabajando en ello.', sources: [], turnId: 'turn-1' }],
+  };
+  const turns = [turnOf({ id: 'turn-1', clientMessageId: 'c-1', message: 'Haz las preguntas más difíciles', status: 'done', createdAt: 1,
+    actions: [quizAction({ id: 'a-1', intent: 'edit_resource', status: 'completed', assumptions: { resourceTitle: 'Tarea: Equilibrio de Nash' },
+      result: { resource: { type: 'assessment_draft', kind: 'tarea', id: 'draft-copy' }, title: 'Tarea: Equilibrio de Nash (copia editada)', questionCount: 5, change: 'rewrite', copiedFromPublished: true } })] })];
+  show('/docente/ia?chat=chat-1', url => {
+    if (url.endsWith('/chats/chat-1')) return json(chat);
+    if (url.endsWith('/teacher/assistant/turns?chatId=chat-1')) return json({ turns });
+    return undefined;
+  });
+  expect(await screen.findByText(/Ya estaba publicado, así que hice el cambio en una copia nueva como borrador/)).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Tarea: Equilibrio de Nash (copia editada)' })).toBeInTheDocument();
+});
+
 it('links lesson plans, edits and opened resources to their screens', async () => {
   const chat: SavedChat = {
     id: 'chat-1', title: 'Planeación', agent: 'explica', subject: '', classId: cls7a.id,

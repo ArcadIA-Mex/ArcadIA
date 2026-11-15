@@ -142,6 +142,7 @@ export const en = {
       edited: "Changes saved",
       added: "Questions added: {n}.",
       rewritten: "I redid it with the change you asked for.",
+      copiedFromPublished: "It was already published, so I made the change in a new draft copy. The published version, and your students' answers, didn't change. Publish the copy when it's ready.",
       found: "Here's what I found.",
       published: "Published",
     },

@@ -156,17 +156,18 @@ async function recentResources(owner: Owner, chatId: string): Promise<ResourceHa
       if (resource && 'id' in resource) made.add(`${resource.type}:${resource.id}`)
     } catch { /* an unreadable result names nothing */ }
   }
-  const drafts = await db.query(`SELECT id, kind, title, updated_at FROM assessment_drafts WHERE teacher_id = ? AND school_id = ? AND status = 'draft'
-    ORDER BY updated_at DESC, id DESC LIMIT 20`).all(owner.sub, owner.schoolId) as Array<{ id: string; kind: string; title: string; updated_at: number }>
+  // Published ones too: "hazlo más difícil" about an assignment already published edits a copy.
+  const drafts = await db.query(`SELECT id, kind, title, status, updated_at FROM assessment_drafts WHERE teacher_id = ? AND school_id = ? AND status IN ('draft', 'published')
+    ORDER BY updated_at DESC, id DESC LIMIT 20`).all(owner.sub, owner.schoolId) as Array<{ id: string; kind: string; title: string; status: string; updated_at: number }>
   const plans = await db.query(`SELECT id, title, updated_at FROM lesson_plans WHERE teacher_id = ? AND school_id = ?
     ORDER BY updated_at DESC, id DESC LIMIT 20`).all(owner.sub, owner.schoolId) as Array<{ id: string; title: string; updated_at: number }>
   const items = [
-    ...drafts.map(d => ({ resource: { type: 'assessment_draft', kind: d.kind, id: d.id } as EditableRef, title: d.title, time: Number(d.updated_at) })),
-    ...plans.map(p => ({ resource: { type: 'lesson_plan', id: p.id } as EditableRef, title: p.title, time: Number(p.updated_at) })),
+    ...drafts.map(d => ({ resource: { type: 'assessment_draft', kind: d.kind, id: d.id } as EditableRef, title: d.title, time: Number(d.updated_at), published: d.status === 'published' })),
+    ...plans.map(p => ({ resource: { type: 'lesson_plan', id: p.id } as EditableRef, title: p.title, time: Number(p.updated_at), published: false })),
   ].map(item => ({ ...item, fromThisChat: made.has(`${item.resource.type}:${item.resource.id}`) }))
     .sort((a, b) => Number(b.fromThisChat) - Number(a.fromThisChat) || b.time - a.time)
     .slice(0, RECENT_RESOURCES)
-  return items.map((item, index) => ({ ref: `R${index + 1}`, resource: item.resource, title: item.title.slice(0, 100), fromThisChat: item.fromThisChat }))
+  return items.map((item, index) => ({ ref: `R${index + 1}`, resource: item.resource, title: item.title.slice(0, 100), fromThisChat: item.fromThisChat, published: item.published }))
 }
 
 /** How the resolver names a resource's type. */
@@ -231,7 +232,7 @@ async function resolveAndRun(user: JWTPayload, turnId: string, request: Assistan
       language, today: new Date().toISOString().slice(0, 10), message: request.message, history,
       classes: classes.map(({ ref, label }) => ({ ref, label })),
       selectedClass: classes.find(cls => cls.id === request.classId)?.ref ?? null,
-      recentResources: recent.map(item => ({ ref: item.ref, type: resourceType(item.resource), title: item.title, fromThisChat: item.fromThisChat })),
+      recentResources: recent.map(item => ({ ref: item.ref, type: resourceType(item.resource), title: item.title, fromThisChat: item.fromThisChat, published: !!item.published })),
       files: files.map(({ ref, filename }) => ({ ref, filename })),
     }))
   } catch {
