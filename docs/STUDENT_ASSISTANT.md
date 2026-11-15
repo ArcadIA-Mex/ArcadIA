@@ -51,9 +51,14 @@ Every answer (hint mode and attachments aside) goes through `answerWithSources` 
 | 3. Open web | Web search with no site limit | Switch on | Links, marked "sin verificar" / "unverified" unless the site is in the library, plus the "AI can make mistakes" note |
 
 **When a step counts as answered:**
-- **Textbook:** passages were found, the model ends its answer with a `CONFIANZA: N` line where N is above 0, and the answer isn't the agents' "No encontré información…" reply. The line is asked for in the same call and removed before the student sees the answer.
-  - If the model leaves the line out, the answer is *unsure*. With the switch off it's still shown; with it on, the flow moves on.
-- **Library and open web:** the model returns a full answer as JSON with a confidence above 0, and cites at least one page. A search that cites nothing counts as not found.
+- **Textbook:** passages were found, and the model ends its answer with two lines, both removed before the student sees it:
+  - `CITA: …`: one sentence copied from the passages. The code checks it really is there: at least 5 consecutive words must match, ignoring case, accents and punctuation (`quoteInPassages`).
+  - `CONFIANZA: N`: a self-rating above 0.
+  - Not found: the quote isn't in the passages, "CITA: ninguna", a confidence of 0, or the agents' "No encontré información…" reply. A model can rate its own answer 100, but it can't fake a quote that has to match. This rule exists because, on staging, bibliography and credit pages were cited for an explanation of the broken windows theory that the model wrote from its own knowledge.
+  - If the model leaves out either line, the answer is *unsure*. With the switch off it's still shown; with it on, the flow moves on.
+- **Library and open web:** the answer has text and cites at least one page, unless the model explicitly reports confidence 0 (`webCheck`). The pages come from the search engine, not the model, so a missing confidence is still accepted. The model is asked for JSON, `{"answer", "confidence"}`, and the object is found even when it's wrapped in other text (`parseWebAnswer`). On staging, both Fermi paradox searches cited 5 pages each and were thrown away before this rule.
+
+**Language:** library and open-web answers are written in the language of the question, Spanish or English, not the app's language setting. The setting only decides when the model can't tell (`answerLanguageRule`). Textbook answers are still always in Spanish, as before this flow.
 
 **The topics** come from the scope check, which already runs first: it returns `topics`, from the library's topics other than `general`, in the same call.
 - **One topic is the norm.** The prompt asks for exactly one, the area a teacher of that subject would answer the question in. It asks for a second only when the question explicitly asks how two areas connect.
