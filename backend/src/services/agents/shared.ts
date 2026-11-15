@@ -27,6 +27,12 @@ export async function inSpanish(message: string): Promise<string> {
   return looksEnglish(message) ? translateToSpanish(message) : message
 }
 
+/** How the agent prompts name the answer language, and their fixed "not found" replies in each. */
+export const AGENT_LANGUAGE = {
+  es: { always: 'Responde SIEMPRE en español, sin excepción', name: 'español', notFound: 'No encontré información sobre este tema en los libros disponibles para tu grado.', notEnough: 'No encontré suficiente información sobre este tema en los libros disponibles.' },
+  en: { always: 'Responde SIEMPRE en inglés, sin excepción: el estudiante preguntó en inglés. Traduce lo que dicen los extractos del libro, que están en español', name: 'inglés', notFound: "I couldn't find information about this topic in the books available for your grade.", notEnough: "I couldn't find enough information about this topic in the books available." },
+} as const
+
 /** The book, subject and page of the top passages, shown under an answer. */
 export function citations(chunks: RagChunk[], count = 3) {
   return chunks.slice(0, count).map(c => ({ libro: c.bookTitle, materia: c.subject, pagina: c.pageApprox }))
@@ -130,8 +136,25 @@ export function quoteCheck(quote: string | null, passages: string): boolean | nu
   return quote !== '' && quoteInPassages(quote, passages)
 }
 
-/** The agents' fixed reply when the textbooks have nothing on the question. */
-const NOT_FOUND = /no encontr[ée] (?:suficiente )?informaci[óo]n/i
+/** The agents' fixed reply when the textbooks have nothing on the question, in either language. */
+const NOT_FOUND = /no encontr[ée] (?:suficiente )?informaci[óo]n|couldn'?t find (?:enough )?information/i
+
+/**
+ * A refusal in other words, from the section or teacher prompts ("If it isn't enough, say so"):
+ * "The textbook doesn't cover this", "La sección no explica…". Only the first sentence is read, so
+ * an answer that mentions a limit later on ("…, but it doesn't include decimals") still counts.
+ */
+const REFUSAL_OPENING = new RegExp([
+  "\\b(?:doesn'?t|does not|don'?t|do not|isn'?t|is not|aren'?t|are not)\\s+(?:cover|include|contain|mention|explain|answer|address)",
+  "\\b(?:couldn'?t|could not|can'?t|cannot)\\s+find",
+  "\\bnot\\s+(?:covered|included|mentioned|found)\\s+in\\s+the\\s+(?:text|textbook|book|section|context|passages)",
+  "\\bno\\s+(?:cubre|incluye|menciona|explica|responde|contiene|aborda|habla)\\b",
+  "\\bno\\s+se\\s+(?:menciona|explica|incluye|encuentra|aborda)\\b",
+  "\\bno\\s+(?:viene|aparece)\\b",
+].join('|'), 'i')
+
+/** The answer's first sentence, where a refusal says so. */
+const openingOf = (text: string) => (/^[^.!?\n]{0,220}[.!?\n]?/.exec(text.trim())?.[0] ?? '')
 
 /**
  * Whether a textbook answer counts as found:
@@ -144,6 +167,6 @@ const NOT_FOUND = /no encontr[ée] (?:suficiente )?informaci[óo]n/i
 export type TextbookVerdict = 'found' | 'not_found' | 'unsure'
 
 export function textbookVerdict(answer: { text: string; confidence: number | null; quoteFound?: boolean | null }, passages: number): TextbookVerdict {
-  if (passages <= 0 || !answer.text || NOT_FOUND.test(answer.text) || answer.confidence === 0 || answer.quoteFound === false) return 'not_found'
+  if (passages <= 0 || !answer.text || NOT_FOUND.test(answer.text) || REFUSAL_OPENING.test(openingOf(answer.text)) || answer.confidence === 0 || answer.quoteFound === false) return 'not_found'
   return answer.confidence === null || answer.quoteFound === null ? 'unsure' : 'found'
 }

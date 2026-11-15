@@ -1,3 +1,4 @@
+import { looksEnglish } from './queryExpander'
 import { callAI, webSearchMaxResults, type WebCitation } from './openai'
 import { runExplica } from './agents/explica'
 import { runResumia } from './agents/resumia'
@@ -195,7 +196,11 @@ async function answerFromTextbook(input: StudentAnswerInput): Promise<TextbookSt
     return { respuesta: String(r.respuesta ?? '').trim(), fuentes: sources(r.fuentes), confidence: r.confidence ?? null, quoteFound: r.quoteFound ?? null, passages: r.passages ?? 0, tokensUsed: r.tokensUsed }
   }
   const prompt = withConversationContext(input.message, conversation)
-  const params = { prompt, grade: input.grade, subject: input.subject, topic: input.pageTopic, withConfidence: true }
+  // The books are Spanish and the agents read the question in Spanish, but an English question gets
+  // an English answer, translated from the passages, like library and web answers. Decided from the
+  // new question alone, never the conversation around it.
+  const answerLanguage = looksEnglish(input.message) ? 'en' as const : 'es' as const
+  const params = { prompt, grade: input.grade, subject: input.subject, topic: input.pageTopic, withConfidence: true, answerLanguage }
   const r = input.agent === 'resumia'
     ? await runResumia(params)
     : input.agent === 'destaca'

@@ -1,7 +1,7 @@
 import { callAI } from '../openai'
 import { robustSubjectSearch, buildContext } from '../rag'
 import { sanitizePrompt } from '../../utils/crypto'
-import { ANSWER_CHECK_RULE, checkedAnswer, citations, gradeLabelFor, inSpanish, isStemSubject } from './shared'
+import { AGENT_LANGUAGE, ANSWER_CHECK_RULE, checkedAnswer, citations, gradeLabelFor, inSpanish, isStemSubject } from './shared'
 import { db } from '../../db/runtime'
 
 export async function runDestaca(params: {
@@ -14,8 +14,11 @@ export async function runDestaca(params: {
   topic?: string
   /** Ask for a CONFIANZA line and return it split off, for the student answer flow. */
   withConfidence?: boolean
+  /** The answer's language. English means translating from the Spanish passages. Default: Spanish. */
+  answerLanguage?: 'es' | 'en'
 }) {
   const clean = sanitizePrompt(params.prompt)
+  const lang = AGENT_LANGUAGE[params.answerLanguage ?? 'es']
 
   // Fetch teacher-defined key concepts for this group/subject
   const keyConcepts = (await db.query(`
@@ -53,7 +56,7 @@ export async function runDestaca(params: {
   const systemPrompt = `Eres Destaca, un asistente de puntos clave de ArcadIA para alumnos de ${gradeLabel} en México.
 ${topicAnchor}
 REGLAS ESTRICTAS:
-1. Responde SIEMPRE en español
+1. ${lang.always}
 2. Usa SOLO el contexto del libro proporcionado
 3. PRIORIZA los conceptos definidos por el maestro si aparecen en el texto
 4. Presenta exactamente 5 puntos destacados en formato de lista
@@ -65,7 +68,7 @@ ${conceptosMaestro}
 
 ${hasContext ? `EXTRACTOS DEL LIBRO:\n${context}` : 'No hay contexto disponible en los libros para este tema.'}
 
-Responde con los 5 puntos destacados en español. Formato:
+Responde con los 5 puntos destacados en ${lang.name}. Formato:
 **[Concepto]**: [Explicación breve de 1-2 oraciones]${params.withConfidence ? `\n\n${ANSWER_CHECK_RULE}` : ''}`
 
   // See explica.ts for why the message itself is translated rather than

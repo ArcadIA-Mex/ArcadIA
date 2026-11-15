@@ -188,6 +188,19 @@ describe('academic sources', () => {
     expect(web()[0]!.webSearch!.allowedDomains).toEqual(libraryDomainsFor(['history']))
   })
 
+  test('an English question gets an English textbook answer, translated from the Spanish book', async () => {
+    insertChunk({ grade: 7, subject: SUBJECT_1, bookTitle: 'Libro de prueba', page: 12, content: 'Un triángulo rectángulo tiene un ángulo recto, de 90 grados.' })
+    installAI({ resolver: () => actions(act('answer')) })
+    await send(await asStudent1(), { message: 'What is a right triangle?' })
+    const english = calls.find(c => c.systemPrompt.includes(CONFIDENCE_RULE))!.systemPrompt
+    expect(english).toContain('Responde SIEMPRE en inglés')
+    expect(english).toContain("I couldn't find information about this topic in the books available for your grade.")
+    // A Spanish question stays Spanish, whatever the app language.
+    installAI({ resolver: () => actions(act('answer')) })
+    await send(await asStudent1(), { message: '¿Qué es un triángulo rectángulo?', language: 'en' })
+    expect(calls.find(c => c.systemPrompt.includes(CONFIDENCE_RULE))!.systemPrompt).toContain('Responde SIEMPRE en español')
+  })
+
   test('an unknown or missing topic searches the general sites only', async () => {
     installAI({ scope: { ...general, topics: ['astrology'] }, resolver: () => actions(act('answer')), other: textbookMiss })
     await send(await asStudent1(), { message: '¿Qué es un polígono regular?' })

@@ -38,6 +38,23 @@ describe('textbookVerdict', () => {
     expect(textbookVerdict({ text: 'No encontré suficiente información sobre este tema.', confidence: null }, 3)).toBe('not_found')
   })
 
+  test('not found: a refusal in English, or in other Spanish words, at the start of the answer', () => {
+    for (const text of [
+      "I couldn't find information about this topic in the books available for your grade.",
+      "The textbook doesn't cover how vaccines work.",
+      'The section does not explain this.',
+      'This topic is not covered in the textbook.',
+      'La sección no explica cómo funcionan las vacunas.',
+      'El libro no menciona ese tema.',
+    ]) expect({ text, verdict: textbookVerdict({ text, confidence: null, quoteFound: null }, 3) }).toEqual({ text, verdict: 'not_found' })
+  })
+
+  test('a real answer that mentions a limit later on still counts', () => {
+    const text = 'Un triángulo tiene tres lados y tres ángulos. El libro no incluye triángulos esféricos, pero eso no es parte del tema.'
+    expect(textbookVerdict({ text, confidence: 80, quoteFound: true }, 3)).toBe('found')
+    expect(textbookVerdict({ text: 'Photosynthesis turns light into energy. The book does not cover C4 plants.', confidence: 80, quoteFound: true }, 3)).toBe('found')
+  })
+
   test('unsure: everything looks answered but the confidence line is missing', () => {
     expect(textbookVerdict({ text: 'Un triángulo tiene tres lados.', confidence: null }, 3)).toBe('unsure')
   })
