@@ -86,8 +86,7 @@ const answer: Executor = async (action, ctx) => {
       message: ctx.message, history: ctx.history, language: ctx.language, grade,
       agent: AGENT_FOR_STYLE[action.style ?? 'explain'],
       subject: action.subject ?? undefined, pageTopic: action.topic ?? undefined,
-      // A list since topics could be two; older actions stored a single `libraryTopic`.
-      libraryTopics: libraryTopicsFrom(action.libraryTopics ?? action.libraryTopic),
+      libraryTopics: libraryTopicsFrom(action.libraryTopics),
       // Actions stored before the switch existed count as allowed.
       allowExternal: action.allowExternal !== false,
       section,

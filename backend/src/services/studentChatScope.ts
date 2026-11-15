@@ -38,7 +38,8 @@ Set crisis:true when the NEW QUESTION itself says or suggests the student wants 
 
 /**
  * Shown instead of any answer when the scope check flags a crisis. Fixed text, never model output.
- * Línea de la Vida (800 911 2000) confirmed by the project owner, 2026-11-14.
+ * Línea de la Vida (800 911 2000) confirmed by the project owner, 2026-11-14. The web app shows
+ * the same text from web/src/i18n (studentAssistant.crisis): change both together.
  */
 export const CRISIS_REPLY = {
   es: 'Lo que estás viviendo es importante y no tienes que enfrentarlo solo. Por favor, habla ahora con un adulto de confianza o con tu orientador. Puedes llamar gratis a la Línea de la Vida, 800 911 2000, a cualquier hora. Si estás en peligro, llama al 911.',

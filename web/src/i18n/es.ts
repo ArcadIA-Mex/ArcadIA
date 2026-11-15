@@ -255,7 +255,6 @@ export const es = {
       notFound: "No encontré eso. Prueba nombrándolo de otra forma.",
       changed: "Ese material cambió en otra pestaña. Intenta de nuevo.",
       scopeUnavailable: "No pude revisar tu pregunta en este momento. No se utilizó ninguna consulta. Intenta de nuevo.",
-      externalOff: "Esto no está en tus libros. Activa «Permitir fuentes académicas» para buscar también en sitios confiables. No se utilizó ninguna consulta.",
       notInTextbooks: "No encontré esto en ninguno de tus libros. Activa «Permitir fuentes académicas» para buscar también en sitios confiables. No se utilizó ninguna consulta.",
       noSourceFound: "No encontré una fuente confiable que responda esto. Intenta preguntarlo de otra forma. No se utilizó ninguna consulta.",
       busy: "Espera a que termine tu otra pregunta.",

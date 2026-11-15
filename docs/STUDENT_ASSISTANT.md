@@ -115,8 +115,6 @@ Students control steps 2 and 3 with the "Permitir fuentes académicas" / "Allow 
 - `no_source_found` with it on: "No encontré una fuente confiable que responda esto…".
 - A web search that errors is `ai_unavailable` (retryable) instead, since that's an outage, not proof there's no answer.
 
-`external_sources_off` only appears on turns stored before this flow.
-
 **Web search** is OpenRouter's `openrouter:web_search` tool on the default model (GPT-4o-mini), set by `WEB_SEARCH_ENGINE` (default `exa`), `WEB_SEARCH_MAX_RESULTS` (default 5) and `WEB_SEARCH_COUNTRY` (default `MX`).
 - A staging check accepted up to 193 allowed sites in one search, with every citation inside the list.
 - Sources come from the response's `url_citation` annotations, never from the answer text, so a link can't be invented.

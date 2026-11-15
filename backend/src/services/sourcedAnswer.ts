@@ -4,7 +4,7 @@ import { runResumia } from './agents/resumia'
 import { runDestaca } from './agents/destaca'
 import { ANSWER_CARE_RULE_EN, gradeLabelFor, splitConfidence, textbookVerdict, type TextbookVerdict } from './agents/shared'
 import { answerTextbookSection } from './studentChatScope'
-import { isLibraryDomain, libraryDomainsFor, type LibraryTopic } from './sourceLibrary'
+import { hostOf, isLibraryDomain, libraryDomainsFor, type LibraryTopic } from './sourceLibrary'
 import { withConversationContext } from '../utils/conversation'
 import { errorName, log } from '../utils/logger'
 
@@ -59,6 +59,22 @@ export class SourcesNotFound extends Error {
     super(code)
   }
 }
+
+/**
+ * What the older /api/student/agent route says when nothing answered. The student assistant turns
+ * show the same text from web/src/i18n (studentAssistant.errors.notInTextbooks and noSourceFound):
+ * change both together.
+ */
+export const SOURCES_NOT_FOUND_REPLY = {
+  not_in_textbooks: {
+    es: 'No encontré esto en ninguno de tus libros. Activa «Permitir fuentes académicas» para buscar también en sitios confiables. No se utilizó ninguna consulta.',
+    en: "I couldn't find this in any of your textbooks. Turn on “Allow academic sources” to search trusted websites too. No question was used.",
+  },
+  no_source_found: {
+    es: 'No encontré una fuente confiable que responda esto. Intenta preguntarlo de otra forma. No se utilizó ninguna consulta.',
+    en: "I couldn't find a reliable source that answers this. Try asking it another way. No question was used.",
+  },
+} as const
 
 /** Web sources shown under one answer. */
 const MAX_WEB_SOURCES = 5
@@ -259,14 +275,10 @@ export function webCheck(answer: { answer: string; confidence: number | null }, 
   return answer.confidence === null ? 'no_confidence' : 'ok'
 }
 
-function hostOf(url: string): string {
-  try { return new URL(url).hostname.replace(/^www\./, '') } catch { return url }
-}
-
 /** A cited page as a source. Its verified status comes from the library, never from the tier. */
 export function webSource(citation: WebCitation): SourcedSource {
   return {
-    libro: citation.title || hostOf(citation.url),
+    libro: citation.title || (hostOf(citation.url)?.replace(/^www\./, '') ?? citation.url),
     pagina: null,
     url: citation.url,
     ...(isLibraryDomain(citation.url) ? {} : { externa: true as const }),

@@ -240,10 +240,3 @@ it('shows the help lines, not an error, when a message suggests the student is i
   expect(screen.queryByRole('button', { name: /reintentar/i })).not.toBeInTheDocument();
 });
 
-it('explains a refusal when academic sources are off (turns from before the answer flow)', async () => {
-  show('/estudiante/agentes', (url, init) => url.endsWith('/student/assistant') && init?.method === 'POST'
-    ? json({ turn: turnOf({ status: 'done', message: '¿Qué es un polígono?', actions: [action({ intent: 'answer', status: 'failed', errorCode: 'external_sources_off' })] }), quota: { used: 2, limit: 30 } })
-    : undefined);
-  await userEvent.type(await screen.findByRole('textbox', { name: 'Tu mensaje' }), '¿Qué es un polígono?{Enter}');
-  expect(await screen.findByText(/Activa «Permitir fuentes académicas»/)).toBeInTheDocument();
-});

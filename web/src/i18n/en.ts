@@ -255,7 +255,6 @@ export const en = {
       notFound: "I couldn't find that. Try naming it another way.",
       changed: "That item changed in another tab. Try again.",
       scopeUnavailable: "I couldn't check your question right now. No question was used. Try again.",
-      externalOff: "This isn't in your textbooks. Turn on “Allow academic sources” to search trusted websites too. No question was used.",
       notInTextbooks: "I couldn't find this in any of your textbooks. Turn on “Allow academic sources” to search trusted websites too. No question was used.",
       noSourceFound: "I couldn't find a reliable source that answers this. Try asking it another way. No question was used.",
       busy: "Wait for your other question to finish.",

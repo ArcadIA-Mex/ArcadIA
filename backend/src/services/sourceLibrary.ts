@@ -53,6 +53,9 @@ export function parseSourceList(text: string): ParsedSourceList {
 export type SourceLibrary = Record<LibraryTopic, string[]>
 
 let cached: SourceLibrary | null = null
+/** Built once with the library: every domain, and the search list per topic combination. */
+let cachedAll: string[] | null = null
+const cachedSearches = new Map<string, string[]>()
 
 /**
  * Every topic's domains, read once per process. A missing or unreadable topic file leaves that
@@ -76,9 +79,10 @@ export function sourceLibrary(): SourceLibrary {
     skippedTotal += parsed.skipped.length
     library[topic] = parsed.domains
   }
+  cachedAll = collapse(LIBRARY_TOPICS.flatMap(topic => library[topic]))
   log.info('source_library.loaded', {
     topics: LIBRARY_TOPICS.length,
-    domains: allLibraryDomains(library).length,
+    domains: cachedAll.length,
     skipped: skippedTotal,
     ...Object.fromEntries(LIBRARY_TOPICS.map(topic => [topic, library[topic].length])),
   })
@@ -89,6 +93,8 @@ export function sourceLibrary(): SourceLibrary {
 /** For tests: forget the cached library so the next call reads the files again. */
 export function __resetSourceLibrary(): void {
   cached = null
+  cachedAll = null
+  cachedSearches.clear()
 }
 
 export function isLibraryTopic(value: unknown): value is LibraryTopic {
@@ -104,17 +110,19 @@ function collapse(domains: string[]): string[] {
   return unique.filter(domain => !unique.some(parent => parent !== domain && domain.endsWith(`.${parent}`)))
 }
 
-/** Every domain in the library, across all topics. */
-export function allLibraryDomains(library: SourceLibrary = sourceLibrary()): string[] {
-  return collapse(LIBRARY_TOPICS.flatMap(topic => library[topic]))
+/** Every domain in the library, across all topics. The loaded library's list is built once. */
+export function allLibraryDomains(library?: SourceLibrary): string[] {
+  if (library) return collapse(LIBRARY_TOPICS.flatMap(topic => library[topic]))
+  sourceLibrary()
+  return cachedAll!
 }
 
 /** Most topics one question can search: one by default, a second only when the question needs both. */
 export const MAX_QUESTION_TOPICS = 2
 
 /**
- * A question's library topics from untrusted input: the scope check's reply, or an action stored
- * when there was a single `topic`. Accepts one topic or a list. Keeps known topics only, once each,
+ * A question's library topics from untrusted input: the scope check's reply, where the model may
+ * still answer with a single topic instead of a list. Accepts one topic or a list. Keeps known topics only, once each,
  * in order, without `general` (always searched anyway), at most MAX_QUESTION_TOPICS.
  */
 export function libraryTopicsFrom(value: unknown): LibraryTopic[] {
@@ -131,13 +139,19 @@ export function libraryTopicsFrom(value: unknown): LibraryTopic[] {
  * The domains to search for a question: its topics' own (one or two) plus `general`. Unknown or
  * missing topics search `general` only.
  */
-export function libraryDomainsFor(topics: unknown, library: SourceLibrary = sourceLibrary()): string[] {
-  const own = libraryTopicsFrom(topics).flatMap(topic => library[topic])
-  return collapse([...own, ...library.general])
+export function libraryDomainsFor(topics: unknown, library?: SourceLibrary): string[] {
+  const chosen = libraryTopicsFrom(topics)
+  const build = (from: SourceLibrary) => collapse([...chosen.flatMap(topic => from[topic]), ...from.general])
+  if (library) return build(library)
+  // The loaded library never changes, so each topic combination is merged once.
+  const key = chosen.join(',')
+  let domains = cachedSearches.get(key)
+  if (!domains) cachedSearches.set(key, domains = build(sourceLibrary()))
+  return domains
 }
 
 /** The hostname of a URL or bare host, lowercase and without a trailing dot. Null when unparsable. */
-function hostOf(urlOrHost: string): string | null {
+export function hostOf(urlOrHost: string): string | null {
   const value = urlOrHost.trim()
   if (!value) return null
   try {

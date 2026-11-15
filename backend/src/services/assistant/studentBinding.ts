@@ -31,8 +31,6 @@ export interface StudentBoundAction {
   allowExternal?: boolean
   /** The source library topics the scope check named (one, at most two), kept for retries. Empty: general sites only. */
   libraryTopics?: LibraryTopic[]
-  /** Actions stored before topics became a list carry a single topic here. Read only. */
-  libraryTopic?: LibraryTopic | null
   /** The student's attachments an answer reads. Bound actions stored before attachments have none. */
   fileIds?: string[]
   fileNames?: string[]

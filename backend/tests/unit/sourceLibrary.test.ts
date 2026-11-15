@@ -138,6 +138,10 @@ describe('the library files', () => {
       expect.objectContaining({ level: 'info', topics: LIBRARY_TOPICS.length, skipped: 0, math: library.math.length }),
     ])
     expect(isLibraryDomain('https://dle.rae.es/palabra')).toBe(true)
+    // The merged lists are built once per process, not on every question or link.
+    expect(allLibraryDomains()).toBe(allLibraryDomains())
+    expect(libraryDomainsFor(['science', 'society'])).toBe(libraryDomainsFor(['science', 'society']))
+    expect(libraryDomainsFor(['science'])).not.toBe(libraryDomainsFor(['science', 'society']))
     expect(libraryDomainsFor('spanish')).toContain('rae.es')
     expect(libraryDomainsFor('spanish')).not.toContain('nasa.gov')
   })

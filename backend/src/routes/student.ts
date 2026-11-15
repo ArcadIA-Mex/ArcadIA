@@ -1,6 +1,6 @@
 import { restoreChat, saveChat, ChatRequestError } from '../services/chatHistory'
 import { CRISIS_REPLY, checkStudentChatScope, answerTextbookSection } from '../services/studentChatScope'
-import { SourcesNotFound, answerWithSources } from '../services/sourcedAnswer'
+import { SOURCES_NOT_FOUND_REPLY, SourcesNotFound, answerWithSources } from '../services/sourcedAnswer'
 import { bodyLimit } from 'hono/body-limit'
 import { atomicRoute } from '../db/atomicRoute'
 import { validateAssignmentFile, downloadAssignmentFile } from '../services/assignmentFiles'
@@ -126,11 +126,8 @@ studentRoutes.post('/agent', async (c) => {
       if (!(error instanceof SourcesNotFound)) throw error
       // Nothing answered it: say so, and give the question back.
       await db.run('DELETE FROM prompt_logs WHERE id = ?', [reservationId])
-      const en = body.language === 'en'
       const notFound = {
-        respuesta: error.code === 'not_in_textbooks'
-          ? (en ? "I couldn't find this in any of your textbooks. Turn on “Allow academic sources” to search trusted websites too. No question was used." : 'No encontré esto en ninguno de tus libros. Activa «Permitir fuentes académicas» para buscar también en sitios confiables. No se utilizó ninguna consulta.')
-          : (en ? "I couldn't find a reliable source that answers this. Try asking it another way. No question was used." : 'No encontré una fuente confiable que responda esto. Intenta preguntarlo de otra forma. No se utilizó ninguna consulta.'),
+        respuesta: SOURCES_NOT_FOUND_REPLY[error.code][body.language === 'en' ? 'en' : 'es'],
         notFound: error.code, questionUsed: false, promptsUsedToday: await countTodayPrompts(user.sub), dailyLimit: limits.dailyLimit,
       }
       return c.json({ ...notFound, chat: await saveChat(chatBody, user, notFound) })
