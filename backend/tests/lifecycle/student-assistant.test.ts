@@ -283,6 +283,29 @@ describe('academic sources', () => {
 })
 
 describe('the scope check and the quota', () => {
+  test('each question gets its own scope check: earlier refusals are left out of the history', async () => {
+    // The real case: after refusals in a chat, the danzón question was refused there but answered in a fresh chat.
+    const token = await asStudent1()
+    installAI({ resolver: () => actions(act('answer')) })
+    await send(token, { message: 'Explícame las fracciones' })
+    installAI({ scope: { allowed: false } })
+    const refused = await send(token, { message: 'Cuáles son las reglas del pádel' })
+    expect(refused.body.turn).toMatchObject({ status: 'failed', errorCode: 'out_of_scope' })
+
+    installAI({ resolver: () => actions(act('answer')) })
+    const { body } = await send(token, { message: 'Cuáles son los pasos básicos del danzón' })
+    expect(body.turn.status).toBe('done')
+    const history = JSON.stringify(JSON.parse(callsWith('curriculum scope classifier')[0]!.userMessage).history)
+    // The allowed exchange stays for follow-ups; the refused one and its reply are gone.
+    expect(history).toContain('Explícame las fracciones')
+    expect(history).not.toContain('pádel')
+    expect(history).not.toContain('I can help with educational questions')
+    expect(history).not.toContain('Puedo ayudarte con preguntas educativas')
+    // The chat itself still shows the whole conversation.
+    const chat = await app.request('/api/chats/student-chat-1', authed(token))
+    expect(JSON.stringify(await chat.json())).toContain('pádel')
+  })
+
   test('a refusal costs nothing and never reaches the resolver', async () => {
     installAI({ scope: { allowed: false } })
     const { status, body } = await send(await asStudent1(), { message: 'Dame trucos de videojuegos' })

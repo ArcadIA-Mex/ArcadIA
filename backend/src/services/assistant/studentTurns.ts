@@ -3,6 +3,7 @@ import { newId } from '../../utils/id'
 import type { JWTPayload } from '../../utils/jwt'
 import { appendAssistantExchange, getChat, setAssistantReply } from '../chatHistory'
 import { withAIMeter, type AIUsage } from '../openai'
+import { log } from '../../utils/logger'
 import { checkStudentChatScope } from '../studentChatScope'
 import { countTodayPrompts, getStudentLimits, refundPrompt, reservePrompt, type PromptAgent } from '../studentQuota'
 import { fileOwnerOf, parseFileIds } from '../fileGrounding'
@@ -237,10 +238,27 @@ async function studentItems(owner: Owner, chatId: string) {
     .map((row, index) => ({ ref: `E${index + 1}`, kind: row.kind, id: row.id, title: String(row.title).slice(0, 100), fromThisChat: row.fromThisChat }))
 }
 
+/**
+ * The chat's recent messages, as context for the scope check, the resolver and the answer.
+ * Refused turns (the question and its refusal) are left out, so each question gets its own scope
+ * check: after a few refusals in a chat, GPT-4o-mini kept refusing the next, perfectly good
+ * question ("pasos básicos del danzón", answered in a fresh chat). Allowed messages stay, so
+ * follow-ups like "¿y por qué?" still have their context.
+ */
 async function conversation(user: JWTPayload, chatId: string): Promise<History> {
   const chat = await getChat(user, chatId)
-  const messages = (chat?.messages ?? []) as History
-  return messages.slice(-10).map(message => ({ role: message.role, text: String(message.text ?? '').slice(0, 1500) }))
+  const messages = (chat?.messages ?? []) as Array<History[number] & { turnId?: string }>
+  const turnIds = [...new Set(messages.map(m => m.turnId).filter((id): id is string => typeof id === 'string'))]
+  const refused = new Set(turnIds.length
+    ? (await db.query(`SELECT id FROM assistant_turns WHERE error_code = 'out_of_scope' AND id IN (${turnIds.map(() => '?').join(', ')})`)
+      .all(...turnIds) as Array<{ id: string }>).map(row => row.id)
+    : [])
+  // Counts only, never the messages.
+  if (refused.size) log.info('student_assistant.refusals_skipped', { turns: refused.size })
+  return messages
+    .filter(message => !(message.turnId && refused.has(message.turnId)))
+    .slice(-10)
+    .map(message => ({ role: message.role, text: String(message.text ?? '').slice(0, 1500) }))
 }
 
 // ── Running turns ────────────────────────────────────────────────────────────
