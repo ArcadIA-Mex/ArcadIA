@@ -30,6 +30,7 @@ Teacher intents such as `create_quiz` are outside the student contract: the reso
 1. Ownership: the chat, subject, section and `work:<id>` are checked before any model call.
 2. Quota: one `prompt_logs` row is reserved under the turn's id. At the limit the turn is refused with 429 before any model call.
 3. Scope check (`checkStudentChatScope`). It fails closed. A refusal gives the prompt back.
+   - **Each question gets its own check.** Refused turns, the question and its refusal, are left out of the history sent to the scope check, the resolver and the answer. On staging, a run of refusals made GPT-4o-mini refuse the next good question in the same chat. Allowed messages stay, so follow-ups keep their context, and the chat itself still shows everything.
 4. Hint mode: S1's open-work matcher (message, earlier messages, `work:<id>`) and the classifier's homework flag. Decided here, so the resolver can't turn it off.
 5. Resolver: one strict-schema call that sees handles (S1 subjects, W1 work, E1 study items) and titles, never ids, open questions or answer keys. At most two actions.
 6. Binding: handles to ids, the chat's subject and section filled in, one short question when something is missing.
