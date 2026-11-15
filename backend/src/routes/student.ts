@@ -1,5 +1,5 @@
 import { restoreChat, saveChat, ChatRequestError } from '../services/chatHistory'
-import { checkStudentChatScope, answerTextbookSection } from '../services/studentChatScope'
+import { CRISIS_REPLY, checkStudentChatScope, answerTextbookSection } from '../services/studentChatScope'
 import { SourcesNotFound, answerWithSources } from '../services/sourcedAnswer'
 import { bodyLimit } from 'hono/body-limit'
 import { atomicRoute } from '../db/atomicRoute'
@@ -89,6 +89,13 @@ studentRoutes.post('/agent', async (c) => {
 
   try {
     const scope = await checkStudentChatScope(body,user)
+    if (!scope.allowed && 'crisis' in scope && scope.crisis) {
+      await db.run('DELETE FROM prompt_logs WHERE id = ?', [reservationId])
+      // The request id is on the access line; never the message.
+      log.warn('student_assistant.crisis', { route: 'agent' })
+      const crisis = {respuesta:CRISIS_REPLY[body.language === 'en' ? 'en' : 'es'],crisis:true,questionUsed:false,promptsUsedToday:await countTodayPrompts(user.sub),dailyLimit:limits.dailyLimit}
+      return c.json({...crisis,chat:await saveChat(body,user,crisis)})
+    }
     if (!scope.allowed) {
       await db.run('DELETE FROM prompt_logs WHERE id = ?', [reservationId])
       const refusal = {respuesta:body.language === 'en' ? 'I can help with educational questions and studying. Please ask a learning question or choose a textbook section. No question was used.' : 'Puedo ayudarte con preguntas educativas y a estudiar. Haz una pregunta de aprendizaje o elige una sección del libro. No se utilizó ninguna consulta.',outOfScope:true,questionUsed:false,promptsUsedToday:await countTodayPrompts(user.sub),dailyLimit:limits.dailyLimit}

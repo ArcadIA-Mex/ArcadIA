@@ -139,3 +139,12 @@ test('failed general educational answer refunds quota',async()=>{
  expect((await ask({prompt:'¿Qué es un polígono regular?'})).status).toBe(500)
  expect(used()).toBe(0)
 })
+
+test('the older agent route answers a crisis with the help lines, for free',async()=>{
+ const calls=installStudentChatAI({scope:{allowed:false,crisis:true}})
+ const r=await ask({prompt:'Ya no quiero estar aquí',language:'es'})
+ expect(r.status).toBe(200)
+ expect(await r.json()).toMatchObject({crisis:true,questionUsed:false,respuesta:expect.stringContaining('800 911 2000')})
+ expect(calls).toHaveLength(1)
+ expect(used()).toBe(0)
+})

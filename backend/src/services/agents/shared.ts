@@ -41,8 +41,21 @@ export function citations(chunks: RagChunk[], count = 3) {
  */
 export const CONFIDENCE_RULE = `ÚLTIMA LÍNEA OBLIGATORIA: termina con una línea aparte exactamente así: "CONFIANZA: N", donde N es un número de 0 a 100 que indica qué tanto los extractos proporcionados responden la pregunta. Usa 0 si no la responden o si dijiste que no encontraste información.`
 export const GROUNDING_RULE = `PENÚLTIMA LÍNEA OBLIGATORIA: justo antes de la línea CONFIANZA, escribe una línea aparte "CITA: " seguida de una oración copiada palabra por palabra de los extractos que respalda tu respuesta. No la cambies ni la resumas. Si los extractos no responden la pregunta, escribe "CITA: ninguna" y usa CONFIANZA: 0.`
+/**
+ * How sensitive topics are answered, from the scope policy agreed with the project owner. Added to
+ * every student answer prompt (textbook, section, library, web).
+ */
+export const ANSWER_CARE_RULE = `CÓMO RESPONDER TEMAS SENSIBLES:
+- Si la pregunta es sobre los sentimientos o el bienestar del propio estudiante, da orientación general apropiada para su edad y sugiérele hablar con un adulto de confianza o con su orientador.
+- Sobre sexualidad, drogas, alcohol o vapeo: información científica enfocada en la salud y la prevención. Nunca expliques cómo conseguir o consumir algo, y nada explícito.
+- Sobre noticias, política, religión o temas debatidos: sé neutral y descriptivo, presenta los principales puntos de vista con justicia y nunca le digas al estudiante qué creer.`
+export const ANSWER_CARE_RULE_EN = `How to answer sensitive topics:
+- If the question is about the student's own feelings or well-being, give general, age-appropriate guidance and suggest talking with a trusted adult or the school counselor.
+- On sexuality, drugs, alcohol or vaping: scientific information focused on health and prevention. Never explain how to obtain or use anything, and nothing explicit.
+- On news, politics, religion or debated issues: be neutral and descriptive, present the main viewpoints fairly, and never tell the student what to believe.`
+
 /** Both closing lines, in the order the model should write them. */
-export const ANSWER_CHECK_RULE = `${GROUNDING_RULE}\n${CONFIDENCE_RULE}`
+export const ANSWER_CHECK_RULE = `${ANSWER_CARE_RULE}\n${GROUNDING_RULE}\n${CONFIDENCE_RULE}`
 
 const CONFIDENCE_LINE = /\n?[ \t>*_]*(?:CONFIANZA|CONFIDENCE)[ \t*_]*:[ \t*_]*(\d{1,3})(?:[ \t]*%)?[ \t*_.]*\s*$/i
 const QUOTE_LINE = /\n?[ \t>*_]*(?:CITA|QUOTE)[ \t*_]*:[ \t*_]*(.*?)[ \t*_]*\s*$/i

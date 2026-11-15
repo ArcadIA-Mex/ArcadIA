@@ -226,6 +226,7 @@ export const es = {
       note: "Este trabajo sigue pendiente, así que te doy pistas y no la respuesta.",
     },
     outOfScope: "Puedo ayudarte con preguntas educativas y a estudiar. Haz una pregunta de aprendizaje o elige una sección del libro. No se utilizó ninguna consulta.",
+    crisis: "Lo que estás viviendo es importante y no tienes que enfrentarlo solo. Por favor, habla ahora con un adulto de confianza o con tu orientador. Puedes llamar gratis a la Línea de la Vida, 800 911 2000, a cualquier hora. Si estás en peligro, llama al 911.",
     working: {
       answer: "Preparando la respuesta…",
       open: "Buscando…",

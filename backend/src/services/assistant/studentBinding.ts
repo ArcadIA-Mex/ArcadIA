@@ -1,6 +1,7 @@
 import type { StudyKind } from '@shared/study/studyContract'
 import type { LibraryTopic } from '../sourceLibrary'
 import { log } from '../../utils/logger'
+import { normalizeText } from '../queryExpander'
 import type { AnswerStyle, StudentClarification, StudentIntent, StudentResolverOutput, StudyEditMode } from '@shared/assistant/studentContract'
 
 /** A student action with real ids, built only from server-side lists. */
@@ -82,6 +83,19 @@ const OPEN_WORDS = [
   'open\\p{L}*', 'show\\p{L}*', 'see', 'view', 'take me', 'go to', 'find', 'where', 'pull up', 'bring up',
 ]
 const ASKS_TO_OPEN = new RegExp(`(?<![\\p{L}\\p{N}])(?:${OPEN_WORDS.join('|')})(?![\\p{L}\\p{N}])`, 'iu')
+
+/** Words too generic to identify one piece of work ("abre mi tarea"). */
+const GENERIC_WORK_WORDS = new Set(['tarea', 'tareas', 'cuestionario', 'cuestionarios', 'ensayo', 'examen', 'trabajo', 'proyecto', 'tarjetas', 'plan', 'estudio', 'assignment', 'quiz', 'essay', 'exam', 'homework', 'project', 'flashcards'])
+
+/**
+ * True when the message names one of these titles: a distinctive word of four or more letters
+ * (ignoring accents) that also appears in the title, like "Nash" in "abre mi ensayo de Nash".
+ */
+export function namesOneOf(message: string, titles: string[]): boolean {
+  const words = (text: string) => normalizeText(text).split(' ').filter(w => w.length >= 4 && !GENERIC_WORK_WORDS.has(w))
+  const asked = new Set(words(message))
+  return asked.size > 0 && titles.some(title => words(title).some(w => asked.has(w)))
+}
 
 /** True when the message asks to open, see or find something, the only time an "open" action is wanted. */
 export function asksToOpen(message: string): boolean {

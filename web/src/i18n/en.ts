@@ -226,6 +226,7 @@ export const en = {
       note: "You haven't turned this work in yet, so I give hints instead of the answer.",
     },
     outOfScope: "I can help with educational questions and studying. Please ask a learning question or choose a textbook section. No question was used.",
+    crisis: "What you're going through matters, and you don't have to face it alone. Please talk to a trusted adult or your school counselor now. You can call Línea de la Vida for free at 800 911 2000, any time. If you're in danger, call 911.",
     working: {
       answer: "Writing the answer…",
       open: "Looking…",

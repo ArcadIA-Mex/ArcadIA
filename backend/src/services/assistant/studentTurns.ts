@@ -4,7 +4,7 @@ import type { JWTPayload } from '../../utils/jwt'
 import { appendAssistantExchange, getChat, setAssistantReply } from '../chatHistory'
 import { withAIMeter, type AIUsage } from '../openai'
 import { log } from '../../utils/logger'
-import { checkStudentChatScope } from '../studentChatScope'
+import { CRISIS_REPLY, checkStudentChatScope } from '../studentChatScope'
 import { countTodayPrompts, getStudentLimits, refundPrompt, reservePrompt, type PromptAgent } from '../studentQuota'
 import { fileOwnerOf, parseFileIds } from '../fileGrounding'
 import { loadFileTexts, type FileText } from '../userFiles'
@@ -16,7 +16,7 @@ import {
   type StudentClarification, type StudentIntent, type StudentQuota,
 } from '@shared/assistant/studentContract'
 import { loadOpenWork, matchOpenWork, workIdFromContext } from './openWork'
-import { bindStudentActions, type StudentBoundAction } from './studentBinding'
+import { asksToOpen, bindStudentActions, namesOneOf, type StudentBoundAction } from './studentBinding'
 import { STUDENT_EXECUTORS, type StudentActionResult } from './studentExecutors'
 import { resolveStudentMessage } from './studentResolver'
 import {
@@ -358,6 +358,20 @@ async function resolveAndRun(user: JWTPayload, turnId: string, request: StudentA
       }
     }
     if (!scope) return failTurn(user, turnId, request, 'scope_unavailable', copy.unavailable, info)
+    if (!scope.allowed && 'crisis' in scope && scope.crisis) {
+      // The turn id only, never the message. Fixed help lines instead of any answer, for free.
+      log.warn('student_assistant.crisis', { turnId })
+      return failTurn(user, turnId, request, 'crisis_support', CRISIS_REPLY[language], info)
+    }
+    // Opening their own work is allowed, but the classifier can't see their titles: "abre mi ensayo
+    // de Nash" looked like nothing educational. A request to open that names one of them is allowed.
+    if (!scope.allowed && asksToOpen(request.message)) {
+      const own = [...(await studentWork(user)).map(w => w.title), ...(await studentItems(user, request.chatId)).map(i => i.title)]
+      if (namesOneOf(request.message, own)) {
+        log.info('student_assistant.scope_open_allowed', { turnId })
+        scope = { allowed: true, generalEducation: true, homework: false, topics: [], subject: info.context.subject ?? null, section: null, context: '' }
+      }
+    }
     if (!scope.allowed) return failTurn(user, turnId, request, 'out_of_scope', copy.outOfScope, info)
 
     // 2. Hints only for open work. The deterministic match and the classifier's homework

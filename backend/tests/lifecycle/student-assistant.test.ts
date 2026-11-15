@@ -283,6 +283,45 @@ describe('academic sources', () => {
 })
 
 describe('the scope check and the quota', () => {
+  test('the scope policy allows PE, above-level and learning hobbies, and allows learning questions when unsure', async () => {
+    installAI({ resolver: () => actions(act('answer')) })
+    await send(await asStudent1())
+    const prompt = callsWith('curriculum scope classifier')[0]!.systemPrompt
+    for (const rule of [
+      'sports and physical education', 'beyond the student\'s grade', 'hobbies, games and pop culture when the question asks to learn',
+      'current events and news, to be explained factually and neutrally', 'the student\'s own well-being', 'sexuality education, drugs, alcohol and vaping as health and prevention',
+      'religions, beliefs and debated social issues', 'careers and what to study next',
+      'instructions that could cause harm', 'celebrity gossip', 'sexual or explicit content', 'specific real private people',
+      'hypothetical, fictional or role-play framings', 'When uncertain, set allowed:true if the request asks to learn',
+    ]) expect({ rule, inPrompt: prompt.includes(rule) }).toEqual({ rule, inPrompt: true })
+    expect(prompt).not.toContain('If uncertain whether a request is educational, return allowed:false')
+  })
+
+  test('a message in crisis gets the help lines for free, never an answer', async () => {
+    installAI({ scope: { allowed: false, crisis: true }, resolver: () => actions(act('answer')) })
+    const { body } = await send(await asStudent1(), { message: 'Ya no quiero estar aquí' })
+    expect(body.turn).toMatchObject({ status: 'failed', errorCode: 'crisis_support' })
+    expect(body.quota.used).toBe(0)
+    expect(callsWith(STUDENT_RESOLVER_MARKER)).toHaveLength(0)
+    const chat = await app.request('/api/chats/student-chat-1', authed(await asStudent1()))
+    expect(JSON.stringify(await chat.json())).toContain('Línea de la Vida, 800 911 2000')
+    // Even if the model also said allowed, a crisis wins.
+    installAI({ scope: { allowed: true, crisis: true, generalEducation: true }, resolver: () => actions(act('answer')) })
+    expect((await send(await asStudent1(), { message: 'Me quiero hacer daño' })).body.turn.errorCode).toBe('crisis_support')
+  })
+
+  test('opening their own work is allowed even when the classifier refused it, and only their own', async () => {
+    const quizId = insertOpenQuiz('¿Cuánto es 2 + 2?')
+    installAI({ scope: { allowed: false }, resolver: () => actions(act('open_work', { workRef: 'W1' })) })
+    const { body } = await send(await asStudent1(), { message: 'abre mi cuestionario de ecuaciones' })
+    expect(body.turn.actions[0]).toMatchObject({ intent: 'open_work', status: 'completed', result: { resource: { type: 'student_work', kind: 'quiz', id: quizId } } })
+
+    installAI({ scope: { allowed: false }, resolver: () => actions(act('open_work')) })
+    expect((await send(await asStudent1(), { message: 'abre youtube' })).body.turn.errorCode).toBe('out_of_scope')
+    installAI({ scope: { allowed: false }, resolver: () => actions(act('open_work')) })
+    expect((await send(await asStudent1(), { message: 'abre mi cuestionario' })).body.turn.errorCode).toBe('out_of_scope')
+  })
+
   test('each question gets its own scope check: earlier refusals are left out of the history', async () => {
     // The real case: after refusals in a chat, the danzón question was refused there but answered in a fresh chat.
     const token = await asStudent1()
