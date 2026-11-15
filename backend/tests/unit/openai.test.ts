@@ -279,6 +279,17 @@ describe('web search', () => {
     expect(entries.find(e => e.event === 'web_search.location_rejected')).toMatchObject({ level: 'warn', scope: 'library' })
   })
 
+  test('any other bad request is not retried without the location', async () => {
+    process.env.LOG_LEVEL = 'debug'
+    const entries: LogEntry[] = []
+    __setLogSink(e => entries.push(e))
+    const badRequest = mock(async () => new Response(JSON.stringify({ error: { code: 400, message: 'context length exceeded' } }), { status: 400 }))
+    globalThis.fetch = badRequest as unknown as typeof fetch
+    await expect(callAI({ systemPrompt: 's', userMessage: 'u', webSearch: { scope: 'library', allowedDomains: ['nasa.gov'] } })).rejects.toThrow('status 400')
+    expect(badRequest).toHaveBeenCalledTimes(1)
+    expect(entries.some(e => e.event === 'web_search.location_rejected')).toBe(false)
+  })
+
   test('logs each search with counts only, and warns when the model cited nothing', async () => {
     process.env.LOG_LEVEL = 'debug'
     const entries: LogEntry[] = []

@@ -71,7 +71,7 @@ const CREATE: Partial<Record<StudentIntent, StudyKind>> = {
 }
 export const studyKindFor = (intent: StudentIntent) => CREATE[intent] ?? null
 
-const OPEN_INTENTS = new Set<StudentIntent>(['open_work', 'open_section', 'open_study_item'])
+export const OPEN_INTENTS: ReadonlySet<StudentIntent> = new Set<StudentIntent>(['open_work', 'open_section', 'open_study_item'])
 
 /**
  * Wording that asks to open, see or find something, in Spanish or English, accents optional.

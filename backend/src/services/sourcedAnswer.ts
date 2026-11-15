@@ -101,6 +101,10 @@ export async function answerWithSources(input: SourcedAnswerInput): Promise<Sour
   verdict = textbookVerdict({ text: textbook.respuesta, confidence: textbook.confidence, quoteFound: textbook.quoteFound }, textbook.passages)
   const fromTextbook: SourcedAnswer = { respuesta: textbook.respuesta, fuentes: textbook.fuentes, tier: 'textbook', tokensUsed }
   if (verdict === 'found') return done(fromTextbook)!
+  // An answer that only left out its check lines is shown with the switch off. With it on, the web
+  // gets a chance first, but the textbook answer is still the fallback: turning the switch on must
+  // never leave the student worse off.
+  const fallback = verdict === 'unsure' ? fromTextbook : null
   if (!input.allowExternal) {
     // Switch off: the textbook is all there is. An answer that only left out its confidence line
     // is still shown; one that found nothing becomes "not in your textbooks".
@@ -134,6 +138,7 @@ export async function answerWithSources(input: SourcedAnswerInput): Promise<Sour
     log.warn('answer.tier_failed', { tier: 'external', errorClass: errorName(error) })
   }
 
+  if (fallback) return done({ ...fallback, tokensUsed })!
   done(null)
   // A search that failed is a retryable outage, not proof that nothing answers the question.
   if (webError) throw webError
@@ -201,7 +206,7 @@ Return only JSON: {"answer": string, "confidence": number from 0 to 100, how wel
  * anywhere in the reply. Plain text with a CONFIANZA line still works; plain text alone is taken
  * as the answer with no confidence.
  */
-export function parseWebAnswer(text: string): { answer: string; confidence: number | null; format: 'json' | 'embedded_json' | 'text' } {
+export function parseWebAnswer(text: string): { answer: string; confidence: number | null; format: 'json' | 'embedded_json' | 'salvaged_json' | 'broken_json' | 'text' } {
   const trimmed = text.trim().replace(/^```(?:json)?\s*|\s*```$/g, '').trim()
   const read = (json: string) => {
     try {
@@ -225,6 +230,15 @@ export function parseWebAnswer(text: string): { answer: string; confidence: numb
       }
       if (start === 0) break
     }
+  }
+  if (key >= 0) {
+    // JSON that never closed, usually a reply cut off at the token limit. A complete "answer"
+    // string is kept; anything else is unusable rather than shown to the student as raw JSON.
+    const whole = /"answer"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(trimmed)
+    if (whole) {
+      try { return { answer: (JSON.parse(`"${whole[1]}"`) as string).trim(), confidence: null, format: 'salvaged_json' } } catch { /* falls through */ }
+    }
+    return { answer: '', confidence: null, format: 'broken_json' }
   }
   const split = splitConfidence(trimmed)
   return { answer: split.text, confidence: split.confidence, format: 'text' }
@@ -264,7 +278,8 @@ async function answerFromWeb(input: SourcedAnswerInput, tier: 'library' | 'exter
     systemPrompt: webPrompt(input, tier),
     messages: input.history.slice(-6).map(m => ({ role: m.role, content: m.text })),
     userMessage: input.message,
-    maxTokens: 700,
+    // Room for a 300-word Spanish answer plus its JSON wrapper, so it isn't cut off.
+    maxTokens: 1000,
     temperature: 0.2,
     webSearch: { scope: tier, ...(allowedDomains ? { allowedDomains } : {}) },
   })

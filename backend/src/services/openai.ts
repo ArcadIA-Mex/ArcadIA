@@ -363,7 +363,8 @@ async function requestAI(opts: AICallOptions): Promise<AIResult> {
       } catch (error) {
         // The location is the one search parameter not yet checked against OpenRouter. If a
         // search is refused as a bad request, try once without it rather than lose the answer.
-        if (!(error instanceof AIRequestError) || error.status !== 400 || webSearchCountry() === 'NONE') throw error
+        // Only a refusal that names the location: any other bad request would just fail twice.
+        if (!(error instanceof AIRequestError) || error.status !== 400 || webSearchCountry() === 'NONE' || !/location/i.test(error.body)) throw error
         log.warn('web_search.location_rejected', { scope: opts.webSearch.scope, provider: providerError(error.body) })
         response = await post({ ...body, tools: webSearchTool(opts.webSearch, false) })
       }

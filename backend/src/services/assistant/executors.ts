@@ -221,6 +221,12 @@ async function editDraft(id: string, action: BoundAction, ctx: ExecutionContext)
       content: { ...draft.content, title: `${draft.content.title.slice(0, DRAFT_LIMITS.titleChars - suffix.length)}${suffix}`,
         generation: { ...(draft.content.generation ?? {}), lastActionId: undefined } },
     }).catch(error => { if (error instanceof DraftError) throw new ActionFailure('class_unavailable'); throw error })
+    // A retry finds the copy this action already made. If the teacher published that copy in the
+    // meantime, it is final too: say so instead of copying it again (or recursing on it).
+    if (copy.status === 'published') {
+      const published = publishedRef(copy)
+      throw new ActionFailure('draft_published', published ? { result: { resource: published, title: copy.title } } : {})
+    }
     // Kind only, never titles or content.
     log.info('assistant.published_copied', { kind: draft.kind })
     return { ...(await editDraft(copy.id, action, ctx)), copiedFromPublished: true }

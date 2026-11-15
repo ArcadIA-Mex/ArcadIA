@@ -262,6 +262,26 @@ describe('follow-up edits', () => {
     expect(count('assessment_drafts')).toBe(drafts)
   })
 
+  test('retrying an edit whose copy the teacher already published stops instead of looping', async () => {
+    const token = await asTeacher1()
+    const draftId = await quizInChat(token)
+    db.run(`UPDATE assessment_drafts SET status = 'published', published_kind = 'quiz', published_id = 'quiz-pub-2' WHERE id = ?`, [draftId])
+    // The copy is made, then the edit fails as retryable before it is applied.
+    installAssistantAI(
+      () => actions(action({ intent: 'edit_resource', classRef: null, topic: null, questionCount: 5, resourceRef: 'R1', editMode: 'rewrite', instructions: 'Más difíciles' })),
+      opts => opts.systemPrompt.includes('generador de exámenes') ? 'esto no es un cuestionario' : undefined,
+    )
+    const { body } = await send(token, { message: 'Haz las preguntas más difíciles' })
+    expect(body.turn.actions[0]).toMatchObject({ status: 'failed', retryable: true })
+    const copy = db.query(`SELECT id FROM assessment_drafts WHERE id <> ? ORDER BY created_at DESC LIMIT 1`).get(draftId) as { id: string }
+    // The teacher publishes the unedited copy, then retries the old turn.
+    db.run(`UPDATE assessment_drafts SET status = 'published', published_kind = 'quiz', published_id = 'quiz-pub-3' WHERE id = ?`, [copy.id])
+    const drafts = count('assessment_drafts')
+    const retried = await retry(token, body.turn.id)
+    expect(retried.actions[0]).toMatchObject({ status: 'failed', errorCode: 'draft_published' })
+    expect(count('assessment_drafts')).toBe(drafts)
+  })
+
   test('an edit that races a save in the wizard fails as retryable and overwrites nothing', async () => {
     const token = await asTeacher1()
     const draftId = await quizInChat(token)

@@ -241,6 +241,21 @@ describe('academic sources', () => {
     expect(web()).toHaveLength(1)
   })
 
+  test('with the switch on, an unsure textbook answer is still used when the web finds nothing or fails', async () => {
+    insertChunk({ grade: 7, subject: SUBJECT_1, bookTitle: 'Libro de prueba', page: 30, content: 'Un polígono regular tiene todos sus lados y ángulos iguales.' })
+    // The model left out its CITA line: unsure, which the switch-off flow would show.
+    const unsure = (o: AICallOptions) => o.systemPrompt.includes(CONFIDENCE_RULE) ? 'Un polígono regular tiene lados iguales.\nCONFIANZA: 80' : undefined
+    installAI({ scope: general, resolver: () => actions(act('answer')), other: unsure, web: o => webReply(o, '', { url: null, confidence: 0 }) })
+    const nothing = await send(await asStudent1(), { message: '¿Qué es un polígono regular?' })
+    expect(nothing.body.turn.actions[0]).toMatchObject({ status: 'completed', result: { answer: { text: 'Un polígono regular tiene lados iguales.' } } })
+    expect(nothing.body.turn.actions[0]!.result!.answer!.sources).toContainEqual({ libro: 'Libro de prueba', pagina: 30 })
+    expect(web()).toHaveLength(2)
+
+    installAI({ scope: general, resolver: () => actions(act('answer')), other: unsure, web: () => { throw new Error('search down') } })
+    const failed = await send(await asStudent1(), { message: '¿Qué es un polígono regular?' })
+    expect(failed.body.turn.actions[0]).toMatchObject({ status: 'completed', result: { answer: { text: 'Un polígono regular tiene lados iguales.' } } })
+  })
+
   test('nothing answers anywhere: "no reliable source", and the question is given back', async () => {
     installAI({ scope: general, resolver: () => actions(act('answer')), other: textbookMiss, web: o => webReply(o, '', { url: null, confidence: 0 }) })
     const { body } = await send(await asStudent1(), { message: '¿Qué es un polígono regular?' })
@@ -308,6 +323,19 @@ describe('the scope check and the quota', () => {
     // Even if the model also said allowed, a crisis wins.
     installAI({ scope: { allowed: true, crisis: true, generalEducation: true }, resolver: () => actions(act('answer')) })
     expect((await send(await asStudent1(), { message: 'Me quiero hacer daño' })).body.turn.errorCode).toBe('crisis_support')
+  })
+
+  test('a refusal overridden for opening their own work can only open, never answer', async () => {
+    insertOpenQuiz('¿Cuánto es 2 + 2?')
+    // "dónde" and "ver" read as opening, and "ecuaciones" is in their quiz title, but it is a question.
+    installAI({ scope: { allowed: false }, resolver: () => actions(act('answer')) })
+    const { body } = await send(await asStudent1(), { message: '¿Dónde puedo ver ecuaciones resueltas gratis?' })
+    expect(body.turn).toMatchObject({ status: 'failed', errorCode: 'out_of_scope' })
+    expect(callsWith(WEB_ANSWER_MARKER)).toHaveLength(0)
+    // Opening alongside an answer keeps only the opening.
+    installAI({ scope: { allowed: false }, resolver: () => actions(act('answer'), act('open_work', { workRef: 'W1' })) })
+    const both = await send(await asStudent1(), { message: 'abre mi cuestionario de ecuaciones y dime dónde está' })
+    expect(both.body.turn.actions.map(a => a.intent)).toEqual(['open_work'])
   })
 
   test('after a crisis reply, the next question in the chat is judged on its own', async () => {

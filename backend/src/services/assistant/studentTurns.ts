@@ -16,7 +16,7 @@ import {
   type StudentClarification, type StudentIntent, type StudentQuota,
 } from '@shared/assistant/studentContract'
 import { loadOpenWork, matchOpenWork, workIdFromContext } from './openWork'
-import { asksToOpen, bindStudentActions, namesOneOf, type StudentBoundAction } from './studentBinding'
+import { OPEN_INTENTS, asksToOpen, bindStudentActions, namesOneOf, type StudentBoundAction } from './studentBinding'
 import { STUDENT_EXECUTORS, type StudentActionResult } from './studentExecutors'
 import { resolveStudentMessage } from './studentResolver'
 import {
@@ -367,11 +367,14 @@ async function resolveAndRun(user: JWTPayload, turnId: string, request: StudentA
     }
     // Opening their own work is allowed, but the classifier can't see their titles: "abre mi ensayo
     // de Nash" looked like nothing educational. A request to open that names one of them is allowed.
+    let openOnly = false
     if (!scope.allowed && asksToOpen(request.message)) {
       const own = [...(await studentWork(user)).map(w => w.title), ...(await studentItems(user, request.chatId)).map(i => i.title)]
       if (namesOneOf(request.message, own)) {
         log.info('student_assistant.scope_open_allowed', { turnId })
         scope = { allowed: true, generalEducation: true, homework: false, topics: [], subject: info.context.subject ?? null, section: null, context: '' }
+        // Allowed only to open their own work: an answer here would be the refused question.
+        openOnly = true
       }
     }
     if (!scope.allowed) return failTurn(user, turnId, request, 'out_of_scope', copy.outOfScope, info)
@@ -415,6 +418,10 @@ async function resolveAndRun(user: JWTPayload, turnId: string, request: StudentA
       message: request.message,
       files: info.files.map(file => ({ id: file.id, filename: file.filename })),
     })
+    if (openOnly && binding.kind === 'actions') {
+      binding.actions = binding.actions.filter(action => OPEN_INTENTS.has(action.intent))
+      if (!binding.actions.length) return failTurn(user, turnId, request, 'out_of_scope', copy.outOfScope, info)
+    }
     // Monitor sees the question under the closest agent, with a subject whenever there is one to give.
     const first = binding.kind === 'actions' ? binding.actions[0] : undefined
     const subject = scope.subject ?? info.context.subject ?? first?.subject ?? matches[0]?.item.subject ?? null

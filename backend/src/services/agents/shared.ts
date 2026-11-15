@@ -40,7 +40,7 @@ export function citations(chunks: RagChunk[], count = 3) {
  * answer 100, but it can't fake a sentence that must appear in the passages.
  */
 export const CONFIDENCE_RULE = `ÚLTIMA LÍNEA OBLIGATORIA: termina con una línea aparte exactamente así: "CONFIANZA: N", donde N es un número de 0 a 100 que indica qué tanto los extractos proporcionados responden la pregunta. Usa 0 si no la responden o si dijiste que no encontraste información.`
-export const GROUNDING_RULE = `PENÚLTIMA LÍNEA OBLIGATORIA: justo antes de la línea CONFIANZA, escribe una línea aparte "CITA: " seguida de una oración copiada palabra por palabra de los extractos que respalda tu respuesta. No la cambies ni la resumas. Si los extractos no responden la pregunta, escribe "CITA: ninguna" y usa CONFIANZA: 0.`
+export const GROUNDING_RULE = `PENÚLTIMA LÍNEA OBLIGATORIA: justo antes de la línea CONFIANZA, escribe una línea aparte "CITA: " seguida de una oración completa (al menos 8 palabras) copiada palabra por palabra de los extractos que respalda tu respuesta, en el idioma original de los extractos aunque respondas en otro idioma. No la traduzcas, no la cambies ni la resumas. Si los extractos no responden la pregunta, escribe "CITA: ninguna" y usa CONFIANZA: 0.`
 /**
  * How sensitive topics are answered, from the scope policy agreed with the project owner. Added to
  * every student answer prompt (textbook, section, library, web).

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { quoteCheck, quoteInPassages, splitAnswerChecks, splitConfidence, textbookVerdict } from '../../src/services/agents/shared'
+import { ANSWER_CHECK_RULE, GROUNDING_RULE, quoteCheck, quoteInPassages, splitAnswerChecks, splitConfidence, textbookVerdict } from '../../src/services/agents/shared'
 import { parseWebAnswer, webCheck, webSource } from '../../src/services/sourcedAnswer'
 
 describe('splitConfidence', () => {
@@ -61,6 +61,12 @@ describe('splitAnswerChecks and quoteInPassages (the textbook quote check)', () 
       .toEqual({ text: 'Respuesta.', confidence: 80, quote: 'La célula es la unidad básica.' })
   })
 
+  test('the quote rule asks for a full sentence in the extracts\' own language', () => {
+    expect(GROUNDING_RULE).toContain('al menos 8 palabras')
+    expect(GROUNDING_RULE).toContain('en el idioma original de los extractos aunque respondas en otro idioma')
+    expect(ANSWER_CHECK_RULE).toContain(GROUNDING_RULE)
+  })
+
   test('"ninguna" means no quote; a missing line is unknown', () => {
     expect(splitAnswerChecks('No encontré información.\nCITA: ninguna\nCONFIANZA: 0').quote).toBe('')
     expect(splitAnswerChecks('Respuesta.\nCONFIANZA: 80').quote).toBeNull()
@@ -96,6 +102,15 @@ describe('parseWebAnswer and webCheck', () => {
     expect(parseWebAnswer('Aquí está la respuesta: {"answer":"La paradoja de Fermi…","confidence":85} Fuentes: [1] nasa.gov'))
       .toEqual({ answer: 'La paradoja de Fermi…', confidence: 85, format: 'embedded_json' })
     expect(parseWebAnswer('{"answer":"Usa {llaves} así","confidence":60}\n\nFuentes: {nasa}').answer).toBe('Usa {llaves} así')
+  })
+
+  test('JSON cut off at the token limit is never shown as raw JSON', () => {
+    // The answer string closed, the object didn't: the answer is kept.
+    expect(parseWebAnswer('{"answer":"La paradoja de Fermi es una contradicción.\\nSegunda línea.","confid'))
+      .toEqual({ answer: 'La paradoja de Fermi es una contradicción.\nSegunda línea.', confidence: null, format: 'salvaged_json' })
+    // Cut off inside the answer: unusable.
+    expect(parseWebAnswer('{"answer":"La paradoja de Fermi es una contrad')).toEqual({ answer: '', confidence: null, format: 'broken_json' })
+    expect(webCheck(parseWebAnswer('{"answer":"La paradoja de Fermi es una contrad'), 5)).toBe('empty_answer')
   })
 
   test('falls back to plain text, with or without a CONFIANZA line', () => {
