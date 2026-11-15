@@ -56,7 +56,7 @@ The scope check (`checkStudentChatScope`, policy text in `SCOPE_POLICY` in `stud
 - The older `/api/student/agent` route answers with `crisis: true`.
 - Stress or sadness alone is well-being, not a crisis.
 
-**Opening their own work:** the classifier can't see the student's work titles, so "abre mi ensayo de Nash" used to be refused. After a refusal, a message that asks to open something (`asksToOpen`) and names one of the student's own assignments, quizzes or study items (`namesOneOf`: a distinctive word from the title) is allowed. Generic words like "tarea" or "cuestionario" don't count as naming one.
+**Opening their own work:** the classifier can't see the student's work titles, so "abre mi ensayo de Nash" used to be refused. After a refusal, a message that asks to open something (`asksToOpen`) and names one of the student's own assignments, quizzes or study items (`namesOneOf`: a distinctive word from the title) is allowed. Generic words like "tarea" or "cuestionario" don't count as naming one. A turn allowed this way can only open: any answer action is dropped, and if nothing else is left the turn stays refused.
 
 ## Order of a turn
 
@@ -89,8 +89,9 @@ Every answer (hint mode and attachments aside) goes through `answerWithSources` 
   - `CITA: …`: one sentence copied from the passages. The code checks it really is there: at least 5 consecutive words must match, ignoring case, accents and punctuation (`quoteInPassages`).
   - `CONFIANZA: N`: a self-rating above 0.
   - Not found: the quote isn't in the passages, "CITA: ninguna", a confidence of 0, or the agents' "No encontré información…" reply. A model can rate its own answer 100, but it can't fake a quote that has to match. This rule exists because, on staging, bibliography and credit pages were cited for an explanation of the broken windows theory that the model wrote from its own knowledge.
-  - If the model leaves out either line, the answer is *unsure*. With the switch off it's still shown; with it on, the flow moves on.
-- **Library and open web:** the answer has text and cites at least one page, unless the model explicitly reports confidence 0 (`webCheck`). The pages come from the search engine, not the model, so a missing confidence is still accepted. The model is asked for JSON, `{"answer", "confidence"}`, and the object is found even when it's wrapped in other text (`parseWebAnswer`). On staging, both Fermi paradox searches cited 5 pages each and were thrown away before this rule.
+  - If the model leaves out either line, the answer is *unsure*. With the switch off it's still shown. With it on, the flow moves on, but the unsure textbook answer is still used if neither web step answers or a search fails. Turning the switch on never leaves the student worse off.
+  - The quote must be a full sentence (at least 8 words) in the extracts' original language, even when the answer is in English.
+- **Library and open web:** the answer has text and cites at least one page, unless the model explicitly reports confidence 0 (`webCheck`). The pages come from the search engine, not the model, so a missing confidence is still accepted. The model is asked for JSON, `{"answer", "confidence"}`, and the object is found even when it's wrapped in other text (`parseWebAnswer`). A reply cut off mid-JSON keeps its answer only if the answer string itself is complete; otherwise it's unusable, never shown as raw JSON. On staging, both Fermi paradox searches cited 5 pages each and were thrown away before this rule.
 
 **Language:** library and open-web answers are written in the language of the question, Spanish or English, not the app's language setting. The setting only decides when the model can't tell (`answerLanguageRule`). Textbook answers are still always in Spanish, as before this flow.
 
