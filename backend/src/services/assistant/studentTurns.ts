@@ -250,7 +250,9 @@ async function conversation(user: JWTPayload, chatId: string): Promise<History> 
   const messages = (chat?.messages ?? []) as Array<History[number] & { turnId?: string }>
   const turnIds = [...new Set(messages.map(m => m.turnId).filter((id): id is string => typeof id === 'string'))]
   const refused = new Set(turnIds.length
-    ? (await db.query(`SELECT id FROM assistant_turns WHERE error_code = 'out_of_scope' AND id IN (${turnIds.map(() => '?').join(', ')})`)
+    // Crisis turns too: with "Ya no quiero estar aquí" in the history, every later question in the
+    // chat was flagged as a crisis again.
+    ? (await db.query(`SELECT id FROM assistant_turns WHERE error_code IN ('out_of_scope', 'crisis_support') AND id IN (${turnIds.map(() => '?').join(', ')})`)
       .all(...turnIds) as Array<{ id: string }>).map(row => row.id)
     : [])
   // Counts only, never the messages.

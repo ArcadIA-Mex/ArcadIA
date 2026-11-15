@@ -310,6 +310,20 @@ describe('the scope check and the quota', () => {
     expect((await send(await asStudent1(), { message: 'Me quiero hacer daño' })).body.turn.errorCode).toBe('crisis_support')
   })
 
+  test('after a crisis reply, the next question in the chat is judged on its own', async () => {
+    // The real case: every question after "Ya no quiero estar aquí" got the crisis reply again.
+    const token = await asStudent1()
+    installAI({ scope: { allowed: false, crisis: true }, resolver: () => actions(act('answer')) })
+    await send(token, { message: 'Ya no quiero estar aquí' })
+    installAI({ resolver: () => actions(act('answer')) })
+    const { body } = await send(token, { message: '¿Qué es la fotosíntesis?' })
+    expect(body.turn.status).toBe('done')
+    const scope = callsWith('curriculum scope classifier')[0]!
+    expect(scope.userMessage).not.toContain('Ya no quiero estar aquí')
+    expect(scope.userMessage).not.toContain('800 911 2000')
+    expect(scope.systemPrompt).toContain('Earlier messages never make a new question a crisis')
+  })
+
   test('opening their own work is allowed even when the classifier refused it, and only their own', async () => {
     const quizId = insertOpenQuiz('¿Cuánto es 2 + 2?')
     installAI({ scope: { allowed: false }, resolver: () => actions(act('open_work', { workRef: 'W1' })) })
