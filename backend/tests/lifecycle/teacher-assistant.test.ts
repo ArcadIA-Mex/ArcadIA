@@ -142,6 +142,30 @@ describe('academic sources for teachers', () => {
     expect(open.body.turn.actions[0]!.result!.answer!.sources).toEqual([{ libro: 'Página de prueba', pagina: null, url: OPEN_WEB_PAGE, externa: true }])
   })
 
+  test('only the passages the quote came from are cited, not every passage the search returned', async () => {
+    insertChunk({ grade: 7, subject: SUBJECT_1, bookTitle: 'Libro A', page: 52, content: ANGLES })
+    insertChunk({ grade: 7, subject: SUBJECT_1, bookTitle: 'Libro B', page: 90, content: 'Los ángulos de un triángulo se miden con un transportador en el cuaderno.' })
+    installAssistantAI(() => ask(), o => o.systemPrompt.includes(CONFIDENCE_RULE)
+      ? Promise.resolve(`Suman 180 grados.\nCITA: ${ANGLES}\nCONFIANZA: 90`) : undefined)
+    const { body } = await send(await asTeacher1(), { message: '¿Cuánto suman los ángulos de un triángulo?' })
+    expect(body.turn.actions[0]!.result!.answer!.sources).toEqual([{ libro: 'Libro A', pagina: 52 }])
+  })
+
+  test('an English question with no class is translated once to search the Spanish books', async () => {
+    // A second class, so "Sin clase específica" stays no class instead of defaulting to the only one.
+    db.run('INSERT INTO classes (id, teacher_id, school_id, grade, group_name, subject) VALUES (?, ?, ?, ?, ?, ?)', ['class-extra-teacher1', IDS.teacher1, SCHOOL_ID, 8, 'B', 'Lenguajes'])
+    insertChunk({ grade: 7, subject: SUBJECT_1, bookTitle: 'Libro de prueba', page: 52, content: ANGLES })
+    installAssistantAI(() => ask({ classRef: null }), o => o.systemPrompt.startsWith('Traduce el siguiente mensaje al español')
+      ? Promise.resolve('¿Cuánto suman los ángulos interiores de un triángulo?') : undefined)
+    const { body } = await send(await asTeacher1(), { message: 'What is the sum of the interior angles of a triangle?', classId: undefined, language: 'en' })
+    expect(calls.filter(c => c.systemPrompt.startsWith('Traduce el siguiente mensaje al español'))).toHaveLength(1)
+    expect(body.turn.actions[0]!.result!.answer!.sources).toContainEqual({ libro: 'Libro de prueba', pagina: 52 })
+    // The English prompt gets its book context and check rules in English.
+    const textbook = calls.find(c => c.userMessage.includes('TEXTBOOK CONTEXT:'))!
+    expect(textbook.systemPrompt).toContain('REQUIRED SECOND-TO-LAST LINE')
+    expect(textbook.systemPrompt).toContain('Answer in the same language the question is written in')
+  })
+
   test('the resolver is asked for topics, and the switch must be true or false', async () => {
     installAssistantAI(() => ask())
     await send(await asTeacher1(), { message: '¿Qué es un polígono?' })

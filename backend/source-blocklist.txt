@@ -1,0 +1,30 @@
+# Sites the open-web search never uses, written like source-library/ (one domain per line, # comments).
+# The open web is the last step of the student and teacher answer flow; its results are already
+# labeled unverified, but students are 11 to 18, and some sites shouldn't reach them at all.
+# Review additions with the project owner. See docs/STUDENT_ASSISTANT.md#academic-sources.
+
+# Homework-answer sites: user-written answers to graded work, which also undercut hint mode
+brainly.com
+brainly.lat
+chegg.com
+coursehero.com
+studocu.com
+quizlet.com
+
+# User-generated platforms: anyone can post
+reddit.com
+quora.com
+medium.com
+stackoverflow.com
+stackexchange.com
+youtube.com
+tiktok.com
+facebook.com
+instagram.com
+x.com
+twitter.com
+pinterest.com
+wattpad.com
+
+# Turned down for the source library as not neutral
+ecured.cu

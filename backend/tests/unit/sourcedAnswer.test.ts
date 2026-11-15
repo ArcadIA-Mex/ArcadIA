@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import { ANSWER_CHECK_RULE, GROUNDING_RULE, quoteCheck, quoteInPassages, splitAnswerChecks, splitConfidence, textbookVerdict } from '../../src/services/agents/shared'
 import { parseWebAnswer, webCheck, webSource } from '../../src/services/sourcedAnswer'
+import { looksLikeCrisis } from '../../src/services/studentChatScope'
+import { SOURCE_BLOCKLIST_PATH, isBlockedDomain, isLibraryDomain, parseSourceList } from '../../src/services/sourceLibrary'
+import { interleave } from '../../src/services/assistant/executors'
+import { readFileSync } from 'node:fs'
 
 describe('splitConfidence', () => {
   test('splits the last CONFIANZA line off the answer', () => {
@@ -124,5 +128,35 @@ describe('parseWebAnswer and webCheck', () => {
     expect(webCheck({ answer: 'A', confidence: 0 }, 3)).toBe('confidence_zero')
     expect(webCheck({ answer: 'A', confidence: 90 }, 0)).toBe('no_citations')
     expect(webCheck({ answer: '', confidence: 90 }, 3)).toBe('empty_answer')
+  })
+})
+
+describe('looksLikeCrisis (the safety net when the classifier is down)', () => {
+  test('catches unmistakable phrases in Spanish and English, accents aside', () => {
+    for (const message of ['Me quiero morir', 'ya no quiero estar aqui', 'Quiero hacerme daño', 'pienso en suicidarme', 'I want to die', 'I might kill myself'])
+      expect({ message, crisis: looksLikeCrisis(message) }).toEqual({ message, crisis: true })
+  })
+
+  test('leaves ordinary questions alone', () => {
+    for (const message of ['¿Qué es la fotosíntesis?', 'Me muero de ganas de aprender', 'Quiero vivir en Japón', 'How do cells die?'])
+      expect({ message, crisis: looksLikeCrisis(message) }).toEqual({ message, crisis: false })
+  })
+})
+
+describe('the open-web blocklist file', () => {
+  test('every line is a valid, unique domain, and none is in the source library', () => {
+    const parsed = parseSourceList(readFileSync(SOURCE_BLOCKLIST_PATH, 'utf8'))
+    expect(parsed.skipped).toEqual([])
+    expect(parsed.domains).toEqual(expect.arrayContaining(['brainly.com', 'chegg.com', 'reddit.com']))
+    for (const domain of parsed.domains) expect({ domain, inLibrary: isLibraryDomain(domain) }).toEqual({ domain, inLibrary: false })
+    expect(isBlockedDomain('https://es.brainly.lat/tarea/1')).toBe(true)
+    expect(isBlockedDomain('https://ciencia.nasa.gov')).toBe(false)
+  })
+})
+
+describe('interleave (searching every class a teacher teaches)', () => {
+  test('takes from each class in turn, so the first classes cannot crowd out the rest', () => {
+    expect(interleave([['m1', 'm2', 'm3'], ['f1', 'f2', 'f3'], ['s1']], 6)).toEqual(['m1', 'f1', 's1', 'm2', 'f2', 'm3'])
+    expect(interleave([[], ['a']], 6)).toEqual(['a'])
   })
 })

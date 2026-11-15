@@ -54,6 +54,10 @@ export const ANSWER_CARE_RULE_EN = `How to answer sensitive topics:
 - On sexuality, drugs, alcohol or vaping: scientific information focused on health and prevention. Never explain how to obtain or use anything, and nothing explicit.
 - On news, politics, religion or debated issues: be neutral and descriptive, present the main viewpoints fairly, and never tell the student what to believe.`
 
+/** The closing-line rules in English, for prompts written in English (the parser reads QUOTE and CONFIDENCE too). */
+export const GROUNDING_RULE_EN = `REQUIRED SECOND-TO-LAST LINE: just before the CONFIDENCE line, write a separate line "QUOTE: " followed by one complete sentence (at least 8 words) copied word for word from the textbook context that supports your answer, in the context's original language even if you answer in another. Don't translate, change or summarize it. If the context doesn't answer the question, write "QUOTE: none" and use CONFIDENCE: 0.`
+export const CONFIDENCE_RULE_EN = `REQUIRED LAST LINE: end with a separate line exactly like this: "CONFIDENCE: N", where N is a number from 0 to 100 for how well the textbook context answers the question. Use 0 if it doesn't, or if you said you couldn't find it.`
+
 /** Both closing lines, in the order the model should write them. */
 export const ANSWER_CHECK_RULE = `${ANSWER_CARE_RULE}\n${GROUNDING_RULE}\n${CONFIDENCE_RULE}`
 
@@ -109,6 +113,15 @@ export function quoteInPassages(quote: string, passages: string): boolean {
     if (haystack.includes(` ${words.slice(i, i + QUOTE_RUN).join(' ')} `)) return true
   }
   return false
+}
+
+/**
+ * An answer with its closing lines split off and its quote checked against the passages it was
+ * given: what every textbook step needs, in one place so the rules can't drift between copies.
+ */
+export function checkedAnswer(text: string, passages: string): { text: string; confidence: number | null; quote: string | null; quoteFound: boolean | null } {
+  const answer = splitAnswerChecks(text)
+  return { ...answer, quoteFound: quoteCheck(answer.quote, passages) }
 }
 
 /** null: the model gave no CITA line. false: it quoted nothing, or something not in the passages. */

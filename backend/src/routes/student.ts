@@ -1,5 +1,5 @@
 import { restoreChat, saveChat, ChatRequestError } from '../services/chatHistory'
-import { CRISIS_REPLY, checkStudentChatScope, answerTextbookSection } from '../services/studentChatScope'
+import { CRISIS_REPLY, checkStudentChatScope, answerTextbookSection, looksLikeCrisis } from '../services/studentChatScope'
 import { SOURCES_NOT_FOUND_REPLY, SourcesNotFound, answerWithSources } from '../services/sourcedAnswer'
 import { bodyLimit } from 'hono/body-limit'
 import { atomicRoute } from '../db/atomicRoute'
@@ -88,7 +88,14 @@ studentRoutes.post('/agent', async (c) => {
   const reservationId = reservation.id
 
   try {
-    const scope = await checkStudentChatScope(body,user)
+    let scope: Awaited<ReturnType<typeof checkStudentChatScope>>
+    try {
+      scope = await checkStudentChatScope(body,user)
+    } catch (error) {
+      // The classifier is down: unmistakable crisis phrases still get the help lines.
+      if (!looksLikeCrisis(prompt)) throw error
+      scope = { allowed: false, crisis: true }
+    }
     if (!scope.allowed && 'crisis' in scope && scope.crisis) {
       await db.run('DELETE FROM prompt_logs WHERE id = ?', [reservationId])
       // The request id is on the access line; never the message.

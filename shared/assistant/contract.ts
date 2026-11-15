@@ -65,8 +65,8 @@ export interface ResolvedAction {
   minutes: number | null
   /** Only for create_lesson_plan: the day of the class, `YYYY-MM-DD`. */
   date: string | null
-  /** Only for answer: the source library topics to search (one, at most two). The server checks them. */
-  topics?: string[]
+  /** Only for answer: the source library topics to search (one, at most two). The server checks them. Empty otherwise. */
+  topics: string[]
 }
 
 export interface Clarification {

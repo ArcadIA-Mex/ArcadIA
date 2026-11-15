@@ -1,4 +1,3 @@
-import { parseStoredJson } from '../../utils/storedJson'
 import { db } from '../../db/runtime'
 import { classLabel } from '@shared/classes/classLabel'
 import { newId } from '../../utils/id'
@@ -15,8 +14,7 @@ import { TEACHER_EXECUTORS, type ActionResult } from './executors'
 import { resolveMessage } from './resolver'
 import {
   AssistantError, CHAT_ID, ID, insertActions, loadTurnRecord, now, reopenActions, runActionsWithinBudget, runClaimedAction,
-  storedAction, turnForMessage, turnIdsForChat, turnsInFlight, type ActionRow, type StoredOutcome, type TurnRow,
-} from './turnCore'
+  storedAction, turnForMessage, turnIdsForChat, turnsInFlight, type ActionRow, type StoredOutcome, type TurnRow, storedTurnContext } from './turnCore'
 
 export { AssistantError } from './turnCore'
 
@@ -311,7 +309,7 @@ export async function retryTurn(user: JWTPayload, turnId: string): Promise<Assis
         await db.run(`UPDATE assistant_turns SET status = 'failed', error_code = 'file_not_found', updated_at = ? WHERE id = ?`, [now(), turnId])
         throw error
       }
-      const stored = parseStoredJson<{ allowExternal?: unknown }>(row.context_json, {}, { table: 'assistant_turns', rowId: turnId })
+      const stored = storedTurnContext<{ allowExternal: unknown }>(row.context_json, turnId)
       await resolveAndRun(user, turnId, { clientMessageId: turn.clientMessageId, chatId: row.chat_id, message: row.message, ...(row.class_id ? { classId: row.class_id } : {}), language: row.language,
         ...(typeof stored.allowExternal === 'boolean' ? { allowExternal: stored.allowExternal } : {}) }, classes, files)
     }

@@ -4,7 +4,7 @@
  * Installed through `setAIHandler`, which every `callAI` consults before the
  * network path — so tests never depend on a key and never make a request.
  */
-import { CONFIDENCE_RULE } from '../../src/services/agents/shared'
+import { CONFIDENCE_RULE, CONFIDENCE_RULE_EN } from '../../src/services/agents/shared'
 import { WEB_ANSWER_MARKER } from '../../src/services/sourcedAnswer'
 import { setAIHandler, type AICallOptions, type AIResult } from '../../src/services/openai'
 import { HINT_PROMPT_MARKER } from '../../src/services/assistant/hints'
@@ -208,10 +208,12 @@ export function defaultReply(opts: AICallOptions): string {
  * as a real answer from passages would, so the flow stops at the textbook unless a test says otherwise.
  */
 export function withConfidence(opts: AICallOptions, text: string, confidence = 90): string {
-  if (!opts.systemPrompt.includes(CONFIDENCE_RULE)) return text
+  const english = opts.systemPrompt.includes(CONFIDENCE_RULE_EN)
+  if (!english && !opts.systemPrompt.includes(CONFIDENCE_RULE)) return text
   // Student agents put the passages in the system prompt, the teacher answer in the message.
   const quote = passageQuote(`${opts.systemPrompt}\n${opts.userMessage}`)
-  return `${text}${quote ? `\nCITA: ${quote}` : ''}\nCONFIANZA: ${confidence}`
+  const [quoteLabel, confidenceLabel] = english ? ['QUOTE', 'CONFIDENCE'] : ['CITA', 'CONFIANZA']
+  return `${text}${quote ? `\n${quoteLabel}: ${quote}` : ''}\n${confidenceLabel}: ${confidence}`
 }
 
 /**
@@ -219,7 +221,7 @@ export function withConfidence(opts: AICallOptions, text: string, confidence = 9
  * Null when the prompt has no passage text (nothing to quote).
  */
 export function passageQuote(systemPrompt: string): string | null {
-  const start = ['EXTRACTOS DEL LIBRO:', '\nTEXT:\n', 'CONTEXTO DEL LIBRO:'].map(m => systemPrompt.indexOf(m)).find(i => i >= 0)
+  const start = ['EXTRACTOS DEL LIBRO:', '\nTEXT:\n', 'CONTEXTO DEL LIBRO:', 'TEXTBOOK CONTEXT:'].map(m => systemPrompt.indexOf(m)).find(i => i >= 0)
   if (start === undefined) return null
   const line = systemPrompt.slice(start).split('\n').slice(1)
     .find(l => l.trim() && !l.startsWith('[') && !l.startsWith('---') && l.trim().split(/\s+/).length >= 5)

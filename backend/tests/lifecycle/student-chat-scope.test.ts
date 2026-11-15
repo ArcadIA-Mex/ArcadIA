@@ -148,3 +148,11 @@ test('the older agent route answers a crisis with the help lines, for free',asyn
  expect(calls).toHaveLength(1)
  expect(used()).toBe(0)
 })
+
+test('the older agent route still gives the help lines for crisis phrases when the classifier is down',async()=>{
+ installFailingAI()
+ const r=await ask({prompt:'Me quiero morir',language:'es'})
+ expect(r.status).toBe(200)
+ expect(await r.json()).toMatchObject({crisis:true,questionUsed:false,respuesta:expect.stringContaining('800 911 2000')})
+ expect(used()).toBe(0)
+})

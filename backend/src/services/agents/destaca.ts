@@ -1,7 +1,7 @@
 import { callAI } from '../openai'
 import { robustSubjectSearch, buildContext } from '../rag'
 import { sanitizePrompt } from '../../utils/crypto'
-import { ANSWER_CHECK_RULE, citations, gradeLabelFor, inSpanish, isStemSubject, quoteCheck, splitAnswerChecks } from './shared'
+import { ANSWER_CHECK_RULE, checkedAnswer, citations, gradeLabelFor, inSpanish, isStemSubject } from './shared'
 import { db } from '../../db/runtime'
 
 export async function runDestaca(params: {
@@ -80,13 +80,12 @@ Responde con los 5 puntos destacados en español. Formato:
   })
 
   const sources = citations(chunks)
-  const answer = params.withConfidence ? splitAnswerChecks(result.text) : { text: result.text, confidence: null, quote: null }
-  // Whether the quoted sentence really is in the passages it was given: the model can't fake that.
-  const quoteFound = params.withConfidence ? quoteCheck(answer.quote, chunks.map(c => c.content).join('\n')) : null
+  // The quoted sentence must really be in the passages it was given: the model can't fake that.
+  const answer = params.withConfidence ? checkedAnswer(result.text, chunks.map(c => c.content).join('\n')) : { text: result.text, confidence: null, quoteFound: null }
 
   return {
     respuesta: answer.text,
-    ...(params.withConfidence ? { confidence: answer.confidence, passages: chunks.length, quoteFound } : {}),
+    ...(params.withConfidence ? { confidence: answer.confidence, passages: chunks.length, quoteFound: answer.quoteFound } : {}),
     conceptosMaestro: concepts,
     fuentes: sources,
     tokensUsed: result.tokensUsed,

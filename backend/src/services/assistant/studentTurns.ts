@@ -4,7 +4,7 @@ import type { JWTPayload } from '../../utils/jwt'
 import { appendAssistantExchange, getChat, setAssistantReply } from '../chatHistory'
 import { withAIMeter, type AIUsage } from '../openai'
 import { log } from '../../utils/logger'
-import { CRISIS_REPLY, checkStudentChatScope } from '../studentChatScope'
+import { CRISIS_REPLY, checkStudentChatScope, looksLikeCrisis } from '../studentChatScope'
 import { countTodayPrompts, getStudentLimits, refundPrompt, reservePrompt, type PromptAgent } from '../studentQuota'
 import { fileOwnerOf, parseFileIds } from '../fileGrounding'
 import { loadFileTexts, type FileText } from '../userFiles'
@@ -21,8 +21,7 @@ import { STUDENT_EXECUTORS, type StudentActionResult } from './studentExecutors'
 import { resolveStudentMessage } from './studentResolver'
 import {
   AssistantError, CHAT_ID, ID, insertActions, loadTurnRecord, now, reopenActions, runActionsWithinBudget, runClaimedAction,
-  storedAction, turnForMessage, turnIdsForChat, turnsInFlight, type ActionRow,
-} from './turnCore'
+  storedAction, turnForMessage, turnIdsForChat, turnsInFlight, type ActionRow, storedTurnContext } from './turnCore'
 
 /**
  * Runs student assistant turns on the shared turn core. What differs from the teacher's:
@@ -78,10 +77,6 @@ function toAction(row: ActionRow): StudentAssistantAction {
   }
 }
 
-const storedContext = (json: string | null): StudentAssistantContext => {
-  if (!json) return {}
-  try { return JSON.parse(json) as StudentAssistantContext } catch { return {} }
-}
 
 async function loadTurn(owner: Owner, turnId: string): Promise<StudentAssistantTurn | null> {
   const record = await loadTurnRecord(owner, 'estudiante', turnId)
@@ -99,7 +94,7 @@ async function loadTurn(owner: Owner, turnId: string): Promise<StudentAssistantT
     status: record.status,
     ...(turn.clarification_json ? { clarification: JSON.parse(turn.clarification_json) as StudentClarification } : {}),
     actions,
-    context: storedContext(turn.context_json),
+    context: storedTurnContext<StudentAssistantContext>(turn.context_json, turn.id),
     ...(files.length ? { files } : {}),
     ...(record.errorCode ? { errorCode: record.errorCode } : {}),
     createdAt: Number(turn.created_at),
@@ -348,23 +343,36 @@ async function resolveAndRun(user: JWTPayload, turnId: string, request: StudentA
     // from the words alone and refused it, so it is skipped there. Hint mode still applies below:
     // the work context always matches while the work is open.
     let scope: Awaited<ReturnType<typeof checkStudentChatScope>> | null
+    const runScopeCheck = () => meter(() => checkStudentChatScope({
+      prompt: request.message, subject: info.context.subject, sectionId: info.section?.id, conversation: history.slice(-6), language,
+    }, user))
+    const flagsCrisis = (checked: typeof scope) => !!checked && !checked.allowed && 'crisis' in checked && checked.crisis === true
+    let crisis: 'classifier' | 'phrases' | null = null
     if (info.contextWork) {
       scope = { allowed: true, homework: false, topics: [], subject: info.contextWork.subject, section: null, context: '' }
+      // Its refusal is skipped on their own work page, never its crisis check: a student can write
+      // something worrying from their homework too.
+      try {
+        if (flagsCrisis(await runScopeCheck())) crisis = 'classifier'
+      } catch {
+        if (looksLikeCrisis(request.message)) crisis = 'phrases'
+      }
     } else {
       try {
-        scope = await meter(() => checkStudentChatScope({
-          prompt: request.message, subject: info.context.subject, sectionId: info.section?.id, conversation: history.slice(-6), language,
-        }, user))
+        scope = await runScopeCheck()
+        if (flagsCrisis(scope)) crisis = 'classifier'
       } catch {
         scope = null
+        // The classifier is down: unmistakable crisis phrases still get the help lines.
+        if (looksLikeCrisis(request.message)) crisis = 'phrases'
       }
     }
-    if (!scope) return failTurn(user, turnId, request, 'scope_unavailable', copy.unavailable, info)
-    if (!scope.allowed && 'crisis' in scope && scope.crisis) {
-      // The turn id only, never the message. Fixed help lines instead of any answer, for free.
-      log.warn('student_assistant.crisis', { turnId })
+    if (crisis) {
+      // The turn id and how it was detected only, never the message. Help lines instead of any answer, for free.
+      log.warn('student_assistant.crisis', { turnId, detectedBy: crisis })
       return failTurn(user, turnId, request, 'crisis_support', CRISIS_REPLY[language], info)
     }
+    if (!scope) return failTurn(user, turnId, request, 'scope_unavailable', copy.unavailable, info)
     // Opening their own work is allowed, but the classifier can't see their titles: "abre mi ensayo
     // de Nash" looked like nothing educational. A request to open that names one of them is allowed.
     let openOnly = false
@@ -493,7 +501,7 @@ export async function retryStudentTurn(user: JWTPayload, turnId: string): Promis
   const row = await db.query('SELECT chat_id, message, language, context_json, file_ids_json FROM assistant_turns WHERE id = ?').get(turnId) as
     { chat_id: string; message: string; language: 'es' | 'en'; context_json: string | null; file_ids_json: string | null }
   const fileIds = storedFileIds(row.file_ids_json)
-  const context = storedContext(row.context_json)
+  const context = storedTurnContext<StudentAssistantContext>(row.context_json, turnId)
   const request: StudentAssistantRequest = {
     clientMessageId: turn.clientMessageId, chatId: row.chat_id, message: row.message, language: row.language,
     ...(context.subject ? { subject: context.subject } : {}), ...(context.sectionId ? { sectionId: context.sectionId } : {}),

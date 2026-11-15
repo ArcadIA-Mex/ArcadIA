@@ -90,11 +90,38 @@ export function sourceLibrary(): SourceLibrary {
   return cached
 }
 
+/** Sites the open-web search never uses (`backend/source-blocklist.txt`). */
+export const SOURCE_BLOCKLIST_PATH = join(import.meta.dir, '../../source-blocklist.txt')
+let cachedBlocked: string[] | null = null
+
+/**
+ * The blocklist, read once per process. Unreadable means empty (logged): the open web then runs
+ * without exclusions rather than failing every answer.
+ */
+export function blockedDomains(): string[] {
+  if (cachedBlocked) return cachedBlocked
+  try {
+    const parsed = parseSourceList(readFileSync(SOURCE_BLOCKLIST_PATH, 'utf8'))
+    for (const skip of parsed.skipped) log.warn('source_library.line_skipped', { topic: 'blocklist', line: skip.line, reason: skip.reason })
+    cachedBlocked = parsed.domains
+  } catch (error) {
+    log.error('source_library.unreadable', { topic: 'blocklist', errorClass: errorName(error) })
+    cachedBlocked = []
+  }
+  return cachedBlocked
+}
+
+/** True when the URL's host is a blocked site or one of its subdomains. */
+export function isBlockedDomain(urlOrHost: string): boolean {
+  return isLibraryDomain(urlOrHost, blockedDomains())
+}
+
 /** For tests: forget the cached library so the next call reads the files again. */
 export function __resetSourceLibrary(): void {
   cached = null
   cachedAll = null
   cachedSearches.clear()
+  cachedBlocked = null
 }
 
 export function isLibraryTopic(value: unknown): value is LibraryTopic {
