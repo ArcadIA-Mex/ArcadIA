@@ -1,5 +1,5 @@
 import type { RagChunk } from '../rag'
-import { looksEnglish, translateToSpanish } from '../queryExpander'
+import { looksEnglish, normalizeText, translateToSpanish } from '../queryExpander'
 
 /** Subjects whose answers need formula formatting ($$…$$) and scientific notation. */
 const STEM_SUBJECTS = /matemat|matemát|quimica|química|fisica|física|biolog|calculo|cálculo|algebra|álgebra|trigon|estadist|ecolog|pensamiento cient/i
@@ -35,18 +35,73 @@ export function citations(chunks: RagChunk[], count = 3) {
 /**
  * Appended to an answer prompt when the caller needs to know whether the text actually answered
  * the question (the student answer flow falls through to the library and the web when it didn't).
- * One line, no extra AI call.
+ * Two closing lines, no extra AI call: a quote the code checks against the passages, then a
+ * self-reported confidence. The quote is what makes it trustworthy: the model can rate its own
+ * answer 100, but it can't fake a sentence that must appear in the passages.
  */
 export const CONFIDENCE_RULE = `ÚLTIMA LÍNEA OBLIGATORIA: termina con una línea aparte exactamente así: "CONFIANZA: N", donde N es un número de 0 a 100 que indica qué tanto los extractos proporcionados responden la pregunta. Usa 0 si no la responden o si dijiste que no encontraste información.`
+export const GROUNDING_RULE = `PENÚLTIMA LÍNEA OBLIGATORIA: justo antes de la línea CONFIANZA, escribe una línea aparte "CITA: " seguida de una oración copiada palabra por palabra de los extractos que respalda tu respuesta. No la cambies ni la resumas. Si los extractos no responden la pregunta, escribe "CITA: ninguna" y usa CONFIANZA: 0.`
+/** Both closing lines, in the order the model should write them. */
+export const ANSWER_CHECK_RULE = `${GROUNDING_RULE}\n${CONFIDENCE_RULE}`
+
+const CONFIDENCE_LINE = /\n?[ \t>*_]*(?:CONFIANZA|CONFIDENCE)[ \t*_]*:[ \t*_]*(\d{1,3})(?:[ \t]*%)?[ \t*_.]*\s*$/i
+const QUOTE_LINE = /\n?[ \t>*_]*(?:CITA|QUOTE)[ \t*_]*:[ \t*_]*(.*?)[ \t*_]*\s*$/i
 
 /**
  * Splits the CONFIANZA line off an answer. The confidence is null when the model left it out,
  * which callers treat like 0: an answer that doesn't say it is grounded isn't trusted as found.
  */
 export function splitConfidence(text: string): { text: string; confidence: number | null } {
-  const match = /\n?[ \t>*_]*(?:CONFIANZA|CONFIDENCE)[ \t*_]*:[ \t*_]*(\d{1,3})(?:[ \t]*%)?[ \t*_.]*\s*$/i.exec(text)
+  const match = CONFIDENCE_LINE.exec(text)
   if (!match) return { text: text.trim(), confidence: null }
   return { text: text.slice(0, match.index).trim(), confidence: Math.min(100, Number(match[1])) }
+}
+
+/**
+ * Splits both closing lines (CITA and CONFIANZA, in either order) off an answer.
+ * `quote` is null when the line is missing, and '' when the model said there is none.
+ */
+export function splitAnswerChecks(text: string): { text: string; confidence: number | null; quote: string | null } {
+  let rest = text
+  let confidence: number | null = null
+  let quote: string | null = null
+  for (let i = 0; i < 2; i++) {
+    const c: RegExpExecArray | null = confidence === null ? CONFIDENCE_LINE.exec(rest) : null
+    if (c) { confidence = Math.min(100, Number(c[1])); rest = rest.slice(0, c.index); continue }
+    const q: RegExpExecArray | null = quote === null ? QUOTE_LINE.exec(rest) : null
+    if (q) {
+      const said: string = q[1]!.trim().replace(/^["“«']+|["”»']+$/g, '').trim()
+      quote = /^(ninguna|none|n\/a)\.?$/i.test(said) ? '' : said
+      rest = rest.slice(0, q.index)
+      continue
+    }
+    break
+  }
+  return { text: rest.trim(), confidence, quote }
+}
+
+/** Consecutive words a quote must share with the passages to count as copied from them. */
+const QUOTE_RUN = 5
+
+/**
+ * True when the quote was copied from the passages: some run of five consecutive words (ignoring
+ * case, accents and punctuation) appears in them. Loose enough for small copying slips, strict
+ * enough that an explanation written from the model's own knowledge doesn't pass.
+ */
+export function quoteInPassages(quote: string, passages: string): boolean {
+  const words = normalizeText(quote).split(' ').filter(Boolean)
+  if (words.length < QUOTE_RUN) return false
+  const haystack = ` ${normalizeText(passages)} `
+  for (let i = 0; i + QUOTE_RUN <= words.length; i++) {
+    if (haystack.includes(` ${words.slice(i, i + QUOTE_RUN).join(' ')} `)) return true
+  }
+  return false
+}
+
+/** null: the model gave no CITA line. false: it quoted nothing, or something not in the passages. */
+export function quoteCheck(quote: string | null, passages: string): boolean | null {
+  if (quote === null) return null
+  return quote !== '' && quoteInPassages(quote, passages)
 }
 
 /** The agents' fixed reply when the textbooks have nothing on the question. */
@@ -54,14 +109,15 @@ const NOT_FOUND = /no encontr[ée] (?:suficiente )?informaci[óo]n/i
 
 /**
  * Whether a textbook answer counts as found:
- * - `found`: passages were retrieved, the model reported a confidence above 0, and the answer
- *   isn't the agents' "no encontré información" reply.
- * - `not_found`: no passages, an empty answer, that reply, or a confidence of 0.
- * - `unsure`: everything looks answered but the model left out the confidence line.
+ * - `found`: passages were retrieved, the model quoted a sentence that really is in them, reported
+ *   a confidence above 0, and the answer isn't the agents' "no encontré información" reply.
+ * - `not_found`: no passages, an empty answer, that reply, a confidence of 0, or a quote that isn't
+ *   in the passages (the answer was written from the model's own knowledge).
+ * - `unsure`: everything looks answered but the model left out the quote or confidence line.
  */
 export type TextbookVerdict = 'found' | 'not_found' | 'unsure'
 
-export function textbookVerdict(answer: { text: string; confidence: number | null }, passages: number): TextbookVerdict {
-  if (passages <= 0 || !answer.text || NOT_FOUND.test(answer.text) || answer.confidence === 0) return 'not_found'
-  return answer.confidence === null ? 'unsure' : 'found'
+export function textbookVerdict(answer: { text: string; confidence: number | null; quoteFound?: boolean | null }, passages: number): TextbookVerdict {
+  if (passages <= 0 || !answer.text || NOT_FOUND.test(answer.text) || answer.confidence === 0 || answer.quoteFound === false) return 'not_found'
+  return answer.confidence === null || answer.quoteFound === null ? 'unsure' : 'found'
 }

@@ -1,7 +1,7 @@
 import { callAI } from '../openai'
 import { robustSubjectSearch, buildContext } from '../rag'
 import { sanitizePrompt } from '../../utils/crypto'
-import { CONFIDENCE_RULE, citations, gradeLabelFor, inSpanish, isStemSubject, splitConfidence } from './shared'
+import { ANSWER_CHECK_RULE, citations, gradeLabelFor, inSpanish, isStemSubject, quoteCheck, splitAnswerChecks } from './shared'
 import { db } from '../../db/runtime'
 
 export async function runDestaca(params: {
@@ -66,7 +66,7 @@ ${conceptosMaestro}
 ${hasContext ? `EXTRACTOS DEL LIBRO:\n${context}` : 'No hay contexto disponible en los libros para este tema.'}
 
 Responde con los 5 puntos destacados en español. Formato:
-**[Concepto]**: [Explicación breve de 1-2 oraciones]${params.withConfidence ? `\n\n${CONFIDENCE_RULE}` : ''}`
+**[Concepto]**: [Explicación breve de 1-2 oraciones]${params.withConfidence ? `\n\n${ANSWER_CHECK_RULE}` : ''}`
 
   // See explica.ts for why the message itself is translated rather than
   // relying on the system prompt's "always respond in Spanish" instruction.
@@ -80,11 +80,13 @@ Responde con los 5 puntos destacados en español. Formato:
   })
 
   const sources = citations(chunks)
-  const answer = params.withConfidence ? splitConfidence(result.text) : { text: result.text, confidence: null }
+  const answer = params.withConfidence ? splitAnswerChecks(result.text) : { text: result.text, confidence: null, quote: null }
+  // Whether the quoted sentence really is in the passages it was given: the model can't fake that.
+  const quoteFound = params.withConfidence ? quoteCheck(answer.quote, chunks.map(c => c.content).join('\n')) : null
 
   return {
     respuesta: answer.text,
-    ...(params.withConfidence ? { confidence: answer.confidence, passages: chunks.length } : {}),
+    ...(params.withConfidence ? { confidence: answer.confidence, passages: chunks.length, quoteFound } : {}),
     conceptosMaestro: concepts,
     fuentes: sources,
     tokensUsed: result.tokensUsed,

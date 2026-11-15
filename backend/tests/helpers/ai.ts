@@ -208,7 +208,21 @@ export function defaultReply(opts: AICallOptions): string {
  * as a real answer from passages would, so the flow stops at the textbook unless a test says otherwise.
  */
 export function withConfidence(opts: AICallOptions, text: string, confidence = 90): string {
-  return opts.systemPrompt.includes(CONFIDENCE_RULE) ? `${text}\nCONFIANZA: ${confidence}` : text
+  if (!opts.systemPrompt.includes(CONFIDENCE_RULE)) return text
+  const quote = passageQuote(opts.systemPrompt)
+  return `${text}${quote ? `\nCITA: ${quote}` : ''}\nCONFIANZA: ${confidence}`
+}
+
+/**
+ * The first words of the first passage in an answer prompt, as a well-behaved model quotes them.
+ * Null when the prompt has no passage text (nothing to quote).
+ */
+export function passageQuote(systemPrompt: string): string | null {
+  const start = ['EXTRACTOS DEL LIBRO:', '\nTEXT:\n'].map(m => systemPrompt.indexOf(m)).find(i => i >= 0)
+  if (start === undefined) return null
+  const line = systemPrompt.slice(start).split('\n').slice(1)
+    .find(l => l.trim() && !l.startsWith('[') && !l.startsWith('---') && l.trim().split(/\s+/).length >= 5)
+  return line ? line.trim().split(/\s+/).slice(0, 10).join(' ') : null
 }
 
 /** A page in the source library (khanacademy.org is listed under math, science and technology). */

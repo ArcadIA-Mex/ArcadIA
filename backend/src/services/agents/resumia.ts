@@ -1,7 +1,7 @@
 import { callAI } from '../openai'
 import { robustSubjectSearch, buildContext } from '../rag'
 import { sanitizePrompt } from '../../utils/crypto'
-import { CONFIDENCE_RULE, citations, gradeLabelFor, inSpanish, isStemSubject, splitConfidence } from './shared'
+import { ANSWER_CHECK_RULE, citations, gradeLabelFor, inSpanish, isStemSubject, quoteCheck, splitAnswerChecks } from './shared'
 
 export async function runResumia(params: {
   prompt: string
@@ -52,7 +52,7 @@ ${stemNote ? '8. ' + stemNote : ''}
 
 ${hasContext ? `EXTRACTOS DEL LIBRO:\n${context}` : 'No hay contexto disponible.'}
 
-Responde directamente con el resumen en español.${params.withConfidence ? `\n\n${CONFIDENCE_RULE}` : ''}`
+Responde directamente con el resumen en español.${params.withConfidence ? `\n\n${ANSWER_CHECK_RULE}` : ''}`
 
   // See explica.ts for why the message itself is translated rather than
   // relying on the system prompt's "always respond in Spanish" instruction.
@@ -66,7 +66,9 @@ Responde directamente con el resumen en español.${params.withConfidence ? `\n\n
   })
 
   const sources = citations(chunks)
-  const answer = params.withConfidence ? splitConfidence(result.text) : { text: result.text, confidence: null }
+  const answer = params.withConfidence ? splitAnswerChecks(result.text) : { text: result.text, confidence: null, quote: null }
+  // Whether the quoted sentence really is in the passages it was given: the model can't fake that.
+  const quoteFound = params.withConfidence ? quoteCheck(answer.quote, chunks.map(c => c.content).join('\n')) : null
 
-  return { respuesta: answer.text, ...(params.withConfidence ? { confidence: answer.confidence, passages: chunks.length } : {}), fuentes: sources, tokensUsed: result.tokensUsed }
+  return { respuesta: answer.text, ...(params.withConfidence ? { confidence: answer.confidence, passages: chunks.length, quoteFound } : {}), fuentes: sources, tokensUsed: result.tokensUsed }
 }

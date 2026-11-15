@@ -137,6 +137,17 @@ describe('academic sources', () => {
     expect(web()[0]!.webSearch!.allowedDomains).not.toContain('nasa.gov')
     expect(callsWith(GENERAL_PROMPT)).toHaveLength(0)
     expect(body.quota.used).toBe(1)
+    // Answered in the question's language, with the app's setting only as a tie-breaker.
+    expect(web()[0]!.systemPrompt).toContain("in the same language the student wrote that question in (Spanish or English; if you can't tell, Spanish)")
+  })
+
+  test("a student whose app is in English still gets a Spanish question answered in Spanish", async () => {
+    installAI({ scope: general, resolver: () => actions(act('answer')), other: textbookMiss })
+    await send(await asStudent1(), { message: '¿Qué es la fotosíntesis?', language: 'en' })
+    const prompt = web()[0]!.systemPrompt
+    expect(prompt).toContain('in the same language the student wrote that question in')
+    expect(prompt).toContain("if you can't tell, English")
+    expect(prompt).not.toMatch(/answer the student's latest question in English/)
   })
 
   test('the scope check asks for one topic, and a second only when the question combines two areas', async () => {
@@ -198,6 +209,36 @@ describe('academic sources', () => {
     } } })
     expect(web().map(c => c.webSearch!.scope)).toEqual(['library', 'external'])
     expect(web()[1]!.webSearch!.allowedDomains).toBeUndefined()
+  })
+
+  test('a textbook answer whose quote is not in its passages is not trusted, however confident', async () => {
+    // The real case: bibliography pages matched "broken windows", and the model explained the
+    // theory from its own knowledge, cited the book and rated itself 100.
+    insertChunk({ grade: 7, subject: SUBJECT_1, bookTitle: 'Libro de prueba', page: 346, content: 'Créditos bibliográficos. Aboites Aguilar, Luis (2019). El último tramo, ventana de la historia mínima de México.' })
+    const fromMemory = (o: AICallOptions) => o.systemPrompt.includes(CONFIDENCE_RULE)
+      ? 'La teoría de la ventana rota dice que el desorden atrae más delitos.\nCITA: La teoría de la ventana rota sostiene que el desorden visible genera más delitos.\nCONFIANZA: 100' : undefined
+    installAI({ scope: general, resolver: () => actions(act('answer')), other: fromMemory })
+    const { body } = await send(await asStudent1(), { message: '¿Qué es la teoría de la ventana rota?' })
+    // Switch on: on to the library instead of a fake textbook citation.
+    expect(body.turn.actions[0]!.result!.answer!.sources).toEqual([{ libro: 'Página de prueba', pagina: null, url: LIBRARY_PAGE }])
+    expect(web()).toHaveLength(1)
+
+    installAI({ scope: general, resolver: () => actions(act('answer')), other: fromMemory })
+    const off = await send(await asStudent1(), { message: '¿Qué es la teoría de la ventana rota?', allowExternal: false })
+    expect(off.body.turn.actions[0]).toMatchObject({ status: 'failed', errorCode: 'not_in_textbooks' })
+  })
+
+  test('a web answer wrapped in other text, without a confidence, is still used when it cites pages', async () => {
+    // The real case: both searches cited 5 pages for the Fermi paradox and both answers were thrown away.
+    installAI({
+      scope: { ...general, topics: ['science'] }, resolver: () => actions(act('answer')), other: textbookMiss,
+      web: o => ({ text: 'Aquí está: {"answer":"La paradoja de Fermi es la contradicción entre…"}\n\nFuentes: [1]', tokensUsed: 3, fromCache: false, citations: [{ url: 'https://ciencia.nasa.gov/fermi', title: 'Fermi' }] }),
+    })
+    const { body } = await send(await asStudent1(), { message: 'Qué es la paradoja de Fermi' })
+    expect(body.turn.actions[0]).toMatchObject({ status: 'completed', result: { answer: {
+      text: 'La paradoja de Fermi es la contradicción entre…', sources: [{ libro: 'Fermi', pagina: null, url: 'https://ciencia.nasa.gov/fermi' }],
+    } } })
+    expect(web()).toHaveLength(1)
   })
 
   test('nothing answers anywhere: "no reliable source", and the question is given back', async () => {

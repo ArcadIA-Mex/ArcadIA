@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { splitConfidence, textbookVerdict } from '../../src/services/agents/shared'
-import { webSource } from '../../src/services/sourcedAnswer'
+import { quoteCheck, quoteInPassages, splitAnswerChecks, splitConfidence, textbookVerdict } from '../../src/services/agents/shared'
+import { parseWebAnswer, webCheck, webSource } from '../../src/services/sourcedAnswer'
 
 describe('splitConfidence', () => {
   test('splits the last CONFIANZA line off the answer', () => {
@@ -50,5 +50,64 @@ describe('webSource', () => {
 
   test('a lookalike of a library site is not verified', () => {
     expect(webSource({ url: 'https://notnasa.gov/x', title: 'X' }).externa).toBe(true)
+  })
+})
+
+describe('splitAnswerChecks and quoteInPassages (the textbook quote check)', () => {
+  test('splits the CITA and CONFIANZA lines off, in either order', () => {
+    expect(splitAnswerChecks('Respuesta.\nCITA: «La célula es la unidad básica de la vida.»\nCONFIANZA: 80'))
+      .toEqual({ text: 'Respuesta.', confidence: 80, quote: 'La célula es la unidad básica de la vida.' })
+    expect(splitAnswerChecks('Respuesta.\nCONFIANZA: 80\nCITA: La célula es la unidad básica.'))
+      .toEqual({ text: 'Respuesta.', confidence: 80, quote: 'La célula es la unidad básica.' })
+  })
+
+  test('"ninguna" means no quote; a missing line is unknown', () => {
+    expect(splitAnswerChecks('No encontré información.\nCITA: ninguna\nCONFIANZA: 0').quote).toBe('')
+    expect(splitAnswerChecks('Respuesta.\nCONFIANZA: 80').quote).toBeNull()
+  })
+
+  const PASSAGE = 'La fotosíntesis es el proceso por el cual las plantas transforman la energía de la luz en energía química.'
+
+  test('a quote copied from the passages passes, despite case, accents and punctuation slips', () => {
+    expect(quoteInPassages('la fotosintesis es el proceso por el cual las plantas', PASSAGE)).toBe(true)
+    expect(quoteInPassages('«Las plantas transforman la energía de la luz»', PASSAGE)).toBe(true)
+  })
+
+  test('an explanation from the model\'s own knowledge does not pass, nor does a too-short quote', () => {
+    // The real case: the "broken windows" answer quoted nothing from a bibliography page.
+    const bibliography = 'Aboites Aguilar, Luis (2019). "El Último tramo, 1929-2015", en Nueva historia mínima de México, El Colegio de México, pp. 263-281.'
+    expect(quoteInPassages('La teoría de las ventanas rotas dice que el desorden genera más delitos.', bibliography)).toBe(false)
+    expect(quoteInPassages('las plantas transforman', PASSAGE)).toBe(false)
+    expect(quoteCheck(null, PASSAGE)).toBeNull()
+    expect(quoteCheck('', PASSAGE)).toBe(false)
+  })
+
+  test('a quote not in the passages makes the answer not found, a missing one unsure', () => {
+    expect(textbookVerdict({ text: 'Respuesta.', confidence: 100, quoteFound: false }, 3)).toBe('not_found')
+    expect(textbookVerdict({ text: 'Respuesta.', confidence: 100, quoteFound: null }, 3)).toBe('unsure')
+    expect(textbookVerdict({ text: 'Respuesta.', confidence: 100, quoteFound: true }, 3)).toBe('found')
+  })
+})
+
+describe('parseWebAnswer and webCheck', () => {
+  test('reads the JSON whole, fenced, or wrapped in other text', () => {
+    expect(parseWebAnswer('{"answer":"A","confidence":70}')).toEqual({ answer: 'A', confidence: 70, format: 'json' })
+    expect(parseWebAnswer('```json\n{"answer":"A","confidence":70}\n```')).toEqual({ answer: 'A', confidence: 70, format: 'json' })
+    expect(parseWebAnswer('Aquí está la respuesta: {"answer":"La paradoja de Fermi…","confidence":85} Fuentes: [1] nasa.gov'))
+      .toEqual({ answer: 'La paradoja de Fermi…', confidence: 85, format: 'embedded_json' })
+    expect(parseWebAnswer('{"answer":"Usa {llaves} así","confidence":60}\n\nFuentes: {nasa}').answer).toBe('Usa {llaves} así')
+  })
+
+  test('falls back to plain text, with or without a CONFIANZA line', () => {
+    expect(parseWebAnswer('La paradoja de Fermi es…\nCONFIANZA: 75')).toEqual({ answer: 'La paradoja de Fermi es…', confidence: 75, format: 'text' })
+    expect(parseWebAnswer('La paradoja de Fermi es…')).toEqual({ answer: 'La paradoja de Fermi es…', confidence: null, format: 'text' })
+  })
+
+  test('cited pages make an answer usable unless the model said confidence 0', () => {
+    expect(webCheck({ answer: 'A', confidence: 80 }, 3)).toBe('ok')
+    expect(webCheck({ answer: 'A', confidence: null }, 3)).toBe('no_confidence')
+    expect(webCheck({ answer: 'A', confidence: 0 }, 3)).toBe('confidence_zero')
+    expect(webCheck({ answer: 'A', confidence: 90 }, 0)).toBe('no_citations')
+    expect(webCheck({ answer: '', confidence: 90 }, 3)).toBe('empty_answer')
   })
 })

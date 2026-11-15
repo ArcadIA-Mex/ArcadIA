@@ -68,6 +68,7 @@ export async function answerWithSources(input: SourcedAnswerInput): Promise<Sour
   const tried: AnswerTier[] = []
   let tokensUsed = 0
   let textbookConfidence: number | null = null
+  let textbookQuote: 'found' | 'missing' | 'not_in_passages' | null = null
   let verdict: TextbookVerdict | null = null
   let webError: unknown = null
 
@@ -81,6 +82,7 @@ export async function answerWithSources(input: SourcedAnswerInput): Promise<Sour
       section: !!input.section,
       textbookVerdict: verdict,
       textbookConfidence,
+      textbookQuote,
       sources: answer?.fuentes.length ?? 0,
       unverified: answer?.fuentes.filter(f => f.externa).length ?? 0,
       agent: input.agent,
@@ -95,7 +97,8 @@ export async function answerWithSources(input: SourcedAnswerInput): Promise<Sour
   const textbook = await answerFromTextbook(input)
   tokensUsed += textbook.tokensUsed
   textbookConfidence = textbook.confidence
-  verdict = textbookVerdict({ text: textbook.respuesta, confidence: textbook.confidence }, textbook.passages)
+  textbookQuote = textbook.quoteFound === null ? 'missing' : textbook.quoteFound ? 'found' : 'not_in_passages'
+  verdict = textbookVerdict({ text: textbook.respuesta, confidence: textbook.confidence, quoteFound: textbook.quoteFound }, textbook.passages)
   const fromTextbook: SourcedAnswer = { respuesta: textbook.respuesta, fuentes: textbook.fuentes, tier: 'textbook', tokensUsed }
   if (verdict === 'found') return done(fromTextbook)!
   if (!input.allowExternal) {
@@ -138,7 +141,7 @@ export async function answerWithSources(input: SourcedAnswerInput): Promise<Sour
 }
 
 async function answerFromTextbook(input: SourcedAnswerInput): Promise<{
-  respuesta: string; fuentes: SourcedSource[]; confidence: number | null; passages: number; tokensUsed: number
+  respuesta: string; fuentes: SourcedSource[]; confidence: number | null; quoteFound: boolean | null; passages: number; tokensUsed: number
 }> {
   const sources = (fuentes: Array<{ libro?: string; pagina?: number | null }> | undefined): SourcedSource[] =>
     (fuentes ?? []).filter(f => f.libro).map(f => ({ libro: String(f.libro), pagina: f.pagina ?? null }))
@@ -146,7 +149,7 @@ async function answerFromTextbook(input: SourcedAnswerInput): Promise<{
   if (input.section) {
     const body = { prompt: input.message, conversation, language: input.language, agent: input.agent, subject: input.subject }
     const r = await answerTextbookSection(input.section, body, { withConfidence: true })
-    return { respuesta: String(r.respuesta ?? '').trim(), fuentes: sources(r.fuentes), confidence: r.confidence ?? null, passages: r.passages ?? 0, tokensUsed: r.tokensUsed }
+    return { respuesta: String(r.respuesta ?? '').trim(), fuentes: sources(r.fuentes), confidence: r.confidence ?? null, quoteFound: r.quoteFound ?? null, passages: r.passages ?? 0, tokensUsed: r.tokensUsed }
   }
   const prompt = withConversationContext(input.message, conversation)
   const params = { prompt, grade: input.grade, subject: input.subject, topic: input.pageTopic, withConfidence: true }
@@ -155,14 +158,23 @@ async function answerFromTextbook(input: SourcedAnswerInput): Promise<{
     : input.agent === 'destaca'
       ? await runDestaca({ ...params, subject: input.subject ?? '', studentId: input.student.id, schoolId: input.student.schoolId, groupName: input.student.groupName ?? undefined })
       : await runExplica(params)
-  return { respuesta: String(r.respuesta ?? '').trim(), fuentes: sources(r.fuentes), confidence: r.confidence ?? null, passages: r.passages ?? 0, tokensUsed: r.tokensUsed }
+  return { respuesta: String(r.respuesta ?? '').trim(), fuentes: sources(r.fuentes), confidence: r.confidence ?? null, quoteFound: r.quoteFound ?? null, passages: r.passages ?? 0, tokensUsed: r.tokensUsed }
 }
 
 const MODE = {
-  explica: { es: 'Explica el tema de forma clara, paso a paso, con un ejemplo si ayuda.', en: 'Explain the topic clearly, step by step, with an example if it helps.' },
-  resumia: { es: 'Resume las ideas principales en párrafos cortos.', en: 'Summarize the main ideas in short paragraphs.' },
-  destaca: { es: 'Presenta los puntos clave en una lista breve.', en: 'Give the key points as a short list.' },
+  explica: 'Explain the topic clearly, step by step, with an example if it helps.',
+  resumia: 'Summarize the main ideas in short paragraphs.',
+  destaca: 'Give the key points as a short list.',
 } as const
+
+/**
+ * Library and web answers are in the language the question was written in, not the app's
+ * language setting: a Spanish question from a student whose app is in English got an English
+ * answer. The setting only breaks a tie the model can't resolve.
+ */
+export function answerLanguageRule(appLanguage: 'es' | 'en'): string {
+  return `in the same language the student wrote that question in (Spanish or English; if you can't tell, ${appLanguage === 'en' ? 'English' : 'Spanish'}).`
+}
 
 /** Marks the web answer prompt for test stubs. */
 export const WEB_ANSWER_MARKER = 'RESULTADOS DE BÚSQUEDA WEB'
@@ -173,7 +185,7 @@ function webPrompt(input: SourcedAnswerInput, tier: 'library' | 'external'): str
     ? 'Search only the trusted educational websites you are allowed to search.'
     : 'Search the web and prefer educational, scientific or official sources.'
   return `You are ArcadIA, a study assistant for ${level} students in Mexico (${WEB_ANSWER_MARKER}).
-${scope} Then answer the student's latest question in ${input.language === 'en' ? 'English' : 'Spanish'}, at the student's level. ${MODE[input.agent][input.language]}
+${scope} Then answer the student's latest question at the student's level, ${answerLanguageRule(input.language)} ${MODE[input.agent]}
 Rules:
 - Use only what the search results say. Never add facts from your own knowledge, never invent sources, links, quotes or numbers.
 - If the results don't answer the question, say so and set confidence to 0.
@@ -182,17 +194,54 @@ Rules:
 Return only JSON: {"answer": string, "confidence": number from 0 to 100, how well the search results answer the question}.`
 }
 
-/** The model's JSON reply, or plain text with a CONFIANZA line when it ignored the format. */
-function parseWebAnswer(text: string): { answer: string; confidence: number | null } {
-  const trimmed = text.trim().replace(/^```(?:json)?\s*|\s*```$/g, '')
-  try {
-    const parsed = JSON.parse(trimmed) as { answer?: unknown; confidence?: unknown }
-    const confidence = typeof parsed.confidence === 'number' && Number.isFinite(parsed.confidence) ? Math.max(0, Math.min(100, parsed.confidence)) : null
-    return { answer: typeof parsed.answer === 'string' ? parsed.answer.trim() : '', confidence }
-  } catch {
-    const split = splitConfidence(trimmed)
-    return { answer: split.text, confidence: split.confidence }
+/**
+ * The model's answer and confidence. With web search on, GPT-4o-mini often wraps the JSON it was
+ * asked for in other text ("Aquí está: {…}", a source list after it), so the object is looked for
+ * anywhere in the reply. Plain text with a CONFIANZA line still works; plain text alone is taken
+ * as the answer with no confidence.
+ */
+export function parseWebAnswer(text: string): { answer: string; confidence: number | null; format: 'json' | 'embedded_json' | 'text' } {
+  const trimmed = text.trim().replace(/^```(?:json)?\s*|\s*```$/g, '').trim()
+  const read = (json: string) => {
+    try {
+      const parsed = JSON.parse(json) as { answer?: unknown; confidence?: unknown }
+      if (!parsed || typeof parsed !== 'object' || typeof parsed.answer !== 'string') return null
+      const confidence = typeof parsed.confidence === 'number' && Number.isFinite(parsed.confidence) ? Math.max(0, Math.min(100, parsed.confidence)) : null
+      return { answer: parsed.answer.trim(), confidence }
+    } catch {
+      return null
+    }
   }
+  const whole = read(trimmed)
+  if (whole) return { ...whole, format: 'json' }
+  // The widest {…} around an "answer" key first, then narrower ones.
+  const key = trimmed.search(/"answer"\s*:/)
+  if (key >= 0) {
+    for (let start = trimmed.lastIndexOf('{', key); start >= 0; start = trimmed.lastIndexOf('{', start - 1)) {
+      for (let end = trimmed.lastIndexOf('}'); end > key; end = trimmed.lastIndexOf('}', end - 1)) {
+        const found = read(trimmed.slice(start, end + 1))
+        if (found) return { ...found, format: 'embedded_json' }
+      }
+      if (start === 0) break
+    }
+  }
+  const split = splitConfidence(trimmed)
+  return { answer: split.text, confidence: split.confidence, format: 'text' }
+}
+
+/** Why a web answer was or wasn't used, for the `answer.web_check` log. */
+export type WebCheck = 'ok' | 'no_confidence' | 'confidence_zero' | 'no_citations' | 'empty_answer'
+
+/**
+ * A web answer is used when it has text and at least one cited page, unless the model said its
+ * confidence is 0. The pages come from the search engine, not the model, so a missing confidence
+ * (`no_confidence`) is still accepted; only an explicit 0 means the results didn't answer.
+ */
+export function webCheck(answer: { answer: string; confidence: number | null }, citations: number): WebCheck {
+  if (!answer.answer) return 'empty_answer'
+  if (citations === 0) return 'no_citations'
+  if (answer.confidence === 0) return 'confidence_zero'
+  return answer.confidence === null ? 'no_confidence' : 'ok'
 }
 
 function hostOf(url: string): string {
@@ -220,7 +269,9 @@ async function answerFromWeb(input: SourcedAnswerInput, tier: 'library' | 'exter
   })
   const parsed = parseWebAnswer(result.text)
   const sources = (result.citations ?? []).slice(0, MAX_WEB_SOURCES).map(webSource)
-  // Found: a full answer, a confidence above 0, and at least one page it actually came from.
-  const found = parsed.answer.length > 0 && (parsed.confidence ?? 0) > 0 && sources.length > 0
+  const check = webCheck(parsed, sources.length)
+  const found = check === 'ok' || check === 'no_confidence'
+  // Counts and labels only: never the question, the answer or the links.
+  log.info('answer.web_check', { tier, used: found, reason: check, format: parsed.format, confidence: parsed.confidence, citations: sources.length })
   return { found, text: parsed.answer, sources, tokensUsed: result.tokensUsed }
 }
