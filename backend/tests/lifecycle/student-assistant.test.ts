@@ -146,6 +146,14 @@ describe('academic sources', () => {
     expect(prompt).toContain('"topics":string[]')
     expect(prompt).toContain('Use exactly ONE topic for almost every question')
     expect(prompt).toContain('Never more than two')
+    // Community health is health, and the two-topic examples use different pairs so none is copied.
+    expect(prompt).toContain('public and community health such as illness caused by pollution or unsafe water')
+    expect(prompt).toContain('These are examples, not a list to copy')
+    const pairs = [...prompt.matchAll(/-> (\[\"\w+\",\"\w+\"\])/g)].map(m => m[1])
+    expect(pairs.length).toBeGreaterThanOrEqual(3)
+    expect(new Set(pairs).size).toBe(pairs.length)
+    // More one-topic examples than two-topic ones: one is the norm.
+    expect([...prompt.matchAll(/-> \[\"\w+\"\]/g)].length).toBeGreaterThan(pairs.length)
   })
 
   test('a question on two topics searches both sets of sites in one search', async () => {
