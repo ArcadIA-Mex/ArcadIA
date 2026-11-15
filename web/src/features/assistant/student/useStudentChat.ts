@@ -5,7 +5,7 @@ import { chats as chatsApi, student, type ChatSummary } from '@/api';
 import { useAuth } from '@/auth';
 import { useI18n } from '@/i18n';
 import { buildTimeline, newClientMessageId, useAssistantTurns, type AssistantApi } from '../shared/useAssistantTurns';
-import { useAllowExternal } from './useAllowExternal';
+import { useAllowExternal } from '../shared/useAllowExternal';
 
 interface Options {
   /** Names the chat, so the panel finds it again on any device: `textbook:<sectionId>`, a unit's key… */

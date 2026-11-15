@@ -13,7 +13,7 @@ import { Composer } from './shared/Composer';
 import { MessageList } from './shared/MessageList';
 import { buildTimeline, newClientMessageId, useAssistantTurns, type AssistantApi } from './shared/useAssistantTurns';
 import { StudentTurnBody, studentRequestError } from './student/StudentActionCard';
-import { useAllowExternal } from './student/useAllowExternal';
+import { useAllowExternal } from './shared/useAllowExternal';
 import { starterPrompt } from './studentStarters';
 import shell from './shared/assistant.module.css';
 import s from './studentAssistant.module.css';

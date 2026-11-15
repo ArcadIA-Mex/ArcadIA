@@ -8,7 +8,7 @@ import { useAuth } from '@/auth';
 import { useI18n } from '@/i18n';
 import { AttachFiles, useAttachments } from './shared/AttachFiles';
 import { Composer } from './shared/Composer';
-import { useAllowExternal } from './student/useAllowExternal';
+import { useAllowExternal } from './shared/useAllowExternal';
 import { Switch } from '@/ui';
 import { classLabel as sharedClassLabel } from '@shared/classes/classLabel';
 import { MessageList } from './shared/MessageList';
