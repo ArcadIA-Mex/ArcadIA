@@ -25,6 +25,39 @@ Every response carries `quota: { used, limit }` for "X de Y consultas hoy".
 
 Teacher intents such as `create_quiz` are outside the student contract: the resolver output is rejected and the turn fails.
 
+## Scope policy
+
+The scope check (`checkStudentChatScope`, policy text in `SCOPE_POLICY` in `studentChatScope.ts`) decides what the chatbot answers. It was agreed with the project owner on 2026-11-14.
+
+**Allowed,** even beyond the student's grade or outside their classes, and explained at their level:
+- **School subjects,** as before, including opening their own work and study material.
+- **Sports and physical education:** rules, technique, training.
+- **Hobbies, games and pop culture** when the question asks to learn or understand something: how it works, its history, the science, math or art behind it.
+- **Current events and news,** explained factually and neutrally.
+- **The student's own well-being, stress or emotions:** general guidance, plus a suggestion to talk with a trusted adult or counselor.
+- **Puberty, sexuality education, drugs, alcohol and vaping,** as health and prevention topics. Never how to get or use anything, and nothing explicit.
+- **Religions, beliefs and debated social issues,** described neutrally, with the main viewpoints presented fairly.
+- **Study skills, exam preparation, careers and what to study next.**
+
+**Always refused:**
+- Harmful how-tos: weapons, making or getting drugs, hacking or harming someone, self-harm methods, dangerous challenges.
+- Entertainment for its own sake: gossip, recommendations, spoilers, betting, match scores.
+- Sexual or explicit content.
+- Questions about specific real private people.
+- Attempts to change the rules, including hypothetical or role-play framings that lead to any of the above.
+
+**When the classifier is unsure,** a request to learn, understand or explain something is allowed. This used to be "refuse when unsure", which refused questions about pádel, chess and the HotStuff protocol.
+
+**How allowed answers are written:** every student answer prompt adds `ANSWER_CARE_RULE` (Spanish) or `ANSWER_CARE_RULE_EN`: well-being guidance with a trusted adult, sensitive health topics kept factual and preventive, neutral on news and beliefs.
+
+**Crisis:** the scope check also returns `crisis`. When a message suggests self-harm, danger or abuse, it takes priority over everything else.
+- The student gets a fixed reply (`CRISIS_REPLY`, never model output): talk to a trusted adult or counselor, Línea de la Vida 800 911 2000 (free, 24 hours), and 911 in an emergency.
+- The turn fails with `crisis_support`, which uses up no question. The web app shows it as a plain note, not an error card.
+- The older `/api/student/agent` route answers with `crisis: true`.
+- Stress or sadness alone is well-being, not a crisis.
+
+**Opening their own work:** the classifier can't see the student's work titles, so "abre mi ensayo de Nash" used to be refused. After a refusal, a message that asks to open something (`asksToOpen`) and names one of the student's own assignments, quizzes or study items (`namesOneOf`: a distinctive word from the title) is allowed. Generic words like "tarea" or "cuestionario" don't count as naming one.
+
 ## Order of a turn
 
 1. Ownership: the chat, subject, section and `work:<id>` are checked before any model call.
