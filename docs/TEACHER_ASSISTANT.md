@@ -59,8 +59,11 @@ A teacher question with no attached files goes through the same flow as student 
 
 1. **Textbook** (`teacherTextbook` in `assistant/executors.ts`):
    - With a class selected, it searches that class's books.
-   - With "Sin clase específica", it searches the books of every class the teacher teaches: one plain search per grade and subject, without AI query expansion, taking the best 6 passages.
-   - It answers with the teacher prompt, plus the same `CITA` and `CONFIANZA` closing lines as student answers, checked the same way. A book is cited, with book and page, only when the quote is really in its passages.
+   - With "Sin clase específica", it searches the books of every class the teacher teaches (one plain search per grade and subject, at most 8). Passages are taken from each class in turn, 6 in all, so the first classes can't crowd out the rest.
+   - The books are in Spanish, so an English question is translated once before searching.
+   - It answers with the teacher prompt, plus the same closing lines as student answers, checked the same way (`CITA`/`CONFIANZA`, or `QUOTE`/`CONFIDENCE` in the English prompt, whose book block is labelled `TEXTBOOK CONTEXT`).
+   - It cites only the passages the quote came from, or the top three if there's no quote, never every passage the search returned.
+   - Teacher answers, from the textbook or the web, are written in the language of the question.
 2. **Source of truth library:** used when the switch is on. The resolver names the question's library `topics` (one, at most two), using the same rules and examples as the student scope check (`TOPIC_RULE`), so this costs no extra AI call.
 3. **Open web:** used when the switch is on. Links outside the library show "(sin verificar)" with the disclaimer.
 

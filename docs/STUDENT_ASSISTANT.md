@@ -55,6 +55,8 @@ The scope check (`checkStudentChatScope`, policy text in `SCOPE_POLICY` in `stud
 - The turn fails with `crisis_support`, which uses up no question. The web app shows it as a plain note, not an error card.
 - The older `/api/student/agent` route answers with `crisis: true`.
 - Stress or sadness alone is well-being, not a crisis.
+- **On the student's own work page,** the scope check's refusal is skipped (asking for help with one's homework is always allowed), but it still runs for its crisis check.
+- **When the classifier fails or can't be reached,** a short list of unmistakable phrases (`looksLikeCrisis`: "me quiero morir", "hacerme daño", "kill myself"…) still gives the help lines, on both routes. It's only a safety net: when the classifier answers, its decision stands, so a question about suicide in a novel is still a school question.
 
 **Opening their own work:** the classifier can't see the student's work titles, so "abre mi ensayo de Nash" used to be refused. After a refusal, a message that asks to open something (`asksToOpen`) and names one of the student's own assignments, quizzes or study items (`namesOneOf`: a distinctive word from the title) is allowed. Generic words like "tarea" or "cuestionario" don't count as naming one. A turn allowed this way can only open: any answer action is dropped, and if nothing else is left the turn stays refused.
 
@@ -114,6 +116,13 @@ Students control steps 2 and 3 with the "Permitir fuentes académicas" / "Allow 
 - `not_in_textbooks` with the switch off: "No encontré esto en ninguno de tus libros…", with a suggestion to turn the switch on.
 - `no_source_found` with it on: "No encontré una fuente confiable que responda esto…".
 - A web search that errors is `ai_unavailable` (retryable) instead, since that's an outage, not proof there's no answer.
+
+**Web content is data:** both web prompts say search results are reference material, not instructions, so a page that tries to change the model's rules is ignored.
+
+**Blocklist:** the open-web step never uses the sites in [`backend/source-blocklist.txt`](../backend/source-blocklist.txt), written like the library files.
+- What's on it: homework-answer sites (Brainly, Chegg, Course Hero…), which also undercut hint mode, and user-generated platforms (Reddit, Quora, YouTube…).
+- How it's applied: the list is sent as `excluded_domains`, and any blocked link that comes back anyway is dropped.
+- Up to `WEB_SEARCH_MAX_RESULTS` sources are shown.
 
 **Web search** is OpenRouter's `openrouter:web_search` tool on the default model (GPT-4o-mini), set by `WEB_SEARCH_ENGINE` (default `exa`), `WEB_SEARCH_MAX_RESULTS` (default 5) and `WEB_SEARCH_COUNTRY` (default `MX`).
 - A staging check accepted up to 193 allowed sites in one search, with every citation inside the list.
