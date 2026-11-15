@@ -56,7 +56,10 @@ Every answer (hint mode and attachments aside) goes through `answerWithSources` 
 - **Library and open web:** the model returns a full answer as JSON with a confidence above 0, and cites at least one page. A search that cites nothing counts as not found.
 
 **The topics** come from the scope check, which already runs first: it returns `topics`, from the library's topics other than `general`, in the same call.
-- **One topic is the norm.** The prompt asks for exactly one, the area a teacher of that subject would answer the question in. It asks for a second only when the question itself combines two areas that neither could answer alone, such as earthquakes and the economy (`["science","society"]`) or the printing press and European history (`["history","technology"]`).
+- **One topic is the norm.** The prompt asks for exactly one, the area a teacher of that subject would answer the question in. It asks for a second only when the question explicitly asks how two areas connect.
+  - **The examples are deliberately varied:** eight one-topic examples and four two-topic ones, each pair different (`["science","health"]`, `["history","technology"]`, `["arts","history"]`, `["math","society"]`), so there's no single pair to copy. In staging testing, GPT-4o-mini answered both mixed questions with the earthquake example's exact pair until this changed.
+  - **`health` explicitly covers public and community health,** such as illness from pollution or unsafe water.
+  - **Topics are never set by keyword rules in code.** Only the prompt guides them.
 - **The server cleans the reply** (`libraryTopicsFrom`): unknown names and `general` are dropped, repeats are removed, and only the first two are kept. The single-topic form (`topic`) still works.
 - **Two topics still mean one search:** their sites are merged with `general`.
 - **The topics are stored on the action**, so a retry searches the same sites. Actions stored before topics became a list carry a single `libraryTopic`, which is still read.
