@@ -65,6 +65,8 @@ export interface ResolvedAction {
   minutes: number | null
   /** Only for create_lesson_plan: the day of the class, `YYYY-MM-DD`. */
   date: string | null
+  /** Only for answer: the source library topics to search (one, at most two). The server checks them. */
+  topics?: string[]
 }
 
 export interface Clarification {
@@ -162,6 +164,11 @@ export interface AssistantRequest {
   chatId: string
   message: string
   classId?: string
+  /**
+   * The teacher's "Allow academic sources" switch. False answers only from the class textbooks;
+   * true also searches the source library and the open web. Absent counts as true, the teacher default.
+   */
+  allowExternal?: boolean
   /** The teacher's own uploaded files. Someone else's file is a 404 before any AI call. */
   fileIds?: string[]
   language?: 'es' | 'en'
@@ -222,8 +229,10 @@ function parseAction(value: unknown): ResolvedAction | null {
   }
   // A date the model got wrong is dropped rather than failing the whole reply.
   const date = isLessonDate(action.date) ? action.date : null
+  // Only routes the library search; the server keeps known topics. Never a reason to fail.
+  const topics = Array.isArray(action.topics) ? action.topics.filter((t): t is string => typeof t === 'string').slice(0, 4) : []
   return {
-    intent: action.intent as AssistantIntent, classRef, topic, instructions, questionCount,
+    intent: action.intent as AssistantIntent, classRef, topic, instructions, questionCount, topics,
     questionTypes: [...new Set(types as AssistantQuestionType[])],
     resourceRef, fileRefs: [...new Set((fileRefs as string[]).map(ref => ref.trim()))], editMode: editMode as EditMode | null, minutes, date,
   }

@@ -1,3 +1,4 @@
+import { parseStoredJson } from '../../utils/storedJson'
 import { db } from '../../db/runtime'
 import { classLabel } from '@shared/classes/classLabel'
 import { newId } from '../../utils/id'
@@ -113,11 +114,13 @@ function parseRequest(body: unknown): AssistantRequest {
   if (value.classId !== undefined && (typeof value.classId !== 'string' || !value.classId)) throw new AssistantError(400, 'assistant_invalid', 'Clase inválida')
   const fileIds = parseFileIds(value.fileIds)
   if (!fileIds || fileIds.length > ASSISTANT_LIMITS.files) throw new AssistantError(400, 'assistant_invalid', 'Archivos inválidos')
+  if (value.allowExternal !== undefined && typeof value.allowExternal !== 'boolean') throw new AssistantError(400, 'assistant_invalid', 'Contexto inválido')
   return {
     clientMessageId: value.clientMessageId, chatId: value.chatId, message,
     ...(value.classId ? { classId: value.classId as string } : {}),
     ...(fileIds.length ? { fileIds } : {}),
     language: value.language === 'en' ? 'en' : 'es',
+    ...(typeof value.allowExternal === 'boolean' ? { allowExternal: value.allowExternal } : {}),
   }
 }
 
@@ -209,10 +212,12 @@ export async function runTurn(user: JWTPayload, body: unknown): Promise<Assistan
 
   const turnId = newId()
   const time = now()
-  await db.run(`INSERT INTO assistant_turns (id, user_id, school_id, role, chat_id, client_message_id, message, class_id, language, status, created_at, updated_at, file_ids_json)
-    VALUES (?, ?, ?, 'docente', ?, ?, ?, ?, ?, 'resolving', ?, ?, ?) ON CONFLICT (user_id, client_message_id) DO NOTHING`,
+  // The switch is kept with the turn, so a retry runs with the same setting.
+  await db.run(`INSERT INTO assistant_turns (id, user_id, school_id, role, chat_id, client_message_id, message, class_id, language, status, created_at, updated_at, file_ids_json, context_json)
+    VALUES (?, ?, ?, 'docente', ?, ?, ?, ?, ?, 'resolving', ?, ?, ?, ?) ON CONFLICT (user_id, client_message_id) DO NOTHING`,
   [turnId, user.sub, user.schoolId, request.chatId, request.clientMessageId, request.message, request.classId ?? null, request.language, time, time,
-    files.length ? JSON.stringify(files.map(file => file.id)) : null])
+    files.length ? JSON.stringify(files.map(file => file.id)) : null,
+    request.allowExternal === undefined ? null : JSON.stringify({ allowExternal: request.allowExternal })])
   const stored = (await turnForMessage(user.sub, request.clientMessageId))!
   // A concurrent duplicate won the insert: report its turn instead of running a second one.
   if (stored !== turnId) return (await loadTurn(user, stored))!
@@ -246,7 +251,8 @@ async function resolveAndRun(user: JWTPayload, turnId: string, request: Assistan
     return
   }
 
-  const binding = bindActions(output, { language, classes, selectedClassId: request.classId ?? null, message: request.message, files, resources: recent })
+  const binding = bindActions(output, { language, classes, selectedClassId: request.classId ?? null, message: request.message, files, resources: recent,
+    allowExternal: request.allowExternal !== false })
   if (binding.kind === 'clarify') {
     await db.run(`UPDATE assistant_turns SET status = 'clarify', clarification_json = ?, updated_at = ? WHERE id = ?`,
       [JSON.stringify(binding.clarification), now(), turnId])
@@ -291,7 +297,7 @@ async function creationsToday(owner: Owner, exceptActionId: string) {
 export async function retryTurn(user: JWTPayload, turnId: string): Promise<AssistantTurn | null> {
   const turn = await loadTurn(user, turnId)
   if (!turn) return null
-  const row = await db.query('SELECT chat_id, message, class_id, language, file_ids_json FROM assistant_turns WHERE id = ?').get(turnId) as Pick<TurnRow, 'chat_id' | 'message' | 'class_id' | 'language' | 'file_ids_json'>
+  const row = await db.query('SELECT chat_id, message, class_id, language, file_ids_json, context_json FROM assistant_turns WHERE id = ?').get(turnId) as Pick<TurnRow, 'chat_id' | 'message' | 'class_id' | 'language' | 'file_ids_json' | 'context_json'>
   const ctx = { language: row.language, history: await conversation(user, row.chat_id), message: row.message }
   if (turn.status === 'failed' && turn.actions.length === 0) {
     const reset = await db.query(`UPDATE assistant_turns SET status = 'resolving', error_code = NULL, updated_at = ? WHERE id = ? AND status = 'failed' RETURNING id`).get(now(), turnId)
@@ -305,7 +311,9 @@ export async function retryTurn(user: JWTPayload, turnId: string): Promise<Assis
         await db.run(`UPDATE assistant_turns SET status = 'failed', error_code = 'file_not_found', updated_at = ? WHERE id = ?`, [now(), turnId])
         throw error
       }
-      await resolveAndRun(user, turnId, { clientMessageId: turn.clientMessageId, chatId: row.chat_id, message: row.message, ...(row.class_id ? { classId: row.class_id } : {}), language: row.language }, classes, files)
+      const stored = parseStoredJson<{ allowExternal?: unknown }>(row.context_json, {}, { table: 'assistant_turns', rowId: turnId })
+      await resolveAndRun(user, turnId, { clientMessageId: turn.clientMessageId, chatId: row.chat_id, message: row.message, ...(row.class_id ? { classId: row.class_id } : {}), language: row.language,
+        ...(typeof stored.allowExternal === 'boolean' ? { allowExternal: stored.allowExternal } : {}) }, classes, files)
     }
     return loadTurn(user, turnId)
   }

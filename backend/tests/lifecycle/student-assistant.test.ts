@@ -138,14 +138,14 @@ describe('academic sources', () => {
     expect(callsWith(GENERAL_PROMPT)).toHaveLength(0)
     expect(body.quota.used).toBe(1)
     // Answered in the question's language, with the app's setting only as a tie-breaker.
-    expect(web()[0]!.systemPrompt).toContain("in the same language the student wrote that question in (Spanish or English; if you can't tell, Spanish)")
+    expect(web()[0]!.systemPrompt).toContain("in the same language that question was written in (Spanish or English; if you can't tell, Spanish)")
   })
 
   test("a student whose app is in English still gets a Spanish question answered in Spanish", async () => {
     installAI({ scope: general, resolver: () => actions(act('answer')), other: textbookMiss })
     await send(await asStudent1(), { message: '¿Qué es la fotosíntesis?', language: 'en' })
     const prompt = web()[0]!.systemPrompt
-    expect(prompt).toContain('in the same language the student wrote that question in')
+    expect(prompt).toContain('in the same language that question was written in')
     expect(prompt).toContain("if you can't tell, English")
     expect(prompt).not.toMatch(/answer the student's latest question in English/)
   })

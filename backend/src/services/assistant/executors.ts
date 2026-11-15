@@ -10,7 +10,9 @@ import { LessonPlanError, getLessonPlan, updateLessonPlan } from '../lessonPlans
 import { normalizeText } from '../queryExpander'
 import { generateQuiz } from '../quizGeneration'
 import { getTeacherClass } from '../teacherClasses'
-import { gradeLabelFor } from '../agents/shared'
+import { CONFIDENCE_RULE, GROUNDING_RULE, gradeLabelFor, quoteCheck, splitAnswerChecks } from '../agents/shared'
+import { SourcesNotFound, answerWithSources, type TextbookStep } from '../sourcedAnswer'
+import type { RagChunk } from '../rag'
 import type { AssistantAction, AssistantIntent, EditableRef, ResourceRef } from '@shared/assistant/contract'
 import {
   DRAFT_LIMITS, publishedKindOf,
@@ -477,40 +479,93 @@ const FILE_ANSWER = {
   en: 'Answer from the TEACHER MATERIAL below and cite the labels (M1, M2…) you used. If it isn\'t enough, say so.',
 }
 
+/** Book passages per class when searching every class the teacher teaches. */
+const PER_CLASS_PASSAGES = 3
+/** Book passages one teacher answer reads. */
+const TEACHER_PASSAGES = 6
+
+/**
+ * The teacher's textbook step: the selected class's books, or with no class the books of every
+ * class they teach (one search per grade and subject, without AI query expansion). It answers with
+ * the teacher prompt, then the same quote and confidence lines as student answers, checked the
+ * same way, so a book is only cited when the answer really comes from it.
+ */
+async function teacherTextbook(ctx: ExecutionContext, cls: { grade: number; subject: string } | null, query: string): Promise<TextbookStep> {
+  const { searchChunksForSubject, searchChunksForSubjectQuiz, buildCitedContext } = await import('../rag')
+  let chunks: RagChunk[]
+  if (cls) {
+    chunks = await searchChunksForSubjectQuiz(query, cls.grade, cls.subject, TEACHER_PASSAGES)
+  } else {
+    const classes = await db.query(`SELECT DISTINCT grade, subject FROM classes WHERE teacher_id = ? AND school_id = ? AND is_active = 1 ORDER BY grade, subject`)
+      .all(ctx.owner.sub, ctx.owner.schoolId) as Array<{ grade: number; subject: string }>
+    const found = (await Promise.all(classes.map(c => searchChunksForSubject(query, c.grade, c.subject, PER_CLASS_PASSAGES)))).flat()
+    chunks = [...new Map(found.map(c => [c.id, c])).values()].slice(0, TEACHER_PASSAGES)
+  }
+  if (!chunks.length) return { respuesta: '', fuentes: [], confidence: 0, quoteFound: null, passages: 0, tokensUsed: 0 }
+  const cited = buildCitedContext(chunks)
+  const history = ctx.history.slice(-6).map(line => `${line.role === 'user' ? 'Docente' : 'Asistente'}: ${line.text}`).join('\n')
+  let result
+  try {
+    result = await callAI({
+      systemPrompt: `${ANSWER_PROMPT[ctx.language](cls ? gradeLabelFor(cls.grade) : '', cls?.subject ?? '')}\n\n${GROUNDING_RULE}\n${CONFIDENCE_RULE}`,
+      userMessage: [history && `CONVERSACIÓN:\n${history}`, `CONTEXTO DEL LIBRO:\n${cited.context}`, `PREGUNTA:\n${ctx.message}`].filter(Boolean).join('\n\n'),
+      maxTokens: 800,
+      temperature: 0.3,
+    })
+  } catch {
+    throw new ActionFailure('ai_unavailable', { retryable: true })
+  }
+  const answer = splitAnswerChecks(result.text)
+  return {
+    respuesta: answer.text,
+    fuentes: [...cited.byHandle.values()].map(c => ({ libro: c.libro, pagina: c.pagina })),
+    confidence: answer.confidence,
+    quoteFound: quoteCheck(answer.quote, chunks.map(c => c.content).join('\n')),
+    passages: chunks.length,
+    tokensUsed: result.tokensUsed,
+  }
+}
+
 const answer: Executor = async (action, ctx) => {
   const cls = action.classId ? await getTeacherClass(ctx.owner, action.classId) : null
   const fileIds = filesOf(action)
-  let context = ''
-  let material = ''
-  let sources: Array<{ libro: string; pagina: number | null }> = []
   const query = [action.topic, ctx.message].filter(Boolean).join(' ')
   if (fileIds.length) {
     // "Explain the main ideas in this file": the files are the context, fenced as data.
     let files
     try { files = await loadSourceFiles(fileOwnerOf(ctx.owner), fileIds) } catch { throw new ActionFailure('file_not_found') }
     const grounding = buildFileGrounding(files, query, ctx.language)
-    material = `\n\n${FILE_ANSWER[ctx.language]}\n\n${grounding.context}`
-    sources = grounding.files.map(f => ({ libro: f.filename, pagina: null }))
-  } else if (cls) {
-    const { searchChunksForSubjectQuiz, buildCitedContext } = await import('../rag')
-    const chunks = await searchChunksForSubjectQuiz(query, cls.grade, cls.subject, 6)
-    const cited = buildCitedContext(chunks)
-    context = cited.context
-    sources = [...cited.byHandle.values()].map(c => ({ libro: c.libro, pagina: c.pagina }))
+    const history = ctx.history.slice(-6).map(line => `${line.role === 'user' ? 'Docente' : 'Asistente'}: ${line.text}`).join('\n')
+    let result
+    try {
+      result = await callAI({
+        systemPrompt: ANSWER_PROMPT[ctx.language](cls ? gradeLabelFor(cls.grade) : '', cls?.subject ?? '') + `\n\n${FILE_ANSWER[ctx.language]}\n\n${grounding.context}`,
+        userMessage: [history && `CONVERSACIÓN:\n${history}`, `PREGUNTA:\n${ctx.message}`].filter(Boolean).join('\n\n'),
+        maxTokens: 700,
+        temperature: 0.3,
+      })
+    } catch {
+      throw new ActionFailure('ai_unavailable', { retryable: true })
+    }
+    return { answer: { text: result.text.trim(), sources: grounding.files.map(f => ({ libro: f.filename, pagina: null })) } }
   }
-  const history = ctx.history.slice(-6).map(line => `${line.role === 'user' ? 'Docente' : 'Asistente'}: ${line.text}`).join('\n')
-  let result
+  // Without files: the class textbooks, then (switch on) the source library and the open web,
+  // the same flow and checks as student answers. Never the model's own general knowledge.
   try {
-    result = await callAI({
-      systemPrompt: ANSWER_PROMPT[ctx.language](cls ? gradeLabelFor(cls.grade) : '', cls?.subject ?? '') + material,
-      userMessage: [history && `CONVERSACIÓN:\n${history}`, context && `CONTEXTO DEL LIBRO:\n${context}`, `PREGUNTA:\n${ctx.message}`].filter(Boolean).join('\n\n'),
-      maxTokens: 700,
-      temperature: 0.3,
+    const result = await answerWithSources({
+      audience: 'teacher', message: ctx.message, history: ctx.history, language: ctx.language,
+      grade: cls?.grade ?? 0, agent: 'explica', subject: cls?.subject,
+      libraryTopics: action.libraryTopics ?? [],
+      // Actions stored before the switch existed count as on, the teacher default.
+      allowExternal: action.allowExternal !== false,
+      textbook: () => teacherTextbook(ctx, cls, query),
     })
-  } catch {
+    return { answer: { text: result.respuesta, sources: result.fuentes } }
+  } catch (error) {
+    if (error instanceof ActionFailure) throw error
+    if (error instanceof SourcesNotFound) throw new ActionFailure(error.code)
     throw new ActionFailure('ai_unavailable', { retryable: true })
   }
-  return { answer: { text: result.text.trim(), sources } }
 }
 
 /** Shown instead of guessing: the teacher gets a link to the wizard that does exist. */

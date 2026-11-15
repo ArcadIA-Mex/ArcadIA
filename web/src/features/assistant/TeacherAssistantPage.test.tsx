@@ -63,6 +63,35 @@ beforeEach(() => {
 });
 afterEach(() => { router.dispose(); client.clear(); tokenStore.clear(); vi.unstubAllGlobals(); });
 
+it('has the academic sources switch in the message box, on by default for teachers, and sends it', async () => {
+  show('/docente/ia', (url, init) => {
+    if (!(url.endsWith('/teacher/assistant') && isPost(init))) return undefined;
+    const body = JSON.parse(String(init!.body));
+    return json({ turn: turnOf({ chatId: body.chatId, clientMessageId: body.clientMessageId, message: body.message, status: 'done', actions: [quizAction({ intent: 'answer', status: 'completed',
+      result: { answer: { text: `Respuesta ${sends().length}`, sources: [{ libro: 'Matemáticas 1', pagina: 52 }] } } })] }) });
+  });
+  const toggle = await screen.findByRole('switch', { name: 'Permitir fuentes académicas' });
+  expect(toggle).toBeChecked();
+  expect(toggle.closest('form')).toContainElement(screen.getByRole('button', { name: 'Enviar mensaje' }));
+  await ask('¿Cuánto suman los ángulos de un triángulo?');
+  expect(await screen.findByText('Respuesta 1')).toBeInTheDocument();
+  // The textbook answer shows its book and page.
+  expect(screen.getByText(/Matemáticas 1 · p\. 52/)).toBeInTheDocument();
+  await userEvent.click(toggle);
+  await ask('Otra pregunta');
+  await screen.findByText('Respuesta 2');
+  expect(sends().map(body => body.allowExternal)).toEqual([true, false]);
+  expect(localStorage.getItem(`arcadia.allowExternal.${user.id}`)).toBe('0');
+});
+
+it('explains when nothing in the textbooks answers and the switch is off', async () => {
+  show('/docente/ia', (url, init) => url.endsWith('/teacher/assistant') && isPost(init)
+    ? json({ turn: turnOf({ status: 'done', actions: [quizAction({ intent: 'answer', status: 'failed', errorCode: 'not_in_textbooks' })] }) })
+    : undefined);
+  await ask('¿Cómo motivo a mis alumnos?');
+  expect(await screen.findByText(/No encontré esto en los libros de tus clases/)).toBeInTheDocument();
+});
+
 it('shows a working card, polls the turn, and links the finished draft to the wizard at review', async () => {
   let polls = 0;
   show('/docente/ia', (url, init) => {

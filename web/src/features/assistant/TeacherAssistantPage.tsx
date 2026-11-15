@@ -8,6 +8,8 @@ import { useAuth } from '@/auth';
 import { useI18n } from '@/i18n';
 import { AttachFiles, useAttachments } from './shared/AttachFiles';
 import { Composer } from './shared/Composer';
+import { useAllowExternal } from './student/useAllowExternal';
+import { Switch } from '@/ui';
 import { classLabel as sharedClassLabel } from '@shared/classes/classLabel';
 import { MessageList } from './shared/MessageList';
 import { buildTimeline, newClientMessageId, useAssistantTurns, type AssistantApi } from './shared/useAssistantTurns';
@@ -54,6 +56,8 @@ function TeacherAssistant() {
   const persisted = !!requested;
 
   const listKey = useMemo(() => ['assistant-chats', user?.id], [user?.id]);
+  // On by default for teachers: answers the class books can't give come from the source library and the web.
+  const [allowExternal, setAllowExternal] = useAllowExternal(user?.id, true);
   const savedChats = useInfiniteQuery({
     queryKey: listKey, initialPageParam: 0, queryFn: ({ pageParam }) => chatsApi.list(pageParam),
     getNextPageParam: page => page.nextOffset ?? undefined, refetchOnWindowFocus: false, staleTime: 10_000,
@@ -101,7 +105,7 @@ function TeacherAssistant() {
     // A file still uploading would be left out of the message, so sending waits for it.
     if (!message || blocked || attachments.uploading) return;
     if (forClass) rememberClass(forClass);
-    turns.send(message, forClass || undefined, attachments.ready);
+    turns.send(message, forClass || undefined, attachments.ready, { allowExternal });
     attachments.clear();
     setPicking(false);
     if (text === draft) setDraft('');
@@ -192,7 +196,10 @@ function TeacherAssistant() {
       </div>
       <div className={shell.composerArea}>
         <Composer value={draft} onChange={setDraft} onSubmit={() => submit()} disabled={blocked || attachments.uploading} inputRef={input}
-          toolbar={<div className={s.toolbarRow}>{chip}<AttachFiles attachments={attachments} open={picking} onToggle={() => setPicking(open => !open)} disabled={blocked} /></div>} />
+          toolbar={<div className={s.toolbarRow}>{chip}<AttachFiles attachments={attachments} open={picking} onToggle={() => setPicking(open => !open)} disabled={blocked} /></div>}
+          actions={<span className={shell.externalToggle} title={t('assistant.allowExternalHintTeacher')}>
+            <Switch label={t('studentAssistant.allowExternal')} checked={allowExternal} onChange={e => setAllowExternal(e.target.checked)} />
+          </span>} />
         <footer className={shell.footer}>
           <a href="https://github.com/LibreChat-AI/LibreChat" target="_blank" rel="noreferrer">{t('assistant.inspired')}</a>
           <a href="/licenses/LibreChat-MIT.txt" target="_blank" rel="noreferrer">MIT</a>

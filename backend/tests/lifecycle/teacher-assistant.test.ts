@@ -5,11 +5,14 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { app } from '../../src/index'
 import { db } from '../../src/db/client'
-import { setAIHandler, type AICallOptions } from '../../src/services/openai'
+import { setAIHandler, type AICallOptions, type AIResult } from '../../src/services/openai'
+import { CONFIDENCE_RULE } from '../../src/services/agents/shared'
+import { WEB_ANSWER_MARKER } from '../../src/services/sourcedAnswer'
+import { libraryDomainsFor } from '../../src/services/sourceLibrary'
 import { RESOLVER_MARKER } from '../../src/services/assistant/resolver'
 import { resourcePath, type AssistantTurn } from '@shared/assistant/contract'
-import { defaultReply } from '../helpers/ai'
-import { IDS, SCHOOL_ID, SUBJECT_1, resetAll, seedCurriculum } from '../helpers/fixtures'
+import { LIBRARY_PAGE, OPEN_WEB_PAGE, defaultReply, webReply } from '../helpers/ai'
+import { IDS, SCHOOL_ID, SUBJECT_1, insertChunk, resetAll, seedCurriculum } from '../helpers/fixtures'
 import { asStudent1, asTeacher1, asTeacher2, authed } from '../helpers/auth'
 
 const ok = (text: string) => ({ text, tokensUsed: 1, fromCache: false })
@@ -20,7 +23,7 @@ let calls: AICallOptions[] = []
 const resolverCalls = () => calls.filter(call => call.systemPrompt.includes(RESOLVER_MARKER))
 
 /** The resolver answers with `resolver`; every other call gets the usual stub reply, or `other`. */
-function installAssistantAI(resolver: (message: string) => unknown, other?: (opts: AICallOptions) => Promise<string> | undefined) {
+function installAssistantAI(resolver: (message: string) => unknown, other?: (opts: AICallOptions) => Promise<string> | undefined, web?: (opts: AICallOptions) => AIResult | null) {
   calls = []
   setAIHandler(async opts => {
     calls.push(opts)
@@ -28,6 +31,8 @@ function installAssistantAI(resolver: (message: string) => unknown, other?: (opt
       const reply = resolver((JSON.parse(opts.userMessage) as { message: string }).message)
       return ok(typeof reply === 'string' ? reply : JSON.stringify(reply))
     }
+    // Library and open-web answers cite a library page unless a test says otherwise.
+    if (opts.webSearch) return web?.(opts) ?? webReply(opts, 'Respuesta web para docentes.')!
     const custom = other?.(opts)
     return ok(custom ? await custom : defaultReply(opts))
   })
@@ -88,6 +93,62 @@ describe('creating drafts', () => {
     const { body } = await send(await asTeacher1(), { message: '¿Cómo explico la suma de ángulos?' })
     expect(body.turn.actions[0]).toMatchObject({ status: 'completed', result: { answer: { text: 'Respuesta de prueba.' } } })
     expect(count('assessment_drafts')).toBe(0)
+  })
+})
+
+describe('academic sources for teachers', () => {
+  const ask = (extra: Record<string, unknown> = {}) => actions({ intent: 'answer', classRef: 'C1', topic: null, instructions: null, questionCount: null, questionTypes: [], ...extra })
+  /** The textbook step found nothing that answers it. */
+  const textbookMiss = (o: AICallOptions) => o.systemPrompt.includes(CONFIDENCE_RULE) ? Promise.resolve('Los libros no cubren esto.\nCITA: ninguna\nCONFIANZA: 0') : undefined
+  const web = () => calls.filter(c => c.systemPrompt.includes(WEB_ANSWER_MARKER))
+  const ANGLES = 'La suma de los ángulos interiores de cualquier triángulo es siempre igual a ciento ochenta grados.'
+
+  test('a question the class textbook answers cites book and page, with no web search', async () => {
+    insertChunk({ grade: 7, subject: SUBJECT_1, bookTitle: 'Libro de prueba', page: 52, content: ANGLES })
+    installAssistantAI(() => ask())
+    const { body } = await send(await asTeacher1(), { message: '¿Cuánto suman los ángulos interiores de un triángulo?' })
+    expect(body.turn.actions[0]!.status).toBe('completed')
+    expect(body.turn.actions[0]!.result!.answer!.sources).toContainEqual({ libro: 'Libro de prueba', pagina: 52 })
+    expect(body.turn.actions[0]!.result!.answer!.text).not.toContain('CONFIANZA')
+    expect(web()).toHaveLength(0)
+  })
+
+  test('with no class selected, the books of every class the teacher teaches are searched and cited', async () => {
+    insertChunk({ grade: 7, subject: SUBJECT_1, bookTitle: 'Libro de prueba', page: 52, content: ANGLES })
+    installAssistantAI(() => ask({ classRef: null }))
+    const { body } = await send(await asTeacher1(), { message: '¿Cuánto suman los ángulos interiores de un triángulo?', classId: undefined })
+    expect(body.turn.actions[0]!.result!.answer!.sources).toContainEqual({ libro: 'Libro de prueba', pagina: 52 })
+    expect(web()).toHaveLength(0)
+  })
+
+  test('switch off: a question no book covers is "not in your textbooks", never AI general knowledge', async () => {
+    installAssistantAI(() => ask(), textbookMiss)
+    const { body } = await send(await asTeacher1(), { message: '¿Cómo motivo a alumnos que batallan con fracciones?', allowExternal: false })
+    expect(body.turn.actions[0]).toMatchObject({ status: 'failed', errorCode: 'not_in_textbooks' })
+    expect(web()).toHaveLength(0)
+  })
+
+  test('switch on by default: the library for the topics the resolver named, then the open web, marked unverified', async () => {
+    installAssistantAI(() => ask({ topics: ['math'] }), textbookMiss)
+    const { body } = await send(await asTeacher1(), { message: '¿Cómo motivo a alumnos que batallan con fracciones?' })
+    expect(body.turn.actions[0]).toMatchObject({ status: 'completed', result: { answer: { text: 'Respuesta web para docentes.', sources: [{ libro: 'Página de prueba', pagina: null, url: LIBRARY_PAGE }] } } })
+    expect(web()[0]!.webSearch!.allowedDomains).toEqual(libraryDomainsFor(['math']))
+    // Written for the teacher, not a student.
+    expect(web()[0]!.systemPrompt).toContain("answer the teacher's latest question")
+
+    installAssistantAI(() => ask({ topics: ['math'] }), textbookMiss, o => o.webSearch!.scope === 'library'
+      ? webReply(o, '', { url: null, confidence: 0 }) : webReply(o, 'Respuesta de la web abierta.', { url: OPEN_WEB_PAGE }))
+    const open = await send(await asTeacher1(), { message: '¿Cómo motivo a alumnos que batallan con fracciones?' })
+    expect(open.body.turn.actions[0]!.result!.answer!.sources).toEqual([{ libro: 'Página de prueba', pagina: null, url: OPEN_WEB_PAGE, externa: true }])
+  })
+
+  test('the resolver is asked for topics, and the switch must be true or false', async () => {
+    installAssistantAI(() => ask())
+    await send(await asTeacher1(), { message: '¿Qué es un polígono?' })
+    expect(resolverCalls()[0]!.systemPrompt).toContain('14. topics solo para answer')
+    const { status, body } = await send(await asTeacher1(), { allowExternal: 'no' })
+    expect(status).toBe(400)
+    expect(body.errorCode).toBe('assistant_invalid')
   })
 })
 

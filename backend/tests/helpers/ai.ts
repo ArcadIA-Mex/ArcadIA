@@ -209,7 +209,8 @@ export function defaultReply(opts: AICallOptions): string {
  */
 export function withConfidence(opts: AICallOptions, text: string, confidence = 90): string {
   if (!opts.systemPrompt.includes(CONFIDENCE_RULE)) return text
-  const quote = passageQuote(opts.systemPrompt)
+  // Student agents put the passages in the system prompt, the teacher answer in the message.
+  const quote = passageQuote(`${opts.systemPrompt}\n${opts.userMessage}`)
   return `${text}${quote ? `\nCITA: ${quote}` : ''}\nCONFIANZA: ${confidence}`
 }
 
@@ -218,7 +219,7 @@ export function withConfidence(opts: AICallOptions, text: string, confidence = 9
  * Null when the prompt has no passage text (nothing to quote).
  */
 export function passageQuote(systemPrompt: string): string | null {
-  const start = ['EXTRACTOS DEL LIBRO:', '\nTEXT:\n'].map(m => systemPrompt.indexOf(m)).find(i => i >= 0)
+  const start = ['EXTRACTOS DEL LIBRO:', '\nTEXT:\n', 'CONTEXTO DEL LIBRO:'].map(m => systemPrompt.indexOf(m)).find(i => i >= 0)
   if (start === undefined) return null
   const line = systemPrompt.slice(start).split('\n').slice(1)
     .find(l => l.trim() && !l.startsWith('[') && !l.startsWith('---') && l.trim().split(/\s+/).length >= 5)
