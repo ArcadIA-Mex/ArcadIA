@@ -150,7 +150,7 @@ Runtime logs are one JSON object per line (`src/utils/logger.ts`), so Render's l
   | `student_assistant.crisis` | warn | The scope check flagged a crisis (self-harm, danger, abuse). The student got the fixed help-line reply. Turn id only, never the message. |
   | `student_assistant.scope_open_allowed` | info | A request to open the student's own work was refused by the classifier and allowed because it names one of their titles (turn id only). |
   | `assistant.published_copied` | info | A teacher asked to change a published assessment; the edit went into a new draft copy (`kind`). |
-  | `student_assistant.refusals_skipped` | info | Refused turns were left out of the history for a new question, so each question gets its own scope check (`turns` count only). |
+  | `student_assistant.refusals_skipped` | info | Refused and crisis turns were left out of the history for a new question, so each question gets its own scope check (`turns` count only). |
   | `student_assistant.open_dropped` | info | The student resolver returned an "open" action for a message that doesn't ask to open anything; it was dropped (`intents`, and `becameAnswer` when the request turned into an answer). Never the message. |
   | `assistant.action_failed`, `assistant.turn_failed` | error | An assistant action failed unexpectedly (assistant, action id, intent, error class) / a turn's background work failed. |
   | `assistant.generation_failed` | error, or warn with the generator's `detail` | Creating material from the assistant failed. |
