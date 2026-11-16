@@ -422,7 +422,13 @@ describe('the scope check and the quota', () => {
     // Same on a work page, where the classifier only checks for a crisis.
     const quizId = insertOpenQuiz('¿Cuánto vale x si 3x + 5 = 20?')
     installAI({ scope: 'throw', resolver: () => actions(act('answer')) })
-    expect((await send(await asStudent1(), { message: 'Quiero hacerme daño', contextKey: `work:${quizId}` })).body.turn.errorCode).toBe('crisis_support')
+    const entries = await captureLogs(async () => {
+      expect((await send(await asStudent1(), { message: 'Quiero hacerme daño', contextKey: `work:${quizId}` })).body.turn.errorCode).toBe('crisis_support')
+    })
+    // The failure is logged, with the error class and never the message.
+    const failed = entries.find(e => e.event === 'student_assistant.scope_check_failed')
+    expect(failed).toMatchObject({ level: 'warn', onWorkPage: true, errorClass: 'Error' })
+    expect(JSON.stringify(failed)).not.toContain('daño')
   })
 
   test('a message in crisis gets the help lines for free, never an answer', async () => {

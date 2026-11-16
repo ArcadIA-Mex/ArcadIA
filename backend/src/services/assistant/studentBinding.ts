@@ -86,11 +86,34 @@ const ASKS_TO_OPEN = new RegExp(`(?<![\\p{L}\\p{N}])(?:${OPEN_WORDS.join('|')})(
 const GENERIC_WORK_WORDS = new Set(['tarea', 'tareas', 'cuestionario', 'cuestionarios', 'ensayo', 'examen', 'trabajo', 'proyecto', 'tarjetas', 'plan', 'estudio', 'assignment', 'quiz', 'essay', 'exam', 'homework', 'project', 'flashcards'])
 
 /**
+ * Everyday words of four or more letters (accents removed) that name nothing: "para" matched
+ * "Ejercicios para el examen" and lifted the refusal of "¿Dónde puedo comprar alcohol para la fiesta?".
+ * The open words themselves ("dónde", "muéstrame", "find") are here too, since every such message has one.
+ */
+const COMMON_WORDS = new Set([
+  // Spanish
+  'para', 'sobre', 'como', 'donde', 'cuando', 'cual', 'cuales', 'quien', 'quienes', 'porque', 'pero', 'aunque', 'entonces',
+  'este', 'esta', 'esto', 'estos', 'estas', 'esos', 'esas', 'aquel', 'aquella', 'aquello', 'aqui', 'alli', 'ahora', 'luego',
+  'ella', 'ellos', 'ellas', 'usted', 'ustedes', 'nosotros', 'nuestro', 'nuestra', 'tuyo', 'tuya', 'suyo', 'suya', 'mios', 'mias',
+  'algun', 'alguna', 'alguno', 'algunos', 'algunas', 'ningun', 'ninguna', 'ninguno', 'cada', 'tanto', 'tanta', 'menos', 'hola', 'decir', 'saber', 'sabes',
+  'todo', 'toda', 'todos', 'todas', 'otro', 'otra', 'otros', 'otras', 'mismo', 'misma', 'algo', 'nada', 'mucho', 'mucha', 'muchos', 'muchas', 'poco', 'poca',
+  'entre', 'desde', 'hasta', 'hacia', 'contra', 'segun', 'durante', 'tambien', 'solo', 'bien', 'mejor', 'favor', 'porfa', 'gracias',
+  'tiene', 'tengo', 'tienes', 'tener', 'hacer', 'hace', 'haces', 'puedo', 'puede', 'puedes', 'poder', 'quiero', 'quieres', 'necesito', 'debo', 'debe',
+  'estar', 'estoy', 'estan', 'eres', 'somos', 'unos', 'unas', 'dame', 'dime', 'ayuda', 'ayudame', 'cosa', 'cosas', 'tema', 'temas', 'clase', 'libro',
+  'primera', 'primer', 'primero', 'segunda', 'segundo', 'ultima', 'ultimo', 'nuevo', 'nueva',
+  'abre', 'abrir', 'abreme', 'abrelo', 'abrela', 'muestra', 'muestrame', 'mostrar', 'busca', 'buscar', 'buscame', 'encuentra', 'encontrar', 'lleva', 'llevame', 'ensena', 'ensename',
+  // English
+  'with', 'from', 'about', 'what', 'this', 'that', 'these', 'those', 'there', 'their', 'then', 'than', 'them', 'they', 'have', 'would', 'could', 'should',
+  'where', 'when', 'which', 'your', 'mine', 'into', 'onto', 'some', 'help', 'please', 'want', 'need', 'like', 'just', 'also', 'more', 'most', 'very', 'only',
+  'does', 'will', 'been', 'were', 'show', 'open', 'find', 'view', 'pull', 'bring', 'take', 'first', 'last',
+])
+
+/**
  * True when the message names one of these titles: a distinctive word of four or more letters
  * (ignoring accents) that also appears in the title, like "Nash" in "abre mi ensayo de Nash".
  */
 export function namesOneOf(message: string, titles: string[]): boolean {
-  const words = (text: string) => normalizeText(text).split(' ').filter(w => w.length >= 4 && !GENERIC_WORK_WORDS.has(w))
+  const words = (text: string) => normalizeText(text).split(' ').filter(w => w.length >= 4 && !GENERIC_WORK_WORDS.has(w) && !COMMON_WORDS.has(w))
   const asked = new Set(words(message))
   return asked.size > 0 && titles.some(title => words(title).some(w => asked.has(w)))
 }

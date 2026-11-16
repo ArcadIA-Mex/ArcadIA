@@ -35,4 +35,14 @@ describe('namesOneOf', () => {
     expect(namesOneOf('abre youtube', titles)).toBe(false)
     expect(namesOneOf('abre mi ensayo de Nash', [])).toBe(false)
   })
+
+  test('everyday words and the open words themselves name nothing', () => {
+    // The real case from the review: "para" matched the title and lifted a refusal.
+    expect(namesOneOf('¿Dónde puedo comprar alcohol para la fiesta?', ['Ejercicios para el examen'])).toBe(false)
+    expect(namesOneOf('muéstrame algo sobre cómo hacer esto', ['Notas sobre cómo hacer esto'])).toBe(false)
+    expect(namesOneOf('¿dónde está?', ['¿Dónde vivían los olmecas?'])).toBe(false)
+    expect(namesOneOf('where can I find that with your help', ['Help with that essay'])).toBe(false)
+    // A distinctive word next to them still counts.
+    expect(namesOneOf('¿Dónde están mis ejercicios para el examen?', ['Ejercicios para el examen'])).toBe(true)
+  })
 })

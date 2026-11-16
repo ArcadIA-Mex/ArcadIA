@@ -3,7 +3,7 @@ import { newId } from '../../utils/id'
 import type { JWTPayload } from '../../utils/jwt'
 import { appendAssistantExchange, getChat, setAssistantReply } from '../chatHistory'
 import { withAIMeter, type AIUsage } from '../openai'
-import { log } from '../../utils/logger'
+import { errorName, log } from '../../utils/logger'
 import { CRISIS_REPLY, checkStudentChatScope, looksLikeCrisis } from '../studentChatScope'
 import { countTodayPrompts, getStudentLimits, refundPrompt, reservePrompt, type PromptAgent } from '../studentQuota'
 import { fileOwnerOf, parseFileIds } from '../fileGrounding'
@@ -348,20 +348,24 @@ async function resolveAndRun(user: JWTPayload, turnId: string, request: StudentA
     }, user))
     const flagsCrisis = (checked: typeof scope) => !!checked && !checked.allowed && 'crisis' in checked && checked.crisis === true
     let crisis: 'classifier' | 'phrases' | null = null
+    // The turn id and error class only, never the message. Crisis detection falls back to phrases.
+    const scopeCheckFailed = (error: unknown) => log.warn('student_assistant.scope_check_failed', { turnId, onWorkPage: !!info.contextWork, errorClass: errorName(error) })
     if (info.contextWork) {
       scope = { allowed: true, homework: false, topics: [], subject: info.contextWork.subject, section: null, context: '' }
       // Its refusal is skipped on their own work page, never its crisis check: a student can write
       // something worrying from their homework too.
       try {
         if (flagsCrisis(await runScopeCheck())) crisis = 'classifier'
-      } catch {
+      } catch (error) {
+        scopeCheckFailed(error)
         if (looksLikeCrisis(request.message)) crisis = 'phrases'
       }
     } else {
       try {
         scope = await runScopeCheck()
         if (flagsCrisis(scope)) crisis = 'classifier'
-      } catch {
+      } catch (error) {
+        scopeCheckFailed(error)
         scope = null
         // The classifier is down: unmistakable crisis phrases still get the help lines.
         if (looksLikeCrisis(request.message)) crisis = 'phrases'
@@ -373,11 +377,16 @@ async function resolveAndRun(user: JWTPayload, turnId: string, request: StudentA
       return failTurn(user, turnId, request, 'crisis_support', CRISIS_REPLY[language], info)
     }
     if (!scope) return failTurn(user, turnId, request, 'scope_unavailable', copy.unavailable, info)
+    // The student's work and study items, loaded once (both lists at the same time) for the open
+    // check below and the resolver.
+    let ownLists: Promise<[Awaited<ReturnType<typeof studentWork>>, Awaited<ReturnType<typeof studentItems>>]> | null = null
+    const loadOwnLists = () => ownLists ??= Promise.all([studentWork(user), studentItems(user, request.chatId)])
     // Opening their own work is allowed, but the classifier can't see their titles: "abre mi ensayo
     // de Nash" looked like nothing educational. A request to open that names one of them is allowed.
     let openOnly = false
     if (!scope.allowed && asksToOpen(request.message)) {
-      const own = [...(await studentWork(user)).map(w => w.title), ...(await studentItems(user, request.chatId)).map(i => i.title)]
+      const [ownWork, ownItems] = await loadOwnLists()
+      const own = [...ownWork.map(w => w.title), ...ownItems.map(i => i.title)]
       if (namesOneOf(request.message, own)) {
         log.info('student_assistant.scope_open_allowed', { turnId })
         scope = { allowed: true, generalEducation: true, homework: false, topics: [], subject: info.context.subject ?? null, section: null, context: '' }
@@ -397,8 +406,7 @@ async function resolveAndRun(user: JWTPayload, turnId: string, request: StudentA
     const hint = matches.length > 0 || scope.homework === true
 
     // 3. Resolve, from handles and titles only.
-    const work = await studentWork(user)
-    const items = await studentItems(user, request.chatId)
+    const [work, items] = await loadOwnLists()
     const subjects = info.subjects.map((subject, index) => ({ ref: `S${index + 1}`, subject }))
     let output
     try {
