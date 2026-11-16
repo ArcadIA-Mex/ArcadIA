@@ -114,12 +114,21 @@ function guessStudentName(text: string, filename: string): string | null {
   return base.length > 0 ? base : null
 }
 
-/** Strip XML/HTML tags and decode HTML entities. */
-function stripXml(xml: string): string {
-  return xml
-    .replace(/<w:br[^>]*\/>/gi, '\n')      // Word line-break → newline
+/**
+ * Strip XML/HTML tags and decode HTML entities.
+ * Tag patterns stop at the next '<' ([^<>], not [^>]). With [^>], each unclosed '<' scanned
+ * to the end of the text, so a small crafted DOCX full of '<' took hours of synchronous work
+ * and froze the whole API. Well-formed XML never has '<' inside a tag, so real text is unchanged.
+ */
+function stripXml(xml: string): { text: string; strayMarkup: number } {
+  const untagged = xml
+    .replace(/<w:br[^<>]*\/>/gi, '\n')     // Word line-break → newline
     .replace(/<\/w:p>/gi, '\n')             // Word paragraph end → newline
-    .replace(/<[^>]+>/g, '')               // Strip all tags
+    .replace(/<[^<>]+>/g, '')              // Strip all tags
+  // Valid XML escapes '<' in text as &lt;, so any left here means crafted or broken markup.
+  let strayMarkup = 0
+  for (let i = untagged.indexOf('<'); i !== -1; i = untagged.indexOf('<', i + 1)) strayMarkup++
+  const text = untagged
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
@@ -129,6 +138,7 @@ function stripXml(xml: string): string {
     .replace(/\r\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
+  return { text, strayMarkup }
 }
 
 /**
@@ -261,7 +271,8 @@ function parseDocx(buffer: Buffer, filename: string): ParsedDocument {
       return { text: '', studentName: null, charCount: 0, success: false, error: 'El DOCX supera el tamaño máximo de texto procesable.' }
     }
     const xml = xmlEntry.getData().toString('utf-8')
-    const text = stripXml(xml)
+    const { text, strayMarkup } = stripXml(xml)
+    if (strayMarkup) log.warn('document.docx_stray_markup', { bytes: buffer.length, xmlBytes: xml.length, strayMarkup })
     if (text.length < 10) {
       return { text: '', studentName: null, charCount: 0, success: false, error: 'El archivo DOCX parece estar vacío.' }
     }
