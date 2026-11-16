@@ -222,7 +222,14 @@ async function editDraft(id: string, action: BoundAction, ctx: ExecutionContext)
       classId: draft.classId, kind: draft.kind, origin: 'assistant', sourceActionId: ctx.actionId,
       content: { ...draft.content, title: `${draft.content.title.slice(0, DRAFT_LIMITS.titleChars - suffix.length)}${suffix}`,
         generation: { ...(draft.content.generation ?? {}), lastActionId: undefined } },
-    }).catch(error => { if (error instanceof DraftError) throw new ActionFailure('class_unavailable'); throw error })
+    }).catch(error => {
+      if (!(error instanceof DraftError)) throw error
+      // Kind and error code only, never titles or content.
+      log.warn('assistant.published_copy_failed', { kind: draft.kind, code: error.code })
+      // Only a class that's gone is "no longer on your list"; invalid content or a conflict is a save failure.
+      if (error.code === 'class_not_found') throw new ActionFailure('class_unavailable')
+      return saveFailure(error)
+    })
     // A retry finds the copy this action already made. If the teacher published that copy in the
     // meantime, it is final too: say so instead of copying it again (or recursing on it).
     if (copy.status === 'published') {

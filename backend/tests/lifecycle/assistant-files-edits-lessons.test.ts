@@ -11,6 +11,7 @@ import { RESOLVER_MARKER } from '../../src/services/assistant/resolver'
 import { LESSON_PLAN_MARKER } from '../../src/services/lessonPlanGeneration'
 import { resourcePath, type AssistantTurn } from '@shared/assistant/contract'
 import { defaultReply } from '../helpers/ai'
+import { __setLogSink, type LogEntry } from '../../src/utils/logger'
 import { IDS, SUBJECT_1, insertUserFile, resetAll, seedCurriculum } from '../helpers/fixtures'
 import { asTeacher1, asTeacher2, authed } from '../helpers/auth'
 
@@ -260,6 +261,27 @@ describe('follow-up edits', () => {
     const retried = await retry(token, body.turn.id)
     expect((retried.actions[0]!.result!.resource as { id: string }).id).toBe(copyId)
     expect(count('assessment_drafts')).toBe(drafts)
+  })
+
+  test('a published assessment that cannot be copied is a save failure, not a missing class', async () => {
+    const token = await asTeacher1()
+    const draftId = await quizInChat(token)
+    // Content that today's checks reject (a time limit over 300 minutes), so the copy is draft_invalid.
+    db.run(`UPDATE assessment_drafts SET status = 'published', published_kind = 'quiz', published_id = 'quiz-pub-4',
+      content_json = json_set(content_json, '$.timeLimitMinutes', 999) WHERE id = ?`, [draftId])
+    installAssistantAI(() => actions(action({ intent: 'edit_resource', classRef: null, topic: null, questionCount: 5, resourceRef: 'R1', editMode: 'rewrite', instructions: 'Más difíciles' })))
+    const entries: LogEntry[] = []
+    process.env.LOG_LEVEL = 'debug'
+    __setLogSink(entry => entries.push(entry))
+    let body: Awaited<ReturnType<typeof send>>['body']
+    try {
+      body = (await send(token, { message: 'Haz las preguntas más difíciles' })).body
+    } finally {
+      __setLogSink(null)
+      delete process.env.LOG_LEVEL
+    }
+    expect(body.turn.actions[0]).toMatchObject({ status: 'failed', errorCode: 'generation_failed', retryable: true })
+    expect(entries.find(e => e.event === 'assistant.published_copy_failed')).toMatchObject({ level: 'warn', kind: 'cuestionario', code: 'draft_invalid' })
   })
 
   test('retrying an edit whose copy the teacher already published stops instead of looping', async () => {
