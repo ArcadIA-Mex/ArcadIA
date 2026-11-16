@@ -9,6 +9,7 @@ import { db } from '../../src/db/client'
 import { newId } from '../../src/utils/id'
 import { setAIHandler, type AICallOptions, type AIResult } from '../../src/services/openai'
 import { CONFIDENCE_RULE } from '../../src/services/agents/shared'
+import { __setLogSink, type LogEntry } from '../../src/utils/logger'
 import { WEB_ANSWER_MARKER } from '../../src/services/sourcedAnswer'
 import { libraryDomainsFor } from '../../src/services/sourceLibrary'
 import { HINT_PROMPT_MARKER } from '../../src/services/assistant/hints'
@@ -26,6 +27,20 @@ const act = (intent: string, extra: Record<string, unknown> = {}) => ({ ...base,
 const actions = (...list: unknown[]) => ({ kind: 'actions', actions: list, clarification: null })
 
 let calls: AICallOptions[] = []
+
+/** The log entries written while `work` runs (logging is silent under bun test otherwise). */
+async function captureLogs(work: () => Promise<void>): Promise<LogEntry[]> {
+  const entries: LogEntry[] = []
+  process.env.LOG_LEVEL = 'debug'
+  __setLogSink(entry => entries.push(entry))
+  try {
+    await work()
+  } finally {
+    __setLogSink(null)
+    delete process.env.LOG_LEVEL
+  }
+  return entries
+}
 const callsWith = (marker: string) => calls.filter(c => c.systemPrompt.includes(marker))
 
 /** The resolver answers with `resolver`; the scope classifier with `scope`; everything else as usual. */
@@ -296,6 +311,56 @@ describe('academic sources', () => {
     installAI({ scope: general, resolver: () => actions(act('answer')), other: textbookMiss, web: () => { throw new Error('search down') } })
     const { body } = await send(await asStudent1(), { message: '¿Qué es un polígono regular?' })
     expect(body.turn.actions[0]).toMatchObject({ status: 'failed', errorCode: 'ai_unavailable', retryable: true })
+  })
+
+  test('a library search that fails is not an outage when the open web then searches fine and finds nothing', async () => {
+    installAI({
+      scope: general, resolver: () => actions(act('answer')), other: textbookMiss,
+      web: o => { if (o.webSearch!.scope === 'library') throw new Error('library down'); return webReply(o, '', { url: null, confidence: 0 }) },
+    })
+    const { body } = await send(await asStudent1(), { message: '¿Qué es un polígono regular?' })
+    expect(web().map(c => c.webSearch!.scope)).toEqual(['library', 'external'])
+    expect(body.turn.actions[0]).toMatchObject({ status: 'failed', errorCode: 'no_source_found', retryable: false })
+    // The open web failing after a library that found nothing is still an outage.
+    installAI({
+      scope: general, resolver: () => actions(act('answer')), other: textbookMiss,
+      web: o => { if (o.webSearch!.scope === 'external') throw new Error('search down'); return webReply(o, '', { url: null, confidence: 0 }) },
+    })
+    const outage = await send(await asStudent1(), { message: '¿Qué es un polígono regular?' })
+    expect(outage.body.turn.actions[0]).toMatchObject({ status: 'failed', errorCode: 'ai_unavailable', retryable: true })
+  })
+
+  test('with no textbook passages, the textbook agent is never called, and the log says so', async () => {
+    // No passages at all, so retrieval finds nothing for any agent whatever the query expands to.
+    db.run('DELETE FROM pdf_chunks')
+    db.run(`INSERT INTO pdf_chunks_fts(pdf_chunks_fts) VALUES('rebuild')`)
+    const entries = await captureLogs(async () => {
+      for (const style of ['explain', 'summarize', 'key_ideas']) {
+        installAI({ scope: general, resolver: () => actions(act('answer', { style })), other: textbookMiss })
+        const { body } = await send(await asStudent1(), { message: '¿Qué es un polígono regular?' })
+        expect({ style, status: body.turn.actions[0]!.status }).toEqual({ style, status: 'completed' })
+        expect({ style, textbookCalls: callsWith(CONFIDENCE_RULE).length }).toEqual({ style, textbookCalls: 0 })
+      }
+      // Switch off: "not in your textbooks" without any answer call either.
+      installAI({ scope: general, resolver: () => actions(act('answer')), other: textbookMiss })
+      const off = await send(await asStudent1(), { message: '¿Qué es un polígono regular?', allowExternal: false })
+      expect(off.body.turn.actions[0]).toMatchObject({ status: 'failed', errorCode: 'not_in_textbooks' })
+      expect(callsWith(CONFIDENCE_RULE)).toHaveLength(0)
+    })
+    const sourced = entries.filter(e => e.event === 'answer.sourced')
+    expect(sourced).toHaveLength(4)
+    for (const entry of sourced) expect(entry).toMatchObject({ textbookPassages: 0, textbookVerdict: 'not_found', failedTiers: [] })
+  })
+
+  test('an open section answers in the language of the question, not the app setting', async () => {
+    const section = insertTocItem({ grade: 7, subject: SUBJECT_1, unitName: 'Ángulos interiores', fileName: 'test.pdf', page: 44, pageEnd: 46, depth: 2, order: 5 })
+    const sectionPrompt = () => calls.find(c => c.systemPrompt.includes('You are ArcadIA, a school learning assistant') && c.systemPrompt.includes(CONFIDENCE_RULE))!.systemPrompt
+    installAI({ resolver: () => actions(act('answer')) })
+    await send(await asStudent1(), { message: '¿Cuánto suman los ángulos interiores de un triángulo?', sectionId: section, language: 'en' })
+    expect(sectionPrompt()).toContain('Answer in Spanish.')
+    installAI({ resolver: () => actions(act('answer')) })
+    await send(await asStudent1(), { message: 'How much do the interior angles of a triangle add up to?', sectionId: section, language: 'es' })
+    expect(sectionPrompt()).toContain('Answer in English.')
   })
 
   test('with the switch off, a question no textbook answers is "not in your textbooks", for free, without searching', async () => {

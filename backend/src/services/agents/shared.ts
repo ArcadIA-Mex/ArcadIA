@@ -68,7 +68,9 @@ export const CONFIDENCE_RULE_EN = `REQUIRED LAST LINE: end with a separate line 
 export const ANSWER_CHECK_RULE = `${ANSWER_CARE_RULE}\n${GROUNDING_RULE}\n${CONFIDENCE_RULE}`
 
 const CONFIDENCE_LINE = /\n?[ \t>*_]*(?:CONFIANZA|CONFIDENCE)[ \t*_]*:[ \t*_]*(\d{1,3})(?:[ \t]*%)?[ \t*_.]*\s*$/i
-const QUOTE_LINE = /\n?[ \t>*_]*(?:CITA|QUOTE)[ \t*_]*:[ \t*_]*(.*?)[ \t*_]*\s*$/i
+// Only at the start of a line: unanchored, "…la forma explícita: y = mx + b" read as a CITA line
+// and cut the answer mid-word.
+const QUOTE_LINE = /(?:^|\n)[ \t>*_]*(?:CITA|QUOTE)[ \t*_]*:[ \t*_]*(.*?)[ \t*_]*\s*$/i
 
 /**
  * Splits the CONFIANZA line off an answer. The confidence is null when the model left it out,
@@ -130,6 +132,16 @@ export function checkedAnswer(text: string, passages: string): { text: string; c
   return { ...answer, quoteFound: quoteCheck(answer.quote, passages) }
 }
 
+/**
+ * What an agent returns in the student answer flow when retrieval found no passages. That verdict
+ * is always not_found, so the model isn't called: it cost a full answer call (and a translation)
+ * before the web search on every question the books don't cover. `answer.sourced` logs it as
+ * `textbookPassages: 0`.
+ */
+export function noPassagesAnswer() {
+  return { respuesta: '', confidence: 0 as number | null, passages: 0, quoteFound: false as boolean | null, fuentes: [] as ReturnType<typeof citations>, tokensUsed: 0 }
+}
+
 /** null: the model gave no CITA line. false: it quoted nothing, or something not in the passages. */
 export function quoteCheck(quote: string | null, passages: string): boolean | null {
   if (quote === null) return null
@@ -139,18 +151,29 @@ export function quoteCheck(quote: string | null, passages: string): boolean | nu
 /** The agents' fixed reply when the textbooks have nothing on the question, in either language. */
 const NOT_FOUND = /no encontr[ée] (?:suficiente )?informaci[óo]n|couldn'?t find (?:enough )?information/i
 
+/** What a refusal says lacks the answer: the text itself, in English or Spanish. */
+const SOURCE_EN = "(?:text|texts|textbook|textbooks|book|books|section|sections|context|passages?|excerpts?|extracts?|pages?|material)"
+const SOURCE_ES = "(?:texto|textos|libro|libros|secci[oó]n|secciones|contexto|extractos?|fragmentos?|p[aá]ginas?|material)"
+const THE_SOURCE_EN = `(?:the|this|that|these|your)\\s+(?:(?:provided|selected|given|current)\\s+)?${SOURCE_EN}(?:\\s+(?:provided|selected|given|here|above))?`
+const THE_SOURCE_ES = `(?:el|la|los|las|este|esta|estos|estas|tu|tus)\\s+${SOURCE_ES}(?:\\s+(?:de\\s+texto|seleccionad[oa]s?|proporcionad[oa]s?|disponibles?|actual))?`
+const NOT = "(?:doesn['’]?t|does not|don['’]?t|do not)"
+
 /**
  * A refusal in other words, from the section or teacher prompts ("If it isn't enough, say so"):
  * "The textbook doesn't cover this", "La sección no explica…". Only the first sentence is read, so
  * an answer that mentions a limit later on ("…, but it doesn't include decimals") still counts.
+ * The text has to be what lacks it, or the model has to say it couldn't find it: any negation
+ * counted before, so "Prokaryotic cells do not contain a nucleus." was a refusal.
  */
 const REFUSAL_OPENING = new RegExp([
-  "\\b(?:doesn'?t|does not|don'?t|do not|isn'?t|is not|aren'?t|are not)\\s+(?:cover|include|contain|mention|explain|answer|address)",
-  "\\b(?:couldn'?t|could not|can'?t|cannot)\\s+find",
-  "\\bnot\\s+(?:covered|included|mentioned|found)\\s+in\\s+the\\s+(?:text|textbook|book|section|context|passages)",
-  "\\bno\\s+(?:cubre|incluye|menciona|explica|responde|contiene|aborda|habla)\\b",
-  "\\bno\\s+se\\s+(?:menciona|explica|incluye|encuentra|aborda)\\b",
-  "\\bno\\s+(?:viene|aparece)\\b",
+  `\\b${THE_SOURCE_EN}\\s+${NOT}\\s+(?:cover|include|contain|mention|explain|answer|address|discuss|say|provide|have)\\b`,
+  `\\bnot\\s+(?:covered|included|mentioned|found|explained|discussed|addressed)\\s+in\\s+${THE_SOURCE_EN}`,
+  "\\b(?:I|we)\\s+(?:couldn['’]?t|could not|can['’]?t|cannot|was unable to|am unable to|were unable to)\\s+find\\b",
+  `\\b${THE_SOURCE_ES}\\s+no\\s+(?:cubren?|incluyen?|mencionan?|explican?|responden?|contienen?|abordan?|hablan?|dicen?|tratan?|tienen?)\\b`,
+  `\\bno\\s+(?:se\\s+(?:menciona|explica|incluye|encuentra|aborda|habla|trata)|viene|aparece|est[aá])(?![a-zñáéíóúü])[^.!?\\n]{0,40}?\\ben\\s+${THE_SOURCE_ES}`,
+  // Only as the very first words: "No se encuentra en estado libre…" is an answer, not a refusal.
+  "^\\s*no\\s+se\\s+(?:menciona|explica|aborda|habla)\\b",
+  "\\bno\\s+(?:pude|puedo|logr[eé]|he\\s+podido)\\s+encontrar\\b",
 ].join('|'), 'i')
 
 /** The answer's first sentence, where a refusal says so. */

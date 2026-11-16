@@ -46,7 +46,28 @@ describe('textbookVerdict', () => {
       'This topic is not covered in the textbook.',
       'La sección no explica cómo funcionan las vacunas.',
       'El libro no menciona ese tema.',
+      'The textbook doesn’t cover how vaccines work.',
+      'The provided text does not mention vaccines.',
+      'El libro de texto no habla de eso.',
+      'No se menciona este tema.',
+      'Esa información no está en la sección.',
+      'Ese tema no aparece en los extractos proporcionados.',
+      'No pude encontrar eso en tu libro.',
     ]) expect({ text, verdict: textbookVerdict({ text, confidence: null, quoteFound: null }, 3) }).toEqual({ text, verdict: 'not_found' })
+  })
+
+  test('an answer that opens with a negation is still an answer: only the text lacking it is a refusal', () => {
+    // The real cases from the review: correct, quoted answers were marked not found.
+    for (const text of [
+      'Prokaryotic cells do not contain a nucleus. Their DNA is in the cytoplasm.',
+      'Un virus no contiene células propias, por eso necesita una célula huésped.',
+      "Plants don't eat food; they make it through photosynthesis.",
+      'The book says that prokaryotic cells do not contain a nucleus.',
+      'Según el libro, los peces no respiran aire: usan branquias.',
+      'No se encuentra en estado libre en la naturaleza.',
+      'El sodio no está en estado libre en la naturaleza.',
+      'You cannot find the area without the radius.',
+    ]) expect({ text, verdict: textbookVerdict({ text, confidence: 90, quoteFound: true }, 3) }).toEqual({ text, verdict: 'found' })
   })
 
   test('a real answer that mentions a limit later on still counts', () => {
@@ -86,6 +107,15 @@ describe('splitAnswerChecks and quoteInPassages (the textbook quote check)', () 
     expect(GROUNDING_RULE).toContain('al menos 8 palabras')
     expect(GROUNDING_RULE).toContain('en el idioma original de los extractos aunque respondas en otro idioma')
     expect(ANSWER_CHECK_RULE).toContain(GROUNDING_RULE)
+  })
+
+  test('a CITA line only counts at the start of a line, never inside a word ending in "-cita:"', () => {
+    // The real case: "explícita:" read as a CITA line and cut the answer to "Esta es la forma explí".
+    expect(splitAnswerChecks('Esta es la forma explícita: y = mx + b\nCONFIANZA: 80'))
+      .toEqual({ text: 'Esta es la forma explícita: y = mx + b', confidence: 80, quote: null })
+    expect(splitAnswerChecks('Respuesta.\n**CITA:** «La célula es la unidad básica de la vida.»\nCONFIANZA: 80').quote)
+      .toBe('La célula es la unidad básica de la vida.')
+    expect(splitAnswerChecks('CITA: La célula es la unidad básica de la vida.').quote).toBe('La célula es la unidad básica de la vida.')
   })
 
   test('"ninguna" means no quote; a missing line is unknown', () => {

@@ -1,7 +1,7 @@
 import { callAI } from '../openai'
 import { robustSubjectSearch, buildContext } from '../rag'
 import { sanitizePrompt } from '../../utils/crypto'
-import { AGENT_LANGUAGE, ANSWER_CHECK_RULE, checkedAnswer, citations, gradeLabelFor, inSpanish, isStemSubject } from './shared'
+import { AGENT_LANGUAGE, ANSWER_CHECK_RULE, checkedAnswer, citations, gradeLabelFor, inSpanish, isStemSubject, noPassagesAnswer } from './shared'
 import { db } from '../../db/runtime'
 
 export async function runDestaca(params: {
@@ -37,6 +37,8 @@ export async function runDestaca(params: {
   // `params.subject` used to be accepted but never passed to search — every
   // query ran grade-wide unscoped. See robustSubjectSearch's docstring.
   const chunks = await robustSubjectSearch(searchQuery, params.grade, 6, params.subject)
+  // The answer flow can only call this not_found: no model call, no translation.
+  if (params.withConfidence && !chunks.length) return { ...noPassagesAnswer(), conceptosMaestro: concepts }
   const context = buildContext(chunks)
 
   const conceptosMaestro = concepts.length > 0

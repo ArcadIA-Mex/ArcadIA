@@ -111,6 +111,8 @@ export async function answerWithSources(input: SourcedAnswerInput): Promise<Sour
   let textbookQuote: 'found' | 'missing' | 'not_in_passages' | null = null
   let verdict: TextbookVerdict | null = null
   let webError: unknown = null
+  const failedTiers: AnswerTier[] = []
+  let textbookPassages: number | null = null
 
   const done = (answer: SourcedAnswer | null) => {
     // Ids, counts and labels only: never the question, the answer or the links.
@@ -123,6 +125,8 @@ export async function answerWithSources(input: SourcedAnswerInput): Promise<Sour
       textbookVerdict: verdict,
       textbookConfidence,
       textbookQuote,
+      textbookPassages,
+      failedTiers,
       sources: answer?.fuentes.length ?? 0,
       unverified: answer?.fuentes.filter(f => f.externa).length ?? 0,
       audience: input.audience ?? 'student',
@@ -137,6 +141,7 @@ export async function answerWithSources(input: SourcedAnswerInput): Promise<Sour
   tried.push('textbook')
   const textbook = input.audience === 'teacher' ? await input.textbook() : await answerFromTextbook(input)
   tokensUsed += textbook.tokensUsed
+  textbookPassages = textbook.passages
   textbookConfidence = textbook.confidence
   textbookQuote = textbook.quoteFound === null ? 'missing' : textbook.quoteFound ? 'found' : 'not_in_passages'
   verdict = textbookVerdict({ text: textbook.respuesta, confidence: textbook.confidence, quoteFound: textbook.quoteFound }, textbook.passages)
@@ -164,6 +169,7 @@ export async function answerWithSources(input: SourcedAnswerInput): Promise<Sour
       if (library.found) return done({ respuesta: library.text, fuentes: library.sources, tier: 'library', tokensUsed })!
     } catch (error) {
       webError = error
+      failedTiers.push('library')
       log.warn('answer.tier_failed', { tier: 'library', errorClass: errorName(error) })
     }
   }
@@ -173,15 +179,19 @@ export async function answerWithSources(input: SourcedAnswerInput): Promise<Sour
   try {
     const external = await answerFromWeb(input, 'external')
     tokensUsed += external.tokensUsed
+    // The open web searched fine and found nothing: a library failure before it no longer stands
+    // for an outage. The student gets "no source", not a retry that pays for every step again.
+    webError = null
     if (external.found) return done({ respuesta: external.text, fuentes: external.sources, tier: 'external', tokensUsed })!
   } catch (error) {
     webError = error
+    failedTiers.push('external')
     log.warn('answer.tier_failed', { tier: 'external', errorClass: errorName(error) })
   }
 
   if (fallback) return done({ ...fallback, tokensUsed })!
   done(null)
-  // A search that failed is a retryable outage, not proof that nothing answers the question.
+  // An open-web search that failed is a retryable outage, not proof that nothing answers the question.
   if (webError) throw webError
   throw new SourcesNotFound('no_source_found')
 }
@@ -190,16 +200,16 @@ async function answerFromTextbook(input: StudentAnswerInput): Promise<TextbookSt
   const sources = (fuentes: Array<{ libro?: string; pagina?: number | null }> | undefined): SourcedSource[] =>
     (fuentes ?? []).filter(f => f.libro).map(f => ({ libro: String(f.libro), pagina: f.pagina ?? null }))
   const conversation = input.history.slice(-6)
+  // The books are Spanish and the agents read the question in Spanish, but an English question gets
+  // an English answer, translated from the passages, like library and web answers. Decided from the
+  // new question alone, never the conversation around it, and the same for an open section.
+  const answerLanguage = looksEnglish(input.message) ? 'en' as const : 'es' as const
   if (input.section) {
-    const body = { prompt: input.message, conversation, language: input.language, agent: input.agent, subject: input.subject }
+    const body = { prompt: input.message, conversation, language: answerLanguage, agent: input.agent, subject: input.subject }
     const r = await answerTextbookSection(input.section, body, { withConfidence: true })
     return { respuesta: String(r.respuesta ?? '').trim(), fuentes: sources(r.fuentes), confidence: r.confidence ?? null, quoteFound: r.quoteFound ?? null, passages: r.passages ?? 0, tokensUsed: r.tokensUsed }
   }
   const prompt = withConversationContext(input.message, conversation)
-  // The books are Spanish and the agents read the question in Spanish, but an English question gets
-  // an English answer, translated from the passages, like library and web answers. Decided from the
-  // new question alone, never the conversation around it.
-  const answerLanguage = looksEnglish(input.message) ? 'en' as const : 'es' as const
   const params = { prompt, grade: input.grade, subject: input.subject, topic: input.pageTopic, withConfidence: true, answerLanguage }
   const r = input.agent === 'resumia'
     ? await runResumia(params)

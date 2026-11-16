@@ -1,7 +1,7 @@
 import { callAI } from '../openai'
 import { robustSubjectSearch, buildContext } from '../rag'
 import { sanitizePrompt } from '../../utils/crypto'
-import { AGENT_LANGUAGE, ANSWER_CHECK_RULE, checkedAnswer, citations, gradeLabelFor, inSpanish, isStemSubject } from './shared'
+import { AGENT_LANGUAGE, ANSWER_CHECK_RULE, checkedAnswer, citations, gradeLabelFor, inSpanish, isStemSubject, noPassagesAnswer } from './shared'
 
 export async function runResumia(params: {
   prompt: string
@@ -20,6 +20,8 @@ export async function runResumia(params: {
   // free-text prompt) anchors the search.
   const searchQuery = params.topic ? `${params.topic} ${clean}` : clean
   const chunks = await robustSubjectSearch(searchQuery, params.grade, 6, params.subject)
+  // The answer flow can only call this not_found: no model call, no translation.
+  if (params.withConfidence && !chunks.length) return noPassagesAnswer()
   const context = buildContext(chunks)
 
   const tipoInstruccion = {
