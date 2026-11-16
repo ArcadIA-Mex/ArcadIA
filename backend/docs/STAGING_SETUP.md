@@ -60,6 +60,29 @@ Saberes y Pensamiento Científico; preparatoria uses Matemáticas. Use grade 7
 teacher/student accounts for an equations demo. Assignments and student answers
 are created during the walkthrough, not prefilled with invented AI results.
 
+## Shared open@ test accounts
+
+After `setup:staging` has created the demo school, `bun run seed:open` adds three
+shared test accounts to it. It uses the same `STAGING_SETUP`, `STAGING_EXPECT_HOST`
+and `STAGING_EXPECT_DATABASE` checks, plus a private `OPEN_ACCOUNTS_PASSWORD`
+(at least 8 characters). Never commit that password.
+
+| Role | Email |
+| --- | --- |
+| Admin | `open@admin.com` |
+| Teacher | `open@teacher.com` (grade 7, group A, with its own Saberes y Pensamiento Científico class) |
+| Student | `open@student.com` (grade 7, group A) |
+
+```sh
+bun run seed:open
+```
+
+Without a shell, temporarily set the Start Command to
+`bun run seed:open && bun run start`, then restore it and remove
+`OPEN_ACCOUNTS_PASSWORD` and `STAGING_SETUP`. Reruns keep existing passwords, and an
+email already used by another account aborts the run with no changes. The command
+prints the account emails, never the password or database URL.
+
 ## Content and repeatability
 
 - Loads 10,081 secundaria and 10,307 preparatoria textbook passages in batches.

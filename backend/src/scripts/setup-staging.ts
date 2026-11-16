@@ -1,5 +1,12 @@
 /** One-time staging initialization. Never run as a server startup command. */
 export function validateStagingTarget(env: Record<string, string | undefined>) {
+  const target = validateStagingDatabase(env)
+  if ((env.STAGING_DEMO_PASSWORD ?? '').length < 12) throw new Error('Set STAGING_DEMO_PASSWORD to at least 12 characters.')
+  return target
+}
+
+/** Destination checks shared by staging-only scripts: explicit opt-in, matching host and a staging database name. */
+export function validateStagingDatabase(env: Record<string, string | undefined>) {
   if (env.DATABASE_ENGINE !== 'postgres' || env.STAGING_SETUP !== '1') throw new Error('Set DATABASE_ENGINE=postgres and STAGING_SETUP=1 explicitly.')
   let url: URL
   try { url = new URL(env.DATABASE_URL ?? '') } catch { throw new Error('Set DATABASE_URL to the staging PostgreSQL database.') }
@@ -9,7 +16,6 @@ export function validateStagingTarget(env: Record<string, string | undefined>) {
       !/(^|[_-])staging([_-]|$)/i.test(database) || /(^|[_-])prod(uction)?([_-]|$)/i.test(database)) {
     throw new Error('Expected host/database must match DATABASE_URL and the database name must identify staging, not production.')
   }
-  if ((env.STAGING_DEMO_PASSWORD ?? '').length < 12) throw new Error('Set STAGING_DEMO_PASSWORD to at least 12 characters.')
   return { host: url.hostname, database }
 }
 
