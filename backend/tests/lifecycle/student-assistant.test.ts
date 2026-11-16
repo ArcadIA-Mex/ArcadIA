@@ -352,6 +352,46 @@ describe('academic sources', () => {
     for (const entry of sourced) expect(entry).toMatchObject({ textbookPassages: 0, textbookVerdict: 'not_found', failedTiers: [] })
   })
 
+  test('an open section that cannot answer continues to the library with the switch on, instead of the class textbooks', async () => {
+    const section = insertTocItem({ grade: 7, subject: SUBJECT_1, unitName: 'Ángulos interiores', bookTitle: 'Libro de prueba', fileName: 'test.pdf', page: 44, pageEnd: 46, depth: 2, order: 5 })
+    insertChunk({ grade: 7, subject: SUBJECT_1, bookTitle: 'Libro de prueba', page: 45, content: 'Los ángulos interiores de un triángulo siempre suman ciento ochenta grados en total.' })
+    const SECTION_PROMPT = 'You are ArcadIA, a school learning assistant'
+    const sectionCalls = () => callsWith(SECTION_PROMPT).filter(c => c.systemPrompt.includes(CONFIDENCE_RULE))
+    const agentCalls = () => calls.filter(c => /Eres (?:Explica|ResumIA|Destaca)/.test(c.systemPrompt))
+    // The section's reply when its pages don't cover the question.
+    const sectionMiss = (o: AICallOptions) => o.systemPrompt.includes(SECTION_PROMPT) && o.systemPrompt.includes(CONFIDENCE_RULE)
+      ? 'La sección no explica qué es un polígono regular.\nCITA: ninguna\nCONFIANZA: 0' : undefined
+
+    installAI({ scope: general, resolver: () => actions(act('answer')), other: sectionMiss })
+    const { body } = await send(await asStudent1(), { message: '¿Qué es un polígono regular?', sectionId: section })
+    expect(body.turn.actions[0]).toMatchObject({ status: 'completed', result: { answer: {
+      text: 'Respuesta web de prueba.', sources: [{ libro: 'Página de prueba', pagina: null, url: LIBRARY_PAGE }],
+    } } })
+    // The section was tried first, the class textbooks were not, and the library answered (verified).
+    expect(sectionCalls()).toHaveLength(1)
+    expect(agentCalls()).toHaveLength(0)
+    expect(web().map(c => c.webSearch!.scope)).toEqual(['library'])
+    expect(body.turn.actions[0]!.result!.answer!.sources[0]!.externa).toBeUndefined()
+    expect(body.quota.used).toBe(1)
+
+    // A question the section answers, with a quote from its pages, stops there.
+    installAI({ scope: general, resolver: () => actions(act('answer')), other: o => o.systemPrompt.includes(SECTION_PROMPT) && o.systemPrompt.includes(CONFIDENCE_RULE)
+      ? 'Suman 180 grados.\nCITA: Los ángulos interiores de un triángulo siempre suman ciento ochenta grados en total.\nCONFIANZA: 90' : undefined })
+    const answered = await send(await asStudent1(), { message: '¿Cuánto suman los ángulos interiores de un triángulo?', sectionId: section })
+    expect(answered.body.turn.actions[0]).toMatchObject({ status: 'completed', result: { answer: { text: 'Suman 180 grados.' } } })
+    expect(answered.body.turn.actions[0]!.result!.answer!.sources).toContainEqual({ libro: 'Libro de prueba', pagina: 44 })
+    expect(web()).toHaveLength(0)
+
+    // Switch off: the section is all there is, so "not in your textbooks", for free, without searching.
+    installAI({ scope: general, resolver: () => actions(act('answer')), other: sectionMiss })
+    const off = await send(await asStudent1(), { message: '¿Qué es un polígono regular?', sectionId: section, allowExternal: false })
+    expect(off.body.turn.actions[0]).toMatchObject({ status: 'failed', errorCode: 'not_in_textbooks', retryable: false })
+    expect(sectionCalls()).toHaveLength(1)
+    expect(web()).toHaveLength(0)
+    // The daily count is unchanged: the question was given back.
+    expect(off.body.quota.used).toBe(answered.body.quota.used)
+  })
+
   test('an open section answers in the language of the question, not the app setting', async () => {
     const section = insertTocItem({ grade: 7, subject: SUBJECT_1, unitName: 'Ángulos interiores', fileName: 'test.pdf', page: 44, pageEnd: 46, depth: 2, order: 5 })
     const sectionPrompt = () => calls.find(c => c.systemPrompt.includes('You are ArcadIA, a school learning assistant') && c.systemPrompt.includes(CONFIDENCE_RULE))!.systemPrompt
