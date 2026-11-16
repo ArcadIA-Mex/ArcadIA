@@ -423,6 +423,18 @@ async function resolveAndRun(user: JWTPayload, turnId: string, request: StudentA
       output = null
     }
     if (!output) return failTurn(user, turnId, request, 'resolver_invalid', copy.failed, info)
+    if (openOnly) {
+      // Allowed only to open their own work, so only the resolver's open actions are bound. Filtering
+      // after binding let a clarification through: a refused question the resolver turned into
+      // "¿De qué materia?" kept going instead of staying refused.
+      const opens = output.kind === 'actions' ? output.actions.filter(action => OPEN_INTENTS.has(action.intent)) : []
+      if (!opens.length) {
+        // The turn id and what the resolver returned only, never the message.
+        log.info('student_assistant.open_only_refused', { turnId, resolved: output.kind })
+        return failTurn(user, turnId, request, 'out_of_scope', copy.outOfScope, info)
+      }
+      output = { ...output, kind: 'actions' as const, actions: opens }
+    }
 
     // 4. Bind with the server's own rules.
     const binding = bindStudentActions(output, {

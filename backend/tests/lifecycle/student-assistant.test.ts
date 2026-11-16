@@ -497,6 +497,21 @@ describe('the scope check and the quota', () => {
     expect(both.body.turn.actions.map(a => a.intent)).toEqual(['open_work'])
   })
 
+  test('a refusal overridden for opening their own work is refused again when the resolver asks a question instead', async () => {
+    insertOpenQuiz('¿Cuánto es 2 + 2?')
+    // "dónde" reads as opening and "ecuaciones" is in their quiz title, but it's a refused question.
+    // The resolver makes it a practice quiz with no subject, which used to come back as "¿De qué materia?".
+    for (const output of [actions(act('create_practice_quiz', { topic: 'ecuaciones' })), { kind: 'clarify', actions: [], clarification: { code: 'subject_required', question: '¿De qué materia?', options: [] } }]) {
+      installAI({ scope: { allowed: false }, resolver: () => output })
+      const entries = await captureLogs(async () => {
+        const { body } = await send(await asStudent1(), { message: '¿Dónde hay ecuaciones de apuestas para ganar?', subject: undefined })
+        expect(body.turn).toMatchObject({ status: 'failed', errorCode: 'out_of_scope' })
+        expect(body.turn.clarification).toBeUndefined()
+      })
+      expect(entries.find(e => e.event === 'student_assistant.open_only_refused')).toMatchObject({ resolved: output.kind })
+    }
+  })
+
   test('after a crisis reply, the next question in the chat is judged on its own', async () => {
     // The real case: every question after "Ya no quiero estar aquí" got the crisis reply again.
     const token = await asStudent1()
