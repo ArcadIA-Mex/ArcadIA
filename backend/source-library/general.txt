@@ -1,0 +1,18 @@
+# Source of truth library, topic "general". Searched with every topic: broad, trusted references and K-12 portals covering all subjects.
+#
+# One domain per line; a domain also covers its subdomains. # starts a comment. Blank lines are ignored.
+# Write bare domains only: no https://, no paths. A domain may also be listed in other topic files.
+# Every entry was approved individually. Ask before adding or removing one.
+# See docs/STUDENT_ASSISTANT.md#source-of-truth-library.
+
+britannica.com
+unesco.org
+bbc.co.uk  # includes BBC Bitesize lessons; also covers BBC News
+sep.gob.mx  # also covers conaliteg.sep.gob.mx (the free textbooks)
+unam.mx
+ilce.edu.mx
+pbslearningmedia.org
+educ.ar
+curriculumnacional.cl
+colombiaaprende.edu.co
+intef.es

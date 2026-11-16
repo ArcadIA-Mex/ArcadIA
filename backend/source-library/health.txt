@@ -1,0 +1,25 @@
+# Source of truth library, topic "health". Health: the human body, nutrition, disease and medicine, physical education, and socioemotional well-being.
+#
+# One domain per line; a domain also covers its subdomains. # starts a comment. Blank lines are ignored.
+# Write bare domains only: no https://, no paths. A domain may also be listed in other topic files.
+# Every entry was approved individually. Ask before adding or removing one.
+# See docs/STUDENT_ASSISTANT.md#source-of-truth-library.
+
+medlineplus.gov
+cdc.gov
+nih.gov
+who.int
+paho.org
+insp.mx
+kidshealth.org
+mayoclinic.org
+myplate.gov
+unicef.org
+health.gov
+shapeamerica.org
+casel.org
+greatergood.berkeley.edu
+imss.gob.mx
+unfpa.org
+olympics.com
+healthychildren.org  # beginner level

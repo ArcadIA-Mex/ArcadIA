@@ -83,7 +83,10 @@ export const en = {
       none: "No specific class",
     },
     sources: "Sources",
+    allowExternalHintTeacher: "When off, answers come only from your classes' textbooks.",
     source: "{book} · p. {page}",
+    unverified: "unverified",
+    externalDisclaimer: "Some of this information comes from websites outside our verified library and is not 100% verifiable. AI can make mistakes: check it with your textbook or ask your teacher.",
     working: {
       quiz: "Creating the quiz…",
       task: "Creating the assignment…",
@@ -140,6 +143,7 @@ export const en = {
       edited: "Changes saved",
       added: "Questions added: {n}.",
       rewritten: "I redid it with the change you asked for.",
+      copiedFromPublished: "It was already published, so I made the change in a new draft copy. The published version, and your students' answers, didn't change. Publish the copy when it's ready.",
       found: "Here's what I found.",
       published: "Published",
     },
@@ -159,6 +163,8 @@ export const en = {
       classUnavailable: "That class is no longer on your list. Choose another class and try again.",
       generationFailed: "Couldn't create it. Try again.",
       aiUnavailable: "The AI service didn't respond. Try again in a moment.",
+      notInTextbooks: "I couldn't find this in the textbooks of your classes. Turn on “Allow academic sources” to search trusted websites too.",
+      noSourceFound: "I couldn't find a reliable source that answers this. Try asking it another way.",
       interrupted: "The work was interrupted before it finished. Try again.",
       resolverInvalid: "I didn't understand the request. Try again or word it differently.",
       busy: "Wait for your other requests to finish.",
@@ -183,6 +189,8 @@ export const en = {
   },
   // Assignment creation wizard (NewAssignmentPage).
   studentAssistant: {
+    allowExternal: "Allow academic sources",
+    allowExternalHint: "When off, answers come only from your textbooks.",
     askForHelp: "Ask for help",
     workStarter: "Can you help me with this work? Give me a hint to start.",
     workFallback: "this work",
@@ -222,6 +230,7 @@ export const en = {
       note: "You haven't turned this work in yet, so I give hints instead of the answer.",
     },
     outOfScope: "I can help with educational questions and studying. Please ask a learning question or choose a textbook section. No question was used.",
+    crisis: "What you're going through matters, and you don't have to face it alone. Please talk to a trusted adult or your school counselor now. You can call Línea de la Vida for free at 800 911 2000, any time. If you're in danger, call 911.",
     working: {
       answer: "Writing the answer…",
       open: "Looking…",
@@ -249,6 +258,8 @@ export const en = {
       notFound: "I couldn't find that. Try naming it another way.",
       changed: "That item changed in another tab. Try again.",
       scopeUnavailable: "I couldn't check your question right now. No question was used. Try again.",
+      notInTextbooks: "I couldn't find this in any of your textbooks. Turn on “Allow academic sources” to search trusted websites too. No question was used.",
+      noSourceFound: "I couldn't find a reliable source that answers this. Try asking it another way. No question was used.",
       busy: "Wait for your other question to finish.",
       subjectNotFound: "That subject isn't one of your classes.",
       sectionNotFound: "We couldn't find that textbook section.",

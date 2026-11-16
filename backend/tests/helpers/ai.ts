@@ -4,6 +4,8 @@
  * Installed through `setAIHandler`, which every `callAI` consults before the
  * network path — so tests never depend on a key and never make a request.
  */
+import { CONFIDENCE_RULE, CONFIDENCE_RULE_EN } from '../../src/services/agents/shared'
+import { WEB_ANSWER_MARKER } from '../../src/services/sourcedAnswer'
 import { setAIHandler, type AICallOptions, type AIResult } from '../../src/services/openai'
 import { HINT_PROMPT_MARKER } from '../../src/services/assistant/hints'
 import { RESOLVER_MARKER } from '../../src/services/assistant/resolver'
@@ -198,12 +200,58 @@ export function defaultReply(opts: AICallOptions): string {
   if (p.includes(STUDY_PLAN_MARKER)) return STUDY_PLAN_JSON
   if (p.includes('rúbrica') || p.includes('califica')) return GRADING_JSON
   if (p.includes('generador de exámenes') || p.includes('multiple-choice quizzes')) return QUIZ_LINES
-  return 'Respuesta de prueba.'
+  return withConfidence(opts, 'Respuesta de prueba.')
+}
+
+/**
+ * A textbook answer asked for a confidence line (the student answer flow) gets a grounded one,
+ * as a real answer from passages would, so the flow stops at the textbook unless a test says otherwise.
+ */
+export function withConfidence(opts: AICallOptions, text: string, confidence = 90): string {
+  const english = opts.systemPrompt.includes(CONFIDENCE_RULE_EN)
+  if (!english && !opts.systemPrompt.includes(CONFIDENCE_RULE)) return text
+  // Student agents put the passages in the system prompt, the teacher answer in the message.
+  const quote = passageQuote(`${opts.systemPrompt}\n${opts.userMessage}`)
+  const [quoteLabel, confidenceLabel] = english ? ['QUOTE', 'CONFIDENCE'] : ['CITA', 'CONFIANZA']
+  return `${text}${quote ? `\n${quoteLabel}: ${quote}` : ''}\n${confidenceLabel}: ${confidence}`
+}
+
+/**
+ * The first words of the first passage in an answer prompt, as a well-behaved model quotes them.
+ * Null when the prompt has no passage text (nothing to quote).
+ */
+export function passageQuote(systemPrompt: string): string | null {
+  const start = ['EXTRACTOS DEL LIBRO:', '\nTEXT:\n', 'CONTEXTO DEL LIBRO:', 'TEXTBOOK CONTEXT:'].map(m => systemPrompt.indexOf(m)).find(i => i >= 0)
+  if (start === undefined) return null
+  const line = systemPrompt.slice(start).split('\n').slice(1)
+    .find(l => l.trim() && !l.startsWith('[') && !l.startsWith('---') && l.trim().split(/\s+/).length >= 5)
+  return line ? line.trim().split(/\s+/).slice(0, 10).join(' ') : null
+}
+
+/** A page in the source library (khanacademy.org is listed under math, science and technology). */
+export const LIBRARY_PAGE = 'https://es.khanacademy.org/math/algebra/ecuaciones'
+/** A page outside the source library. */
+export const OPEN_WEB_PAGE = 'https://example.org/apuntes/ecuaciones'
+
+/**
+ * A web search answer (the student answer flow's library and open-web tiers): the JSON the
+ * prompt asks for, plus the cited page, which real responses carry as `url_citation` annotations.
+ * Null for any other prompt.
+ */
+export function webReply(opts: AICallOptions, answer: string, cite: { url?: string | null; confidence?: number } = {}): AIResult | null {
+  if (!opts.systemPrompt.includes(WEB_ANSWER_MARKER)) return null
+  const url = cite.url === undefined ? LIBRARY_PAGE : cite.url
+  return {
+    text: JSON.stringify({ answer, confidence: cite.confidence ?? 80 }),
+    tokensUsed: 3,
+    fromCache: false,
+    citations: url ? [{ url, title: 'Página de prueba' }] : [],
+  }
 }
 
 /** Route by prompt shape so one handler serves every endpoint under test. */
 export function installDefaultAI(): void {
-  setAIHandler(async (opts: AICallOptions) => ok(defaultReply(opts)))
+  setAIHandler(async (opts: AICallOptions) => webReply(opts, 'Respuesta de prueba.') ?? ok(defaultReply(opts)))
 }
 
 /** Always fails — exercises the grading-failure path. */
@@ -257,7 +305,8 @@ export function installStudentChatAI(opts: { scope: Record<string, unknown>; hin
     calls.push(call)
     if (call.systemPrompt.includes('curriculum scope classifier')) return ok(JSON.stringify(opts.scope))
     if (call.systemPrompt.includes(HINT_PROMPT_MARKER)) return ok(hints[Math.min(hintCalls++, hints.length - 1)])
-    return ok(opts.answer ?? 'Respuesta de prueba.')
+    const answer = opts.answer ?? 'Respuesta de prueba.'
+    return webReply(call, answer) ?? ok(withConfidence(call, answer))
   })
   return calls
 }

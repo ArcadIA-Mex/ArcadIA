@@ -28,6 +28,8 @@ const FAILURE_KEYS: Record<string, MessageKey> = {
   interrupted: 'assistant.errors.interrupted',
   resolver_invalid: 'assistant.errors.resolverInvalid',
   scope_unavailable: 'studentAssistant.errors.scopeUnavailable',
+  not_in_textbooks: 'studentAssistant.errors.notInTextbooks',
+  no_source_found: 'studentAssistant.errors.noSourceFound',
 };
 
 /** Codes the route answers with before a turn exists. */
@@ -141,6 +143,8 @@ export function StudentTurnBody({ turn, busy, onSend, onRetry, retry }: { turn: 
   if (turn.status === 'resolving') return <p className={s.working}><Spinner label={t('assistant.thinking')} /><span aria-hidden="true">{t('assistant.thinking')}</span></p>;
   if (turn.status === 'clarify' && turn.clarification) return <ClarificationCard clarification={turn.clarification} onSend={onSend} busy={busy} />;
   if (turn.errorCode === 'out_of_scope') return <div className={s.answerCard}><p>{t('studentAssistant.outOfScope')}</p></div>;
+  // A message that suggests self-harm or danger: fixed help lines, never an error card or an answer.
+  if (turn.errorCode === 'crisis_support') return <div className={s.answerCard} role="note"><p>{t('studentAssistant.crisis')}</p></div>;
   if (!turn.actions.length) {
     return <FailureCard message={studentFailureMessage(t, turn.errorCode)} suggestions={[]} retryable={turn.status === 'failed'}
       onSend={onSend} onRetry={onRetry} retry={retry} busy={busy} />;

@@ -11,6 +11,7 @@ import { RESOLVER_MARKER } from '../../src/services/assistant/resolver'
 import { LESSON_PLAN_MARKER } from '../../src/services/lessonPlanGeneration'
 import { resourcePath, type AssistantTurn } from '@shared/assistant/contract'
 import { defaultReply } from '../helpers/ai'
+import { __setLogSink, type LogEntry } from '../../src/utils/logger'
 import { IDS, SUBJECT_1, insertUserFile, resetAll, seedCurriculum } from '../helpers/fixtures'
 import { asTeacher1, asTeacher2, authed } from '../helpers/auth'
 
@@ -232,6 +233,77 @@ describe('follow-up edits', () => {
     expect(draftRow(draftId).revision).toBe(2)
   })
 
+  test('an edit of a published assessment goes into a new draft copy and leaves the published one alone', async () => {
+    const token = await asTeacher1()
+    const draftId = await quizInChat(token)
+    db.run(`UPDATE assessment_drafts SET status = 'published', published_kind = 'quiz', published_id = 'quiz-pub-1' WHERE id = ?`, [draftId])
+    const before = draftRow(draftId)
+    let listed: unknown
+    installAssistantAI(request => {
+      listed = (request as unknown as { recentResources: unknown }).recentResources
+      return actions(action({ intent: 'edit_resource', classRef: null, topic: null, questionCount: 5, resourceRef: 'R1', editMode: 'rewrite', instructions: 'Más difíciles' }))
+    })
+    const { body } = await send(token, { message: 'Haz las preguntas más difíciles' })
+    // The resolver can now see it, marked as published.
+    expect(listed).toEqual([expect.objectContaining({ ref: 'R1', published: true })])
+    const done = body.turn.actions[0]!
+    expect(done).toMatchObject({ intent: 'edit_resource', status: 'completed', result: { change: 'rewrite', copiedFromPublished: true } })
+    const copyId = (done.result!.resource as { id: string }).id
+    expect(copyId).not.toBe(draftId)
+    expect(done.result!.title).toContain('(copia editada)')
+    expect(draftRow(copyId).status).toBe('draft')
+    // The published draft did not change at all.
+    expect(draftRow(draftId)).toEqual(before)
+
+    // A retry under the same action finds the same copy instead of making a second one.
+    const drafts = count('assessment_drafts')
+    db.run(`UPDATE assistant_actions SET status = 'failed', error_code = 'interrupted', result_json = '{"retryable":true}' WHERE id = ?`, [done.id])
+    const retried = await retry(token, body.turn.id)
+    expect((retried.actions[0]!.result!.resource as { id: string }).id).toBe(copyId)
+    expect(count('assessment_drafts')).toBe(drafts)
+  })
+
+  test('a published assessment that cannot be copied is a save failure, not a missing class', async () => {
+    const token = await asTeacher1()
+    const draftId = await quizInChat(token)
+    // Content that today's checks reject (a time limit over 300 minutes), so the copy is draft_invalid.
+    db.run(`UPDATE assessment_drafts SET status = 'published', published_kind = 'quiz', published_id = 'quiz-pub-4',
+      content_json = json_set(content_json, '$.timeLimitMinutes', 999) WHERE id = ?`, [draftId])
+    installAssistantAI(() => actions(action({ intent: 'edit_resource', classRef: null, topic: null, questionCount: 5, resourceRef: 'R1', editMode: 'rewrite', instructions: 'Más difíciles' })))
+    const entries: LogEntry[] = []
+    process.env.LOG_LEVEL = 'debug'
+    __setLogSink(entry => entries.push(entry))
+    let body: Awaited<ReturnType<typeof send>>['body']
+    try {
+      body = (await send(token, { message: 'Haz las preguntas más difíciles' })).body
+    } finally {
+      __setLogSink(null)
+      delete process.env.LOG_LEVEL
+    }
+    expect(body.turn.actions[0]).toMatchObject({ status: 'failed', errorCode: 'generation_failed', retryable: true })
+    expect(entries.find(e => e.event === 'assistant.published_copy_failed')).toMatchObject({ level: 'warn', kind: 'cuestionario', code: 'draft_invalid' })
+  })
+
+  test('retrying an edit whose copy the teacher already published stops instead of looping', async () => {
+    const token = await asTeacher1()
+    const draftId = await quizInChat(token)
+    db.run(`UPDATE assessment_drafts SET status = 'published', published_kind = 'quiz', published_id = 'quiz-pub-2' WHERE id = ?`, [draftId])
+    // The copy is made, then the edit fails as retryable before it is applied.
+    installAssistantAI(
+      () => actions(action({ intent: 'edit_resource', classRef: null, topic: null, questionCount: 5, resourceRef: 'R1', editMode: 'rewrite', instructions: 'Más difíciles' })),
+      opts => opts.systemPrompt.includes('generador de exámenes') ? 'esto no es un cuestionario' : undefined,
+    )
+    const { body } = await send(token, { message: 'Haz las preguntas más difíciles' })
+    expect(body.turn.actions[0]).toMatchObject({ status: 'failed', retryable: true })
+    const copy = db.query(`SELECT id FROM assessment_drafts WHERE id <> ? ORDER BY created_at DESC LIMIT 1`).get(draftId) as { id: string }
+    // The teacher publishes the unedited copy, then retries the old turn.
+    db.run(`UPDATE assessment_drafts SET status = 'published', published_kind = 'quiz', published_id = 'quiz-pub-3' WHERE id = ?`, [copy.id])
+    const drafts = count('assessment_drafts')
+    const retried = await retry(token, body.turn.id)
+    expect(retried.actions[0]).toMatchObject({ status: 'failed', errorCode: 'draft_published' })
+    expect(count('assessment_drafts')).toBe(drafts)
+  })
+
   test('an edit that races a save in the wizard fails as retryable and overwrites nothing', async () => {
     const token = await asTeacher1()
     const draftId = await quizInChat(token)
@@ -270,15 +342,14 @@ describe('follow-up edits', () => {
     expect(generationCalls().at(-1)!.userMessage).toContain('Cambio que pide el docente: Solo una pregunta')
   })
 
-  test('a published draft is not edited; the card links to what it became', async () => {
+  test('a published draft is never edited: adding questions goes into a new draft copy', async () => {
     const token = await asTeacher1()
     const draftId = await quizInChat(token)
     db.run(`UPDATE assessment_drafts SET status = 'published', published_kind = 'quiz', published_id = 'quiz-1' WHERE id = ?`, [draftId])
-    // Published drafts are not in recentResources, so this names it the way an old reply would.
     installAssistantAI(() => actions(action({ intent: 'edit_resource', classRef: null, topic: null, questionCount: 2, resourceRef: 'R1', editMode: 'add_questions' })))
     const { body } = await send(token, { message: 'Agrégale dos preguntas' })
-    expect(body.turn.status).toBe('clarify')
-    expect(body.turn.clarification?.code).toBe('resource_required')
+    expect(body.turn.actions[0]).toMatchObject({ status: 'completed', result: { change: 'add_questions', added: 2, copiedFromPublished: true } })
+    expect((body.turn.actions[0]!.result!.resource as { id: string }).id).not.toBe(draftId)
     expect(draftRow(draftId).revision).toBe(1)
   })
 

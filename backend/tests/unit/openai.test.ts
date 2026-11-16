@@ -204,3 +204,101 @@ describe('logging', () => {
     expect(entries.filter((e) => e.event.startsWith('ai.'))).toEqual([])
   })
 })
+
+describe('web search', () => {
+  const withCitations = (text: string, annotations: unknown[]) =>
+    new Response(JSON.stringify({ choices: [{ message: { content: text, annotations } }], usage: { total_tokens: 99 } }), { status: 200 })
+  const cite = (url: unknown, title: unknown = 'Página') => ({ type: 'url_citation', url_citation: { url, title } })
+  const sentBody = (fetchMock: ReturnType<typeof mock>, call = 0) =>
+    JSON.parse(String((fetchMock.mock.calls[call] as unknown as [string, RequestInit])[1].body))
+  afterEach(() => {
+    __setLogSink(null)
+    delete process.env.LOG_LEVEL
+    delete process.env.WEB_SEARCH_ENGINE
+    delete process.env.WEB_SEARCH_MAX_RESULTS
+    delete process.env.WEB_SEARCH_COUNTRY
+  })
+
+  test('sends the openrouter:web_search tool with the allowed sites, the engine and Mexico as location', async () => {
+    const fetchMock = mock(async () => withCitations('{}', []))
+    globalThis.fetch = fetchMock as unknown as typeof fetch
+    await callAI({ systemPrompt: 's', userMessage: 'u', webSearch: { scope: 'library', allowedDomains: ['nasa.gov', 'unam.mx'] } })
+    expect(sentBody(fetchMock).tools).toEqual([{ type: 'openrouter:web_search', parameters: {
+      engine: 'exa', max_results: 5, allowed_domains: ['nasa.gov', 'unam.mx'], user_location: { type: 'approximate', country: 'MX' },
+    } }])
+  })
+
+  test('takes the engine, result count and country from the environment, ignoring bad counts', async () => {
+    process.env.WEB_SEARCH_ENGINE = 'parallel'
+    process.env.WEB_SEARCH_MAX_RESULTS = '3'
+    process.env.WEB_SEARCH_COUNTRY = 'none'
+    const fetchMock = mock(async () => withCitations('{}', []))
+    globalThis.fetch = fetchMock as unknown as typeof fetch
+    await callAI({ systemPrompt: 's', userMessage: 'u', webSearch: { scope: 'external' } })
+    expect(sentBody(fetchMock).tools[0].parameters).toEqual({ engine: 'parallel', max_results: 3 })
+
+    process.env.WEB_SEARCH_MAX_RESULTS = '50'
+    await callAI({ systemPrompt: 's', userMessage: 'u', webSearch: { scope: 'external' } })
+    expect(sentBody(fetchMock, 1).tools[0].parameters.max_results).toBe(5)
+  })
+
+  test('returns the cited pages from the annotations, once each, only http(s) links', async () => {
+    globalThis.fetch = mock(async () => withCitations('respuesta', [
+      cite('https://ciencia.nasa.gov/fotosintesis', ' Fotosíntesis '),
+      cite('https://ciencia.nasa.gov/fotosintesis', 'Repetida'),
+      cite('javascript:alert(1)'),
+      cite(42),
+      { type: 'file_citation', url_citation: { url: 'https://unam.mx/x' } },
+      cite('http://unam.mx/biologia', null),
+    ])) as unknown as typeof fetch
+    const result = await callAI({ systemPrompt: 's', userMessage: 'u', webSearch: { scope: 'library' } })
+    expect(result).toEqual({ text: 'respuesta', tokensUsed: 99, fromCache: false, citations: [
+      { url: 'https://ciencia.nasa.gov/fotosintesis', title: 'Fotosíntesis' },
+      { url: 'http://unam.mx/biologia', title: '' },
+    ] })
+  })
+
+  test('without webSearch, no tool is sent and no citations are returned', async () => {
+    const fetchMock = mock(async () => withCitations('hola', [cite('https://nasa.gov')]))
+    globalThis.fetch = fetchMock as unknown as typeof fetch
+    const result = await callAI({ systemPrompt: 's', userMessage: 'u' })
+    expect(sentBody(fetchMock).tools).toBeUndefined()
+    expect(result.citations).toBeUndefined()
+  })
+
+  test('a search refused as a bad request is retried once without the location, and logged', async () => {
+    process.env.LOG_LEVEL = 'debug'
+    const entries: LogEntry[] = []
+    __setLogSink(e => entries.push(e))
+    const responses = [new Response(JSON.stringify({ error: { code: 400, message: 'unknown field user_location' } }), { status: 400 }), withCitations('ok', [cite('https://nasa.gov/a')])]
+    const fetchMock = mock(async () => responses.shift()!)
+    globalThis.fetch = fetchMock as unknown as typeof fetch
+    const result = await callAI({ systemPrompt: 's', userMessage: 'u', webSearch: { scope: 'library', allowedDomains: ['nasa.gov'] } })
+    expect(result.citations).toEqual([{ url: 'https://nasa.gov/a', title: 'Página' }])
+    expect(sentBody(fetchMock, 1).tools[0].parameters.user_location).toBeUndefined()
+    expect(entries.find(e => e.event === 'web_search.location_rejected')).toMatchObject({ level: 'warn', scope: 'library' })
+  })
+
+  test('any other bad request is not retried without the location', async () => {
+    process.env.LOG_LEVEL = 'debug'
+    const entries: LogEntry[] = []
+    __setLogSink(e => entries.push(e))
+    const badRequest = mock(async () => new Response(JSON.stringify({ error: { code: 400, message: 'context length exceeded' } }), { status: 400 }))
+    globalThis.fetch = badRequest as unknown as typeof fetch
+    await expect(callAI({ systemPrompt: 's', userMessage: 'u', webSearch: { scope: 'library', allowedDomains: ['nasa.gov'] } })).rejects.toThrow('status 400')
+    expect(badRequest).toHaveBeenCalledTimes(1)
+    expect(entries.some(e => e.event === 'web_search.location_rejected')).toBe(false)
+  })
+
+  test('logs each search with counts only, and warns when the model cited nothing', async () => {
+    process.env.LOG_LEVEL = 'debug'
+    const entries: LogEntry[] = []
+    __setLogSink(e => entries.push(e))
+    globalThis.fetch = mock(async () => withCitations('sin buscar', [])) as unknown as typeof fetch
+    await callAI({ systemPrompt: 's', userMessage: 'una pregunta privada', webSearch: { scope: 'external' } })
+    const call = entries.find(e => e.event === 'web_search.call')!
+    expect(call).toMatchObject({ level: 'info', scope: 'external', engine: 'exa', allowedDomains: 0, citations: 0, tokens: 99 })
+    expect(JSON.stringify(call)).not.toContain('una pregunta privada')
+    expect(entries.find(e => e.event === 'web_search.no_citations')).toMatchObject({ level: 'warn', scope: 'external' })
+  })
+})

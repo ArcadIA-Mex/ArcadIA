@@ -1,5 +1,6 @@
 import { restoreChat, saveChat, ChatRequestError } from '../services/chatHistory'
-import { checkStudentChatScope, answerTextbookSection, answerGeneralEducation } from '../services/studentChatScope'
+import { CRISIS_REPLY, checkStudentChatScope, answerTextbookSection, looksLikeCrisis } from '../services/studentChatScope'
+import { SOURCES_NOT_FOUND_REPLY, SourcesNotFound, answerWithSources } from '../services/sourcedAnswer'
 import { bodyLimit } from 'hono/body-limit'
 import { atomicRoute } from '../db/atomicRoute'
 import { validateAssignmentFile, downloadAssignmentFile } from '../services/assignmentFiles'
@@ -87,7 +88,21 @@ studentRoutes.post('/agent', async (c) => {
   const reservationId = reservation.id
 
   try {
-    const scope = await checkStudentChatScope(body,user)
+    let scope: Awaited<ReturnType<typeof checkStudentChatScope>>
+    try {
+      scope = await checkStudentChatScope(body,user)
+    } catch (error) {
+      // The classifier is down: unmistakable crisis phrases still get the help lines.
+      if (!looksLikeCrisis(prompt)) throw error
+      scope = { allowed: false, crisis: true }
+    }
+    if (!scope.allowed && 'crisis' in scope && scope.crisis) {
+      await db.run('DELETE FROM prompt_logs WHERE id = ?', [reservationId])
+      // The request id is on the access line; never the message.
+      log.warn('student_assistant.crisis', { route: 'agent' })
+      const crisis = {respuesta:CRISIS_REPLY[body.language === 'en' ? 'en' : 'es'],crisis:true,questionUsed:false,promptsUsedToday:await countTodayPrompts(user.sub),dailyLimit:limits.dailyLimit}
+      return c.json({...crisis,chat:await saveChat(body,user,crisis)})
+    }
     if (!scope.allowed) {
       await db.run('DELETE FROM prompt_logs WHERE id = ?', [reservationId])
       const refusal = {respuesta:body.language === 'en' ? 'I can help with educational questions and studying. Please ask a learning question or choose a textbook section. No question was used.' : 'Puedo ayudarte con preguntas educativas y a estudiar. Haz una pregunta de aprendizaje o elige una sección del libro. No se utilizó ninguna consulta.',outOfScope:true,questionUsed:false,promptsUsedToday:await countTodayPrompts(user.sub),dailyLimit:limits.dailyLimit}
@@ -102,9 +117,28 @@ studentRoutes.post('/agent', async (c) => {
     const matches = matchOpenWork({prompt, history: body.conversation ?? [], workId: workIdFromContext(body.contextKey)}, openWork)
     const hintMode = matches.length > 0 || scope.homework
     const contextualBody = { ...body, prompt: withConversationContext(prompt, body.conversation ?? []) }
-    const result = hintMode
-      ? await answerWithHints({prompt, conversation: body.conversation ?? [], language: body.language, grade: user.grade ?? 7, matches, keys: await loadAnswerKeys(user, matches)})
-      : ('generalEducation' in scope && scope.generalEducation) ? await answerGeneralEducation(body,user.grade ?? 7) : scope.section ? await answerTextbookSection(scope,contextualBody) : await dispatchAgent(agent,contextualBody,user)
+    let result
+    try {
+      result = hintMode
+        ? await answerWithHints({prompt, conversation: body.conversation ?? [], language: body.language, grade: user.grade ?? 7, matches, keys: await loadAnswerKeys(user, matches)})
+        // A standalone question: the textbooks first, then (switch on) the source library and the web.
+        : ('generalEducation' in scope && scope.generalEducation) ? await answerWithSources({
+            message: prompt, history: body.conversation ?? [], language: body.language === 'en' ? 'en' : 'es', grade: user.grade ?? 7,
+            agent: agent === 'resumia' || agent === 'destaca' ? agent : 'explica', subject: scope.subject ?? undefined,
+            libraryTopics: scope.topics ?? [], allowExternal: body.allowExternal !== false,
+            student: { id: user.sub, schoolId: user.schoolId, groupName: user.groupName },
+          })
+        : scope.section ? await answerTextbookSection(scope,contextualBody) : await dispatchAgent(agent,contextualBody,user)
+    } catch (error) {
+      if (!(error instanceof SourcesNotFound)) throw error
+      // Nothing answered it: say so, and give the question back.
+      await db.run('DELETE FROM prompt_logs WHERE id = ?', [reservationId])
+      const notFound = {
+        respuesta: SOURCES_NOT_FOUND_REPLY[error.code][body.language === 'en' ? 'en' : 'es'],
+        notFound: error.code, questionUsed: false, promptsUsedToday: await countTodayPrompts(user.sub), dailyLimit: limits.dailyLimit,
+      }
+      return c.json({ ...notFound, chat: await saveChat(chatBody, user, notFound) })
+    }
     const chat = await withTransaction(async () => {
       const saved = await saveChat(chatBody,user,result)
       await db.run('UPDATE prompt_logs SET subject = ?, response_preview = ?, tokens_used = ? WHERE id = ?',

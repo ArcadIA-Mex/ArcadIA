@@ -1,0 +1,33 @@
+# Source of truth library, topic "arts". Arts: visual arts, music, dance and theater, and art history.
+#
+# One domain per line; a domain also covers its subdomains. # starts a comment. Blank lines are ignored.
+# Write bare domains only: no https://, no paths. A domain may also be listed in other topic files.
+# Every entry was approved individually. Ask before adding or removing one.
+# See docs/STUDENT_ASSISTANT.md#source-of-truth-library.
+
+metmuseum.org
+britishmuseum.org
+si.edu
+inah.gob.mx
+smarthistory.org
+moma.org
+nga.gov
+artic.edu
+museodelprado.es
+inba.gob.mx
+getty.edu
+kennedy-center.org
+teoria.com
+musictheory.net
+carnegiehall.org
+imcine.gob.mx
+bfi.org.uk
+museofridakahlo.org.mx
+museotamayo.org
+soumaya.com.mx
+museoreinasofia.es
+museothyssen.org
+theartstory.org
+artsandculture.google.com
+cooperhewitt.org
+tate.org.uk  # beginner level: Tate Kids and the art-terms glossary

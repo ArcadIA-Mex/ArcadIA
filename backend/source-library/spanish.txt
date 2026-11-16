@@ -1,0 +1,20 @@
+# Source of truth library, topic "spanish". Spanish: Spanish language, grammar, spelling and literature.
+#
+# One domain per line; a domain also covers its subdomains. # starts a comment. Blank lines are ignored.
+# Write bare domains only: no https://, no paths. A domain may also be listed in other topic files.
+# Every entry was approved individually. Ask before adding or removing one.
+# See docs/STUDENT_ASSISTANT.md#source-of-truth-library.
+
+rae.es
+asale.org
+academia.org.mx
+fundeu.es
+cervantes.es  # Instituto Cervantes; also covers cvc.cervantes.es
+cvc.cervantes.es
+cervantesvirtual.com
+bne.es
+gutenberg.org
+reglasdeortografia.com  # beginner level
+owl.purdue.edu  # essay writing and citing sources (Taller de Lectura y Redacción)
+elem.mx  # Mexican literature: authors and works
+inali.gob.mx  # Mexico's indigenous languages

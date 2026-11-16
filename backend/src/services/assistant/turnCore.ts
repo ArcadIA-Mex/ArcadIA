@@ -1,3 +1,4 @@
+import { parseStoredJson } from '../../utils/storedJson'
 import { db } from '../../db/runtime'
 import { newId } from '../../utils/id'
 import { withLease } from '../workLease'
@@ -191,4 +192,13 @@ export async function reopenActions(turnId: string, actionIds: string[]) {
     await db.run(`UPDATE assistant_actions SET status = 'pending', error_code = NULL, result_json = NULL, updated_at = ? WHERE id = ? AND status = 'failed'`, [now(), id])
   }
   await db.run(`UPDATE assistant_turns SET status = 'executing', updated_at = ? WHERE id = ?`, [now(), turnId])
+}
+
+/**
+ * A turn's stored context (`context_json`): the student's subject, section and switch, or the
+ * teacher's switch. One parser for both assistants; an unreadable row is logged and read as empty.
+ */
+export function storedTurnContext<T extends object>(json: string | null, turnId: string): Partial<T> {
+  const value = parseStoredJson<unknown>(json, {}, { table: 'assistant_turns', rowId: turnId })
+  return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Partial<T> : {}
 }

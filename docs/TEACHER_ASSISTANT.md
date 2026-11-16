@@ -20,7 +20,7 @@ The backend runs one teacher message as a **turn** at `POST /api/teacher/assista
 
 | Intent | Today |
 |---|---|
-| answer | Answers in chat, grounded in the attached files, or in the class textbook when a class is known |
+| answer | Answers in chat: from the attached files when there are some, otherwise textbook → source library → open web, like the student assistant (see **Answers and academic sources** below) |
 | create_assignment, create_quiz | Saves a draft from the textbook or the attached files and links to the wizard |
 | create_lesson_plan | Saves a lesson plan (default 50 minutes, or the length and day the teacher gave) with `sourceActionId`, and links to the lesson editor |
 | edit_resource | Changes a draft or lesson plan (see "Follow-up edits") |
@@ -34,7 +34,7 @@ The backend runs one teacher message as a **turn** at `POST /api/teacher/assista
 - `add_questions` generates only the new questions, passing the existing ones as `avoidStems`, and appends them;
 - `rewrite` regenerates the content with the change, keeping the title, due date and rubric;
 - lesson plans regenerate from their topic, unit and length, with the files of the action that created them.
-The save is a revision compare-and-swap: if the teacher saved in the wizard meanwhile, the edit fails as retryable `resource_changed` and overwrites nothing. The draft records `generation.lastActionId`, so retrying an edit that already saved doesn't apply it twice. A published draft is never edited; the card links to what it became.
+The save is a revision compare-and-swap: if the teacher saved in the wizard meanwhile, the edit fails as retryable `resource_changed` and overwrites nothing. The draft records `generation.lastActionId`, so retrying an edit that already saved doesn't apply it twice. A published draft is never edited. It's listed to the resolver with `"published": true`, so "hazlo más difícil" about an assignment that's already out still finds it. The edit is then applied to a new draft copy, titled "… (copia editada)" / "… (edited copy)", created under the action's id so a retry reuses it. If the teacher published that copy before a retry, the retry stops with `draft_published` instead of copying it again. The result carries `copiedFromPublished: true`, and the card tells the teacher the published version and the students' answers didn't change. Publishing the copy is up to the teacher, as with any draft.
 
 **Opening.** `open_resource` takes an `R` handle, or the words the teacher used. It matches the kind of thing ("cuestionario", "tarea", "plan"), then the words of titles and topics, then the newest, across the teacher's drafts, lesson plans and published tareas and cuestionarios. Nothing outside the teacher's school and account is searched, and opening creates nothing.
 
@@ -52,6 +52,34 @@ The save is a revision compare-and-swap: if the teacher saved in the wizard mean
 **Chat page.** `/docente/ia` is `TeacherAssistantPage` (`web/src/features/assistant/`). It sends each message as a turn, polls turns that answer 202, shows one card per action with a link to the result (drafts, lesson plans, edits and opened resources each have their own card), and rebuilds the cards after a reload from the chat's `turnId`s. The paperclip (`AttachFiles`, using `FileDrop` and `readFileAsBase64`) uploads files and shows a chip per file. The message list, composer, cards, attachments and `useAssistantTurns` live in `features/assistant/shared/` for the student assistant to reuse. `StudentChatPage` is students only. A draft made from files keeps them when the teacher regenerates it in the wizard.
 
 **Not built yet:** study plans and presentations. The creation wizards have no file picker of their own; files reach generation through the assistant, or `fileIds` on the generate routes.
+
+### Answers and academic sources
+
+A teacher question with no attached files goes through the same flow as student answers (`answerWithSources` in `sourcedAnswer.ts`, with `audience: 'teacher'`). The model never answers from its own general knowledge.
+
+1. **Textbook** (`teacherTextbook` in `assistant/executors.ts`):
+   - With a class selected, it searches that class's books.
+   - With "Sin clase específica", it searches the books of every class the teacher teaches (one plain search per grade and subject, at most 8). Passages are taken from each class in turn, 6 in all, so the first classes can't crowd out the rest.
+   - The books are in Spanish, so an English question is translated once before searching.
+   - It answers with the teacher prompt, plus the same closing lines as student answers, checked the same way (`CITA`/`CONFIANZA`, or `QUOTE`/`CONFIDENCE` in the English prompt, whose book block is labelled `TEXTBOOK CONTEXT`).
+   - It cites only the passages the quote came from, or the top three if there's no quote, never every passage the search returned.
+   - Teacher answers, from the textbook or the web, are written in the language of the question.
+2. **Source of truth library:** used when the switch is on. The resolver names the question's library `topics` (one, at most two), using the same rules and examples as the student scope check (`TOPIC_RULE`), so this costs no extra AI call.
+3. **Open web:** used when the switch is on. Links outside the library show "(sin verificar)" with the disclaimer.
+
+The library and web prompt is written for the teacher: practical for planning and explaining in class, in the language of the question.
+
+**The switch:** the teacher composer has the same "Permitir fuentes académicas" switch as students, left of the send button.
+- It's **on by default for teachers**, and off for students. It's remembered per user in the browser (`useAllowExternal(userId, defaultOn)`).
+- The request carries `allowExternal`. Anything other than true or false is a 400, and a missing value counts as on.
+- It's saved in the turn's `context_json`, so a retry keeps it.
+
+**When nothing answers:**
+- With the switch off, the action fails with `not_in_textbooks` ("No encontré esto en los libros de tus clases…").
+- With it on, `no_source_found`.
+- A search error is a retryable `ai_unavailable`.
+
+**Questions with attached files** still answer only from those files, as before.
 
 ## Required behavior
 

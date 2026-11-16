@@ -165,3 +165,78 @@ it('"Pedir ayuda" on work that already has a chat reopens that chat', async () =
   expect(await screen.findByText('Lee la primera pregunta con calma.')).toBeInTheDocument();
   await waitFor(() => expect(router.state.location.search).toContain('chat=work-chat-1'));
 });
+
+it('sends textbook-only questions until the student allows academic sources, inside the message box', async () => {
+  show('/estudiante/agentes', (url, init) => {
+    if (!(url.endsWith('/student/assistant') && init?.method === 'POST')) return undefined;
+    const { clientMessageId, chatId } = JSON.parse(String(init.body));
+    return json({ turn: turnOf({ id: `turn-${clientMessageId}`, chatId, clientMessageId, message: 'Pregunta', status: 'done', actions: [action({ id: `a-${clientMessageId}`, intent: 'answer', status: 'completed',
+      result: { answer: { text: `Respuesta ${posts().length}`, sources: [{ libro: 'Libro de prueba', pagina: 12 }], mode: 'respuesta' } } })] }), quota: { used: 3, limit: 30 } });
+  });
+  const toggle = await screen.findByRole('switch', { name: 'Permitir fuentes académicas' });
+  expect(toggle).not.toBeChecked();
+  // Inside the message box, next to the send button.
+  expect(toggle.closest('form')).toContainElement(screen.getByRole('button', { name: 'Enviar mensaje' }));
+  await userEvent.type(screen.getByRole('textbox', { name: 'Tu mensaje' }), 'Primera{Enter}');
+  await screen.findByText('Respuesta 1');
+  await userEvent.click(toggle);
+  await userEvent.type(screen.getByRole('textbox', { name: 'Tu mensaje' }), 'Segunda{Enter}');
+  await screen.findByText('Respuesta 2');
+  expect(posts().map(body => body.allowExternal)).toEqual([false, true]);
+  expect(localStorage.getItem(`arcadia.allowExternal.${account.id}`)).toBe('1');
+  // Textbook sources carry no disclaimer.
+  expect(screen.queryByRole('note')).not.toBeInTheDocument();
+});
+
+it('shows web sources as links, marks the ones outside the library unverified, and only then adds the disclaimer', async () => {
+  show('/estudiante/agentes', (url, init) => url.endsWith('/student/assistant') && init?.method === 'POST'
+    ? json({ turn: turnOf({ status: 'done', message: '¿Qué es la fotosíntesis?', actions: [action({ intent: 'answer', status: 'completed', result: { answer: { text: 'La fotosíntesis convierte la luz en energía.', mode: 'respuesta', sources: [
+      { libro: 'Fotosíntesis | NASA Ciencia', pagina: null, url: 'https://ciencia.nasa.gov/fotosintesis' },
+      { libro: 'Apuntes de biología', pagina: null, url: 'https://example.org/apuntes', externa: true },
+    ] } } })] }), quota: { used: 2, limit: 30 } })
+    : undefined);
+  await userEvent.type(await screen.findByRole('textbox', { name: 'Tu mensaje' }), '¿Qué es la fotosíntesis?{Enter}');
+  const verified = await screen.findByRole('link', { name: 'Fotosíntesis | NASA Ciencia' });
+  expect(verified).toHaveAttribute('href', 'https://ciencia.nasa.gov/fotosintesis');
+  expect(verified).toHaveAttribute('target', '_blank');
+  expect(verified).toHaveAttribute('rel', 'noopener noreferrer');
+  const unverified = screen.getByRole('link', { name: 'Apuntes de biología' });
+  expect(unverified.parentElement).toHaveTextContent('Apuntes de biología (sin verificar)');
+  expect(verified.parentElement).not.toHaveTextContent('NASA Ciencia (sin verificar)');
+  expect(screen.getByRole('note')).toHaveTextContent('fuera de nuestra biblioteca verificada');
+  expect(screen.getByRole('note')).toHaveTextContent('La IA puede cometer errores');
+});
+
+it('a library answer has links but no disclaimer', async () => {
+  show('/estudiante/agentes', (url, init) => url.endsWith('/student/assistant') && init?.method === 'POST'
+    ? json({ turn: turnOf({ status: 'done', message: '¿Qué es un ecosistema?', actions: [action({ intent: 'answer', status: 'completed', result: { answer: { text: 'Un ecosistema es…', mode: 'respuesta', sources: [
+      { libro: 'Ecosistemas', pagina: null, url: 'https://www.biodiversidad.gob.mx/ecosistemas' },
+    ] } } })] }), quota: { used: 2, limit: 30 } })
+    : undefined);
+  await userEvent.type(await screen.findByRole('textbox', { name: 'Tu mensaje' }), '¿Qué es un ecosistema?{Enter}');
+  expect(await screen.findByRole('link', { name: 'Ecosistemas' })).toBeInTheDocument();
+  expect(screen.queryByRole('note')).not.toBeInTheDocument();
+});
+
+it.each([
+  ['not_in_textbooks', /No encontré esto en ninguno de tus libros\. Activa «Permitir fuentes académicas»/],
+  ['no_source_found', /No encontré una fuente confiable que responda esto/],
+])('explains a %s answer and that no question was used', async (errorCode, message) => {
+  show('/estudiante/agentes', (url, init) => url.endsWith('/student/assistant') && init?.method === 'POST'
+    ? json({ turn: turnOf({ status: 'done', message: '¿Qué es un polígono?', actions: [action({ intent: 'answer', status: 'failed', errorCode })] }), quota: { used: 2, limit: 30 } })
+    : undefined);
+  await userEvent.type(await screen.findByRole('textbox', { name: 'Tu mensaje' }), '¿Qué es un polígono?{Enter}');
+  expect(await screen.findByText(message)).toBeInTheDocument();
+});
+
+it('shows the help lines, not an error, when a message suggests the student is in danger', async () => {
+  show('/estudiante/agentes', (url, init) => url.endsWith('/student/assistant') && init?.method === 'POST'
+    ? json({ turn: turnOf({ status: 'failed', message: 'Ya no quiero estar aquí', errorCode: 'crisis_support', actions: [] }), quota: { used: 2, limit: 30 } })
+    : undefined);
+  await userEvent.type(await screen.findByRole('textbox', { name: 'Tu mensaje' }), 'Ya no quiero estar aquí{Enter}');
+  const note = await screen.findByRole('note');
+  expect(note).toHaveTextContent('Línea de la Vida, 800 911 2000');
+  expect(note).toHaveTextContent('llama al 911');
+  expect(screen.queryByRole('button', { name: /reintentar/i })).not.toBeInTheDocument();
+});
+

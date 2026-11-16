@@ -6,6 +6,8 @@ type Translate = (key: MessageKey, vars?: Record<string, string | number>) => st
 
 /** Failure codes from the generation services reuse the wizards' `errors.*` copy. */
 const FAILURE_KEYS: Record<string, MessageKey> = {
+  not_in_textbooks: 'assistant.errors.notInTextbooks',
+  no_source_found: 'assistant.errors.noSourceFound',
   book_content_missing: 'errors.bookContentMissing',
   book_topic_not_in_index: 'errors.bookTopicNotInIndex',
   book_topic_content_missing: 'errors.bookTopicContentMissing',

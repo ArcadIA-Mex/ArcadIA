@@ -11,7 +11,7 @@ describe('parseResolverOutput', () => {
       kind: 'actions', actions: [{
         intent: 'create_quiz', classRef: 'C1', topic: 'Fracciones', instructions: null, questionCount: 5, questionTypes: [],
         // Fields a reply from before files and edits doesn't have get their empty values.
-        resourceRef: null, fileRefs: [], editMode: null, minutes: null, date: null,
+        resourceRef: null, fileRefs: [], editMode: null, minutes: null, date: null, topics: [],
       }],
     })
   })
@@ -138,4 +138,13 @@ test('resourcePath opens drafts in the right wizard at review', () => {
   expect(resourcePath({ type: 'assessment_draft', kind: 'tarea', id: 'd 1' })).toBe('/docente/tareas/nueva?draft=d%201&from=assistant')
   expect(resourcePath({ type: 'assessment_draft', kind: 'examen', id: 'd2' })).toBe('/docente/quizzes/nuevo?draft=d2&from=assistant')
   expect(resourcePath({ type: 'wizard', kind: 'asignacion' })).toBe('/docente/tareas/nueva?type=upload&from=assistant')
+})
+
+describe('topics in the resolver reply', () => {
+  test('are kept as strings, at most four, and a reply without them gets none', () => {
+    const parsed = parseResolverOutput({ kind: 'actions', actions: [action({ intent: 'answer', topics: ['science', 7, 'health', 'a', 'b', 'c'] })] })
+    expect(parsed?.kind === 'actions' && parsed.actions[0]!.topics).toEqual(['science', 'health', 'a', 'b'])
+    const without = parseResolverOutput({ kind: 'actions', actions: [action({ intent: 'answer' })] })
+    expect(without?.kind === 'actions' && without.actions[0]!.topics).toEqual([])
+  })
 })

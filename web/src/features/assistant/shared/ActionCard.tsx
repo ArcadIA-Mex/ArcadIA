@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { AlertCircle, CheckCircle2, Clock, RotateCcw } from 'lucide-react';
 import { resourcePath, type AssistantAction, type AssistantSource, type ResourceRef } from '@shared/assistant/contract';
@@ -21,8 +21,19 @@ interface Props {
 export function SourceList({ sources }: { sources: AssistantSource[] }) {
   const { t } = useI18n();
   if (!sources.length) return null;
-  return <small className={s.sources}>{t('assistant.sources')}: {sources.map(source =>
-    source.pagina ? t('assistant.source', { book: source.libro, page: source.pagina }) : source.libro).join('; ')}</small>;
+  return <>
+    <small className={s.sources}>{t('assistant.sources')}: {sources.map((source, index) => {
+      const label = source.pagina ? t('assistant.source', { book: source.libro, page: source.pagina }) : source.libro;
+      return <Fragment key={`${index}-${source.url ?? source.libro}`}>
+        {index > 0 && '; '}
+        {/* Web pages open in a new tab; a textbook source is plain text. */}
+        {source.url ? <a href={source.url} target="_blank" rel="noopener noreferrer">{label}</a> : label}
+        {source.externa && ` (${t('assistant.unverified')})`}
+      </Fragment>;
+    })}</small>
+    {/* A source outside our verified library: say plainly it can be wrong. */}
+    {sources.some(source => source.externa) && <small role="note" className={s.sources}>{t('assistant.externalDisclaimer')}</small>}
+  </>;
 }
 
 function OpenLink({ resource, variant = 'primary' }: { resource: ResourceRef; variant?: 'primary' | 'secondary' }) {
@@ -92,6 +103,8 @@ export function ActionCard({ action, onSend, onRetry, retry, busy }: Props) {
         {result.change === 'add_questions'
           ? result.added !== undefined && <p>{t('assistant.card.added', { n: result.added })}</p>
           : <p>{t('assistant.card.rewritten')}</p>}
+        {/* The published one is untouched: say so, or the teacher may think students now see the change. */}
+        {result.copiedFromPublished && <p className={s.note}>{t('assistant.card.copiedFromPublished')}</p>}
         <Facts action={action} />
         <p className={s.note}>{lesson ? t('assistant.card.lessonNote') : t('assistant.card.draftNote')}</p>
         <OpenLink resource={resource} />

@@ -83,7 +83,10 @@ export const es = {
       none: "Sin clase específica",
     },
     sources: "Fuentes",
+    allowExternalHintTeacher: "Si está apagado, las respuestas vienen solo de los libros de tus clases.",
     source: "{book} · p. {page}",
+    unverified: "sin verificar",
+    externalDisclaimer: "Parte de esta información viene de sitios fuera de nuestra biblioteca verificada y no es 100 % verificable. La IA puede cometer errores: compárala con tu libro o pregúntale a tu docente.",
     working: {
       quiz: "Creando el cuestionario…",
       task: "Creando la tarea…",
@@ -140,6 +143,7 @@ export const es = {
       edited: "Cambios guardados",
       added: "Preguntas agregadas: {n}.",
       rewritten: "Lo rehice con el cambio que pediste.",
+      copiedFromPublished: "Ya estaba publicado, así que hice el cambio en una copia nueva como borrador. La versión publicada y las respuestas de tus estudiantes no cambiaron. Publica la copia cuando esté lista.",
       found: "Esto es lo que encontré.",
       published: "Publicado",
     },
@@ -159,6 +163,8 @@ export const es = {
       classUnavailable: "Esa clase ya no está en tu lista. Elige otra clase e inténtalo de nuevo.",
       generationFailed: "No se pudo crear. Inténtalo de nuevo.",
       aiUnavailable: "El servicio de IA no respondió. Inténtalo de nuevo en un momento.",
+      notInTextbooks: "No encontré esto en los libros de tus clases. Activa «Permitir fuentes académicas» para buscar también en sitios confiables.",
+      noSourceFound: "No encontré una fuente confiable que responda esto. Intenta preguntarlo de otra forma.",
       interrupted: "El trabajo se interrumpió antes de terminar. Inténtalo de nuevo.",
       resolverInvalid: "No entendí la petición. Inténtalo de nuevo o escríbela de otra forma.",
       busy: "Espera a que terminen tus otras peticiones.",
@@ -183,6 +189,8 @@ export const es = {
   },
   // Assignment creation wizard (NewAssignmentPage).
   studentAssistant: {
+    allowExternal: "Permitir fuentes académicas",
+    allowExternalHint: "Si está apagado, las respuestas vienen solo de tus libros.",
     askForHelp: "Pedir ayuda",
     workStarter: "¿Me ayudas con este trabajo? Dame una pista para empezar.",
     workFallback: "este trabajo",
@@ -222,6 +230,7 @@ export const es = {
       note: "Este trabajo sigue pendiente, así que te doy pistas y no la respuesta.",
     },
     outOfScope: "Puedo ayudarte con preguntas educativas y a estudiar. Haz una pregunta de aprendizaje o elige una sección del libro. No se utilizó ninguna consulta.",
+    crisis: "Lo que estás viviendo es importante y no tienes que enfrentarlo solo. Por favor, habla ahora con un adulto de confianza o con tu orientador. Puedes llamar gratis a la Línea de la Vida, 800 911 2000, a cualquier hora. Si estás en peligro, llama al 911.",
     working: {
       answer: "Preparando la respuesta…",
       open: "Buscando…",
@@ -249,6 +258,8 @@ export const es = {
       notFound: "No encontré eso. Prueba nombrándolo de otra forma.",
       changed: "Ese material cambió en otra pestaña. Intenta de nuevo.",
       scopeUnavailable: "No pude revisar tu pregunta en este momento. No se utilizó ninguna consulta. Intenta de nuevo.",
+      notInTextbooks: "No encontré esto en ninguno de tus libros. Activa «Permitir fuentes académicas» para buscar también en sitios confiables. No se utilizó ninguna consulta.",
+      noSourceFound: "No encontré una fuente confiable que responda esto. Intenta preguntarlo de otra forma. No se utilizó ninguna consulta.",
       busy: "Espera a que termine tu otra pregunta.",
       subjectNotFound: "Esa materia no está entre tus clases.",
       sectionNotFound: "No encontramos esa sección del libro.",

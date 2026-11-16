@@ -1,16 +1,14 @@
 import type { JWTPayload } from '../../utils/jwt'
 import { db } from '../../db/runtime'
-import { withConversationContext } from '../../utils/conversation'
-import { runExplica } from '../agents/explica'
-import { runResumia } from '../agents/resumia'
-import { runDestaca } from '../agents/destaca'
 import { GenerationError } from '../generationError'
 import { callAI } from '../openai'
 import { fileOwnerOf } from '../fileGrounding'
 import { loadFileTexts, selectFileContext } from '../userFiles'
 import { gradeLabelFor } from '../agents/shared'
 import { normalizeText } from '../queryExpander'
-import { answerGeneralEducation, answerTextbookSection, loadSectionContext } from '../studentChatScope'
+import { loadSectionContext } from '../studentChatScope'
+import { SourcesNotFound, answerWithSources } from '../sourcedAnswer'
+import { libraryTopicsFrom } from '../sourceLibrary'
 import { StudyItemError, getStudyItem } from '../studyItemStore'
 import { createStudyItem, editStudyItem } from '../studyItems'
 import { studySize, type StudyKind } from '@shared/study/studyContract'
@@ -79,29 +77,27 @@ const answer: Executor = async (action, ctx) => {
     return { answer: { text: hint.respuesta, sources: [], mode: 'pista' } }
   }
   if (action.fileIds?.length) return answerFromFiles(action, ctx)
-  const agent = AGENT_FOR_STYLE[action.style ?? 'explain']
-  const body = { prompt: ctx.message, conversation: ctx.history.slice(-6), language: ctx.language, agent, subject: action.subject ?? undefined }
-  let result: { respuesta: string; fuentes?: Array<{ libro?: string; pagina?: number | null }> }
+  // The textbook first (the open section, else the class textbooks), then, with "Allow academic
+  // sources" on, the source library for the question's topic, then the open web.
+  let result
   try {
     const section = action.sectionId ? await loadSectionContext(ctx.user, action.sectionId) : null
-    if (section) {
-      result = await answerTextbookSection(section, body)
-    } else if (action.generalEducation) {
-      result = await answerGeneralEducation(body, grade)
-    } else {
-      const prompt = withConversationContext(ctx.message, ctx.history.slice(-6))
-      const topic = action.topic ?? undefined
-      result = agent === 'resumia'
-        ? await runResumia({ prompt, grade, subject: action.subject ?? undefined, topic })
-        : agent === 'destaca'
-          ? await runDestaca({ prompt, grade, subject: action.subject ?? '', studentId: ctx.user.sub, schoolId: ctx.user.schoolId, groupName: ctx.user.groupName, topic })
-          : await runExplica({ prompt, grade, subject: action.subject ?? undefined, topic })
-    }
-  } catch {
+    result = await answerWithSources({
+      message: ctx.message, history: ctx.history, language: ctx.language, grade,
+      agent: AGENT_FOR_STYLE[action.style ?? 'explain'],
+      subject: action.subject ?? undefined, pageTopic: action.topic ?? undefined,
+      libraryTopics: libraryTopicsFrom(action.libraryTopics),
+      // Actions stored before the switch existed count as allowed.
+      allowExternal: action.allowExternal !== false,
+      section,
+      student: { id: ctx.user.sub, schoolId: ctx.user.schoolId, groupName: ctx.user.groupName },
+    })
+  } catch (error) {
+    // Nothing answered it: say so, and the turn gives its prompt back.
+    if (error instanceof SourcesNotFound) throw new ActionFailure(error.code)
     throw new ActionFailure('ai_unavailable', { retryable: true })
   }
-  const sources = (result.fuentes ?? []).filter(f => f.libro).map(f => ({ libro: String(f.libro), pagina: f.pagina ?? null }))
-  return { answer: { text: String(result.respuesta ?? '').trim(), sources, mode: 'respuesta' } }
+  return { answer: { text: result.respuesta, sources: result.fuentes, mode: 'respuesta' } }
 }
 
 /** Marks the attachment prompt for test stubs. */

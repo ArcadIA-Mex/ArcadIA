@@ -9,7 +9,7 @@ import { RESOLVER_HISTORY_MESSAGES, RESOLVER_RESPONSE_FORMAT, resolveMessage, ty
 
 const action: ResolvedAction = {
   intent: 'create_quiz', classRef: 'C1', topic: 'Fracciones', instructions: null, questionCount: 5, questionTypes: [],
-  resourceRef: null, fileRefs: [], editMode: null, minutes: null, date: null,
+  resourceRef: null, fileRefs: [], editMode: null, minutes: null, date: null, topics: [],
 }
 const input = (extra: Partial<ResolverInput> = {}): ResolverInput => ({
   language: 'es', today: '2026-11-07', message: 'Haz un cuestionario de fracciones', history: [],

@@ -1,0 +1,20 @@
+# Source of truth library, topic "math". Math: arithmetic, algebra, geometry, statistics, calculus.
+#
+# One domain per line; a domain also covers its subdomains. # starts a comment. Blank lines are ignored.
+# Write bare domains only: no https://, no paths. A domain may also be listed in other topic files.
+# Every entry was approved individually. Ask before adding or removing one.
+# See docs/STUDENT_ASSISTANT.md#source-of-truth-library.
+
+khanacademy.org  # covers es.khanacademy.org too
+es.khanacademy.org
+geogebra.org
+disfrutalasmatematicas.com
+nrich.maths.org
+mathworld.wolfram.com
+proyectodescartes.org
+openstax.org
+ck12.org
+ocw.mit.edu
+ipn.mx
+mathsisfun.com  # beginner level
+inegi.org.mx  # real Mexican statistics

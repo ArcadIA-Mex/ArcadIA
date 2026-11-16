@@ -64,12 +64,35 @@ export interface AICallOptions {
   /** When set, the user message is sent as a multimodal content block (vision models). */
   image?: { base64: string; mediaType: string }
   pdf?: { base64: string; filename: string }
+  /** Lets the model search the web through OpenRouter's web search tool. See `WebSearchOptions`. */
+  webSearch?: WebSearchOptions
+}
+
+/**
+ * OpenRouter's `openrouter:web_search` tool. Checked against the staging key with gpt-4o-mini and
+ * engine exa: up to 193 `allowed_domains` were accepted and every citation stayed inside the list.
+ */
+export interface WebSearchOptions {
+  /** Only these sites (and their subdomains) are searched. */
+  allowedDomains?: string[]
+  /** These sites are never searched. */
+  excludedDomains?: string[]
+  /** For logs only: which tier of the answer flow is searching. */
+  scope: 'library' | 'external'
+}
+
+/** A web page the model cited, taken from the response's `url_citation` annotations, never from its text. */
+export interface WebCitation {
+  url: string
+  title: string
 }
 
 export interface AIResult {
   text: string
   tokensUsed: number
   fromCache: boolean
+  /** Pages cited by a web search call. Absent when the call didn't search. */
+  citations?: WebCitation[]
 }
 
 /** The model for every call that doesn't name one: reading requests, answers, checks. Cheap and fast. */
@@ -124,8 +147,48 @@ const MAX_RETRIES = 2
 const RETRYABLE_STATUS = new Set([408, 409, 429, 500, 502, 503, 504])
 
 interface ChatCompletion {
-  choices?: Array<{ message?: { content?: string | null } }>
+  choices?: Array<{ message?: { content?: string | null; annotations?: Array<{ type?: string; url_citation?: { url?: unknown; title?: unknown } }> } }>
   usage?: { total_tokens?: number }
+}
+
+/** OpenRouter's web search engines: auto, native, exa, firecrawl, parallel, perplexity. */
+export const webSearchEngine = () => env('WEB_SEARCH_ENGINE') || 'exa'
+
+/** Results per web search, 1 to 10. Each result is read by the model, so fewer keep answers cheap. */
+export function webSearchMaxResults(): number {
+  const value = Number(env('WEB_SEARCH_MAX_RESULTS'))
+  return Number.isInteger(value) && value >= 1 && value <= 10 ? value : 5
+}
+
+/** Country searches are localized to (ISO code). `none` turns localization off. */
+const webSearchCountry = () => (env('WEB_SEARCH_COUNTRY') || 'MX').toUpperCase()
+
+function webSearchTool(options: WebSearchOptions, withLocation: boolean) {
+  const country = webSearchCountry()
+  return [{
+    type: 'openrouter:web_search',
+    parameters: {
+      engine: webSearchEngine(),
+      max_results: webSearchMaxResults(),
+      ...(options.allowedDomains?.length ? { allowed_domains: options.allowedDomains } : {}),
+      ...(options.excludedDomains?.length ? { excluded_domains: options.excludedDomains } : {}),
+      ...(withLocation && country !== 'NONE' ? { user_location: { type: 'approximate', country } } : {}),
+    },
+  }]
+}
+
+/** The cited pages, once each, in the order cited. Only http(s) links count. */
+function citationsOf(completion: ChatCompletion): WebCitation[] {
+  const seen = new Set<string>()
+  const out: WebCitation[] = []
+  for (const annotation of completion.choices?.[0]?.message?.annotations ?? []) {
+    const url = annotation?.url_citation?.url
+    if (annotation?.type !== 'url_citation' || typeof url !== 'string' || !/^https?:\/\//i.test(url) || seen.has(url)) continue
+    seen.add(url)
+    const title = annotation.url_citation?.title
+    out.push({ url, title: typeof title === 'string' ? title.trim().slice(0, 200) : '' })
+  }
+  return out
 }
 
 class AIRequestError extends Error {
@@ -290,12 +353,27 @@ async function requestAI(opts: AICallOptions): Promise<AIResult> {
         { role: 'user', content: userContent },
       ],
     }
-    const response = opts.responseFormat
-      ? await postStructuredChatCompletion(key, body, opts.responseFormat, signal)
-      : await postChatCompletion(key, body, signal)
+    const post = (request: Record<string, unknown>) => opts.responseFormat
+      ? postStructuredChatCompletion(key, request, opts.responseFormat, signal)
+      : postChatCompletion(key, request, signal)
+    let response: ChatCompletion
+    if (opts.webSearch) {
+      try {
+        response = await post({ ...body, tools: webSearchTool(opts.webSearch, true) })
+      } catch (error) {
+        // The location is the one search parameter not yet checked against OpenRouter. If a
+        // search is refused as a bad request, try once without it rather than lose the answer.
+        // Only a refusal that names the location: any other bad request would just fail twice.
+        if (!(error instanceof AIRequestError) || error.status !== 400 || webSearchCountry() === 'NONE' || !/location/i.test(error.body)) throw error
+        log.warn('web_search.location_rejected', { scope: opts.webSearch.scope, provider: providerError(error.body) })
+        response = await post({ ...body, tools: webSearchTool(opts.webSearch, false) })
+      }
+    } else {
+      response = await post(body)
+    }
     const text = response.choices?.[0]?.message?.content ?? ''
     const tokensUsed = response.usage?.total_tokens ?? 0
-    return { text, tokensUsed, fromCache: false }
+    return { text, tokensUsed, fromCache: false, ...(opts.webSearch ? { citations: citationsOf(response) } : {}) }
   } finally {
     releaseAISlot()
   }
@@ -314,7 +392,23 @@ export function withAIMeter<T>(usage: AIUsage, task: () => Promise<T>): Promise<
 }
 
 export async function callAI(opts: AICallOptions): Promise<AIResult> {
+  const started = performance.now()
   const result = await requestAI(opts)
+  if (opts.webSearch) {
+    // Counts only: never the question, the answer or the cited links.
+    const fields = {
+      scope: opts.webSearch.scope,
+      engine: webSearchEngine(),
+      allowedDomains: opts.webSearch.allowedDomains?.length ?? 0,
+      excludedDomains: opts.webSearch.excludedDomains?.length ?? 0,
+      citations: result.citations?.length ?? 0,
+      tokens: result.tokensUsed,
+      ms: Math.round(performance.now() - started),
+    }
+    log.info('web_search.call', fields)
+    // The model may answer without searching; the answer flow treats that as not found.
+    if (!fields.citations) log.warn('web_search.no_citations', { scope: fields.scope, engine: fields.engine })
+  }
   const usage = meter.getStore()
   if (usage) {
     usage.calls += 1

@@ -29,13 +29,13 @@ export interface PendingSend {
   /** Uploaded files sent with the message, for its chips and the request's `fileIds`. */
   files?: Array<{ id: string; filename: string }>;
   /** Fields of one role's request, such as the student's subject and section. */
-  extra?: Record<string, string>;
+  extra?: Record<string, string | boolean>;
   status: 'sending' | 'failed';
   error?: unknown;
 }
 
 export type TimelineEntry<T extends TurnLike = AssistantTurn> =
-  | { kind: 'message'; key: string; role: 'user' | 'assistant'; text: string; sources: Array<{ libro: string; pagina: number | null }> }
+  | { kind: 'message'; key: string; role: 'user' | 'assistant'; text: string; sources: Array<{ libro: string; pagina: number | null; url?: string; externa?: boolean }> }
   | { kind: 'turn'; key: string; turn: T }
   | { kind: 'pending'; key: string; send: PendingSend };
 

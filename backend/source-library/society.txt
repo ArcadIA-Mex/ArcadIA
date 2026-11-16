@@ -1,0 +1,31 @@
+# Source of truth library, topic "society". Society: civics, human rights, geography, economics and data.
+#
+# One domain per line; a domain also covers its subdomains. # starts a comment. Blank lines are ignored.
+# Write bare domains only: no https://, no paths. A domain may also be listed in other topic files.
+# Every entry was approved individually. Ask before adding or removing one.
+# See docs/STUDENT_ASSISTANT.md#source-of-truth-library.
+
+inegi.org.mx
+banxico.org.mx
+ine.mx
+cndh.org.mx
+scjn.gob.mx
+sgm.gob.mx
+colmex.mx
+un.org
+unicef.org
+cepal.org
+fao.org
+worldbank.org
+oecd.org
+census.gov
+ourworldindata.org
+icivics.org  # beginner level
+redalyc.org  # Latin American open-access journals
+newslit.org  # news and media literacy
+inali.gob.mx  # Mexico's indigenous languages
+ordenjuridico.gob.mx  # official texts of Mexican laws and the Constitution
+condusef.gob.mx  # personal finance education
+stlouisfed.org  # beginner level: economics and personal finance lessons
+usgs.gov  # geography: maps, landforms, natural hazards
+earthobservatory.nasa.gov  # geography: Earth from space

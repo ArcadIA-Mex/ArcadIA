@@ -14,8 +14,7 @@ import { TEACHER_EXECUTORS, type ActionResult } from './executors'
 import { resolveMessage } from './resolver'
 import {
   AssistantError, CHAT_ID, ID, insertActions, loadTurnRecord, now, reopenActions, runActionsWithinBudget, runClaimedAction,
-  storedAction, turnForMessage, turnIdsForChat, turnsInFlight, type ActionRow, type StoredOutcome, type TurnRow,
-} from './turnCore'
+  storedAction, turnForMessage, turnIdsForChat, turnsInFlight, type ActionRow, type StoredOutcome, type TurnRow, storedTurnContext } from './turnCore'
 
 export { AssistantError } from './turnCore'
 
@@ -113,11 +112,13 @@ function parseRequest(body: unknown): AssistantRequest {
   if (value.classId !== undefined && (typeof value.classId !== 'string' || !value.classId)) throw new AssistantError(400, 'assistant_invalid', 'Clase inválida')
   const fileIds = parseFileIds(value.fileIds)
   if (!fileIds || fileIds.length > ASSISTANT_LIMITS.files) throw new AssistantError(400, 'assistant_invalid', 'Archivos inválidos')
+  if (value.allowExternal !== undefined && typeof value.allowExternal !== 'boolean') throw new AssistantError(400, 'assistant_invalid', 'Contexto inválido')
   return {
     clientMessageId: value.clientMessageId, chatId: value.chatId, message,
     ...(value.classId ? { classId: value.classId as string } : {}),
     ...(fileIds.length ? { fileIds } : {}),
     language: value.language === 'en' ? 'en' : 'es',
+    ...(typeof value.allowExternal === 'boolean' ? { allowExternal: value.allowExternal } : {}),
   }
 }
 
@@ -156,17 +157,18 @@ async function recentResources(owner: Owner, chatId: string): Promise<ResourceHa
       if (resource && 'id' in resource) made.add(`${resource.type}:${resource.id}`)
     } catch { /* an unreadable result names nothing */ }
   }
-  const drafts = await db.query(`SELECT id, kind, title, updated_at FROM assessment_drafts WHERE teacher_id = ? AND school_id = ? AND status = 'draft'
-    ORDER BY updated_at DESC, id DESC LIMIT 20`).all(owner.sub, owner.schoolId) as Array<{ id: string; kind: string; title: string; updated_at: number }>
+  // Published ones too: "hazlo más difícil" about an assignment already published edits a copy.
+  const drafts = await db.query(`SELECT id, kind, title, status, updated_at FROM assessment_drafts WHERE teacher_id = ? AND school_id = ? AND status IN ('draft', 'published')
+    ORDER BY updated_at DESC, id DESC LIMIT 20`).all(owner.sub, owner.schoolId) as Array<{ id: string; kind: string; title: string; status: string; updated_at: number }>
   const plans = await db.query(`SELECT id, title, updated_at FROM lesson_plans WHERE teacher_id = ? AND school_id = ?
     ORDER BY updated_at DESC, id DESC LIMIT 20`).all(owner.sub, owner.schoolId) as Array<{ id: string; title: string; updated_at: number }>
   const items = [
-    ...drafts.map(d => ({ resource: { type: 'assessment_draft', kind: d.kind, id: d.id } as EditableRef, title: d.title, time: Number(d.updated_at) })),
-    ...plans.map(p => ({ resource: { type: 'lesson_plan', id: p.id } as EditableRef, title: p.title, time: Number(p.updated_at) })),
+    ...drafts.map(d => ({ resource: { type: 'assessment_draft', kind: d.kind, id: d.id } as EditableRef, title: d.title, time: Number(d.updated_at), published: d.status === 'published' })),
+    ...plans.map(p => ({ resource: { type: 'lesson_plan', id: p.id } as EditableRef, title: p.title, time: Number(p.updated_at), published: false })),
   ].map(item => ({ ...item, fromThisChat: made.has(`${item.resource.type}:${item.resource.id}`) }))
     .sort((a, b) => Number(b.fromThisChat) - Number(a.fromThisChat) || b.time - a.time)
     .slice(0, RECENT_RESOURCES)
-  return items.map((item, index) => ({ ref: `R${index + 1}`, resource: item.resource, title: item.title.slice(0, 100), fromThisChat: item.fromThisChat }))
+  return items.map((item, index) => ({ ref: `R${index + 1}`, resource: item.resource, title: item.title.slice(0, 100), fromThisChat: item.fromThisChat, published: item.published }))
 }
 
 /** How the resolver names a resource's type. */
@@ -208,10 +210,12 @@ export async function runTurn(user: JWTPayload, body: unknown): Promise<Assistan
 
   const turnId = newId()
   const time = now()
-  await db.run(`INSERT INTO assistant_turns (id, user_id, school_id, role, chat_id, client_message_id, message, class_id, language, status, created_at, updated_at, file_ids_json)
-    VALUES (?, ?, ?, 'docente', ?, ?, ?, ?, ?, 'resolving', ?, ?, ?) ON CONFLICT (user_id, client_message_id) DO NOTHING`,
+  // The switch is kept with the turn, so a retry runs with the same setting.
+  await db.run(`INSERT INTO assistant_turns (id, user_id, school_id, role, chat_id, client_message_id, message, class_id, language, status, created_at, updated_at, file_ids_json, context_json)
+    VALUES (?, ?, ?, 'docente', ?, ?, ?, ?, ?, 'resolving', ?, ?, ?, ?) ON CONFLICT (user_id, client_message_id) DO NOTHING`,
   [turnId, user.sub, user.schoolId, request.chatId, request.clientMessageId, request.message, request.classId ?? null, request.language, time, time,
-    files.length ? JSON.stringify(files.map(file => file.id)) : null])
+    files.length ? JSON.stringify(files.map(file => file.id)) : null,
+    request.allowExternal === undefined ? null : JSON.stringify({ allowExternal: request.allowExternal })])
   const stored = (await turnForMessage(user.sub, request.clientMessageId))!
   // A concurrent duplicate won the insert: report its turn instead of running a second one.
   if (stored !== turnId) return (await loadTurn(user, stored))!
@@ -231,7 +235,7 @@ async function resolveAndRun(user: JWTPayload, turnId: string, request: Assistan
       language, today: new Date().toISOString().slice(0, 10), message: request.message, history,
       classes: classes.map(({ ref, label }) => ({ ref, label })),
       selectedClass: classes.find(cls => cls.id === request.classId)?.ref ?? null,
-      recentResources: recent.map(item => ({ ref: item.ref, type: resourceType(item.resource), title: item.title, fromThisChat: item.fromThisChat })),
+      recentResources: recent.map(item => ({ ref: item.ref, type: resourceType(item.resource), title: item.title, fromThisChat: item.fromThisChat, published: !!item.published })),
       files: files.map(({ ref, filename }) => ({ ref, filename })),
     }))
   } catch {
@@ -245,7 +249,8 @@ async function resolveAndRun(user: JWTPayload, turnId: string, request: Assistan
     return
   }
 
-  const binding = bindActions(output, { language, classes, selectedClassId: request.classId ?? null, message: request.message, files, resources: recent })
+  const binding = bindActions(output, { language, classes, selectedClassId: request.classId ?? null, message: request.message, files, resources: recent,
+    allowExternal: request.allowExternal !== false })
   if (binding.kind === 'clarify') {
     await db.run(`UPDATE assistant_turns SET status = 'clarify', clarification_json = ?, updated_at = ? WHERE id = ?`,
       [JSON.stringify(binding.clarification), now(), turnId])
@@ -290,7 +295,7 @@ async function creationsToday(owner: Owner, exceptActionId: string) {
 export async function retryTurn(user: JWTPayload, turnId: string): Promise<AssistantTurn | null> {
   const turn = await loadTurn(user, turnId)
   if (!turn) return null
-  const row = await db.query('SELECT chat_id, message, class_id, language, file_ids_json FROM assistant_turns WHERE id = ?').get(turnId) as Pick<TurnRow, 'chat_id' | 'message' | 'class_id' | 'language' | 'file_ids_json'>
+  const row = await db.query('SELECT chat_id, message, class_id, language, file_ids_json, context_json FROM assistant_turns WHERE id = ?').get(turnId) as Pick<TurnRow, 'chat_id' | 'message' | 'class_id' | 'language' | 'file_ids_json' | 'context_json'>
   const ctx = { language: row.language, history: await conversation(user, row.chat_id), message: row.message }
   if (turn.status === 'failed' && turn.actions.length === 0) {
     const reset = await db.query(`UPDATE assistant_turns SET status = 'resolving', error_code = NULL, updated_at = ? WHERE id = ? AND status = 'failed' RETURNING id`).get(now(), turnId)
@@ -304,7 +309,9 @@ export async function retryTurn(user: JWTPayload, turnId: string): Promise<Assis
         await db.run(`UPDATE assistant_turns SET status = 'failed', error_code = 'file_not_found', updated_at = ? WHERE id = ?`, [now(), turnId])
         throw error
       }
-      await resolveAndRun(user, turnId, { clientMessageId: turn.clientMessageId, chatId: row.chat_id, message: row.message, ...(row.class_id ? { classId: row.class_id } : {}), language: row.language }, classes, files)
+      const stored = storedTurnContext<{ allowExternal: unknown }>(row.context_json, turnId)
+      await resolveAndRun(user, turnId, { clientMessageId: turn.clientMessageId, chatId: row.chat_id, message: row.message, ...(row.class_id ? { classId: row.class_id } : {}), language: row.language,
+        ...(typeof stored.allowExternal === 'boolean' ? { allowExternal: stored.allowExternal } : {}) }, classes, files)
     }
     return loadTurn(user, turnId)
   }

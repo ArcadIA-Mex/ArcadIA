@@ -1,4 +1,5 @@
 import { namesSubject, normalize, words } from '../subjectNames'
+import { libraryTopicsFrom, type LibraryTopic } from '../sourceLibrary'
 import type { AssistantIntent, AssistantQuestionType, Clarification, EditMode, EditableRef, ResolvedAction, ResolverOutput } from '@shared/assistant/contract'
 
 /** An action with real ids. Built only from server-side lists, never from ids the model wrote. */
@@ -19,6 +20,10 @@ export interface BoundAction {
   editMode?: EditMode | null
   minutes?: number | null
   lessonDate?: string | null
+  /** The teacher's "Allow academic sources" switch. Absent counts as on, the teacher default. */
+  allowExternal?: boolean
+  /** The source library topics the resolver named for an answer (one, at most two). */
+  libraryTopics?: LibraryTopic[]
 }
 
 export type Binding =
@@ -31,6 +36,8 @@ export interface ResourceHandle {
   resource: EditableRef
   title: string
   fromThisChat: boolean
+  /** Already published: an edit makes a new draft copy and leaves the published one as is. */
+  published?: boolean
 }
 
 export interface BindingContext {
@@ -42,6 +49,8 @@ export interface BindingContext {
   /** Files attached to the message, already checked against the teacher. */
   files?: Array<{ ref: string; id: string; filename: string }>
   resources?: ResourceHandle[]
+  /** False when the teacher turned "Allow academic sources" off. */
+  allowExternal?: boolean
 }
 
 /** Intents that build something for one class, so they can't run without knowing which. */
@@ -206,6 +215,7 @@ export function bindActions(output: ResolverOutput, ctx: BindingContext): Bindin
       // An edit can change a lesson plan's length too.
       minutes: action.intent === 'create_lesson_plan' || action.intent === 'edit_resource' ? action.minutes : null,
       lessonDate: action.intent === 'create_lesson_plan' ? action.date : null,
+      ...(action.intent === 'answer' ? { allowExternal: ctx.allowExternal !== false, libraryTopics: libraryTopicsFrom(action.topics) } : {}),
     })
   }
   return { kind: 'actions', actions }
