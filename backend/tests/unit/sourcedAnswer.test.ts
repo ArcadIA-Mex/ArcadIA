@@ -18,6 +18,15 @@ describe('splitConfidence', () => {
     expect(splitConfidence('Texto.\nCONFIANZA: 250').confidence).toBe(100)
   })
 
+  test('only a line of its own is the confidence line, never "confianza:" at the end of a sentence', () => {
+    // The real case from the review: a statistics answer lost its last words and got confidence 95.
+    const text = 'El intervalo se calcula con un nivel de confianza: 95%.'
+    expect(splitConfidence(text)).toEqual({ text, confidence: null })
+    expect(splitAnswerChecks(text)).toEqual({ text, confidence: null, quote: null })
+    expect(splitConfidence(`${text}\nCONFIANZA: 80`)).toEqual({ text, confidence: 80 })
+    expect(splitConfidence('CONFIANZA: 0')).toEqual({ text: '', confidence: 0 })
+  })
+
   test('without the line the confidence is unknown and the text is kept whole', () => {
     expect(splitConfidence('Solo la respuesta.')).toEqual({ text: 'Solo la respuesta.', confidence: null })
     // Only a final line counts: a number earlier in the answer is left alone.
@@ -128,6 +137,21 @@ describe('splitAnswerChecks and quoteInPassages (the textbook quote check)', () 
   test('a quote copied from the passages passes, despite case, accents and punctuation slips', () => {
     expect(quoteInPassages('la fotosintesis es el proceso por el cual las plantas', PASSAGE)).toBe(true)
     expect(quoteInPassages('«Las plantas transforman la energía de la luz»', PASSAGE)).toBe(true)
+  })
+
+  test('a short quote, like a formula or a short definition, passes when it is in the passages whole', () => {
+    // The real case from the review: formulas lose their symbols and fall under five words.
+    const math = 'La ecuación de la recta en su forma pendiente-ordenada es y = mx + b. La pendiente es m.'
+    expect(quoteInPassages('y = mx + b', math)).toBe(true)
+    expect(quoteInPassages('y=mx+b', math)).toBe(true)
+    expect(quoteInPassages('La pendiente es m.', math)).toBe(true)
+    expect(textbookVerdict({ text: 'La forma es y = mx + b.', confidence: 90, quoteFound: quoteCheck('y = mx + b', math) }, 3)).toBe('found')
+    // Not in the passages, or too short to mean anything, it still fails.
+    expect(quoteInPassages('y = 2x + 3', math)).toBe(false)
+    expect(quoteInPassages('es m', math)).toBe(false)
+    // A short fragment is in any text: only a whole sentence counts.
+    expect(quoteInPassages('La ecuación de la', math)).toBe(false)
+    expect(quoteInPassages('a + b', 'a + b = c')).toBe(false)
   })
 
   test('an explanation from the model\'s own knowledge does not pass, nor does a too-short quote', () => {

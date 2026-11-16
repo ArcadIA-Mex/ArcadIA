@@ -1,5 +1,6 @@
 import type { RagChunk } from '../rag'
 import { looksEnglish, normalizeText, translateToSpanish } from '../queryExpander'
+import { log } from '../../utils/logger'
 
 /** Subjects whose answers need formula formatting ($$…$$) and scientific notation. */
 const STEM_SUBJECTS = /matemat|matemát|quimica|química|fisica|física|biolog|calculo|cálculo|algebra|álgebra|trigon|estadist|ecolog|pensamiento cient/i
@@ -67,9 +68,10 @@ export const CONFIDENCE_RULE_EN = `REQUIRED LAST LINE: end with a separate line 
 /** Both closing lines, in the order the model should write them. */
 export const ANSWER_CHECK_RULE = `${ANSWER_CARE_RULE}\n${GROUNDING_RULE}\n${CONFIDENCE_RULE}`
 
-const CONFIDENCE_LINE = /\n?[ \t>*_]*(?:CONFIANZA|CONFIDENCE)[ \t*_]*:[ \t*_]*(\d{1,3})(?:[ \t]*%)?[ \t*_.]*\s*$/i
-// Only at the start of a line: unanchored, "…la forma explícita: y = mx + b" read as a CITA line
-// and cut the answer mid-word.
+// Both closing lines only count at the start of a line: unanchored, an answer ending "…un nivel de
+// confianza: 95%." lost its last words and got a confidence it never reported.
+const CONFIDENCE_LINE = /(?:^|\n)[ \t>*_]*(?:CONFIANZA|CONFIDENCE)[ \t*_]*:[ \t*_]*(\d{1,3})(?:[ \t]*%)?[ \t*_.]*\s*$/i
+// Unanchored, "…la forma explícita: y = mx + b" read as a CITA line and cut the answer mid-word.
 const QUOTE_LINE = /(?:^|\n)[ \t>*_]*(?:CITA|QUOTE)[ \t*_]*:[ \t*_]*(.*?)[ \t*_]*\s*$/i
 
 /**
@@ -108,14 +110,35 @@ export function splitAnswerChecks(text: string): { text: string; confidence: num
 /** Consecutive words a quote must share with the passages to count as copied from them. */
 const QUOTE_RUN = 5
 
+/** Math symbols a short quote (a formula) keeps, which normalizeText would strip. */
+const MATH_SYMBOL = /[=+\-*/^<>≤≥×÷√%²³]/
+/** A quote's letters, digits and math symbols only: no spaces, case, accents or other punctuation. */
+const compact = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}=+\-*/^<>≤≥×÷√%²³]/gu, '')
+/** How long a short quote must be, compacted, to count: shorter ones ("es un") are in any text. */
+const SHORT_QUOTE_MIN = { formula: 6, text: 12 }
+/** The passages' sentences, compacted, for a short text quote that must be one of them whole. */
+const sentencesOf = (text: string) => new Set(text.split(/[.!?;:\n]+/).map(compact).filter(Boolean))
+
 /**
  * True when the quote was copied from the passages: some run of five consecutive words (ignoring
  * case, accents and punctuation) appears in them. Loose enough for small copying slips, strict
  * enough that an explanation written from the model's own knowledge doesn't pass.
+ * A quote under five words used to fail always, so a math answer the book did give became "not in
+ * your textbooks". Now a formula ("y = mx + b") counts when it appears in the passages, symbols
+ * included, and a short sentence ("La pendiente es m.") when it is one of their sentences whole. A
+ * fragment like "las plantas transforman" still fails: any text has one.
  */
 export function quoteInPassages(quote: string, passages: string): boolean {
   const words = normalizeText(quote).split(' ').filter(Boolean)
-  if (words.length < QUOTE_RUN) return false
+  if (words.length < QUOTE_RUN) {
+    const short = compact(quote)
+    const formula = MATH_SYMBOL.test(short)
+    if (short.length < (formula ? SHORT_QUOTE_MIN.formula : SHORT_QUOTE_MIN.text)) return false
+    const found = formula ? compact(passages).includes(short) : sentencesOf(passages).has(short)
+    // Its length and kind only, never the quote.
+    if (found) log.info('answer.quote_matched_short', { chars: short.length, formula })
+    return found
+  }
   const haystack = ` ${normalizeText(passages)} `
   for (let i = 0; i + QUOTE_RUN <= words.length; i++) {
     if (haystack.includes(` ${words.slice(i, i + QUOTE_RUN).join(' ')} `)) return true
