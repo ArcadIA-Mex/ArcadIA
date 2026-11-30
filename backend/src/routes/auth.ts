@@ -1,7 +1,8 @@
 import { atomicRoute } from '../db/atomicRoute'
 import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import { db, isPostgres } from '../db/runtime'
-import { hashPassword, verifyPassword } from '../utils/crypto'
+import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from '../utils/crypto'
 import { signAccessToken } from '../utils/jwt'
 import { newId } from '../utils/id'
 import { authMiddleware } from '../middleware/auth'
@@ -12,6 +13,14 @@ import { createHmac, randomUUID } from 'node:crypto'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 
 export const authRoutes = new Hono()
+
+/**
+ * Sign-in bodies are a few fields. Capped before the rate limiter reads the email,
+ * and before a password is encoded for bcrypt, so a huge body costs nothing.
+ */
+const authBodyLimit = bodyLimit({ maxSize: 8 * 1024, onError: (c) => c.json({ error: 'Solicitud demasiado grande' }, 413) })
+/** One answer for a bad invite code and a taken email, so registering can't be used to test which emails have accounts. */
+const REGISTER_REFUSED = 'No se pudo completar el registro. Revisa tu código de acceso.'
 
 function oauthSecret() { return env('JWT_SECRET') ?? 'arcadia-development-oauth-secret' }
 function signGoogleState(value: string) { return createHmac('sha256', oauthSecret()).update(value).digest('base64url') }
@@ -128,7 +137,7 @@ authRoutes.get('/google/callback', async (c) => {
   }
 })
 
-authRoutes.post('/login', loginRateLimit(), async (c) => {
+authRoutes.post('/login', authBodyLimit, loginRateLimit(), async (c) => {
   const body = await c.req.json().catch(() => null)
   if (!body?.email || !body?.password) {
     return c.json({ error: 'Email y contraseña requeridos' }, 400)
@@ -141,16 +150,15 @@ authRoutes.post('/login', loginRateLimit(), async (c) => {
     WHERE u.email = ? AND u.is_active = 1
   `).get(email)) as any
 
-  // The access line already records the 401 at warn; this adds why, and whose
-  // account, so repeated attempts against one user stand out. Never the email.
-  if (!user) {
-    log.info('auth.login_failed', { reason: 'unknown_account' })
-    return c.json({ error: 'Credenciales incorrectas' }, 401)
-  }
-
-  const valid = await verifyPassword(String(body.password), user.password_hash)
-  if (!valid) {
-    log.info('auth.login_failed', { reason: 'wrong_password', userId: user.id })
+  // One path for every refusal: with no active account the password is checked
+  // against a throwaway hash, so the bcrypt work and the response time match a wrong
+  // password and don't reveal which emails have accounts. A refusal added to the
+  // query above (a disabled school, a hidden account) gets the same treatment.
+  const valid = await verifyPassword(String(body.password), user?.password_hash ?? DUMMY_PASSWORD_HASH)
+  if (!user || !valid) {
+    // The access line already records the 401 at warn; this adds why, and whose
+    // account, so repeated attempts against one user stand out. Never the email.
+    log.info('auth.login_failed', user ? { reason: 'wrong_password', userId: user.id } : { reason: 'unknown_account' })
     return c.json({ error: 'Credenciales incorrectas' }, 401)
   }
 
@@ -181,7 +189,7 @@ authRoutes.post('/login', loginRateLimit(), async (c) => {
   })
 })
 
-authRoutes.post('/register', registerRateLimit(), async (c) => {
+authRoutes.post('/register', authBodyLimit, registerRateLimit(), async (c) => {
   const body = await c.req.json().catch(() => null)
   if (!body?.code || !body?.email || !body?.password || !body?.nombre || !body?.apellido) {
     return c.json({ error: 'Todos los campos son requeridos' }, 400)
@@ -201,14 +209,15 @@ authRoutes.post('/register', registerRateLimit(), async (c) => {
 
     if (!invite) {
       log.info('auth.register_failed', { reason: 'invalid_invite' })
-      return c.json({ error: 'Código inválido o expirado' }, 400)
+      return c.json({ error: REGISTER_REFUSED }, 400)
     }
 
     const email = String(body.email).toLowerCase().trim()
     const existing = (await db.query('SELECT id FROM users WHERE email = ?').get(email))
     if (existing) {
+      // Same answer as a bad code: the log keeps the real reason.
       log.info('auth.register_failed', { reason: 'email_taken', schoolId: invite.school_id })
-      return c.json({ error: 'Este email ya está registrado' }, 409)
+      return c.json({ error: REGISTER_REFUSED }, 400)
     }
 
     const id = newId()
@@ -279,7 +288,7 @@ authRoutes.post('/logout', authMiddleware, async (c) => {
   return c.json({ ok: true })
 })
 
-authRoutes.post('/change-password', authMiddleware, passwordRateLimit(), async (c) => {
+authRoutes.post('/change-password', authMiddleware, authBodyLimit, passwordRateLimit(), async (c) => {
   const body = await c.req.json().catch(() => null)
   if (!body?.currentPassword || !body?.newPassword) {
     return c.json({ error: 'Contraseñas requeridas' }, 400)
@@ -289,10 +298,12 @@ authRoutes.post('/change-password', authMiddleware, passwordRateLimit(), async (
   }
 
   const payload = c.get('user')
-  const user = (await db.query('SELECT password_hash FROM users WHERE id = ?').get(payload.sub)) as any
-  const valid = await verifyPassword(String(body.currentPassword), user.password_hash)
-  if (!valid) {
-    log.info('auth.password_change_failed', { reason: 'wrong_current_password', userId: payload.sub })
+  // A row deactivated or removed after the auth check is refused like a wrong
+  // password (same bcrypt work) instead of crashing on a missing hash.
+  const user = (await db.query('SELECT password_hash FROM users WHERE id = ? AND is_active = 1').get(payload.sub)) as any
+  const valid = await verifyPassword(String(body.currentPassword), user?.password_hash ?? DUMMY_PASSWORD_HASH)
+  if (!user || !valid) {
+    log.info('auth.password_change_failed', { reason: user ? 'wrong_current_password' : 'unknown_account', userId: payload.sub })
     return c.json({ error: 'Contraseña actual incorrecta' }, 401)
   }
 

@@ -129,7 +129,7 @@ Runtime logs are one JSON object per line (`src/utils/logger.ts`), so Render's l
   | Event | Level | Meaning |
   |---|---|---|
   | `auth.oauth_failed` | info (`oauth_denied`), warn, error (configuration and provider failures) | Google sign-in failed; `code` matches the `oauth_error` the browser received. |
-  | `auth.login_failed`, `auth.register_failed`, `auth.password_change_failed` | info | Why a password login, registration or password change was refused (`reason`, user id when known). The access line already marks it as a 4xx warning. |
+  | `auth.login_failed`, `auth.register_failed`, `auth.password_change_failed` | info | Why a password login, registration or password change was refused (`reason`, user id when known). The access line already marks it as a 4xx warning. See [Sign-in security](#sign-in-security). |
   | `usage.cleanup_failed` | error | Deleting expired feature usage events failed. |
 
   **AI and search**
@@ -211,6 +211,12 @@ Every limit is keyed by the client's IP (`src/middleware/rateLimit.ts`). A whole
 - **Attempts in progress** on those scopes are capped at 30 per IP. That leaves room for a class signing in at once while bounding bursts of parallel guesses; a request over the cap gets `Retry-After: 1`.
 - **Behind Render's proxy, set `TRUST_PROXY=1`.** Without it the socket IP is the proxy's and every client shares one bucket. Startup logs `ratelimit.proxy_untrusted` when deployed (`NODE_ENV=production` or Render's `RENDER_GIT_COMMIT` is set) without it.
 - Per-account daily quotas (student prompts and uploads, teacher assistant messages) are separate usage caps and still apply.
+
+## Sign-in security
+
+- **Login doesn't reveal which emails have accounts.** Every refusal takes one path: the password is checked against the account's hash, or a throwaway one (`DUMMY_PASSWORD_HASH`) when no active account matches, so a missing email costs the same bcrypt time as a wrong password and gets the same 401.
+- **Registration answers a taken email exactly like a bad invite code** (400, same message). The log keeps the real `reason` (`email_taken` or `invalid_invite`), and the code isn't used up.
+- **Login, registration and change-password bodies are capped at 8 KB** (413), checked before the rate limiter reads the email or bcrypt sees the password.
 
 ## Deploys
 

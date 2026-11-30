@@ -3,14 +3,24 @@
  * sign-in limits count only failures (per IP, and per IP for one email) and
  * each sensitive action has its own bucket.
  */
-import { beforeEach, expect, test } from 'bun:test'
+import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 import { app } from '../../src/index'
 import { db } from '../../src/db/client'
 import { IDS, SCHOOL_ID, resetAll } from '../helpers/fixtures'
-import { hashPassword } from '../../src/utils/crypto'
+import { DUMMY_PASSWORD_HASH, hashPassword } from '../../src/utils/crypto'
 import { asTeacher1, authed } from '../helpers/auth'
 
-beforeEach(resetAll)
+const KNOWN = 'Known-pass-123'
+const mocks: { mockRestore(): void }[] = []
+beforeEach(() => {
+  resetAll()
+  // These tests count requests, not passwords: real bcrypt (~200 ms a check) would
+  // make them take seconds. Only KNOWN verifies. account-enumeration.test.ts runs it for real.
+  mocks.push(spyOn(Bun.password, 'hash').mockResolvedValue(DUMMY_PASSWORD_HASH))
+  mocks.push(spyOn(Bun.password, 'verify').mockImplementation(async (password) =>
+    (typeof password === 'string' ? password : new TextDecoder().decode(password as Uint8Array)) === KNOWN))
+})
+afterEach(() => mocks.splice(0).forEach((mock) => mock.mockRestore()))
 
 const post = (path: string, body: unknown, ip: string) => app.request(path, {
   method: 'POST',
@@ -20,14 +30,14 @@ const post = (path: string, body: unknown, ip: string) => app.request(path, {
 
 test('one student mistyping does not lock the rest of the class out of sign-in', async () => {
   const ip = '198.51.100.1'
-  db.run('UPDATE users SET password_hash = ? WHERE id = ?', [await hashPassword('Known-pass-123'), IDS.teacher1])
-  for (let i = 0; i < 12; i++) expect((await post('/api/auth/login', { email: 'teacher1@test.com', password: 'Known-pass-123' }, ip)).status).toBe(200)
+  db.run('UPDATE users SET password_hash = ? WHERE id = ?', [await hashPassword(KNOWN), IDS.teacher1])
+  for (let i = 0; i < 12; i++) expect((await post('/api/auth/login', { email: 'teacher1@test.com', password: KNOWN }, ip)).status).toBe(200)
   for (let i = 0; i < 10; i++) expect((await post('/api/auth/login', { email: 'typo@test.com', password: 'x' }, ip)).status).toBe(401)
   const blocked = await post('/api/auth/login', { email: 'typo@test.com', password: 'x' }, ip)
   expect(blocked.status).toBe(429)
   expect(await blocked.json()).toMatchObject({ errorCode: 'rate_limited' })
   expect(Number(blocked.headers.get('Retry-After'))).toBeGreaterThan(0)
-  expect((await post('/api/auth/login', { email: 'teacher1@test.com', password: 'Known-pass-123' }, ip)).status).toBe(200)
+  expect((await post('/api/auth/login', { email: 'teacher1@test.com', password: KNOWN }, ip)).status).toBe(200)
 }, 30_000)
 
 test('registration has its own bucket, and successful registrations do not count', async () => {
