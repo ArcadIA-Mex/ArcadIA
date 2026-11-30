@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, ArrowUp, BookOpen, Sparkles } from 'lucide-react
 import { student } from '@/api';
 import { useAuth } from '@/auth';
 import { useI18n } from '@/i18n';
-import { Muted, QueryState, RichText, Switch } from '@/ui';
+import { Muted, QueryState, RichText, Switch, useThrottledCallback } from '@/ui';
 import { useComposerKeyboard } from '@/features/chat/useComposerKeyboard';
 import { MessageList } from '@/features/assistant/shared/MessageList';
 import { StudentTurnBody, studentRequestError } from '@/features/assistant/student/StudentActionCard';
@@ -37,7 +37,10 @@ function TextbookReader({subject,sectionId}:{subject:string;sectionId:string}) {
   const entries=useMemo(()=>[...(toc.data??[])].sort((a,b)=>a.item_order-b.item_order),[toc.data]);
   const selectedIndex=entries.findIndex(item=>item.id===sectionId);
   function submit(text=draft){if(chat.send(text)){if(text===draft)setDraft('');input.current?.focus();}}
-  const keyboard=useComposerKeyboard(()=>submit(),chat.busy);
+  // Enter, the send button, the starter prompts and suggestion chips share one throttle:
+  // every send spends the daily quota, so a double press must send once.
+  const send=useThrottledCallback((text?:string)=>submit(text));
+  const keyboard=useComposerKeyboard(()=>send(),chat.busy);
   const goPage=(delta:number)=>setActivePage(index=>Math.max(0,Math.min((content.data?.pages.length??1)-1,index+delta)));
   const previous=selectedIndex>0?entries[selectedIndex-1]:null;
   const next=selectedIndex>=0&&selectedIndex<entries.length-1?entries[selectedIndex+1]:null;
@@ -76,18 +79,18 @@ function TextbookReader({subject,sectionId}:{subject:string;sectionId:string}) {
       </main>
       <aside className={styles.assistant} aria-label={es?'Asistente de IA para esta sección':'AI assistant for this section'}>
         <header><h2>{es?'Asistente IA':'AI assistant'}</h2><span>{es?'Esta sección':'This section'}</span></header>
-        {!chat.entries.length&&!chat.loading&&<div className={styles.prompts}>{(es?['Explícame esta sección paso a paso','Resume las ideas principales','Hazme tarjetas de repaso de esta sección','Quiero practicar con un cuestionario']:['Explain this section step by step','Summarize the key ideas','Make me flashcards for this section','I want to practice with a quiz']).map(text=><button key={text} onClick={()=>submit(text)} disabled={chat.busy}><Sparkles size={15}/>{text}</button>)}</div>}
+        {!chat.entries.length&&!chat.loading&&<div className={styles.prompts}>{(es?['Explícame esta sección paso a paso','Resume las ideas principales','Hazme tarjetas de repaso de esta sección','Quiero practicar con un cuestionario']:['Explain this section step by step','Summarize the key ideas','Make me flashcards for this section','I want to practice with a quiz']).map(text=><button key={text} onClick={()=>send(text)} disabled={chat.busy}><Sparkles size={15}/>{text}</button>)}</div>}
         {chat.loading && <p role="status">{es?'Cargando conversación…':'Loading conversation…'}</p>}
         {chat.failed && <div role="alert">{es?'No se pudo cargar la conversación.':'Could not load the conversation.'}<button onClick={chat.reload}>{es?'Reintentar':'Retry'}</button></div>}
         <div className={styles.conversation}>
-          {!!chat.entries.length&&<MessageList<StudentAssistantTurn> entries={chat.entries} busy={chat.busy} onSend={submit} onRetrySend={chat.retrySend}
+          {!!chat.entries.length&&<MessageList<StudentAssistantTurn> entries={chat.entries} busy={chat.busy} onSend={send} onRetrySend={chat.retrySend}
             onRetryTurn={chat.retryTurn} retrying={chat.retrying} renderTurn={(turn,controls)=><StudentTurnBody turn={turn} {...controls}/>}
             requestError={error=>studentRequestError(t,error,locale)}/>}
           <Muted>{chat.used!==undefined&&chat.limit!==undefined&&t('studentAssistant.quota',{used:chat.used,limit:chat.limit})}</Muted>
           {chat.atLimit&&<p role="status">{t('studentAssistant.quotaFull')}</p>}
           <div/>
         </div>
-        <div className={styles.composerArea}><form className={styles.composer} onSubmit={event=>{event.preventDefault();submit();}}><textarea ref={input} value={draft} onChange={event=>setDraft(event.target.value)} {...keyboard} rows={2} maxLength={2000} placeholder={es?'Pregunta sobre esta sección…':'Ask about this section…'} aria-label={es?'Pregunta sobre esta sección':'Ask about this section'} disabled={chat.busy&&!chat.sending}/><button type="submit" aria-label={es?'Enviar pregunta':'Send question'} disabled={!draft.trim()||chat.busy}><ArrowUp size={20}/></button></form><span className={styles.externalToggle} title={t('studentAssistant.allowExternalHint')}><Switch label={t('studentAssistant.allowExternal')} checked={chat.allowExternal} onChange={event=>chat.setAllowExternal(event.target.checked)}/></span></div>
+        <div className={styles.composerArea}><form className={styles.composer} onSubmit={event=>{event.preventDefault();send();}}><textarea ref={input} value={draft} onChange={event=>setDraft(event.target.value)} {...keyboard} rows={2} maxLength={2000} placeholder={es?'Pregunta sobre esta sección…':'Ask about this section…'} aria-label={es?'Pregunta sobre esta sección':'Ask about this section'} disabled={chat.busy&&!chat.sending}/><button type="submit" aria-label={es?'Enviar pregunta':'Send question'} disabled={!draft.trim()||chat.busy}><ArrowUp size={20}/></button></form><span className={styles.externalToggle} title={t('studentAssistant.allowExternalHint')}><Switch label={t('studentAssistant.allowExternal')} checked={chat.allowExternal} onChange={event=>chat.setAllowExternal(event.target.checked)}/></span></div>
       </aside>
     </div>
   </div>;

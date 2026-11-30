@@ -51,6 +51,8 @@ export function QuizzesPage() {
         <Button
           variant="ghost"
           size="sm"
+          loading={remove.isPending && remove.variables === q.id}
+          disabled={remove.isPending}
           aria-label={`${t('quizGen.delete')} ${q.title} ${q.group_name}`}
           onClick={async () => {
             if (await confirm({ title: t('quizGen.deleteTitle', { title: q.title }), message: t('quizGen.deleteBody'), confirmLabel: t('quizGen.delete'), destructive: true })) {

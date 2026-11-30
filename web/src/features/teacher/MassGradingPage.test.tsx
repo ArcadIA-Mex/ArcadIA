@@ -4,6 +4,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { buildRoutes, Providers } from '@/app/App';
 import { tokenStore } from '@/api';
+import { passClickThrottle } from '@/test/clickThrottle';
 
 // Pins the mass grading page's behavior: the setup wizard, file rules, rubric confirmation,
 // assignment creation, one upload per paper, and matching on the progress view.
@@ -61,13 +62,16 @@ it('walks the setup wizard, creates the assignment and uploads each paper once',
   await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
   expect(screen.getByText('Choose a class and enter a title.')).toBeInTheDocument();
   await userEvent.type(screen.getByLabelText(/Assignment title/), 'Essay');
+  passClickThrottle();
   await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
   expect(screen.getByText('Select a class.')).toBeInTheDocument();
   await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Class' }), 'class-1');
   await userEvent.type(screen.getByLabelText(/Instructions/), 'Explain the water cycle.');
+  passClickThrottle();
   await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
   expect(await screen.findByRole('heading', { name: '2. Content' })).toBeInTheDocument();
+  passClickThrottle();
   await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
   expect(screen.getByText('Choose papers to upload.')).toBeInTheDocument();
   const papers = screen.getByLabelText('Choose files or drag them here.');
@@ -78,18 +82,23 @@ it('walks the setup wizard, creates the assignment and uploads each paper once',
   expect(within(list).getAllByText('Ready')).toHaveLength(3);
   await userEvent.click(within(list).getByRole('button', { name: 'Remove extra.pdf' }));
   expect(within(list).queryByText('extra.pdf')).not.toBeInTheDocument();
+  passClickThrottle();
   await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
   expect(await screen.findByRole('heading', { name: '3. Review & upload' })).toBeInTheDocument();
   expect(screen.getByText('2 papers · 100 points')).toBeInTheDocument();
+  // The same button as Continue, relabelled: a double click on Continue must not upload.
+  passClickThrottle();
   await userEvent.click(screen.getByRole('button', { name: 'Upload assignments' }));
   expect(screen.getByText('Enter or upload a grading rubric.')).toBeInTheDocument();
   await userEvent.type(screen.getByLabelText(/Criteria/), rubric);
+  passClickThrottle();
   await userEvent.click(screen.getByRole('button', { name: 'Upload assignments' }));
   expect(screen.getByText(/Review and confirm the rubric interpretation/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Interpret rubric' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Confirm interpretation' }));
   expect(await screen.findByText('Interpretation confirmed.')).toBeInTheDocument();
+  passClickThrottle();
   await userEvent.click(screen.getByRole('button', { name: 'Upload assignments' }));
 
   await waitFor(() => expect(calls('POST', '/mass-grading/a9/files')).toHaveLength(2));

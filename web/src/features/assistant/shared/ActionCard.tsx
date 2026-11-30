@@ -4,7 +4,7 @@ import { AlertCircle, CheckCircle2, Clock, RotateCcw } from 'lucide-react';
 import { resourcePath, type AssistantAction, type AssistantSource, type ResourceRef } from '@shared/assistant/contract';
 import { messageForError } from '@/api';
 import { useI18n } from '@/i18n';
-import { Badge, Button, FormError, RichText, Spinner, buttonClass } from '@/ui';
+import { Badge, Button, FormError, RichText, Spinner, buttonClass, useThrottledCallback } from '@/ui';
 import { failureMessage, openLabel, unavailableMessage, workingMessage } from './copy';
 import s from './assistant.module.css';
 
@@ -158,13 +158,14 @@ export function FailureCard({ message, suggestions, retryable, onSend, onRetry, 
 }) {
   const { t, locale } = useI18n();
   const retrying = retry === null;
+  const send = useThrottledCallback(onSend);
   return <div className={s.card}>
     <div className={s.cardHead}><AlertCircle size={18} aria-hidden="true" className={s.bad} /><h3>{t('assistant.failedTitle')}</h3></div>
     <p>{message}</p>
     {children}
     {!!suggestions.length && <div className={s.options}>
       <span>{t('assistant.suggestions')}</span>
-      {suggestions.map(text => <button key={text} type="button" className={s.option} disabled={busy} onClick={() => onSend(text)}>{text}</button>)}
+      {suggestions.map(text => <button key={text} type="button" className={s.option} disabled={busy} onClick={() => send(text)}>{text}</button>)}
     </div>}
     {retryable && <Button size="sm" variant="secondary" icon={<RotateCcw size={16} />} loading={retrying} disabled={busy} onClick={onRetry}>{t('assistant.retry')}</Button>}
     {retry !== undefined && retry !== null && <FormError>{messageForError(retry, t('errors.generic'), locale)}</FormError>}

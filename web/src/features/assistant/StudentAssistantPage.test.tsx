@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { StudentAssistantAction, StudentAssistantTurn } from '@shared/assistant/studentContract';
 import { buildRoutes, Providers } from '@/app/App';
 import { tokenStore } from '@/api';
+import { passClickThrottle } from '@/test/clickThrottle';
 
 const account = { id: 'student-fixture', nombre: 'Val', apellido: 'Ortiz', email: 'student@example.test', role: 'estudiante', grade: 7, groupName: 'B', schoolId: 'school-fixture', schoolName: 'School' };
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
@@ -120,6 +121,7 @@ it('marks hints for open work and shows a free refusal', async () => {
   expect(await screen.findByText('Piensa qué operación deshace la suma.')).toBeInTheDocument();
   expect(screen.getByText('Pista.')).toBeInTheDocument();
   await waitFor(() => expect(screen.getByRole('button', { name: 'Enviar mensaje' })).toBeDisabled());
+  passClickThrottle();
   await userEvent.type(screen.getByRole('textbox', { name: 'Tu mensaje' }), 'Trucos de videojuegos{Enter}');
   expect(await screen.findByText(/Puedo ayudarte con preguntas educativas/)).toBeInTheDocument();
 });
@@ -180,6 +182,7 @@ it('sends textbook-only questions until the student allows academic sources, ins
   await userEvent.type(screen.getByRole('textbox', { name: 'Tu mensaje' }), 'Primera{Enter}');
   await screen.findByText('Respuesta 1');
   await userEvent.click(toggle);
+  passClickThrottle();
   await userEvent.type(screen.getByRole('textbox', { name: 'Tu mensaje' }), 'Segunda{Enter}');
   await screen.findByText('Respuesta 2');
   expect(posts().map(body => body.allowExternal)).toEqual([false, true]);

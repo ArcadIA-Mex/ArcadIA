@@ -6,6 +6,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { buildRoutes, Providers } from './App';
 import { tokenStore } from '@/api';
 import { safeNext } from '@/auth';
+import { passClickThrottle } from '@/test/clickThrottle';
 
 const student = {id:'test-user', email:'student@example.test', nombre:'Test', apellido:'Student',role:'estudiante',schoolId:'test-school',schoolName:'Test School'};
 const clients: QueryClient[] = [];
@@ -72,6 +73,7 @@ it('registers through a school invite without sending a role selected by the bro
   await userEvent.click(screen.getByRole('button',{name:'Crear cuenta'}));
   expect(fetchMock).not.toHaveBeenCalled();
   await userEvent.clear(screen.getByLabelText('Contraseña')); await userEvent.type(screen.getByLabelText('Contraseña'),'unit-test-password');
+  passClickThrottle();
   await userEvent.click(screen.getByRole('button',{name:'Crear cuenta'}));
   await waitFor(()=>expect(router.state.location.pathname).toBe('/estudiante'));
   expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({code:'TEST-CODE',nombre:'Test',apellido:'Student',email:student.email,password:'unit-test-password'});
@@ -144,6 +146,7 @@ it('does not report contact success without explicit server confirmation and ret
   await screen.findByText(/No pudimos confirmar el envío/);
   expect(screen.getByLabelText('Mensaje *')).toHaveValue('Test message');
   fetchMock.mockResolvedValue(response({ok:true}));
+  passClickThrottle();
   await userEvent.click(screen.getByRole('button',{name:'Enviar mensaje'}));
   await screen.findByRole('status'); expect(screen.getByText('¡Gracias! Te contactaremos pronto.')).toBeInTheDocument();
 });

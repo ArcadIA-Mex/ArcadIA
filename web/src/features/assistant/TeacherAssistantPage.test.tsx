@@ -6,6 +6,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { AssistantAction, AssistantTurn } from '@shared/assistant/contract';
 import { buildRoutes, Providers } from '@/app/App';
 import { tokenStore, type SavedChat } from '@/api';
+import { passClickThrottle } from '@/test/clickThrottle';
 
 const user = { id: 'teacher-fixture', nombre: 'Ana', apellido: 'Ruiz', email: 'teacher@example.test', role: 'docente', schoolId: 'school-fixture', schoolName: 'School' };
 const cls7a = { id: 'class-7a', grade: 7, group_name: 'A', subject: 'Matemáticas', student_count: 4, is_active: 1 };
@@ -78,6 +79,7 @@ it('has the academic sources switch in the message box, on by default for teache
   // The textbook answer shows its book and page.
   expect(screen.getByText(/Matemáticas 1 · p\. 52/)).toBeInTheDocument();
   await userEvent.click(toggle);
+  passClickThrottle();
   await ask('Otra pregunta');
   await screen.findByText('Respuesta 2');
   expect(sends().map(body => body.allowExternal)).toEqual([true, false]);

@@ -73,15 +73,17 @@ export function FlashcardFlipper({ item }: { item: FlashcardsItem }) {
         <p className={s.cardText}>{flipped ? card.back : card.front}</p>
         {flipped && sources.length > 0 && <Muted>{t('study.sources')}: {sources.join(' · ')}</Muted>}
       </div>
+      {/* Keyed per card and action: each button has its own click throttle, so React must
+          not reuse "Show question" as the next card's "Show answer" and drop a quick reveal. */}
       <div className={s.cardActions}>
         {flipped ? (
           <>
-            <Button variant="ghost" onClick={() => setFlipped(false)}>{t('study.cards.showQuestion')}</Button>
-            <Button variant="secondary" icon={<Repeat size={16} />} onClick={() => answer(false)}>{t('study.cards.again')}</Button>
-            <Button icon={<Check size={16} />} onClick={() => answer(true)}>{t('study.cards.known')}</Button>
+            <Button key={`question-${index}`} variant="ghost" onClick={() => setFlipped(false)}>{t('study.cards.showQuestion')}</Button>
+            <Button key={`again-${index}`} variant="secondary" icon={<Repeat size={16} />} onClick={() => answer(false)}>{t('study.cards.again')}</Button>
+            <Button key={`known-${index}`} icon={<Check size={16} />} onClick={() => answer(true)}>{t('study.cards.known')}</Button>
           </>
         ) : (
-          <Button onClick={() => setFlipped(true)}>{t('study.cards.showAnswer')}</Button>
+          <Button key={`answer-${index}`} onClick={() => setFlipped(true)}>{t('study.cards.showAnswer')}</Button>
         )}
       </div>
     </div>

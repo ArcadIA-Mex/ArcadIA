@@ -65,7 +65,7 @@ export function AssignmentsPage() {
       key: 'actions',
       header: '',
       render: (a) => (
-        <Button variant="ghost" size="sm" icon={<Trash2 size={16} />} onClick={() => onDelete(a)} aria-label={`${t('assign.delete')} ${a.title}`}>
+        <Button variant="ghost" size="sm" icon={<Trash2 size={16} />} loading={remove.isPending && remove.variables === a.id} disabled={remove.isPending} onClick={() => onDelete(a)} aria-label={`${t('assign.delete')} ${a.title}`}>
           <span className="sr-only">{t('assign.delete')}</span>
         </Button>
       ),

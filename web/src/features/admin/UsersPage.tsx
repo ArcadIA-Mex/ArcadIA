@@ -109,7 +109,7 @@ function UserList({ role }: { role: 'docente' | 'estudiante' }) {
         const name = `${u.nombre} ${u.apellido}`;
         return (
           <div className={styles.rowActions}>
-            <Button variant="ghost" size="sm" onClick={() => onToggle(u)} aria-label={`${u.is_active ? t('users.deactivate') : t('users.activate')} ${name}`}>
+            <Button variant="ghost" size="sm" loading={toggle.isPending && toggle.variables?.id === u.id} disabled={toggle.isPending} onClick={() => onToggle(u)} aria-label={`${u.is_active ? t('users.deactivate') : t('users.activate')} ${name}`}>
               {u.is_active ? t('users.deactivate') : t('users.activate')}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setResetting(u)} aria-label={t('resetPassword.actionFor', { name })}>

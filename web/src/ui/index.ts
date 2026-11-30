@@ -1,4 +1,5 @@
 export { Button, buttonClass } from './Button';
+export { useThrottledCallback, useThrottleGate, CLICK_THROTTLE_MS } from './useThrottledCallback';
 export type { ButtonProps, ButtonVariant } from './Button';
 export { TextField } from './TextField';
 export { TextArea } from './TextArea';
