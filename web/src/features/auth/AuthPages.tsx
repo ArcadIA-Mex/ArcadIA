@@ -28,19 +28,20 @@ export function AuthPage({ register = false }: { register?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [googleBusy, setGoogleBusy] = useState(false);
-  const [googleFailure, setGoogleFailure] = useState(false);
+  /** Why Google sign-in couldn't start, as a message key; null when it didn't fail. */
+  const [googleFailure, setGoogleFailure] = useState<null | 'auth.login.googleUnavailable' | 'errors.rateLimited'>(null);
   const fields = register ? ['code', 'nombre', 'apellido', 'email', 'password'] as const : ['email', 'password'] as const;
   function errorFor(key: typeof fields[number]) { return validateField(form[key], key === 'email' ? 'email' : key === 'password' && register ? 'password' : 'text'); }
   function field(key: typeof fields[number]) {
     const error = attempted ? errorFor(key) : undefined;
-    return { name: key, value: form[key], onChange: (e: {target:{value:string}}) => {setForm(prev => ({...prev, [key]: e.target.value})); setFailure(null); setGoogleFailure(false);}, error: error ? t(error) : undefined, required: true };
+    return { name: key, value: form[key], onChange: (e: {target:{value:string}}) => {setForm(prev => ({...prev, [key]: e.target.value})); setFailure(null); setGoogleFailure(null);}, error: error ? t(error) : undefined, required: true };
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     setAttempted(true);
     if (fields.some(errorFor)) { focusFirstInvalid(event.currentTarget); return; }
-    setBusy(true); setFailure(null); setGoogleFailure(false);
+    setBusy(true); setFailure(null); setGoogleFailure(null);
     try {
       const user = register ? await auth.register({...form, nombre: form.nombre.trim(), apellido: form.apellido.trim()}) : await auth.login(form.email, form.password);
       navigate(register ? roleHome(user.role) : safeNext(params.get('next'), user.role), {replace: true});
@@ -49,24 +50,26 @@ export function AuthPage({ register = false }: { register?: boolean }) {
   }
   async function beginGoogleLogin() {
     if (googleBusy) return;
-    setGoogleBusy(true); setFailure(null); setGoogleFailure(false);
+    setGoogleBusy(true); setFailure(null); setGoogleFailure(null);
     const transaction = globalThis.crypto.randomUUID();
     window.sessionStorage.setItem('arcadia.google.transaction', transaction);
     const next = params.get('next');
     const returnTo = `${window.location.origin}/ingresar/google?tx=${encodeURIComponent(transaction)}${next ? `&next=${encodeURIComponent(next)}` : ''}`;
+    let reason: 'auth.login.googleUnavailable' | 'errors.rateLimited' = 'auth.login.googleUnavailable';
     try {
       const response = await fetch(`${API_URL}/api/auth/google/start?response=json&returnTo=${encodeURIComponent(returnTo)}`, { credentials: 'include', headers: { Accept: 'application/json' } });
       const body = await response.json().catch(() => null) as { url?: string } | null;
+      if (response.status === 429) reason = 'errors.rateLimited';
       if (!response.ok || !body?.url) throw new Error('google-unavailable');
       window.location.assign(body.url);
     } catch {
       window.sessionStorage.removeItem('arcadia.google.transaction');
-      setGoogleFailure(true);
+      setGoogleFailure(reason);
     } finally {
       setGoogleBusy(false);
     }
   }
-  const failureText = googleFailure ? t('auth.login.googleUnavailable') : failure instanceof ApiError && failure.status === 429 ? t('errors.rateLimited') : failure instanceof NetworkError ? t(failure.kind === 'timeout' ? 'transport.timeout' : 'transport.offline') : t(register ? 'auth.register.failed' : 'auth.login.failed');
+  const failureText = googleFailure ? t(googleFailure) : failure instanceof ApiError && failure.status === 429 ? t('errors.rateLimited') : failure instanceof NetworkError ? t(failure.kind === 'timeout' ? 'transport.timeout' : 'transport.offline') : t(register ? 'auth.register.failed' : 'auth.login.failed');
   const revealLabels = {show:t('ui.showPassword'), hide:t('ui.hidePassword')};
   return <SiteLayout footer={false}><div className={`${styles.scene} ${register ? styles.register : ''}`}>
     <div className={styles.backdrop} /><img className={styles.circle} src={circle} alt="" />

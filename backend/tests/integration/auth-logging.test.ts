@@ -7,7 +7,7 @@ import { app } from '../../src/index'
 import { db } from '../../src/db/client'
 import { IDS, resetAll } from '../helpers/fixtures'
 import { hashPassword } from '../../src/utils/crypto'
-import { asTeacher1, authed } from '../helpers/auth'
+import { asTeacher1, asTeacher2, authed } from '../helpers/auth'
 import { __setLogSink, type LogEntry } from '../../src/utils/logger'
 
 let entries: LogEntry[] = []
@@ -75,23 +75,26 @@ describe('rate limiting', () => {
     for (let i = 0; i < 10; i++) await app.request('/api/auth/login', json({ email: 'x', password: 'y' }, ip))
     for (let i = 0; i < 3; i++) expect((await app.request('/api/auth/login', json({ email: 'x', password: 'y' }, ip))).status).toBe(429)
     expect(events('ratelimit.blocked')).toEqual([
-      expect.objectContaining({ level: 'warn', scope: 'login', ip, limit: 10, windowSeconds: 900 }),
+      expect.objectContaining({ level: 'warn', scope: 'login', bucket: 'ip_identity', ip, limit: 10, windowSeconds: 900 }),
     ])
     // Each 429 still gets its own access line.
     expect(events('http.request').filter((e) => e.status === 429)).toHaveLength(3)
   })
 
-  test('a per-account limit blocks and is logged once with the user id, not the ip', async () => {
-    const token = await asTeacher1()
-    const send = () => app.request('/api/usage/events', authed(token, {
-      method: 'POST', body: { events: [{ id: crypto.randomUUID(), feature: 'trends', action: 'view' }] },
+  test('feature usage is limited per ip, shared by every teacher behind it, and logged once with the ip', async () => {
+    const ip = '203.0.113.20'
+    const send = async (token: string) => app.request('/api/usage/events', authed(token, {
+      method: 'POST', ip, body: { events: [{ id: crypto.randomUUID(), feature: 'trends', action: 'view' }] },
     }))
-    for (let i = 0; i < 60; i++) expect((await send()).status).toBe(200)
-    for (let i = 0; i < 2; i++) expect((await send()).status).toBe(429)
+    const teacher1 = await asTeacher1()
+    for (let i = 0; i < 600; i++) expect((await send(teacher1)).status).toBe(200)
+    // Another account behind the same school IP shares the bucket.
+    const teacher2 = await asTeacher2()
+    for (let i = 0; i < 2; i++) expect((await send(teacher2)).status).toBe(429)
     expect(events('ratelimit.blocked')).toEqual([
-      expect.objectContaining({ level: 'warn', scope: 'feature-usage', userId: IDS.teacher1, limit: 60, windowSeconds: 60 }),
+      expect.objectContaining({ level: 'warn', scope: 'feature-usage', bucket: 'ip', ip, limit: 600, windowSeconds: 60 }),
     ])
-    expect('ip' in events('ratelimit.blocked')[0]).toBe(false)
+    expect('userId' in events('ratelimit.blocked')[0]).toBe(false)
   })
 })
 

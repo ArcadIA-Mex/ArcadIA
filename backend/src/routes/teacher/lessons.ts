@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { AppEnv } from '../../middleware/auth'
+import { aiRateLimit } from '../../middleware/rateLimit'
 import { GenerationError } from '../../services/generationError'
 import { generateLessonPlan } from '../../services/lessonPlanGeneration'
 import { LessonPlanError, deleteLessonPlan, getLessonPlan, listLessonPlans, updateLessonPlan } from '../../services/lessonPlans'
@@ -20,7 +21,7 @@ function failure(c: Context<AppEnv>, error: unknown) {
   return c.json({ error: error.message, errorCode: error.code, ...(error.lesson ? { lesson: error.lesson } : {}) }, error.status)
 }
 
-lessonsRoutes.post('/lessons', bodyLimit({ maxSize: 8_000 }), async c => {
+lessonsRoutes.post('/lessons', aiRateLimit(), bodyLimit({ maxSize: 8_000 }), async c => {
   const body = await c.req.json().catch(() => null)
   try {
     const lesson = await generateLessonPlan(c.get('user'), {

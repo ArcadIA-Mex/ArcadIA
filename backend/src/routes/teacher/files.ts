@@ -2,6 +2,7 @@ import type { UserFile, UserFileDetail, UserFileList } from '@shared/files/contr
 import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { AppEnv } from '../../middleware/auth'
+import { uploadRateLimit } from '../../middleware/rateLimit'
 import { deleteUserFile, getUserFile, listUserFiles, uploadUserFile, type FileOwner } from '../../services/userFiles'
 
 /** Private files a teacher attaches in chat. No response carries the extracted text. */
@@ -13,7 +14,7 @@ const ownerOf = (c: Context<AppEnv>): FileOwner => {
 }
 const notFound = { error: 'Archivo no encontrado', errorCode: 'file_not_found' } as const
 
-filesRoutes.post('/files', bodyLimit({
+filesRoutes.post('/files', uploadRateLimit(), bodyLimit({
   maxSize: 15 * 1024 * 1024,
   onError: c => c.json({ error: 'El archivo supera el tamaño máximo (10 MB).', errorCode: 'file_too_large' }, 413),
 }), async c => {

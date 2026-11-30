@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { AppEnv } from '../middleware/auth'
+import { aiRateLimit } from '../middleware/rateLimit'
 import { ChatRequestError } from '../services/chatHistory'
 import { AssistantError } from '../services/assistant/turnCore'
 import { getStudentTurn, listStudentTurns, retryStudentTurn, runStudentTurn, studentQuota } from '../services/assistant/studentTurns'
@@ -24,7 +25,7 @@ function failure(c: Context<AppEnv>, error: unknown) {
   throw error
 }
 
-studentAssistantRoutes.post('/assistant', bodyLimit({ maxSize: 16_000, onError: c => c.json({ error: 'Mensaje demasiado largo', errorCode: 'assistant_invalid' }, 413) }), async c => {
+studentAssistantRoutes.post('/assistant', aiRateLimit(), bodyLimit({ maxSize: 16_000, onError: c => c.json({ error: 'Mensaje demasiado largo', errorCode: 'assistant_invalid' }, 413) }), async c => {
   const body = await c.req.json().catch(() => null)
   try {
     return await respond(c, await runStudentTurn(c.get('user'), body))
@@ -42,7 +43,7 @@ studentAssistantRoutes.get('/assistant/turns/:id', async c => {
   return turn ? respond(c, turn) : c.json({ error: 'No encontrado', errorCode: 'turn_not_found' }, 404)
 })
 
-studentAssistantRoutes.post('/assistant/turns/:id/retry', async c => {
+studentAssistantRoutes.post('/assistant/turns/:id/retry', aiRateLimit(), async c => {
   try {
     const turn = await retryStudentTurn(c.get('user'), c.req.param('id'))
     return turn ? await respond(c, turn) : c.json({ error: 'No encontrado', errorCode: 'turn_not_found' }, 404)

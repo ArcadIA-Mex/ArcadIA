@@ -1575,7 +1575,8 @@ export const es = {
     "backHome": "Volver al inicio",
     "crashTitle": "Algo salió mal",
     "crashBody": "Ocurrió un error inesperado. Recarga la página o vuelve al inicio.",
-    "rateLimited": "Demasiados intentos. Espera unos minutos e intenta de nuevo."
+    "rateLimited": "Demasiados intentos. Espera unos minutos e intenta de nuevo.",
+    "tooManyRequests": "Demasiadas solicitudes. Espera un momento e intenta de nuevo."
   },
   "public": {
     "tagline": "Más simple para enseñar. Más claro para aprender."

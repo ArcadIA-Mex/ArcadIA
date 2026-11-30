@@ -1575,7 +1575,8 @@ export const en = {
     "backHome": "Back to home",
     "crashTitle": "Something went wrong",
     "crashBody": "An unexpected error occurred. Reload the page or go back home.",
-    "rateLimited": "Too many attempts. Wait a few minutes and try again."
+    "rateLimited": "Too many attempts. Wait a few minutes and try again.",
+    "tooManyRequests": "Too many requests. Wait a moment and try again."
   },
   "public": {
     "tagline": "Simpler to teach. Clearer to learn."

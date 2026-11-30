@@ -88,6 +88,7 @@ const errorTranslations: Record<string, MessageKey> = {
   study_attempt_invalid: 'errors.studyAttemptInvalid',
   study_attempt_unsupported: 'errors.studyAttemptUnsupported',
   study_full: 'errors.studyFull',
+  rate_limited: 'errors.tooManyRequests',
 };
 
 /**

@@ -11,7 +11,7 @@ import { authRoutes } from './routes/auth'
 import { adminRoutes } from './routes/admin'
 import { teacherRoutes } from './routes/teacher'
 import { studentRoutes } from './routes/student'
-import { ipRateLimit } from './middleware/rateLimit'
+import { globalRateLimit, warnIfProxyUntrusted, writeRateLimit } from './middleware/rateLimit'
 import { logPath, requestLog } from './middleware/requestLog'
 import type { AppEnv } from './middleware/auth'
 import { env, envList, envNumber } from './utils/env'
@@ -65,16 +65,19 @@ app.use('*', cors({
   },
   allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
-  // Lets the web client read the id back, so its support code matches our log.
-  exposeHeaders: ['X-Request-Id'],
+  // Lets the web client read the id back, so its support code matches our log,
+  // and read how long a 429 asks it to wait.
+  exposeHeaders: ['X-Request-Id', 'Retry-After'],
   credentials: true,
   maxAge: 86400,
 }))
 
 app.use('*', secureHeaders())
 
-// Global rate limit: 200 requests per minute per IP
-app.use('*', ipRateLimit(200, 60 * 1000))
+// A high per-IP backstop: a school shares one IP, so the per-scope limits do the real work.
+app.use('*', globalRateLimit())
+// Deletes get their own tighter bucket, which slows a scripted wipe from a stolen session.
+app.on('DELETE', '/api/*', writeRateLimit())
 
 app.get('/health', (c) => c.json({
   status: 'ok',
@@ -202,6 +205,7 @@ if (import.meta.main) {
     branch: env('RENDER_GIT_BRANCH'),
     commit: env('RENDER_GIT_COMMIT')?.slice(0, 7),
   })
+  warnIfProxyUntrusted()
   // Every AI feature answers with a placeholder until this is fixed.
   if (!aiKey) log.warn('ai.not_configured', { hint: 'Set OPENROUTER_API_KEY' })
 }

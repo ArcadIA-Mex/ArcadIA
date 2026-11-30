@@ -26,7 +26,7 @@ Server measurements are written only after a successful response and completed p
 
 ## Data and privacy boundary
 
-Each stored row contains only authenticated school ID, random event UUID, server-derived teacher role, fixed feature/action/origin and server timestamp. No user IDs, names, prompts, answers, scores, files, resource IDs, URLs, free text or arbitrary metadata are stored. The authenticated user ID is used only in an ephemeral rate-limit key. Counts are school-level aggregates and must not be described as anonymous individual-user analytics.
+Each stored row contains only authenticated school ID, random event UUID, server-derived teacher role, fixed feature/action/origin and server timestamp. No user IDs, names, prompts, answers, scores, files, resource IDs, URLs, free text or arbitrary metadata are stored. The ingestion rate limit is keyed by client IP only (600 per minute, shared by a school's teachers); no user ID is used in it. Counts are school-level aggregates and must not be described as anonymous individual-user analytics.
 
 `POST /api/usage/events` requires an active teacher session. Exact payload:
 

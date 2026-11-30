@@ -8,6 +8,7 @@ import { Hono } from 'hono'
 import { csvCell } from '../../utils/csv'
 import { db, lockPublication } from '../../db/runtime'
 import type { AppEnv } from '../../middleware/auth'
+import { aiRateLimit, uploadRateLimit } from '../../middleware/rateLimit'
 import { newId } from '../../utils/id'
 import { errorName, log } from '../../utils/logger'
 import { parseStoredJson } from '../../utils/storedJson'
@@ -25,7 +26,7 @@ import { getTeacherClass } from './shared'
 /** Assignments: generation, publishing, submissions, AI grading, release and CSV export. */
 export const assignmentsRoutes = new Hono<AppEnv>()
 
-assignmentsRoutes.post('/assignments/rubric/interpret', bodyLimit({ maxSize: 100000, onError:c => c.json({errorCode:'rubric_too_large'},413) }), async c => {
+assignmentsRoutes.post('/assignments/rubric/interpret', aiRateLimit(), bodyLimit({ maxSize: 100000, onError:c => c.json({errorCode:'rubric_too_large'},413) }), async c => {
   const body = await c.req.json().catch(error => { if (error instanceof SyntaxError) return null; throw error })
   if (typeof body?.source !== 'string' || !body.source.trim() || body.source.length > 30000
     || typeof body.maxScore !== 'number' || !Number.isFinite(body.maxScore) || body.maxScore <= 0 || body.maxScore > 100) {
@@ -58,7 +59,7 @@ async function generateRubricSource(instructions:string, maxScore:number, langua
   return result.text.trim()
 }
 
-assignmentsRoutes.post('/assignments/rubric/generate', bodyLimit({maxSize:64_000,onError:c => c.json({errorCode:'rubric_too_large'},413)}), async c => {
+assignmentsRoutes.post('/assignments/rubric/generate', aiRateLimit(), bodyLimit({maxSize:64_000,onError:c => c.json({errorCode:'rubric_too_large'},413)}), async c => {
   const body = await c.req.json().catch(error => { if (error instanceof SyntaxError) return null; throw error })
   if (!validRubricInstructions(body?.instructions) ||
       typeof body.maxScore !== 'number' || !Number.isFinite(body.maxScore) || body.maxScore < 1 || body.maxScore > 100) return c.json({errorCode:'rubric_generation_invalid'},400)
@@ -108,7 +109,7 @@ assignmentsRoutes.put('/assignments/:id/rubric-plan', bodyLimit({maxSize:MAX_PLA
  * falling back to the model's own knowledge — that fallback IS the bug.
  */
 // Parse a teacher-owned rubric into editable text before assignment creation.
-assignmentsRoutes.post('/assignments/rubric', bodyLimit({ maxSize: 15 * 1024 * 1024, onError:c => c.json({errorCode:'rubric_too_large'},413) }), async c => {
+assignmentsRoutes.post('/assignments/rubric', uploadRateLimit(), aiRateLimit(), bodyLimit({ maxSize: 15 * 1024 * 1024, onError:c => c.json({errorCode:'rubric_too_large'},413) }), async c => {
   const body = await c.req.json().catch(error => { if (error instanceof SyntaxError) return null; throw error })
   const file = validateAssignmentFile(body?.file)
   if (!file) return c.json({ errorCode: 'rubric_file_invalid' }, 400)
@@ -118,7 +119,7 @@ assignmentsRoutes.post('/assignments/rubric', bodyLimit({ maxSize: 15 * 1024 * 1
   return c.json({ filename: file.filename, text: parsed.text, lowConfidence: !!parsed.lowConfidence })
 })
 
-assignmentsRoutes.post('/assignments/generate', async (c) => {
+assignmentsRoutes.post('/assignments/generate', aiRateLimit(), async (c) => {
   const user = c.get('user')
   const body = await c.req.json().catch(() => null)
   if (!body?.prompt) {
@@ -406,7 +407,7 @@ export function questionBreakdown(raw: string | null): Array<{ question: string;
 }
 
 // AI grade all pending submissions for an assignment
-assignmentsRoutes.post('/assignments/:id/ai-grade', async (c) => {
+assignmentsRoutes.post('/assignments/:id/ai-grade', aiRateLimit(), async (c) => {
   const user = c.get('user')
   const assignmentId = c.req.param('id')
 

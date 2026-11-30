@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { db } from '../../db/runtime'
 import type { AppEnv } from '../../middleware/auth'
+import { uploadRateLimit } from '../../middleware/rateLimit'
 import { newId } from '../../utils/id'
 import { getTeacherClass } from './shared'
 
@@ -64,7 +65,7 @@ notesRoutes.put('/class-notes/:classId', async (c) => {
 })
 
 // POST /api/teacher/class-notes/:classId/files — attach a file (base64) to a note
-notesRoutes.post('/class-notes/:classId/files', async (c) => {
+notesRoutes.post('/class-notes/:classId/files', uploadRateLimit(), async (c) => {
   const user = c.get('user')
   const classId = c.req.param('classId')
   const body = await c.req.json().catch(() => null)

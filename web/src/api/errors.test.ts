@@ -21,3 +21,9 @@ it('localizes mass grading errors without exposing server exception text', () =>
   expect(messageForError(error, 'fallback', 'es')).toBe('No se pudo asignar el trabajo');
   expect(messageForError(error, 'fallback', 'en')).toBe('Matching failed');
 });
+
+it('localizes rate limits instead of showing the server\'s Spanish text', () => {
+  const error = new ApiError('Demasiadas solicitudes, intenta más tarde', 429, { error: 'Demasiadas solicitudes, intenta más tarde', errorCode: 'rate_limited' });
+  expect(messageForError(error, 'fallback', 'en')).toBe('Too many requests. Wait a moment and try again.');
+  expect(messageForError(error, 'fallback', 'es')).toBe('Demasiadas solicitudes. Espera un momento e intenta de nuevo.');
+});

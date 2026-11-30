@@ -123,6 +123,13 @@ it('keeps Google OAuth unavailable errors inside the login screen',async()=>{
   expect(String(fetchMock.mock.calls[0]![0])).toMatch(/\/api\/auth\/google\/start\?response=json/);
   expect(sessionStorage.getItem('arcadia.google.transaction')).toBeNull();
 });
+it('says to wait, not that Google is unavailable, when Google sign-in is rate limited',async()=>{
+  fetchMock.mockResolvedValue(response({error:'Demasiadas solicitudes, intenta más tarde',errorCode:'rate_limited'},429));
+  show('/ingresar');
+  await userEvent.click(await screen.findByRole('button',{name:'Continuar con Google'}));
+  await screen.findByText('Demasiados intentos. Espera unos minutos e intenta de nuevo.');
+  expect(screen.queryByText('El acceso con Google no está disponible. Usa tu correo y contraseña.')).toBeNull();
+});
 it('clears a rejected session and returns to sign in',async()=>{
   tokenStore.set('unit-test-session'); fetchMock.mockResolvedValue(response({error:'expired'},401));
   show('/estudiante'); await screen.findByLabelText('Correo electrónico');

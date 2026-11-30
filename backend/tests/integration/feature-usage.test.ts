@@ -51,11 +51,12 @@ test('cleanup removes events at and before the retention boundary', async () => 
   await purgeExpiredFeatureUsage(now)
   expect(db.query('SELECT created_at FROM feature_usage_events').all()).toEqual([{ created_at: cutoff + 1 }])
 })
-test('changing forwarded IP cannot bypass the per-account ingestion limit', async () => {
+test('the ingestion limit follows the client IP, not the account', async () => {
+  const from = async (token: string, ip: string) => app.request('/api/usage/events', authed(token, { method: 'POST', ip, body: { events: [event()] } }))
   const token = await asTeacher1()
-  for (let i = 0; i < 60; i++) expect((await send(token, [event()])).status).toBe(200)
-  expect((await send(token, [event()])).status).toBe(429)
-  expect((await send(await asTeacher2(), [event()])).status).toBe(200)
+  for (let i = 0; i < 600; i++) expect((await from(token, '192.0.2.10')).status).toBe(200)
+  expect((await from(await asTeacher2(), '192.0.2.10')).status).toBe(429)
+  expect((await from(token, '192.0.2.11')).status).toBe(200)
 })
 
 test('only successful teacher actions produce completion events and telemetry failure preserves publication', async () => {

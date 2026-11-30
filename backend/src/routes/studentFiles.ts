@@ -4,6 +4,7 @@ import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { db } from '../db/runtime'
 import type { AppEnv } from '../middleware/auth'
+import { uploadRateLimit } from '../middleware/rateLimit'
 import { mexicoDayStart } from '../utils/calendar'
 import { getStudentLimits, refundPrompt, reservePrompt } from '../services/studentQuota'
 import { deleteUserFile, getUserFile, isKnownUpload, listUserFiles, uploadUserFile, type FileOwner } from '../services/userFiles'
@@ -30,7 +31,7 @@ async function uploadsToday(userId: string) {
   return Number(row.n)
 }
 
-studentFilesRoutes.post('/files', bodyLimit({
+studentFilesRoutes.post('/files', uploadRateLimit(), bodyLimit({
   maxSize: 15 * 1024 * 1024,
   onError: c => c.json({ error: 'El archivo supera el tamaño máximo (10 MB).', errorCode: 'file_too_large' }, 413),
 }), async c => {

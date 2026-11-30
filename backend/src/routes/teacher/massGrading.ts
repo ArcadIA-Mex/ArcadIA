@@ -5,6 +5,7 @@ import { regradableSql, retryableSql } from '../../services/gradingEligibility'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { AppEnv } from '../../middleware/auth'
+import { aiRateLimit, uploadRateLimit } from '../../middleware/rateLimit'
 import { db, lockPublication } from '../../db/runtime'
 import { atomicRoute } from '../../db/atomicRoute'
 import { newId } from '../../utils/id'
@@ -13,7 +14,7 @@ import { undoPaperMatch, attachPaper, massRoster, PaperMatchConflict } from '../
 import { log } from '../../utils/logger'
 
 export const massGradingRoutes = new Hono<AppEnv>()
-massGradingRoutes.post('/mass-grading/:assignmentId/files', bodyLimit({ maxSize:15*1024*1024 }), atomicRoute(async c => {
+massGradingRoutes.post('/mass-grading/:assignmentId/files', uploadRateLimit(), bodyLimit({ maxSize:15*1024*1024 }), atomicRoute(async c => {
   const teacher = c.get('user').sub
   await lockPublication(`mass:${teacher}`)
   const a = await db.query('SELECT * FROM published_assignments WHERE id = ? AND teacher_id = ?').get(c.req.param('assignmentId'), teacher)
@@ -63,7 +64,7 @@ massGradingRoutes.post('/mass-grading/papers/:id/match', async c => {
   }
 })
 
-massGradingRoutes.post('/mass-grading/:assignmentId/retry', atomicRoute(async c => {
+massGradingRoutes.post('/mass-grading/:assignmentId/retry', aiRateLimit(), atomicRoute(async c => {
   const teacherId = c.get('user').sub
   await lockPublication(`mass:${teacherId}`)
   const assignment = await db.query('SELECT id FROM published_assignments WHERE id = ? AND teacher_id = ?').get(c.req.param('assignmentId'), teacherId)
@@ -75,7 +76,7 @@ massGradingRoutes.post('/mass-grading/:assignmentId/retry', atomicRoute(async c 
 }))
 
 // Temporary recovery control. Never reset a live claim or a published grade.
-massGradingRoutes.post('/mass-grading/:assignmentId/retry-grading', atomicRoute(async c => {
+massGradingRoutes.post('/mass-grading/:assignmentId/retry-grading', aiRateLimit(), atomicRoute(async c => {
   const teacherId = c.get('user').sub
   const body = await c.req.json().catch(() => null)
   if (!body || (body.submissionId !== undefined && typeof body.submissionId !== 'string')) return c.json({error:'Invalid request',errorCode:'mass_grading_request_failed'},400)
@@ -90,7 +91,7 @@ massGradingRoutes.post('/mass-grading/:assignmentId/retry-grading', atomicRoute(
   return c.json<QueuedResponse>({queued:rows.length})
 }))
 
-massGradingRoutes.post('/mass-grading/:assignmentId/papers/:submissionId/regrade', bodyLimit({ maxSize: 16 * 1024 }), async c => {
+massGradingRoutes.post('/mass-grading/:assignmentId/papers/:submissionId/regrade', aiRateLimit(), bodyLimit({ maxSize: 16 * 1024 }), async c => {
   const body = await c.req.json().catch(() => null)
   if (!body || (body.guidance !== undefined && (typeof body.guidance !== 'string' || body.guidance.length > 2000))) {
     return c.json({errorCode:'grade_invalid_guidance'},400)

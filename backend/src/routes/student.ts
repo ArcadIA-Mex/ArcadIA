@@ -7,6 +7,7 @@ import { validateAssignmentFile, downloadAssignmentFile } from '../services/assi
 import { Hono } from 'hono'
 import { db, withTransaction } from '../db/runtime'
 import { authMiddleware, requireRole, type AppEnv } from '../middleware/auth'
+import { aiRateLimit, uploadRateLimit } from '../middleware/rateLimit'
 import { newId } from '../utils/id'
 import { errorName, log } from '../utils/logger'
 import { parseStoredJson } from '../utils/storedJson'
@@ -54,7 +55,7 @@ async function dispatchAgent(agent: string, body: any, user: any) {
 
 const VALID_AGENTS = ['explica', 'resumia', 'destaca', 'planifica', 'busca']
 
-studentRoutes.post('/agent', async (c) => {
+studentRoutes.post('/agent', aiRateLimit(), async (c) => {
   const user = c.get('user')
   const body = await c.req.json().catch(() => null)
 
@@ -721,7 +722,7 @@ studentRoutes.post('/assignments/:id/submit', async (c) => {
 })
 
 // File and submission are committed together; no orphaned uploads or partial submissions.
-studentRoutes.post('/assignments/:id/submit-file', bodyLimit({ maxSize: 15 * 1024 * 1024 }), atomicRoute(async c => {
+studentRoutes.post('/assignments/:id/submit-file', uploadRateLimit(), bodyLimit({ maxSize: 15 * 1024 * 1024 }), atomicRoute(async c => {
   const user = c.get('user')
   const assignment = await db.query(`SELECT id FROM published_assignments
     WHERE id = ? AND school_id = ? AND grade = ? AND group_name = ? AND assignment_type = 'upload'`)

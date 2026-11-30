@@ -115,7 +115,8 @@ Runtime logs are one JSON object per line (`src/utils/logger.ts`), so Render's l
   |---|---|---|
   | `http.unhandled` | error | An error reached the global handler; carries the error and stack. |
   | `cors.rejected`, `cors.rejected_suppressed` | warn | A browser origin was refused, once per origin, up to 100 origins; after that one `suppressed` line. Add a real origin to `ALLOWED_ORIGINS`. |
-  | `ratelimit.blocked` | warn | A client hit a rate limit (scope, limit, and the IP, or the user id for per-account limits), once per client per window. |
+  | `ratelimit.blocked` | warn | A client IP hit a rate limit (`scope`, `bucket`: ip, ip_failures, ip_identity or in_flight, `ip`, `limit`, `windowSeconds`, `retryAfterSeconds`), once per bucket per window. Never the email or user behind an identity bucket. See [Rate limits](#rate-limits). |
+  | `ratelimit.proxy_untrusted` | warn | Startup on a deployed server (`NODE_ENV=production` or `RENDER_GIT_COMMIT` set) without `TRUST_PROXY=1`: every client shares the proxy's IP and so one rate-limit bucket. |
   | `server.started`, `db.ready`, `ai.not_configured` | info, info, warn | Startup: port, branch, commit, and whether an AI key is set. |
   | `logger.invalid_level` | warn | `LOG_LEVEL` held an unknown value; info is used instead. Logged once. |
   | `db.quarantined`, `db.quarantine_failed`, `db.started_empty`, `db.repaired_invisible_grades` | error, error, error, warn | SQLite recovery at startup. |
@@ -189,6 +190,27 @@ Runtime logs are one JSON object per line (`src/utils/logger.ts`), so Render's l
   | `admin.rebuild_fts_failed`, `admin.reimport_indices_failed`, `pedagogy.refresh_failed` | error | The cause behind those routes' 500 responses. |
 - **Content stays out.** Log ids, statuses, durations and sizes only. Never prompts, answers, file contents, emails, names, tokens or query strings.
 - Command-line scripts (`src/scripts/`) keep their plain console output.
+
+## Rate limits
+
+Every limit is keyed by the client's IP (`src/middleware/rateLimit.ts`). A whole school usually shares one IP, so limits are sized for a class, not one person. Counters live in memory: they reset on restart and aren't shared between instances. A blocked request gets `429 { errorCode: 'rate_limited' }` with a `Retry-After` header in seconds (exposed to the browser through CORS).
+
+| Scope | Limit per IP | Applies to |
+|---|---|---|
+| `global` | 3,000 / minute | Every request. A backstop; the scopes below do the real work. |
+| `login` | 100 **failed** / 15 min, and 10 **failed** for one email | `POST /api/auth/login` |
+| `register` | 100 **failed** / 15 min, and 10 **failed** for one email | `POST /api/auth/register` |
+| `password` | 100 **failed** / 15 min, and 10 **failed** for one user | `POST /api/auth/change-password` |
+| `oauth` | 300 / 15 min | `GET /api/auth/google/start` |
+| `ai` | 300 / minute | Assistants, agents, quiz/assignment/rubric/lesson generation, AI grading, mass-grading retry and regrade, pedagogy refresh |
+| `upload` | 300 / minute | Student and teacher file uploads, assignment file submissions, rubric files, mass-grading papers, class note files |
+| `write` | 30 / minute | Every `DELETE /api/*` |
+| `feature-usage` | 600 / minute | `POST /api/usage/events` |
+
+- **Failure-only scopes** count completed 4xx responses only. Correct sign-ins never use up a school's limit, and server errors (5xx) don't count, so an outage doesn't leave a school locked out afterwards. The per-email bucket means one student's typos lock out only that email from that IP.
+- **Attempts in progress** on those scopes are capped at 30 per IP. That leaves room for a class signing in at once while bounding bursts of parallel guesses; a request over the cap gets `Retry-After: 1`.
+- **Behind Render's proxy, set `TRUST_PROXY=1`.** Without it the socket IP is the proxy's and every client shares one bucket. Startup logs `ratelimit.proxy_untrusted` when deployed (`NODE_ENV=production` or Render's `RENDER_GIT_COMMIT` is set) without it.
+- Per-account daily quotas (student prompts and uploads, teacher assistant messages) are separate usage caps and still apply.
 
 ## Deploys
 

@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { AppEnv } from '../middleware/auth'
+import { aiRateLimit } from '../middleware/rateLimit'
 import { GenerationError } from '../services/generationError'
 import { countTodayPrompts, getStudentLimits, refundPrompt, reservePrompt } from '../services/studentQuota'
 import { generateStudyItem, prepareStudyRequest, studyPromptLog } from '../services/studyItems'
@@ -32,7 +33,7 @@ function failure(c: Context<AppEnv>, error: unknown) {
  * Generates an item. It costs one prompt of the student's daily quota, reserved before the
  * model runs and given back when generation fails, the same as the chat agents.
  */
-studyRoutes.post('/study', bodyLimit({ maxSize: 8_000 }), async c => {
+studyRoutes.post('/study', aiRateLimit(), bodyLimit({ maxSize: 8_000 }), async c => {
   const user = c.get('user')
   const body = await c.req.json().catch(() => null)
   let request

@@ -5,7 +5,7 @@ import { hashPassword, verifyPassword } from '../utils/crypto'
 import { signAccessToken } from '../utils/jwt'
 import { newId } from '../utils/id'
 import { authMiddleware } from '../middleware/auth'
-import { loginRateLimit } from '../middleware/rateLimit'
+import { loginRateLimit, oauthRateLimit, passwordRateLimit, registerRateLimit } from '../middleware/rateLimit'
 import { env } from '../utils/env'
 import { log, type LogFields } from '../utils/logger'
 import { createHmac, randomUUID } from 'node:crypto'
@@ -50,7 +50,7 @@ function trustedGoogleEmail(email: string, hostedDomain: unknown) {
   return typeof hostedDomain === 'string' && hostedDomain.trim().length > 0
 }
 
-authRoutes.get('/google/start', async (c) => {
+authRoutes.get('/google/start', oauthRateLimit(), async (c) => {
   const jsonResponse = c.req.query('response') === 'json'
   if (!googleConfigured()) return c.json({ error: 'Google OAuth no está configurado.' }, 503)
   const configuredOrigin = env('GOOGLE_FRONTEND_ORIGIN')!.replace(/\/+$/, '')
@@ -181,7 +181,7 @@ authRoutes.post('/login', loginRateLimit(), async (c) => {
   })
 })
 
-authRoutes.post('/register', loginRateLimit(), async (c) => {
+authRoutes.post('/register', registerRateLimit(), async (c) => {
   const body = await c.req.json().catch(() => null)
   if (!body?.code || !body?.email || !body?.password || !body?.nombre || !body?.apellido) {
     return c.json({ error: 'Todos los campos son requeridos' }, 400)
@@ -279,7 +279,7 @@ authRoutes.post('/logout', authMiddleware, async (c) => {
   return c.json({ ok: true })
 })
 
-authRoutes.post('/change-password', authMiddleware, async (c) => {
+authRoutes.post('/change-password', authMiddleware, passwordRateLimit(), async (c) => {
   const body = await c.req.json().catch(() => null)
   if (!body?.currentPassword || !body?.newPassword) {
     return c.json({ error: 'Contraseñas requeridas' }, 400)

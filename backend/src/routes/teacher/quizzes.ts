@@ -2,6 +2,7 @@ import { atomicRoute } from '../../db/atomicRoute'
 import { Hono } from 'hono'
 import { db, lockPublication } from '../../db/runtime'
 import type { AppEnv } from '../../middleware/auth'
+import { aiRateLimit } from '../../middleware/rateLimit'
 import { newId } from '../../utils/id'
 import { log } from '../../utils/logger'
 import { renumberPublishedQuizzes } from '../../services/publishedQuizzes'
@@ -16,7 +17,7 @@ import { getTeacherClass } from './shared'
 export const quizzesRoutes = new Hono<AppEnv>()
 
 // Quiz generation — grounded in ingested textbook for grade + subject
-quizzesRoutes.post('/quiz', async (c) => {
+quizzesRoutes.post('/quiz', aiRateLimit(), async (c) => {
   const body = await c.req.json().catch(() => null)
   const user = c.get('user')
   // The class is the source of truth for grade and subject. `grade`/`subject`
