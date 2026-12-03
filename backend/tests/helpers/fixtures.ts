@@ -51,6 +51,7 @@ export const SUBJECT_2 = 'Lenguajes'
 
 /** Every table the fixtures touch, child-first so foreign keys stay satisfied. */
 const TABLES = [
+  'hidden_records',
   'feature_usage_events',
   'student_study_items',
   'user_files',

@@ -699,7 +699,7 @@ export const es = {
     "emptyText": "Genera una tarea con IA a partir del libro de tu clase.",
     "delete": "Eliminar",
     "deleteTitle": "¿Eliminar \"{title}\"?",
-    "deleteBody": "Se borrarán también las entregas de tus estudiantes. Esta acción no se puede deshacer.",
+    "deleteBody": "También se eliminan las entregas de tus estudiantes. Si fue un error, soporte puede recuperarla durante 30 días.",
     "deleted": "Tarea eliminada.",
     "newTitle": "Nueva tarea",
     "newSubtitle": "Elige la clase y la unidad; la IA propone preguntas basadas en el libro y tú las editas antes de publicar.",
@@ -985,11 +985,6 @@ export const es = {
     "removeBody": "Dejará de ver el trabajo nuevo de esta clase. Su historial se conserva.",
     "added": "Estudiante agregado.",
     "removed": "Estudiante quitado.",
-    "delete": "Eliminar clase",
-    "deleteTitle": "¿Eliminar la clase {name}?",
-    "deleteBody": "Si la clase tiene trabajo publicado se archivará para conservar las calificaciones.",
-    "deletedArchived": "La clase tenía trabajo publicado; se archivó.",
-    "deleted": "Clase eliminada.",
     "noStudents": "Aún no hay estudiantes en esta clase.",
     "changesNote": "Los cambios aparecen en el inicio de docentes y estudiantes en menos de un minuto."
   },
@@ -1149,7 +1144,7 @@ export const es = {
     "emptyText": "Genera un cuestionario a partir de una unidad del libro.",
     "delete": "Eliminar",
     "deleteTitle": "¿Eliminar {title}?",
-    "deleteBody": "También se borrarán las respuestas de tus estudiantes.",
+    "deleteBody": "También se eliminan las respuestas de tus estudiantes. Si fue un error, soporte puede recuperarlo durante 30 días.",
     "deleted": "Cuestionario eliminado.",
     "attemptsTitle": "Respuestas recientes",
     "attemptsCaption": "Respuestas de estudiantes",
@@ -1464,6 +1459,7 @@ export const es = {
     "point2": "Un proveedor de inteligencia artificial procesa el texto de tus preguntas y de las tareas que entregas para responderte y proponer calificaciones.",
     "point3": "Tu escuela administra tu cuenta y tus datos.",
     "point4": "Si adjuntas una foto o un PDF en el chat, el proveedor de inteligencia artificial lo procesa para leerlo. Guardamos solo el texto, por 30 días.",
+    "point5": "Lo que eliminas se guarda hasta 30 días por si fue un error, y después se borra por completo.",
     "more": "Lee el aviso de privacidad completo",
     "ok": "Entendido",
     "failed": "No pudimos guardar tu respuesta. Intenta de nuevo."
@@ -1575,7 +1571,8 @@ export const es = {
     "backHome": "Volver al inicio",
     "crashTitle": "Algo salió mal",
     "crashBody": "Ocurrió un error inesperado. Recarga la página o vuelve al inicio.",
-    "rateLimited": "Demasiados intentos. Espera unos minutos e intenta de nuevo."
+    "rateLimited": "Demasiados intentos. Espera unos minutos e intenta de nuevo.",
+    "tooManyRequests": "Demasiadas solicitudes. Espera un momento e intenta de nuevo."
   },
   "public": {
     "tagline": "Más simple para enseñar. Más claro para aprender."
@@ -1765,7 +1762,7 @@ export const es = {
     "saved": "Plan guardado",
     "delete": "Eliminar plan",
     "deleteTitle": "¿Eliminar «{title}»?",
-    "deleteBody": "El plan se borra para siempre.",
+    "deleteBody": "El plan se elimina. Si fue un error, soporte puede recuperarlo durante 30 días.",
     "deleted": "Plan eliminado",
     "conflict": "Este plan cambió en otra pestaña. Carga la versión guardada para seguir editando.",
     "loadSaved": "Cargar la versión guardada"
@@ -1818,7 +1815,7 @@ export const es = {
     "back": "Mi estudio",
     "delete": "Eliminar",
     "deleteTitle": "¿Eliminar «{title}»?",
-    "deleteBody": "Se borra para siempre.",
+    "deleteBody": "Se elimina. Si fue un error, soporte puede recuperarlo durante 30 días.",
     "deleted": "Material eliminado",
     "source": "{book}, pág. {page}",
     "sources": "Fuentes",

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { login, navTo } from './support';
+import { login, navTo, passClickThrottle } from './support';
 
 test('teacher generates a lesson plan, edits it and saves', async ({ page }) => {
   await login(page, 'docente');
@@ -31,6 +31,7 @@ test('teacher generates a lesson plan, edits it and saves', async ({ page }) => 
   await page.getByRole('button', { name: 'Guardar plan' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'pero la clase dura 45' })).toBeVisible();
   await page.getByLabel('Duración (minutos)').fill('50');
+  await passClickThrottle(page);
   await page.getByRole('button', { name: 'Guardar plan' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Plan guardado' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: 'Tablas de proporcionalidad' })).toBeVisible();

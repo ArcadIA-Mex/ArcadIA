@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { db } from '../../db/runtime'
 import type { AppEnv } from '../../middleware/auth'
+import { aiRateLimit } from '../../middleware/rateLimit'
 import { newId } from '../../utils/id'
 import { log } from '../../utils/logger'
 import { parseStoredJson } from '../../utils/storedJson'
@@ -475,7 +476,7 @@ insightsRoutes.get('/pedagogy', async (c) => {
 // POST /api/teacher/pedagogy/refresh
 // 3-step pipeline: (1) AI concept labeling → (2) in-code clustering with accurate counts →
 // (3) AI misconception articulation + RAG prescriptions. AI never counts students.
-insightsRoutes.post('/pedagogy/refresh', async (c) => {
+insightsRoutes.post('/pedagogy/refresh', aiRateLimit(), async (c) => {
   const user = c.get('user')
   const scope = await subjectScope(user.sub, user.schoolId, 'owned')
   const gradeQ = c.req.query('grade')

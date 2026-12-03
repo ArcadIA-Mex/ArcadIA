@@ -280,7 +280,7 @@ describe('saved items', () => {
     expect((await call(other, 'GET', `/study/${item.id}`)).status).toBe(404)
     expect((await call(other, 'PUT', `/study/${item.id}`, { revision: 1, content: item.content })).status).toBe(404)
     expect((await call(other, 'POST', `/study/${item.id}/attempt`, { known: [0] })).status).toBe(404)
-    expect((await call(other, 'DELETE', `/study/${item.id}`)).status).toBe(404)
+    expect((await call(other, 'POST', `/study/${item.id}/hide`)).status).toBe(404)
     expect((await call(await asStudent1(), 'GET', `/study/${item.id}`)).status).toBe(200)
 
     const teacher = await asTeacher1()
@@ -369,7 +369,7 @@ describe('saved items', () => {
   test('can be deleted by their owner', async () => {
     const item = await savedCards()
     const token = await asStudent1()
-    expect((await call(token, 'DELETE', `/study/${item.id}`)).json).toEqual({ id: item.id, deleted: true })
+    expect((await call(token, 'POST', `/study/${item.id}/hide`)).json).toEqual({ id: item.id, hidden: true })
     expect((await call(token, 'GET', `/study/${item.id}`)).status).toBe(404)
   })
 })

@@ -4,7 +4,7 @@ import { RotateCcw, Send } from 'lucide-react';
 import type { AgentName } from '@/api';
 import { useAuth } from '@/auth';
 import { useI18n } from '@/i18n';
-import { Button, Muted, Row, Spinner, Switch, TextArea } from '@/ui';
+import { Button, Muted, Row, Spinner, Switch, TextArea, useThrottledCallback } from '@/ui';
 import { cx } from '@/ui/cx';
 import { MessageList } from '@/features/assistant/shared/MessageList';
 import { StudentTurnBody, studentRequestError } from '@/features/assistant/student/StudentActionCard';
@@ -34,9 +34,11 @@ function StudentPanelChat({ agent, subject, sectionId, storageKey, presets = [] 
   const chat = useStudentChat({ contextKey: storageKey, subject, sectionId });
   const [input, setInput] = useState('');
 
-  function send(text: string) {
+  // Enter, the send button, presets and suggestion chips share one throttle: every
+  // send spends the daily quota, so Enter followed by a click must send once.
+  const send = useThrottledCallback((text: string) => {
     if (chat.send(text)) setInput('');
-  }
+  });
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {

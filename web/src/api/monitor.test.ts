@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { teacher } from './endpoints';
 import { get } from './client';
-vi.mock('./client', () => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), del: vi.fn() }));
+vi.mock('./client', () => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn() }));
 beforeEach(() => vi.clearAllMocks());
 it.each([[], null, {}, { items: [] }, { items: [], nextCursor: 42 }])('rejects incompatible monitor responses: %j', async response => {
   vi.mocked(get).mockResolvedValue(response);

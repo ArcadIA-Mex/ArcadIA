@@ -34,6 +34,7 @@ export function PrivacyNotice() {
         <li>{t('privacyNotice.point2')}</li>
         <li>{t('privacyNotice.point3')}</li>
         <li>{t('privacyNotice.point4')}</li>
+        <li>{t('privacyNotice.point5')}</li>
       </ul>
       <a href="/privacidad" target="_blank" rel="noopener">
         {t('privacyNotice.more')}

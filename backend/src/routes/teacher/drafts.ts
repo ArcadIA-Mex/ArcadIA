@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { AppEnv } from '../../middleware/auth'
+import { writeRateLimit } from '../../middleware/rateLimit'
 import { DraftError, createDraft, discardDraft, getDraft, listDrafts, updateDraft } from '../../services/assessmentDrafts'
 import { DRAFT_LIMITS, type AssessmentDraft, type DraftListResponse } from '@shared/assessments/draftContract'
 
@@ -42,9 +43,9 @@ draftsRoutes.put('/drafts/:id', draftBodyLimit, async c => {
   } catch (error) { return failure(c, error) }
 })
 
-draftsRoutes.delete('/drafts/:id', async c => {
+draftsRoutes.post('/drafts/:id/hide', writeRateLimit(), async c => {
   try {
     await discardDraft(c.get('user'), c.req.param('id'))
-    return c.json({ id: c.req.param('id'), status: 'discarded' })
+    return c.json({ id: c.req.param('id'), hidden: true })
   } catch (error) { return failure(c, error) }
 })

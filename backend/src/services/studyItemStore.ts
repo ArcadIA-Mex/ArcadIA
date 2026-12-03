@@ -1,5 +1,6 @@
 import { db } from '../db/runtime'
 import { newId } from '../utils/id'
+import { hideRecord } from './hiddenRecords'
 import type { JWTPayload } from '../utils/jwt'
 import {
   STUDY_LIMITS, parseStudyAttempt, parseStudyContent, scoreStudyAttempt, studySize,
@@ -171,8 +172,11 @@ export async function recordStudyAttempt(owner: StudyOwner, id: string, body: un
   return toItem(updated)
 }
 
-export async function deleteStudyItem(owner: StudyOwner, id: string) {
-  const deleted = await db.query('DELETE FROM student_study_items WHERE id = ? AND student_id = ? AND school_id = ? RETURNING id')
-    .get(id, owner.sub, owner.schoolId)
-  if (!deleted) throw studyNotFound()
+/** "Delete": kept 30 days in hidden_records, then purged. */
+export async function hideStudyItem(owner: StudyOwner, id: string) {
+  const hidden = await hideRecord({
+    entity: 'study_item', recordId: id, schoolId: owner.schoolId, hiddenBy: owner.sub,
+    item: { table: 'student_study_items', where: 'id = ? AND student_id = ? AND school_id = ?', params: [id, owner.sub, owner.schoolId] },
+  })
+  if (!hidden) throw studyNotFound()
 }

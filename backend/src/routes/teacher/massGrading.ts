@@ -5,6 +5,8 @@ import { regradableSql, retryableSql } from '../../services/gradingEligibility'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { AppEnv } from '../../middleware/auth'
+import { aiRateLimit, uploadRateLimit, writeRateLimit } from '../../middleware/rateLimit'
+import { hideRecord } from '../../services/hiddenRecords'
 import { db, lockPublication } from '../../db/runtime'
 import { atomicRoute } from '../../db/atomicRoute'
 import { newId } from '../../utils/id'
@@ -13,7 +15,7 @@ import { undoPaperMatch, attachPaper, massRoster, PaperMatchConflict } from '../
 import { log } from '../../utils/logger'
 
 export const massGradingRoutes = new Hono<AppEnv>()
-massGradingRoutes.post('/mass-grading/:assignmentId/files', bodyLimit({ maxSize:15*1024*1024 }), atomicRoute(async c => {
+massGradingRoutes.post('/mass-grading/:assignmentId/files', uploadRateLimit(), bodyLimit({ maxSize:15*1024*1024 }), atomicRoute(async c => {
   const teacher = c.get('user').sub
   await lockPublication(`mass:${teacher}`)
   const a = await db.query('SELECT * FROM published_assignments WHERE id = ? AND teacher_id = ?').get(c.req.param('assignmentId'), teacher)
@@ -63,7 +65,7 @@ massGradingRoutes.post('/mass-grading/papers/:id/match', async c => {
   }
 })
 
-massGradingRoutes.post('/mass-grading/:assignmentId/retry', atomicRoute(async c => {
+massGradingRoutes.post('/mass-grading/:assignmentId/retry', aiRateLimit(), atomicRoute(async c => {
   const teacherId = c.get('user').sub
   await lockPublication(`mass:${teacherId}`)
   const assignment = await db.query('SELECT id FROM published_assignments WHERE id = ? AND teacher_id = ?').get(c.req.param('assignmentId'), teacherId)
@@ -75,7 +77,7 @@ massGradingRoutes.post('/mass-grading/:assignmentId/retry', atomicRoute(async c 
 }))
 
 // Temporary recovery control. Never reset a live claim or a published grade.
-massGradingRoutes.post('/mass-grading/:assignmentId/retry-grading', atomicRoute(async c => {
+massGradingRoutes.post('/mass-grading/:assignmentId/retry-grading', aiRateLimit(), atomicRoute(async c => {
   const teacherId = c.get('user').sub
   const body = await c.req.json().catch(() => null)
   if (!body || (body.submissionId !== undefined && typeof body.submissionId !== 'string')) return c.json({error:'Invalid request',errorCode:'mass_grading_request_failed'},400)
@@ -90,7 +92,7 @@ massGradingRoutes.post('/mass-grading/:assignmentId/retry-grading', atomicRoute(
   return c.json<QueuedResponse>({queued:rows.length})
 }))
 
-massGradingRoutes.post('/mass-grading/:assignmentId/papers/:submissionId/regrade', bodyLimit({ maxSize: 16 * 1024 }), async c => {
+massGradingRoutes.post('/mass-grading/:assignmentId/papers/:submissionId/regrade', aiRateLimit(), bodyLimit({ maxSize: 16 * 1024 }), async c => {
   const body = await c.req.json().catch(() => null)
   if (!body || (body.guidance !== undefined && (typeof body.guidance !== 'string' || body.guidance.length > 2000))) {
     return c.json({errorCode:'grade_invalid_guidance'},400)
@@ -130,12 +132,16 @@ massGradingRoutes.get('/mass-grading/:assignmentId/grade-status', async c => {
   return c.json<GradeStatusResponse>({submissions:submissions.map(s => ({id:s.id,status:s.status,released:s.released,graded_at:s.graded_at,active:s.active,...gradingState(a,s)})),matchingActive:!!matching})
 })
 
-// Unmatched papers can be discarded without touching student-owned submissions.
-massGradingRoutes.delete('/mass-grading/papers/:id', atomicRoute(async c => {
-  const removed = await db.query(`DELETE FROM bulk_grading_documents
-    WHERE id = ? AND status IN ('pending','error')
+// Unmatched papers can be removed ("Remove paper") without touching student-owned submissions.
+// They are hidden: kept 30 days in hidden_records, and gone from the batch and its upload cap.
+massGradingRoutes.post('/mass-grading/papers/:id/hide', writeRateLimit(), atomicRoute(async c => {
+  const user = c.get('user')
+  const paperId = c.req.param('id') ?? ''
+  const hidden = await hideRecord({
+    entity: 'mass_grading_paper', recordId: paperId, schoolId: user.schoolId, hiddenBy: user.sub,
+    item: { table: 'bulk_grading_documents', where: `id = ? AND status IN ('pending','error')
       AND session_id IN (SELECT id FROM bulk_grading_sessions WHERE teacher_id = ?)
-      AND NOT EXISTS (SELECT 1 FROM assignment_files WHERE bulk_document_id = bulk_grading_documents.id)
-    RETURNING id`).get(c.req.param('id'),c.get('user').sub)
-  return removed ? c.json({ok:true}) : c.json({errorCode:'mass_grading_match_failed'},409)
+      AND NOT EXISTS (SELECT 1 FROM assignment_files WHERE bulk_document_id = bulk_grading_documents.id)`, params: [paperId, user.sub] },
+  })
+  return hidden ? c.json({id:paperId,hidden:true}) : c.json({errorCode:'mass_grading_match_failed'},409)
 }))

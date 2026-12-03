@@ -1,11 +1,12 @@
 import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { AppEnv } from '../middleware/auth'
+import { aiRateLimit, writeRateLimit } from '../middleware/rateLimit'
 import { GenerationError } from '../services/generationError'
 import { countTodayPrompts, getStudentLimits, refundPrompt, reservePrompt } from '../services/studentQuota'
 import { generateStudyItem, prepareStudyRequest, studyPromptLog } from '../services/studyItems'
 import {
-  StudyItemError, deleteStudyItem, getStudyItem, listStudyItems, recordStudyAttempt, studyNotFound, updateStudyItem,
+  StudyItemError, getStudyItem, hideStudyItem, listStudyItems, recordStudyAttempt, studyNotFound, updateStudyItem,
 } from '../services/studyItemStore'
 import { STUDY_LIMITS, type StudyCreateResponse, type StudyItem, type StudyListResponse } from '@shared/study/studyContract'
 import { log } from '../utils/logger'
@@ -32,7 +33,7 @@ function failure(c: Context<AppEnv>, error: unknown) {
  * Generates an item. It costs one prompt of the student's daily quota, reserved before the
  * model runs and given back when generation fails, the same as the chat agents.
  */
-studyRoutes.post('/study', bodyLimit({ maxSize: 8_000 }), async c => {
+studyRoutes.post('/study', aiRateLimit(), bodyLimit({ maxSize: 8_000 }), async c => {
   const user = c.get('user')
   const body = await c.req.json().catch(() => null)
   let request
@@ -84,9 +85,9 @@ studyRoutes.post('/study/:id/attempt', bodyLimit({ maxSize: 16_000 }), async c =
   } catch (error) { return failure(c, error) }
 })
 
-studyRoutes.delete('/study/:id', async c => {
+studyRoutes.post('/study/:id/hide', writeRateLimit(), async c => {
   try {
-    await deleteStudyItem(c.get('user'), c.req.param('id'))
-    return c.json({ id: c.req.param('id'), deleted: true })
+    await hideStudyItem(c.get('user'), c.req.param('id'))
+    return c.json({ id: c.req.param('id'), hidden: true })
   } catch (error) { return failure(c, error) }
 })

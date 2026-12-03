@@ -138,7 +138,7 @@ describe('ownership', () => {
     const teacher2 = await asTeacher2()
     expect((await request(teacher2, `/api/teacher/lessons/${plan.id}`)).status).toBe(404)
     expect((await request(teacher2, `/api/teacher/lessons/${plan.id}`, 'PUT', { revision: 1, content: plan.content })).status).toBe(404)
-    expect((await request(teacher2, `/api/teacher/lessons/${plan.id}`, 'DELETE')).status).toBe(404)
+    expect((await request(teacher2, `/api/teacher/lessons/${plan.id}/hide`, 'POST')).status).toBe(404)
     expect((await request(teacher2, '/api/teacher/lessons')).body.lessons).toEqual([])
     expect((await request(await asStudent1(), '/api/teacher/lessons')).status).toBe(403)
 
@@ -154,7 +154,7 @@ describe('ownership', () => {
     const teacher1 = await asTeacher1()
     expect((await request(teacher1, `/api/teacher/lessons/${plan.id}`)).status).toBe(404)
     expect((await request(teacher1, '/api/teacher/lessons')).body.lessons).toEqual([])
-    expect((await request(teacher1, `/api/teacher/lessons/${plan.id}`, 'DELETE')).status).toBe(404)
+    expect((await request(teacher1, `/api/teacher/lessons/${plan.id}/hide`, 'POST')).status).toBe(404)
   })
 
   test('the list holds summaries of my plans, newest first', async () => {
@@ -218,9 +218,9 @@ describe('edits', () => {
   test('a deleted plan is gone', async () => {
     const teacher1 = await asTeacher1()
     const plan = await createPlan(teacher1)
-    expect((await request(teacher1, `/api/teacher/lessons/${plan.id}`, 'DELETE')).body).toEqual({ id: plan.id, deleted: true })
+    expect((await request(teacher1, `/api/teacher/lessons/${plan.id}/hide`, 'POST')).body).toEqual({ id: plan.id, hidden: true })
     expect((await request(teacher1, `/api/teacher/lessons/${plan.id}`)).status).toBe(404)
-    expect((await request(teacher1, `/api/teacher/lessons/${plan.id}`, 'DELETE')).status).toBe(404)
+    expect((await request(teacher1, `/api/teacher/lessons/${plan.id}/hide`, 'POST')).status).toBe(404)
     expect(count('lesson_plans')).toBe(0)
   })
 })

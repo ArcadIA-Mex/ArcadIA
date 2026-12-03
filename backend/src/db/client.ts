@@ -682,6 +682,25 @@ WHERE released = 0 AND ai_score IS NOT NULL AND EXISTS (
   )`)
   db.run(`CREATE INDEX IF NOT EXISTS idx_student_study_items_owner ON student_study_items(student_id, school_id, updated_at)`)
 
+  // Hidden items (migration 030): what "delete" keeps, one archive row per live row, grouped
+  // by hide_id (row_order 0 is the item), until the retention purge. No foreign keys.
+  db.run(`CREATE TABLE IF NOT EXISTS hidden_records (
+    id TEXT PRIMARY KEY,
+    hide_id TEXT NOT NULL,
+    entity TEXT NOT NULL,
+    record_id TEXT NOT NULL,
+    table_name TEXT NOT NULL,
+    row_order INTEGER NOT NULL,
+    school_id TEXT NOT NULL,
+    hidden_by TEXT NOT NULL,
+    hidden_at INTEGER NOT NULL,
+    row_json TEXT NOT NULL
+  )`)
+  db.run(`CREATE INDEX IF NOT EXISTS idx_hidden_records_hidden_at ON hidden_records(hidden_at)`)
+  db.run(`CREATE INDEX IF NOT EXISTS idx_hidden_records_hide ON hidden_records(hide_id, row_order)`)
+  db.run(`CREATE INDEX IF NOT EXISTS idx_hidden_records_item ON hidden_records(entity, record_id, row_order)`)
+  db.run(`CREATE INDEX IF NOT EXISTS idx_hidden_records_school ON hidden_records(school_id, row_order, hidden_at)`)
+
   db.run(`CREATE INDEX IF NOT EXISTS idx_toc_items_discipline  ON toc_items(grade, subject, discipline)`)
   db.run(`CREATE INDEX IF NOT EXISTS idx_toc_items_parent      ON toc_items(parent_id)`)
   db.run(`CREATE INDEX IF NOT EXISTS idx_pdf_chunks_discipline ON pdf_chunks(grade, subject, discipline)`)

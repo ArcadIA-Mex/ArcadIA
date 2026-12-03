@@ -699,7 +699,7 @@ export const en = {
     "emptyText": "Generate an assignment with AI using your class textbook.",
     "delete": "Delete",
     "deleteTitle": "Delete “{title}”?",
-    "deleteBody": "Your students’ submissions will also be deleted. This cannot be undone.",
+    "deleteBody": "Your students’ submissions are removed with it. If this was a mistake, support can recover it for 30 days.",
     "deleted": "Assignment deleted.",
     "newTitle": "New assignment",
     "newSubtitle": "Choose a class and unit. AI proposes textbook-based questions for you to edit before publishing.",
@@ -985,11 +985,6 @@ export const en = {
     "removeBody": "They will no longer see new work for this class. Their history will be kept.",
     "added": "Student added.",
     "removed": "Student removed.",
-    "delete": "Delete class",
-    "deleteTitle": "Delete class {name}?",
-    "deleteBody": "Classes with published work will be archived to preserve grades.",
-    "deletedArchived": "The class had published work and was archived.",
-    "deleted": "Class deleted.",
     "noStudents": "There are no students in this class yet.",
     "changesNote": "Changes appear on teacher and student home screens within a minute."
   },
@@ -1149,7 +1144,7 @@ export const en = {
     "emptyText": "Generate a quiz from a textbook unit.",
     "delete": "Delete",
     "deleteTitle": "Delete {title}?",
-    "deleteBody": "Your students’ answers will also be deleted.",
+    "deleteBody": "Your students’ answers are removed with it. If this was a mistake, support can recover it for 30 days.",
     "deleted": "Quiz deleted.",
     "attemptsTitle": "Recent responses",
     "attemptsCaption": "Student responses",
@@ -1464,6 +1459,7 @@ export const en = {
     "point2": "An AI provider processes the text of your questions and the work you hand in, to answer you and to suggest grades.",
     "point3": "Your school manages your account and your data.",
     "point4": "If you attach a photo or a PDF in the chat, the artificial intelligence provider processes it to read it. We keep only the text, for 30 days.",
+    "point5": "Anything you delete is kept for up to 30 days in case it was a mistake, then erased completely.",
     "more": "Read the full privacy notice",
     "ok": "Got it",
     "failed": "We could not save your answer. Please try again."
@@ -1575,7 +1571,8 @@ export const en = {
     "backHome": "Back to home",
     "crashTitle": "Something went wrong",
     "crashBody": "An unexpected error occurred. Reload the page or go back home.",
-    "rateLimited": "Too many attempts. Wait a few minutes and try again."
+    "rateLimited": "Too many attempts. Wait a few minutes and try again.",
+    "tooManyRequests": "Too many requests. Wait a moment and try again."
   },
   "public": {
     "tagline": "Simpler to teach. Clearer to learn."
@@ -1765,7 +1762,7 @@ export const en = {
     "saved": "Plan saved",
     "delete": "Delete plan",
     "deleteTitle": "Delete “{title}”?",
-    "deleteBody": "The plan is deleted for good.",
+    "deleteBody": "The plan will be removed. If this was a mistake, support can recover it for 30 days.",
     "deleted": "Plan deleted",
     "conflict": "This plan changed in another tab. Load the saved version to keep editing.",
     "loadSaved": "Load the saved version"
@@ -1818,7 +1815,7 @@ export const en = {
     "back": "My study",
     "delete": "Delete",
     "deleteTitle": "Delete “{title}”?",
-    "deleteBody": "It will be deleted for good.",
+    "deleteBody": "It will be removed. If this was a mistake, support can recover it for 30 days.",
     "deleted": "Material deleted",
     "source": "{book}, p. {page}",
     "sources": "Sources",

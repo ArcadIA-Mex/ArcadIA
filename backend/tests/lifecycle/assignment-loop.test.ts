@@ -578,7 +578,7 @@ describe('assignment titles', () => {
 
     // Deleting the first renumbers the rest; generated titles follow, custom ones stay.
     const token = await asTeacher1()
-    const del = await app.request(`/api/teacher/assignments/${custom}`, authed(token, { method: 'DELETE' }))
+    const del = await app.request(`/api/teacher/assignments/${custom}/hide`, authed(token, { method: 'POST' }))
     expect(del.status).toBe(200)
     expect(row(untitled)).toMatchObject({ title: 'Preguntas y respuestas 1', assignment_number: 1 })
   })

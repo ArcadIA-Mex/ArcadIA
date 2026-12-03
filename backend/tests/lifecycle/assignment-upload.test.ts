@@ -43,7 +43,7 @@ test('file submission ownership, manual release, custom titles and deletion', as
   expect(result.feedback).toBe('Good work')
   await publish()
   expect((db.query('SELECT title FROM published_assignments WHERE id = ?').get(id) as any).title).toBe('My project')
-  expect((await app.request(`/api/teacher/assignments/${id}`, authed(t1, { method: 'DELETE' }))).status).toBe(200)
+  expect((await app.request(`/api/teacher/assignments/${id}/hide`, authed(t1, { method: 'POST' }))).status).toBe(200)
   expect(db.query('SELECT * FROM assignment_files WHERE submission_id = ?').get(sub)).toBeNull()
 })
 test('invalid uploads leave no submission and text cannot bypass the required file', async () => {

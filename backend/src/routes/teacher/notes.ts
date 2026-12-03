@@ -1,6 +1,8 @@
 import { Hono } from 'hono'
 import { db } from '../../db/runtime'
 import type { AppEnv } from '../../middleware/auth'
+import { uploadRateLimit, writeRateLimit } from '../../middleware/rateLimit'
+import { hideRecord } from '../../services/hiddenRecords'
 import { newId } from '../../utils/id'
 import { getTeacherClass } from './shared'
 
@@ -64,7 +66,7 @@ notesRoutes.put('/class-notes/:classId', async (c) => {
 })
 
 // POST /api/teacher/class-notes/:classId/files — attach a file (base64) to a note
-notesRoutes.post('/class-notes/:classId/files', async (c) => {
+notesRoutes.post('/class-notes/:classId/files', uploadRateLimit(), async (c) => {
   const user = c.get('user')
   const classId = c.req.param('classId')
   const body = await c.req.json().catch(() => null)
@@ -108,12 +110,15 @@ notesRoutes.get('/class-note-files/:fileId', async (c) => {
   return c.json(file)
 })
 
-// DELETE /api/teacher/class-note-files/:fileId — remove a file attachment
-notesRoutes.delete('/class-note-files/:fileId', async (c) => {
+// POST /api/teacher/class-note-files/:fileId/hide — remove a file attachment ("delete":
+// kept 30 days in hidden_records, then purged)
+notesRoutes.post('/class-note-files/:fileId/hide', writeRateLimit(), async (c) => {
   const user = c.get('user')
   const fileId = c.req.param('fileId')
-  const file = (await db.query(`SELECT id FROM class_note_files WHERE id = ? AND teacher_id = ?`).get(fileId, user.sub)) as any
-  if (!file) return c.json({ error: 'Archivo no encontrado' }, 404)
-  await db.run('DELETE FROM class_note_files WHERE id = ?', [fileId])
-  return c.json({ ok: true })
+  const hidden = await hideRecord({
+    entity: 'class_note_file', recordId: fileId, schoolId: user.schoolId, hiddenBy: user.sub,
+    item: { table: 'class_note_files', where: 'id = ? AND teacher_id = ?', params: [fileId, user.sub] },
+  })
+  if (!hidden) return c.json({ error: 'Archivo no encontrado' }, 404)
+  return c.json({ id: fileId, hidden: true })
 })

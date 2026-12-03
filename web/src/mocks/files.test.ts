@@ -40,7 +40,7 @@ it('mirrors the private file routes: dedupe, preview only, owner scoping and del
     for (const body of [created.json, list.json, detail.json]) expect(JSON.stringify(body)).not.toMatch(/text_content|"text"|"bytes"|"owner"/);
 
     expect((await request('/' + created.json.id, { auth: 'Bearer mock.estudiante@demo.mx' })).status).toBe(403);
-    expect((await request('/' + created.json.id, { method: 'DELETE' })).json).toEqual({ ok: true });
+    expect((await request('/' + created.json.id + '/hide', { method: 'POST' })).json).toEqual({ id: created.json.id, hidden: true });
     expect((await request('/' + created.json.id)).status).toBe(404);
   } finally {
     server.close();

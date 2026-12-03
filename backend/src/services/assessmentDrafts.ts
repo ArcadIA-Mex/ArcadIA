@@ -1,5 +1,6 @@
 import { db } from '../db/runtime'
 import { newId } from '../utils/id'
+import { hideRecord } from './hiddenRecords'
 import type { JWTPayload } from '../utils/jwt'
 import { getTeacherClass } from './teacherClasses'
 import {
@@ -144,11 +145,16 @@ export async function updateDraft(owner: Owner, id: string, input: { revision: u
   throw new DraftError(409, 'draft_changed', 'El borrador cambió en otra pestaña', toDraft(current))
 }
 
-/** Soft delete. Published drafts stay as the record of where a published assessment came from. */
+/**
+ * Hides an unpublished draft: kept 30 days in hidden_records, then purged. Published drafts
+ * can't be discarded; they stay as the record of where a published assessment came from.
+ * Drafts discarded before hiding existed keep their old 'discarded' status.
+ */
 export async function discardDraft(owner: Owner, id: string) {
-  const discarded = await db.query(`UPDATE assessment_drafts SET status = 'discarded', updated_at = ?
-    WHERE id = ? AND teacher_id = ? AND school_id = ? AND status = 'draft' RETURNING id`)
-    .get(now(), id, owner.sub, owner.schoolId)
+  const discarded = await hideRecord({
+    entity: 'draft', recordId: id, schoolId: owner.schoolId, hiddenBy: owner.sub,
+    item: { table: 'assessment_drafts', where: "id = ? AND teacher_id = ? AND school_id = ? AND status = 'draft'", params: [id, owner.sub, owner.schoolId] },
+  })
   if (discarded) return
   const current = await findRow(owner, id)
   if (current?.status === 'published') throw new DraftError(409, 'draft_published', 'El borrador ya se publicó', toDraft(current))

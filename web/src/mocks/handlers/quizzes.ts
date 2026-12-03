@@ -30,21 +30,6 @@ function build(type: 'open' | 'mcq', i: number, unit: string): MixedQuizQuestion
   return { type, pregunta: b.pregunta, opciones: [], respuesta: '', explicacion: b.explicacion, fuentes: [{ libro: LIBRO, pagina: b.pagina, seccion: unit }] };
 }
 
-function ownQuiz(request: Request, quizId: string) {
-  const u = requireRole(request, 'docente');
-  if (isResponse(u)) return u;
-  const q = db.quizzes.find((x) => x.id === quizId);
-  if (!q) return notFound();
-  return q.teacher_id === u.id ? q : forbidden();
-}
-
-function ownAttempt(request: Request, attemptId: string) {
-  const attempt = db.attempts.find((a) => a.id === attemptId && a.submitted_at);
-  if (!attempt) return notFound();
-  const quiz = ownQuiz(request, attempt.quiz_id);
-  return isResponse(quiz) ? quiz : { attempt, quiz };
-}
-
 function unitTitle(classId: string, tocItemId?: string) {
   const cur = db.curriculum[classId];
   const nodes = cur?.books.flatMap((b) => b.disciplines.flatMap((d) => d.units.flatMap((u) => [u, ...u.children]))) ?? [];
@@ -125,7 +110,7 @@ export const quizHandlers = [
     return HttpResponse.json(body);
   }),
 
-  http.delete(api('/teacher/quizzes/:id'), ({ request, params }) => {
+  http.post(api('/teacher/quizzes/:id/hide'), ({ request, params }) => {
     const u = requireRole(request, 'docente');
     if (isResponse(u)) return u;
     const q = db.quizzes.find((x) => x.id === params.id);
@@ -133,14 +118,7 @@ export const quizHandlers = [
     if (q.teacher_id !== u.id) return forbidden();
     db.quizzes = db.quizzes.filter((x) => x.id !== q.id);
     db.attempts = db.attempts.filter((a) => a.quiz_id !== q.id);
-    return HttpResponse.json({ ok: true });
-  }),
-
-  http.delete(api('/teacher/quiz-attempts/:id'), ({ request, params }) => {
-    const found = ownAttempt(request, String(params.id));
-    if (isResponse(found)) return found;
-    db.attempts = db.attempts.filter((a) => a.id !== found.attempt.id);
-    return HttpResponse.json({ ok: true });
+    return HttpResponse.json({ id: q.id, hidden: true });
   }),
 
   http.get(api('/teacher/concepts'), ({ request }) => {

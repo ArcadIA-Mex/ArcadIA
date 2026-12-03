@@ -8,6 +8,8 @@ import { Hono } from 'hono'
 import { csvCell } from '../../utils/csv'
 import { db, lockPublication } from '../../db/runtime'
 import type { AppEnv } from '../../middleware/auth'
+import { aiRateLimit, uploadRateLimit, writeRateLimit } from '../../middleware/rateLimit'
+import { hideRecord } from '../../services/hiddenRecords'
 import { newId } from '../../utils/id'
 import { errorName, log } from '../../utils/logger'
 import { parseStoredJson } from '../../utils/storedJson'
@@ -25,7 +27,7 @@ import { getTeacherClass } from './shared'
 /** Assignments: generation, publishing, submissions, AI grading, release and CSV export. */
 export const assignmentsRoutes = new Hono<AppEnv>()
 
-assignmentsRoutes.post('/assignments/rubric/interpret', bodyLimit({ maxSize: 100000, onError:c => c.json({errorCode:'rubric_too_large'},413) }), async c => {
+assignmentsRoutes.post('/assignments/rubric/interpret', aiRateLimit(), bodyLimit({ maxSize: 100000, onError:c => c.json({errorCode:'rubric_too_large'},413) }), async c => {
   const body = await c.req.json().catch(error => { if (error instanceof SyntaxError) return null; throw error })
   if (typeof body?.source !== 'string' || !body.source.trim() || body.source.length > 30000
     || typeof body.maxScore !== 'number' || !Number.isFinite(body.maxScore) || body.maxScore <= 0 || body.maxScore > 100) {
@@ -58,7 +60,7 @@ async function generateRubricSource(instructions:string, maxScore:number, langua
   return result.text.trim()
 }
 
-assignmentsRoutes.post('/assignments/rubric/generate', bodyLimit({maxSize:64_000,onError:c => c.json({errorCode:'rubric_too_large'},413)}), async c => {
+assignmentsRoutes.post('/assignments/rubric/generate', aiRateLimit(), bodyLimit({maxSize:64_000,onError:c => c.json({errorCode:'rubric_too_large'},413)}), async c => {
   const body = await c.req.json().catch(error => { if (error instanceof SyntaxError) return null; throw error })
   if (!validRubricInstructions(body?.instructions) ||
       typeof body.maxScore !== 'number' || !Number.isFinite(body.maxScore) || body.maxScore < 1 || body.maxScore > 100) return c.json({errorCode:'rubric_generation_invalid'},400)
@@ -108,7 +110,7 @@ assignmentsRoutes.put('/assignments/:id/rubric-plan', bodyLimit({maxSize:MAX_PLA
  * falling back to the model's own knowledge — that fallback IS the bug.
  */
 // Parse a teacher-owned rubric into editable text before assignment creation.
-assignmentsRoutes.post('/assignments/rubric', bodyLimit({ maxSize: 15 * 1024 * 1024, onError:c => c.json({errorCode:'rubric_too_large'},413) }), async c => {
+assignmentsRoutes.post('/assignments/rubric', uploadRateLimit(), aiRateLimit(), bodyLimit({ maxSize: 15 * 1024 * 1024, onError:c => c.json({errorCode:'rubric_too_large'},413) }), async c => {
   const body = await c.req.json().catch(error => { if (error instanceof SyntaxError) return null; throw error })
   const file = validateAssignmentFile(body?.file)
   if (!file) return c.json({ errorCode: 'rubric_file_invalid' }, 400)
@@ -118,7 +120,7 @@ assignmentsRoutes.post('/assignments/rubric', bodyLimit({ maxSize: 15 * 1024 * 1
   return c.json({ filename: file.filename, text: parsed.text, lowConfidence: !!parsed.lowConfidence })
 })
 
-assignmentsRoutes.post('/assignments/generate', async (c) => {
+assignmentsRoutes.post('/assignments/generate', aiRateLimit(), async (c) => {
   const user = c.get('user')
   const body = await c.req.json().catch(() => null)
   if (!body?.prompt) {
@@ -287,22 +289,28 @@ assignmentsRoutes.post('/assignments', bodyLimit({maxSize:MAX_PLAN_BYTES + 128_0
   })(c)
 })
 
-assignmentsRoutes.delete('/assignments/:id', atomicRoute(async (c) => {
+// "Delete" hides: the assignment and its submissions, files and mass-grading papers are kept
+// 30 days in hidden_records and leave the live tables, so no read sees them.
+assignmentsRoutes.post('/assignments/:id/hide', writeRateLimit(), atomicRoute(async (c) => {
   const user = c.get('user')
   await lockPublication(`publications:${user.sub}`)
-  const assignmentId = c.req.param('id')
-  const row = (await db.query(`
-    SELECT id, grade, group_name, subject FROM published_assignments
-    WHERE id = ? AND teacher_id = ?
-  `).get(assignmentId, user.sub)) as { id: string; grade: number; group_name: string; subject: string } | null
+  const assignmentId = c.req.param('id') ?? ''
+  const row = (await db.query('SELECT id, school_id, grade, group_name, subject FROM published_assignments WHERE id = ? AND teacher_id = ?')
+    .get(assignmentId, user.sub)) as { id: string; school_id: string; grade: number; group_name: string; subject: string } | null
   if (!row) return c.json({ error: 'Tarea no encontrada' }, 404)
-
-  // Bulk documents belong to the assignment and must be removed before its FK target.
-  await db.run('DELETE FROM bulk_grading_sessions WHERE assignment_id = ?', [assignmentId])
-  await db.run('DELETE FROM assignment_submissions WHERE assignment_id = ?', [assignmentId])
-  await db.run('DELETE FROM published_assignments WHERE id = ?', [assignmentId])
+  await hideRecord({
+    entity: 'assignment', recordId: assignmentId, schoolId: row.school_id, hiddenBy: user.sub,
+    item: { table: 'published_assignments', where: 'id = ?', params: [assignmentId] },
+    // Restore order: each row's parent first.
+    children: [
+      { table: 'assignment_submissions', where: 'assignment_id = ?', params: [assignmentId] },
+      { table: 'assignment_files', where: 'submission_id IN (SELECT id FROM assignment_submissions WHERE assignment_id = ?)', params: [assignmentId] },
+      { table: 'bulk_grading_sessions', where: 'assignment_id = ?', params: [assignmentId] },
+      { table: 'bulk_grading_documents', where: 'session_id IN (SELECT id FROM bulk_grading_sessions WHERE assignment_id = ?)', params: [assignmentId] },
+    ],
+  })
   await renumberPublishedAssignments(user.sub, row.grade, row.group_name, row.subject)
-  return c.json({ ok: true })
+  return c.json({ id: assignmentId, hidden: true })
 }))
 
 assignmentsRoutes.get('/assignments', async (c) => {
@@ -406,7 +414,7 @@ export function questionBreakdown(raw: string | null): Array<{ question: string;
 }
 
 // AI grade all pending submissions for an assignment
-assignmentsRoutes.post('/assignments/:id/ai-grade', async (c) => {
+assignmentsRoutes.post('/assignments/:id/ai-grade', aiRateLimit(), async (c) => {
   const user = c.get('user')
   const assignmentId = c.req.param('id')
 

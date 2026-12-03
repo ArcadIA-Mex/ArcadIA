@@ -123,7 +123,3 @@ export function put<T = unknown>(path: string, data?: unknown, opts?: Opts): Pro
 export function patch<T = unknown>(path: string, data?: unknown, opts?: Opts): Promise<T> {
   return request<T>(path, { ...opts, method: 'PATCH', body: JSON.stringify(data ?? {}) });
 }
-
-export function del<T = unknown>(path: string, opts?: Opts): Promise<T> {
-  return request<T>(path, { ...opts, method: 'DELETE' });
-}

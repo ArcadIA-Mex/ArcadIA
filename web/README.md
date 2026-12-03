@@ -196,6 +196,15 @@ e2e/, e2e-mvp/, e2e-visual/  Playwright suites
 - **Frames:** teacher and admin pages use `TeacherFrame` (hero plus cream card); student pages
   outside the Figma dashboards use `StudentFrame`.
 - **Feedback:** `useToast()` and `useConfirm()`, never `window.alert` or `confirm`.
+- **Double clicks:** the shared `Button` ignores a click within 300 ms of its last accepted one
+  (`throttleMs`, 0 turns it off), so a double click can't run an action or send a form twice. Raw
+  `<button>`s and keyboard shortcuts that write data use `useThrottledCallback` from `@/ui`; give
+  every way of doing one action (Enter, the send button, a suggestion) the same throttled function.
+  Holding Enter on a button runs it once. The throttle belongs to the button, so give per-item
+  buttons a `key` (React would otherwise reuse one and drop a quick click on the next item). In
+  tests, call `passClickThrottle()` (vitest, `src/test/clickThrottle.ts`) or
+  `await passClickThrottle(page)` (Playwright, `e2e/support.ts`) right before pressing the same
+  control again on purpose.
 - **Text:** every user-facing string goes through `t('key')` (Spanish first, English in `en.ts`).
 - **Server data:** TanStack Query; every screen handles loading, empty and error states.
 - **New endpoints:** add the wrapper to `src/api/endpoints.ts` (or `proposed.ts` while the backend

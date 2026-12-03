@@ -21,7 +21,8 @@
     "test:watch": "bun test --watch",
     "db:preflight-sqlite": "bun run src/scripts/import-sqlite.ts preflight",
     "db:import-sqlite": "bun run src/scripts/import-sqlite.ts import",
-    "db:verify-sqlite": "bun run src/scripts/import-sqlite.ts verify"
+    "db:verify-sqlite": "bun run src/scripts/import-sqlite.ts verify",
+    "restore": "bun run src/scripts/restore-hidden.ts"
   },
   "dependencies": {
     "adm-zip": "^0.5.17",

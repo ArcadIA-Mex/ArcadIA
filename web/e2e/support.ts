@@ -1,4 +1,14 @@
 import { expect, type Page } from '@playwright/test';
+import { CLICK_THROTTLE_MS } from '../src/ui/useThrottledCallback';
+
+/**
+ * Playwright clicks far faster than a person, and the app ignores a repeat click on the
+ * same button within 300 ms. Call this right before clicking the same button again on
+ * purpose (a retry after fixing a field, the next card's reveal) to stand for that pause.
+ */
+export async function passClickThrottle(page: Page) {
+  await page.waitForTimeout(CLICK_THROTTLE_MS + 50);
+}
 
 /** Demo accounts served by the MSW mocks (src/mocks/data.ts). Not real credentials. */
 export const DEMO = {

@@ -16,7 +16,7 @@ import type { AssignmentSubmissionsResponse } from '@/api';
 import { formatDateTime, gradeKey, useI18n } from '@/i18n';
 import { ArrowRight, Check, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, FileText, ListChecks, MoreVertical, Pencil, Search, Send, Sparkles, Upload, Users } from 'lucide-react';
 import { parseAnswers } from '@/lib/submission';
-import { Badge, Button, Card, CardHeader, EmptyState, FormError, MathText, Muted, Pagination, QueryState, RichText, Stack, TextArea, TextField, useConfirm, useToast, buttonClass } from '@/ui';
+import { Badge, Button, Card, CardHeader, EmptyState, FormError, MathText, Muted, Pagination, QueryState, RichText, Stack, TextArea, TextField, useConfirm, useToast, buttonClass, useThrottledCallback } from '@/ui';
 import { TeacherFrame } from '@/features/teacher/TeacherFrame';
 
 type Submission = AssignmentSubmissionsResponse['submissions'][number];
@@ -278,10 +278,12 @@ function HeaderMenu({ id, title }: { id: string; title: string }) {
     document.addEventListener('keydown', close);
     return () => { document.removeEventListener('click', close); document.removeEventListener('keydown', close); };
   }, []);
+  // One download per double click: isPending only disables the item after a re-render.
+  const exportCsv = useThrottledCallback(() => { csv.mutate(); if (ref.current) ref.current.open = false; });
   return <details ref={ref} className={styles.menu}>
     <summary aria-label={t('gradeFlowMoreActions', { title })}><MoreVertical size={20} aria-hidden="true" /></summary>
     <ul>
-      <li><button type="button" disabled={csv.isPending} onClick={() => { csv.mutate(); if (ref.current) ref.current.open = false; }}><Download size={16} aria-hidden="true" />{t('gradeFlowCsv')}</button></li>
+      <li><button type="button" disabled={csv.isPending} onClick={exportCsv}><Download size={16} aria-hidden="true" />{t('gradeFlowCsv')}</button></li>
     </ul>
   </details>;
 }

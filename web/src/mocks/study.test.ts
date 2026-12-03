@@ -63,7 +63,7 @@ it('mock study items follow the backend contract: private, quota, open work, rev
     expect(attempt.body.lastAttempt).toMatchObject({ score: 3, total: 3 });
     expect((await call('study/st-2/attempt', { method: 'POST', body: {} })).body.errorCode).toBe('study_attempt_unsupported');
 
-    expect((await call('study/st-3', { method: 'DELETE' })).body).toEqual({ id: 'st-3', deleted: true });
+    expect((await call('study/st-3/hide', { method: 'POST' })).body).toEqual({ id: 'st-3', hidden: true });
     expect((await call('study/st-3')).status).toBe(404);
   } finally {
     server.close();

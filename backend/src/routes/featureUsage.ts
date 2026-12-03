@@ -1,14 +1,14 @@
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { authMiddleware, requireRole, type AppEnv } from '../middleware/auth'
-import { userRateLimit } from '../middleware/rateLimit'
+import { featureUsageRateLimit } from '../middleware/rateLimit'
 import { db } from '../db/runtime'
 import { mexicoDayStart } from '../utils/calendar'
 import { featureUsageRetentionDays, purgeExpiredFeatureUsage, saveFeatureUsage, usageCutoff } from '../services/featureUsage'
 import { MAX_USAGE_BATCH, USAGE_FEATURES, USAGE_RETENTION_DAYS, validUsageEvent, type FeatureUsageReport } from '../../../shared/featureUsage'
 export const featureUsageRoutes = new Hono<AppEnv>()
 featureUsageRoutes.use('*', authMiddleware, requireRole('docente'))
-featureUsageRoutes.post('/events', userRateLimit(60, 60_000, 'feature-usage'), bodyLimit({ maxSize: 16 * 1024, onError: c => c.json({ error: 'Eventos demasiado grandes.' }, 413) }), async c => {
+featureUsageRoutes.post('/events', featureUsageRateLimit(), bodyLimit({ maxSize: 16 * 1024, onError: c => c.json({ error: 'Eventos demasiado grandes.' }, 413) }), async c => {
   let body
   try { body = await c.req.json() }
   catch (error) {

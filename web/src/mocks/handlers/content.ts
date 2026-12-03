@@ -32,10 +32,10 @@ export const contentHandlers = [
     return HttpResponse.json({ id: note.id, updated: false });
   }),
 
-  http.delete(api('/teacher/class-note-files/:fileId'), ({ request, params }) => {
+  http.post(api('/teacher/class-note-files/:fileId/hide'), ({ request, params }) => {
     const u = requireRole(request, 'docente');
     if (isResponse(u)) return u;
     for (const n of db.notes) n.files = n.files.filter((f) => f.id !== params.fileId);
-    return HttpResponse.json({ ok: true });
+    return HttpResponse.json({ id: String(params.fileId), hidden: true });
   }),
 ];

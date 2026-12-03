@@ -89,14 +89,14 @@ test.skipIf(!testUrl)('SQLite transfer preserves values, orders self references,
     }
     source.run('UPDATE users SET created_by=? WHERE id=?', ['extra-104', IDS.student1])
     const preflight = await preflightSqliteSnapshot(pg, source)
-    expect(preflight).toHaveLength(30)
+    expect(preflight).toHaveLength(31)
     for (const table of importTables) {
       const [row] = await pg.unsafe(`SELECT count(*)::int AS count FROM public."${table}"`)
       expect(row.count).toBe(0)
     }
     const imported = await importSqliteSnapshot(pg, source)
     expect(imported).toEqual(preflight)
-    expect(imported).toHaveLength(30)
+    expect(imported).toHaveLength(31)
     const [fraction] = await pg`SELECT max_score FROM bulk_grading_sessions WHERE id='fractional'`
     expect(fraction.max_score).toBe(20.5)
     expect(await verifySqliteSnapshot(pg, source)).toEqual(imported)

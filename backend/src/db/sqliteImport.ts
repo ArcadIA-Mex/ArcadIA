@@ -12,7 +12,7 @@ export const importTables = [
   'published_assignments', 'assignment_submissions', 'assignment_files', 'bulk_grading_sessions',
   'bulk_grading_documents', 'schema_meta', 'chat_conversations', 'assessment_drafts',
   'assistant_turns', 'assistant_actions', 'lesson_plans', 'user_files',
-  'feature_usage_events', 'student_study_items',
+  'feature_usage_events', 'student_study_items', 'hidden_records',
 ] as const
 
 type Client = Pick<SQL, 'unsafe'>

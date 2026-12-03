@@ -122,13 +122,13 @@ fileTest('another teacher or school gets 404 and a student gets 403', async () =
   const otherSchool = await insertOtherSchoolTeacher()
   for (const token of [otherTeacher, otherSchool]) {
     expect((await call(token, `/files/${file.id}`)).status).toBe(404)
-    expect((await call(token, `/files/${file.id}`, { method: 'DELETE' })).status).toBe(404)
+    expect((await call(token, `/files/${file.id}/hide`, { method: 'POST' })).status).toBe(404)
     expect((await call(token, '/files')).json.files).toEqual([])
   }
   const student = await asStudent1()
   expect((await call(student, '/files')).status).toBe(403)
   expect((await call(student, `/files/${file.id}`)).status).toBe(403)
-  expect((await call(student, `/files/${file.id}`, { method: 'DELETE' })).status).toBe(403)
+  expect((await call(student, `/files/${file.id}/hide`, { method: 'POST' })).status).toBe(403)
   expect((await upload(student, 'notas.txt', b64('Mis apuntes de hoy.'))).status).toBe(403)
 
   // A file whose school no longer matches the owner's is out of reach too.
@@ -137,7 +137,7 @@ fileTest('another teacher or school gets 404 and a student gets 403', async () =
   expect((await call(teacher, '/files')).json.files).toEqual([])
   db.run('UPDATE user_files SET school_id = ? WHERE id = ?', [SCHOOL_ID, file.id])
 
-  expect((await call(teacher, `/files/${file.id}`, { method: 'DELETE' })).status).toBe(200)
+  expect((await call(teacher, `/files/${file.id}/hide`, { method: 'POST' })).status).toBe(200)
   expect((await call(teacher, `/files/${file.id}`)).status).toBe(404)
   expect(db.query('SELECT id FROM user_files').all()).toEqual([])
 })
@@ -151,7 +151,7 @@ fileTest('the quota stops a teacher at the limit until a file is deleted', async
   const blocked = await upload(teacher, 'notas.txt', b64('Una nota más.'))
   expect(blocked.status).toBe(409)
   expect(blocked.json.errorCode).toBe('file_quota_exceeded')
-  expect((await call(teacher, '/files/file-0', { method: 'DELETE' })).status).toBe(200)
+  expect((await call(teacher, '/files/file-0/hide', { method: 'POST' })).status).toBe(200)
   expect((await upload(teacher, 'notas.txt', b64('Una nota más.'))).status).toBe(201)
   // Another teacher's quota is separate.
   expect((await upload(await asTeacher2(), 'notas.txt', b64('Una nota más.'))).status).toBe(201)

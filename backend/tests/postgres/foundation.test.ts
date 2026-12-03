@@ -149,7 +149,7 @@ test.skipIf(!testUrl)('compatibility schema, atomic migrations, history and Post
     initDB()
     const tables = await client`SELECT tablename FROM pg_tables WHERE schemaname = 'public'
       AND tablename <> 'arcadia_schema_migrations' ORDER BY tablename`
-    expect(tables).toHaveLength(30)
+    expect(tables).toHaveLength(31)
     for (const { tablename } of tables) {
       const sqlite = db.query(`PRAGMA table_info("${tablename}")`).all() as {
         name: string; type: string; notnull: number; pk: number; dflt_value: string | null
@@ -196,7 +196,7 @@ test.skipIf(!testUrl)('compatibility schema, atomic migrations, history and Post
       expect(pgKeys.map((key: any) => `${key.contype}:${key.columns}`).sort()).toEqual(sqliteKeys)
     }
     const indexes = await client`SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND indexname LIKE 'idx_%'`
-    expect(indexes).toHaveLength(22)
+    expect(indexes).toHaveLength(26)
     const sourceIndexes = db.query("SELECT name, sql FROM sqlite_schema WHERE type = 'index' AND name LIKE 'idx_%'").all() as { name: string; sql: string }[]
     // Partial indexes are written differently by each engine (IN vs = ANY (ARRAY[...])), so compare
     // the column list exactly and the predicate by its quoted values.

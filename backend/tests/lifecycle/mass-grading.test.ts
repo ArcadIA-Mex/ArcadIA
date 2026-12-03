@@ -53,7 +53,7 @@ test('duplicate names never overwrite work and batch assignments can be deleted'
  expect((db.query('SELECT COUNT(*) AS n FROM assignment_submissions WHERE assignment_id = ?').get(id) as any).n).toBe(1)
  expect((db.query('SELECT status FROM bulk_grading_documents WHERE id = ?').get('paper-identifier-2') as any).status).toBe('error')
  expect((await app.request('/api/teacher/mass-grading/papers/paper-identifier-2/file',authed(await asTeacher2()))).status).toBe(404)
- expect((await app.request(`/api/teacher/assignments/${id}`,authed(token,{method:'DELETE'}))).status).toBe(200)
+ expect((await app.request(`/api/teacher/assignments/${id}/hide`,authed(token,{method:'POST'}))).status).toBe(200)
  expect(db.query('SELECT id FROM bulk_grading_documents').all()).toHaveLength(0)
 })
 
@@ -356,10 +356,30 @@ test('pending regrades cannot release old AI proposals; explicit manual override
 test('removing unmatched papers restores upload capacity and respects ownership',async()=>{
  const {token,upload}=await setup()
  for(let i=0;i<45;i++)await upload(`replace-paper-id-${i}`)
- const remove=(auth:string)=>app.request('/api/teacher/mass-grading/papers/replace-paper-id-0',authed(auth,{method:'DELETE'}))
+ const remove=(auth:string)=>app.request('/api/teacher/mass-grading/papers/replace-paper-id-0/hide',authed(auth,{method:'POST'}))
  expect((await remove(await asTeacher2())).status).toBe(409)
  expect((await remove(token)).status).toBe(200)
  expect((await upload('replacement-paper-id')).status).toBe(201)
+})
+
+test('a hidden paper is kept in hidden_records, and unmatching deletes only the draft grade, with a log line',async()=>{
+ const {token,id,upload}=await setup()
+ await upload('hidden-paper-id-0001')
+ expect((await app.request('/api/teacher/mass-grading/papers/hidden-paper-id-0001/hide',authed(token,{method:'POST'}))).status).toBe(200)
+ const archived=db.query("SELECT row_json FROM hidden_records WHERE entity = 'mass_grading_paper' AND record_id = 'hidden-paper-id-0001'").get() as any
+ expect(JSON.parse(archived.row_json).id).toBe('hidden-paper-id-0001')
+
+ const {__setLogSink}=await import('../../src/utils/logger')
+ const entries:any[]=[];process.env.LOG_LEVEL='debug';__setLogSink(e=>entries.push(e))
+ try{
+  await upload('matched-paper-id-0001')
+  db.run("UPDATE bulk_grading_documents SET status = 'error' WHERE id = 'matched-paper-id-0001'")
+  expect((await app.request('/api/teacher/mass-grading/papers/matched-paper-id-0001/match',authed(token,{method:'POST',body:{studentId:IDS.student1}}))).status).toBe(200)
+  expect((await app.request('/api/teacher/mass-grading/papers/matched-paper-id-0001/unmatch',authed(token,{method:'POST'}))).status).toBe(200)
+  expect(db.query('SELECT id FROM assignment_submissions WHERE assignment_id = ?').all(id)).toEqual([])
+  expect((db.query("SELECT status FROM bulk_grading_documents WHERE id = 'matched-paper-id-0001'").get() as any).status).toBe('error')
+  expect(entries.filter(e=>e.event==='grading.mass.unmatched')).toEqual([expect.objectContaining({level:'info',documentId:'matched-paper-id-0001',assignmentId:id,teacherId:IDS.teacher1})])
+ }finally{__setLogSink(null);delete process.env.LOG_LEVEL}
 })
 
 test('uncertain cached OCR is review-required and excluded from retries',async()=>{

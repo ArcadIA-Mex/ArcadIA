@@ -111,7 +111,7 @@ describe('uploads', () => {
     expect((await upload(token, 'notas.txt', Buffer.from('apuntes de clase').toString('base64'))).json.errorCode).toBe('file_invalid')
     for (let i = 0; i < 5; i++) expect((await upload(token, `foto-${i}.png`, png(20 + i))).status).toBe(201)
     const id = files()[0]!.id
-    expect((await app.request(`/api/student/files/${id}`, authed(token, { method: 'DELETE' }))).status).toBe(200)
+    expect((await app.request(`/api/student/files/${id}/hide`, authed(token, { method: 'POST' }))).status).toBe(200)
     const before = calls.length
     const sixth = await upload(token, 'foto-6.png', png(30))
     expect(sixth.status).toBe(429)

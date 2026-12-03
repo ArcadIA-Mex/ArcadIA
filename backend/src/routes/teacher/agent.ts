@@ -7,13 +7,14 @@ import { runBusca } from '../../services/agents/busca'
 import { Hono } from 'hono'
 import { db } from '../../db/runtime'
 import type { AppEnv } from '../../middleware/auth'
+import { aiRateLimit } from '../../middleware/rateLimit'
 import { withConversationContext } from '../../utils/conversation'
 import { log } from '../../utils/logger'
 
 /** The teacher learning assistant: the student agents without student scope checks or quotas. */
 export const agentRoutes = new Hono<AppEnv>()
 
-agentRoutes.post('/agent', async (c) => {
+agentRoutes.post('/agent', aiRateLimit(), async (c) => {
   const user = c.get('user')
   const body = await c.req.json().catch(() => null)
   const prompt = typeof body?.prompt === 'string' ? body.prompt.trim() : ''

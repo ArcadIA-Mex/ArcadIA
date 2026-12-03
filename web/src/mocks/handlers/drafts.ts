@@ -94,13 +94,13 @@ export const draftHandlers = [
     return HttpResponse.json(publicDraft(draft));
   }),
 
-  http.delete(api('/teacher/drafts/:id'), async ({ request, params }) => {
+  http.post(api('/teacher/drafts/:id/hide'), async ({ request, params }) => {
     const u = requireRole(request, 'docente');
     if (isResponse(u)) return u;
     const draft = find(u.id, String(params.id));
     if (!draft) return fail(404, 'draft_not_found', 'Borrador no encontrado');
     if (draft.status === 'published') return fail(409, 'draft_published', 'El borrador ya se publicó', draft);
     draft.status = 'discarded';
-    return HttpResponse.json({ id: draft.id, status: 'discarded' });
+    return HttpResponse.json({ id: draft.id, hidden: true });
   }),
 ];

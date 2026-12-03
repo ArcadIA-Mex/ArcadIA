@@ -1,4 +1,10 @@
-const BCRYPT_COST = 12
+export const BCRYPT_COST = 12
+
+/**
+ * A bcrypt hash of a random password that was thrown away, so it matches nothing.
+ * Same cost as real hashes: checking against it takes as long as a wrong password.
+ */
+export const DUMMY_PASSWORD_HASH = '$2b$12$2tXUqZ47jIfojvNXSom3j.p66xvL1l.VG4fSEDeATY8Q4QtGk99gm'
 
 /**
  * bcrypt only uses a password's first 72 bytes. Bun pre-hashes longer passwords instead of truncating,

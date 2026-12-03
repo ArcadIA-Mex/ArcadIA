@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Locator } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { logout, seriousViolations } from '../e2e/support';
+import { logout, passClickThrottle, seriousViolations } from '../e2e/support';
 
 async function login(page: Page, email: string, home: string, showNotice = true) {
   await page.goto('/ingresar');
@@ -57,6 +57,7 @@ test('real API: admin setup, teacher assignment, student submission, reviewed re
   // Step 2: generate the questions with AI.
   await page.getByLabel('¿Qué tarea quieres crear?').fill('Practicar triángulos');
   await page.getByRole('button', { name: 'Generar preguntas' }).click();
+  await passClickThrottle(page);
   await page.getByRole('button', { name: 'Continuar' }).click();
   // Step 3: review and publish with a date that can be found in the calendar.
   const dueDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City', year: 'numeric', month: '2-digit', day: '2-digit' }).format(Date.now() + 3 * 86400_000);

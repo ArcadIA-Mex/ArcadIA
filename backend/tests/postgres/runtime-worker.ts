@@ -103,7 +103,7 @@ try {
   await request('student',`/api/teacher/files/${storedFile.id}`,'GET',undefined,403)
   const [{ text_content: storedText }] = await pg`SELECT text_content FROM user_files WHERE id=${storedFile.id}`
   assert.equal(storedText,fileText)
-  await request('teacher',`/api/teacher/files/${storedFile.id}`,'DELETE')
+  await request('teacher',`/api/teacher/files/${storedFile.id}/hide`,'POST')
   await request('teacher',`/api/teacher/files/${storedFile.id}`,'GET',undefined,404)
   console.log('PostgreSQL user files passed')
   for(const path of ['classes','monitor','trends','concepts','quiz-history','assignments','pedagogy','class-stats?grade=7&group=A','class-activity?grade=7&group=A',`classes/${IDS.class1}`,`student/${IDS.student1}`,`student/${IDS.student1}/prompts`,'students/7/A',`class-notes/${IDS.class1}`,`curriculum?classId=${IDS.class1}`]) {
@@ -147,7 +147,7 @@ try {
   await request('student',`/api/student/study/${study.id}`,'PUT',{revision:1,content:study.content},409)
   const tried = await request('student',`/api/student/study/${study.id}/attempt`,'POST',{answers:study.content.questions.map((q: any) => q.answer)})
   assert.equal(tried.lastAttempt.score, study.content.questions.length)
-  await request('student',`/api/student/study/${study.id}`,'DELETE')
+  await request('student',`/api/student/study/${study.id}/hide`,'POST')
   const { setAIHandler } = await import('../../src/services/openai')
   const { defaultReply } = await import('../helpers/ai')
   const { FLASHCARDS_MARKER, createStudyItem } = await import('../../src/services/studyItems')
@@ -201,7 +201,7 @@ try {
   const fromDraft = { classId: IDS.class1, questions: draft.content.questions, draftId }
   await request('teacher', '/api/teacher/quizzes/publish', 'POST', fromDraft, 201)
   await request('teacher', '/api/teacher/quizzes/publish', 'POST', fromDraft, 409)
-  await request('teacher', `/api/teacher/assignments/${upload.id}`, 'DELETE')
+  await request('teacher', `/api/teacher/assignments/${upload.id}/hide`, 'POST')
   const assignment=await request('teacher','/api/teacher/assignments','POST',{classId:IDS.class1,instructions:'Explain fractions',assignmentType:'comprehension',maxScore:20},201)
   await request('outsider',`/api/student/assignments/${assignment.id}`,'GET',undefined,404)
   await request('student',`/api/student/assignments/${assignment.id}/submit`,'POST',{content:'Una fracción representa partes de un todo.'},201)
@@ -221,9 +221,28 @@ try {
   const files=await request('teacher',`/api/teacher/class-notes/${IDS.class1}/files`,'POST',{note_date:'2026-09-28',filename:'note.txt',mime_type:'text/plain',file_data:'VGVzdA=='},201)
   const file=await request('teacher',`/api/teacher/class-note-files/${files.id}`)
   assert.equal(file.file_data,'VGVzdA==')
-  await request('teacher',`/api/teacher/class-note-files/${files.id}`,'DELETE')
-  await request('teacher',`/api/teacher/assignments/${assignment.id}`,'DELETE')
-  await request('teacher',`/api/teacher/quizzes/${quiz.id}`,'DELETE')
+  await request('teacher',`/api/teacher/class-note-files/${files.id}/hide`,'POST')
+  await request('teacher',`/api/teacher/assignments/${assignment.id}/hide`,'POST')
+  // Hide then restore on PostgreSQL: one archive row per live row, the graded submission comes
+  // back as it was, and a clash refuses inside an aborted transaction without changing anything.
+  const { restoreHiddenRecord, RestoreError } = await import('../../src/services/hiddenRecords')
+  const archivedRows = await pg`SELECT table_name, row_order FROM hidden_records WHERE entity='assignment' AND record_id=${assignment.id} ORDER BY row_order`
+  assert.deepEqual(archivedRows.map((row: any) => [Number(row.row_order), row.table_name]), [[0, 'published_assignments'], [1, 'assignment_submissions']])
+  await request('student',`/api/student/assignments/${assignment.id}`,'GET',undefined,404)
+  const restored = await restoreHiddenRecord('assignment', assignment.id, 'pg-test')
+  assert.deepEqual(restored.childRows, { assignment_submissions: 1 })
+  assert.equal((await request('student',`/api/student/assignments/${assignment.id}`)).score, 18)
+  const [{ left }] = await pg`SELECT count(*)::int AS left FROM hidden_records WHERE record_id=${assignment.id}`
+  assert.equal(left, 0, 'A restore removes its archive rows')
+  await request('teacher',`/api/teacher/assignments/${assignment.id}/hide`,'POST')
+  const [archivedNote] = await pg`SELECT row_json FROM hidden_records WHERE entity='class_note_file' AND record_id=${files.id}`
+  const clash = JSON.parse(archivedNote.row_json)
+  await pg`INSERT INTO class_note_files ${pg(clash)}`
+  await assert.rejects(restoreHiddenRecord('class_note_file', files.id, 'pg-test'), (error: unknown) => error instanceof RestoreError && error.reason === 'conflict')
+  const [{ kept }] = await pg`SELECT count(*)::int AS kept FROM hidden_records WHERE record_id=${files.id}`
+  assert.equal(kept, 1, 'A refused restore keeps the archive')
+  await pg`DELETE FROM class_note_files WHERE id=${files.id}`
+  await request('teacher',`/api/teacher/quizzes/${quiz.id}/hide`,'POST')
   // SQLite accepts fractional maxima and question points; PostgreSQL must preserve both.
   const fractional = await request('teacher', '/api/teacher/assignments', 'POST', {
     classId: IDS.class1, instructions: 'Fractional score regression', assignmentType: 'qa',
@@ -240,7 +259,13 @@ try {
   await assert.rejects(pg.begin(tx => tx.unsafe(fractionalDown).simple()), /without data loss/)
   const unchangedFraction = await request('student', `/api/student/assignments/${fractional.id}`)
   assert.equal(unchangedFraction.score, null)
-  await request('teacher', `/api/teacher/assignments/${fractional.id}`, 'DELETE')
+  await request('teacher', `/api/teacher/assignments/${fractional.id}/hide`, 'POST')
+  // Fractional numeric values survive the archive's JSON and come back as numbers.
+  await restoreHiddenRecord('assignment', fractional.id, 'pg-test')
+  assert.equal((await request('student', `/api/student/assignments/${fractional.id}`)).max_score, 20.5)
+  const [restoredGrade] = await pg`SELECT ai_score FROM assignment_submissions WHERE assignment_id=${fractional.id}`
+  assert.equal(restoredGrade.ai_score, 2.5)
+  await request('teacher', `/api/teacher/assignments/${fractional.id}/hide`, 'POST')
   // Exercise the same import safeguards against PostgreSQL, preserving seeded rows.
   const indexDirectory = await mkdtemp(join(tmpdir(), 'arcadia-pg-index-safety-'))
   const originalIndexPath = process.env.INDEX_GRADE7_PATH

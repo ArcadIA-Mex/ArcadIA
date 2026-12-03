@@ -55,7 +55,8 @@ The Expo quiz screen's suggested-topic chips are the curriculum unit picker in
 
 ## Why login only happens once
 
-The backend rate-limits `/api/auth/login` to 10 attempts / 15 min per IP.
+The backend rate-limits failed `/api/auth/login` attempts to 10 per email and 100
+in total per IP every 15 minutes (see backend/README.md, Rate limits).
 `global-setup.ts` logs in once per role and saves the session to `auth/*.json`
 (gitignored — real tokens); every spec reuses it via
 `test.use({ storageState: 'auth/teacher.json' })`. It reuses a saved session
