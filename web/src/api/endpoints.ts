@@ -1,6 +1,6 @@
 // Endpoint wrappers and response types for the backend API (first ported from the Expo app on main).
 // Keep shapes in sync with the route handlers in backend/src/routes.
-import { del, get, patch, post, put } from './client';
+import { get, patch, post, put } from './client';
 import { ApiError } from './errors';
 import { withUsageAttempt } from '@/lib/featureUsage';
 import type { FeatureUsageReport, UsageFeature } from '@shared/featureUsage';
@@ -20,6 +20,8 @@ export type { GradeStatusResponse, GradeStatusSubmission, MassGradingPaper, Mass
 export type { GradingMethod, GradingState, PaperStatus, SubmissionStatus } from '@shared/grading/gradingState';
 
 const massGrading = (assignmentId: string, path = '') => `/api/teacher/mass-grading/${encodeURIComponent(assignmentId)}${path}`;
+// The delete* / remove* / discard* calls below hide (POST …/hide): the server keeps the item
+// 30 days for recovery, then purges it. From the user's side it is deleted.
 const massPaper = (paperId: string, path = '') => `/api/teacher/mass-grading/papers/${encodeURIComponent(paperId)}${path}`;
 const teacherFile = (id: string) => `/api/teacher/files/${encodeURIComponent(id)}`;
 const studyPath = (id: string, path = '') => `/api/student/study/${encodeURIComponent(id)}${path}`;
@@ -79,7 +81,7 @@ export const student = {
   createStudyItem: (body: StudyCreateRequest) => post<StudyCreateResponse>('/api/student/study', body),
   updateStudyItem: (id: string, body: StudyUpdate) => put<StudyItem>(studyPath(id), body),
   studyAttempt: (id: string, body: StudyAttemptRequest) => post<StudyItem>(studyPath(id, '/attempt'), body),
-  deleteStudyItem: (id: string) => del(studyPath(id)),
+  deleteStudyItem: (id: string) => post(`${studyPath(id)}/hide`),
   /** Runs one student assistant message. 202 means it is still working: poll assistantTurn. */
   assistant: (body: StudentAssistantRequest) => post<StudentAssistantTurnResponse>('/api/student/assistant', body),
   assistantTurn: (id: string) => get<StudentAssistantTurnResponse>(`/api/student/assistant/turns/${encodeURIComponent(id)}`),
@@ -88,7 +90,7 @@ export const student = {
   /** A photo or PDF for the assistant. The text is read before this returns; each new file uses one prompt. */
   uploadFile: (body: UploadUserFileRequest) => post<UserFile>('/api/student/files', body),
   files: () => get<UserFileList>('/api/student/files'),
-  deleteFile: (id: string) => del(`/api/student/files/${encodeURIComponent(id)}`),
+  deleteFile: (id: string) => post(`/api/student/files/${encodeURIComponent(id)}/hide`),
 };
 
 // Teacher endpoints
@@ -140,7 +142,7 @@ export const teacher = {
   /** Fails with draft_changed when `revision` is stale, and draft_published once the draft is published. */
   updateDraft: (id: string, body: { revision: number; content: DraftContent; classId?: string }) =>
     put<AssessmentDraft>(`/api/teacher/drafts/${encodeURIComponent(id)}`, body),
-  discardDraft: (id: string) => del(`/api/teacher/drafts/${encodeURIComponent(id)}`),
+  discardDraft: (id: string) => post(`/api/teacher/drafts/${encodeURIComponent(id)}/hide`),
   lessons: (params?: { classId?: string }) =>
     get<LessonPlanListResponse>(`/api/teacher/lessons${toQuery(params as Record<string, unknown>)}`),
   lesson: (id: string) => get<LessonPlan>(`/api/teacher/lessons/${encodeURIComponent(id)}`),
@@ -148,15 +150,14 @@ export const teacher = {
   generateLesson: (body: LessonPlanRequest) => withUsageAttempt('lesson_plans', () => post<LessonPlan>('/api/teacher/lessons', body)),
   /** Fails with lesson_changed when `revision` is stale; the error body carries the saved plan. */
   updateLesson: (id: string, body: LessonPlanUpdate) => put<LessonPlan>(`/api/teacher/lessons/${encodeURIComponent(id)}`, body),
-  deleteLesson: (id: string) => del(`/api/teacher/lessons/${encodeURIComponent(id)}`),
+  deleteLesson: (id: string) => post(`/api/teacher/lessons/${encodeURIComponent(id)}/hide`),
   /** Runs one assistant message. 202 means it is still working: poll assistantTurn. */
   assistant: (body: AssistantRequest) => withUsageAttempt('assistant', () => post<AssistantTurnResponse>('/api/teacher/assistant', body)),
   assistantTurn: (id: string) => get<AssistantTurnResponse>(`/api/teacher/assistant/turns/${encodeURIComponent(id)}`),
   assistantTurns: (chatId: string) => get<AssistantTurnsResponse>(`/api/teacher/assistant/turns?chatId=${encodeURIComponent(chatId)}`),
   retryAssistantTurn: (id: string) => post<AssistantTurnResponse>(`/api/teacher/assistant/turns/${encodeURIComponent(id)}/retry`, {}),
-  deletePublishedQuiz: (id: string) => del(`/api/teacher/quizzes/${id}`),
+  deletePublishedQuiz: (id: string) => post(`/api/teacher/quizzes/${id}/hide`),
   /** Deletes a student's attempt so they can take the quiz again. */
-  deleteQuizAttempt: (id: string) => del(`/api/teacher/quiz-attempts/${id}`),
   generateAssignment: (data: GenerateAssignmentData) =>
     withUsageAttempt('assessment_creation', () => post<GenerateAssignmentResult>('/api/teacher/assignments/generate', data)),
   createAssignment: (data: CreateAssignmentData) =>
@@ -171,7 +172,7 @@ export const teacher = {
     get<{ csv: string; filename: string }>(`/api/teacher/assignments/${id}/csv`),
   confirmSubmission: (id: string, data: { score: number; feedback: string; extraCredit?: number; rubricVersion?: number; manualOverride?: boolean }) =>
     withUsageAttempt('grade_release', () => post<{ ok: boolean; score: number; released: boolean }>(`/api/teacher/assignments/submissions/${id}/confirm`, data)),
-  deletePublishedAssignment: (id: string) => del(`/api/teacher/assignments/${id}`),
+  deletePublishedAssignment: (id: string) => post(`/api/teacher/assignments/${id}/hide`),
   releaseSelected: (assignmentId: string, submissionIds: string[], rubricVersion: number) =>
     post<{ published: number }>(`/api/teacher/assignments/${encodeURIComponent(assignmentId)}/release-selected`, { submissionIds, rubricVersion }),
   interpretRubric: (source: string, maxScore: number) =>
@@ -187,7 +188,7 @@ export const teacher = {
   retryMatching: (assignmentId: string) => post<QueuedResponse>(massGrading(assignmentId, '/retry'), {}),
   matchPaper: (paperId: string, studentId: string) => post(massPaper(paperId, '/match'), { studentId }),
   unmatchPaper: (paperId: string) => post(massPaper(paperId, '/unmatch'), {}),
-  removePaper: (paperId: string) => del(massPaper(paperId)),
+  removePaper: (paperId: string) => post(massPaper(paperId, '/hide')),
   gradeStatus: (assignmentId: string) => get<GradeStatusResponse>(massGrading(assignmentId, '/grade-status')),
   retryGrading: (assignmentId: string, submissionId?: string) =>
     post<QueuedResponse>(massGrading(assignmentId, '/retry-grading'), { submissionId }),
@@ -200,7 +201,7 @@ export const teacher = {
   files: () => get<UserFileList>('/api/teacher/files'),
   /** Metadata plus a short preview. The full text never leaves the server. */
   file: (id: string) => get<UserFileDetail>(teacherFile(id)),
-  deleteFile: (id: string) => del<{ ok: true }>(teacherFile(id)),
+  deleteFile: (id: string) => post<{ id: string; hidden: true }>(`${teacherFile(id)}/hide`),
 
   // ── Bulk grading ──────────────────────────────────────────────────────────
   classNotes: (classId: string, date?: string) =>
@@ -208,7 +209,7 @@ export const teacher = {
   saveClassNote: (classId: string, noteDate: string, content: string) =>
     put<{ id: string; updated: boolean }>(`/api/teacher/class-notes/${classId}`, { note_date: noteDate, content }),
   deleteClassFile: (fileId: string) =>
-    del(`/api/teacher/class-note-files/${fileId}`),
+    post(`/api/teacher/class-note-files/${fileId}/hide`),
   attachClassFile: (classId: string, data: { note_date: string; filename: string; mime_type: string; file_data: string }) =>
     post(`/api/teacher/class-notes/${encodeURIComponent(classId)}/files`, data),
   classFile: (fileId: string) =>

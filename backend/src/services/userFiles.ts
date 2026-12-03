@@ -13,6 +13,7 @@ import {
 } from '@shared/files/contract'
 import { db, lockPublication, withTransaction } from '../db/runtime'
 import { newId } from '../utils/id'
+import { hideRecord } from './hiddenRecords'
 import { extractTextFromDocument, type ParseErrorCode, type ParseProfileName } from './documentParser'
 import { normalizeText } from './queryExpander'
 import { log } from '../utils/logger'
@@ -247,10 +248,16 @@ export async function getUserFile(owner: FileOwner, id: string): Promise<UserFil
   return row ? { ...toUserFile(row), preview: row.preview ?? '' } : null
 }
 
-export async function deleteUserFile(owner: FileOwner, id: string): Promise<boolean> {
-  const rows = await db.query('DELETE FROM user_files WHERE id = ? AND user_id = ? AND school_id = ? RETURNING id')
-    .all(id, owner.userId, owner.schoolId)
-  return rows.length > 0
+/**
+ * "Delete": kept 30 days in hidden_records, then purged. Leaves the file quota and the
+ * same-file check, so the same file can be uploaded again. Doesn't give back the
+ * student's daily upload count, as before.
+ */
+export async function hideUserFile(owner: FileOwner, id: string): Promise<boolean> {
+  return hideRecord({
+    entity: 'user_file', recordId: id, schoolId: owner.schoolId, hiddenBy: owner.userId,
+    item: { table: 'user_files', where: 'id = ? AND user_id = ? AND school_id = ?', params: [id, owner.userId, owner.schoolId] },
+  })
 }
 
 export interface FileText { id: string; filename: string; text: string }

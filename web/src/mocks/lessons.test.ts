@@ -49,7 +49,7 @@ it('mock lesson plans follow the backend contract: owner only, minutes that add 
     const offBy = await call(`lessons/${id}`, { method: 'PUT', body: { revision: 2, content, minutes: 50 } });
     expect(offBy).toMatchObject({ status: 400, body: { errorCode: 'lesson_invalid' } });
 
-    expect((await call(`lessons/${id}`, { method: 'DELETE' })).body).toEqual({ id, deleted: true });
+    expect((await call(`lessons/${id}/hide`, { method: 'POST' })).body).toEqual({ id, hidden: true });
     expect((await call(`lessons/${id}`)).status).toBe(404);
   } finally {
     server.close();

@@ -22,6 +22,9 @@ Conventions for every endpoint below:
   to `allowHeaders` and `exposeHeaders`, log it, and return it on 5xx; then the web app
   sends it again.
 - `202 Accepted` responses return `{ jobId, status }` and are followed with `GET /api/jobs/:jobId`.
+- **No hard deletes.** A "delete" below is built as `POST …/:id/hide`, using `hideRecord`
+  (`backend/src/services/hiddenRecords.ts`): the item and its child rows are kept 30 days in
+  `hidden_records`, then purged. See backend/README.md, Hiding instead of deleting.
 
 ---
 
@@ -233,7 +236,9 @@ sessions (audit M1). Screen: "Restablecer contraseña" on each row of `/admin/us
   rejected once released. `approve-drafts` copies the AI grades as they are.
 - `auto_submitted` is true when the server receives the answers at or after `deadline_at`.
 - `GET /api/teacher/quiz-history` quiz rows gain `pending_review` (attempts not released).
-- "Permitir otro intento" uses the existing `DELETE /api/teacher/quiz-attempts/:id`.
+- "Permitir otro intento" needs a new endpoint: the old `DELETE /api/teacher/quiz-attempts/:id`
+  was removed (no screen used it, and it erased a student's score). Build it as a hide of the
+  attempt, so the previous score is kept 30 days.
 - Screen: `/docente/quizzes/:id` (results per question, attempts table and review panel).
 
 ### Agent citations and hint mode (US-10)

@@ -1,10 +1,10 @@
 import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { AppEnv } from '../../middleware/auth'
-import { aiRateLimit } from '../../middleware/rateLimit'
+import { aiRateLimit, writeRateLimit } from '../../middleware/rateLimit'
 import { GenerationError } from '../../services/generationError'
 import { generateLessonPlan } from '../../services/lessonPlanGeneration'
-import { LessonPlanError, deleteLessonPlan, getLessonPlan, listLessonPlans, updateLessonPlan } from '../../services/lessonPlans'
+import { LessonPlanError, getLessonPlan, hideLessonPlan, listLessonPlans, updateLessonPlan } from '../../services/lessonPlans'
 import { LESSON_LIMITS, type LessonPlan, type LessonPlanListResponse } from '@shared/lessons/lessonPlanContract'
 
 /** Teacher lesson plans: generate from the textbook, then list, edit and delete. */
@@ -51,9 +51,9 @@ lessonsRoutes.put('/lessons/:id', lessonBodyLimit, async c => {
   } catch (error) { return failure(c, error) }
 })
 
-lessonsRoutes.delete('/lessons/:id', async c => {
+lessonsRoutes.post('/lessons/:id/hide', writeRateLimit(), async c => {
   try {
-    await deleteLessonPlan(c.get('user'), c.req.param('id'))
-    return c.json({ id: c.req.param('id'), deleted: true })
+    await hideLessonPlan(c.get('user'), c.req.param('id'))
+    return c.json({ id: c.req.param('id'), hidden: true })
   } catch (error) { return failure(c, error) }
 })

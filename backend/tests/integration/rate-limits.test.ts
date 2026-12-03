@@ -67,7 +67,7 @@ test('wrong current passwords on change-password are limited per IP for that use
 test('deletes are limited to 30 a minute per IP', async () => {
   const ip = '198.51.100.4'
   const token = await asTeacher1()
-  const remove = () => app.request('/api/teacher/lessons/missing-lesson', authed(token, { method: 'DELETE', ip }))
+  const remove = () => app.request('/api/teacher/lessons/missing-lesson/hide', authed(token, { method: 'POST', ip }))
   for (let i = 0; i < 30; i++) expect((await remove()).status).toBe(404)
   expect((await remove()).status).toBe(429)
   // Reads from the same IP are unaffected.

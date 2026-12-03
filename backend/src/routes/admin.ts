@@ -341,15 +341,6 @@ adminRoutes.patch('/classes/:id/schedule', async (c) => {
   return c.json({ ok: true })
 })
 
-adminRoutes.delete('/classes/:id', async (c) => {
-  const user = c.get('user')
-  const { id } = c.req.param()
-  const cls = (await db.query(`SELECT id FROM classes WHERE id = ? AND school_id = ?`).get(id, user.schoolId))
-  if (!cls) return c.json({ error: 'Clase no encontrada' }, 404)
-  await db.run('DELETE FROM classes WHERE id = ?', [id])
-  return c.json({ ok: true })
-})
-
 // RAG ingest status
 adminRoutes.get('/rag-status', async (c) => {
   const rows = (await db.query(`

@@ -204,12 +204,12 @@ export const studyHandlers = [
     return HttpResponse.json(publicItem(item));
   }),
 
-  http.delete(api('/student/study/:id'), async ({ request, params }) => {
+  http.post(api('/student/study/:id/hide'), async ({ request, params }) => {
     const u = requireRole(request, 'estudiante');
     if (isResponse(u)) return u;
     const index = db.studyItems.findIndex(i => i.id === String(params.id) && i.studentId === u.id);
     if (index < 0) return fail(404, 'study_not_found', 'No encontramos ese material de estudio');
     db.studyItems.splice(index, 1);
-    return HttpResponse.json({ id: String(params.id), deleted: true });
+    return HttpResponse.json({ id: String(params.id), hidden: true });
   }),
 ];

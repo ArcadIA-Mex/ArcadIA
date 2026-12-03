@@ -116,6 +116,9 @@ Runtime logs are one JSON object per line (`src/utils/logger.ts`), so Render's l
   | `http.unhandled` | error | An error reached the global handler; carries the error and stack. |
   | `cors.rejected`, `cors.rejected_suppressed` | warn | A browser origin was refused, once per origin, up to 100 origins; after that one `suppressed` line. Add a real origin to `ALLOWED_ORIGINS`. |
   | `ratelimit.blocked` | warn | A client IP hit a rate limit (`scope`, `bucket`: ip, ip_failures, ip_identity or in_flight, `ip`, `limit`, `windowSeconds`, `retryAfterSeconds`), once per bucket per window. Never the email or user behind an identity bucket. See [Rate limits](#rate-limits). |
+  | `record.hidden` | info | A user hid (deleted) an item: `entity`, `recordId`, `userId`, `schoolId`, and `childRows` per table saved with it. See [Hiding instead of deleting](#hiding-instead-of-deleting). |
+  | `record.restored`, `record.restore_refused` | info, warn | An operator restored a hidden item (`entity`, `recordId`, `restoredBy`, `childRows`, and `overFileLimit` when a restored file put its owner over the limit), or the restore refused (`reason`: `conflict` or `missing_parent`) and changed nothing. |
+  | `record.purged`, `record.purge_failed` | info, error | The retention job deleted hidden items (`entity`, `count`, `reason`: `retention` past `HIDDEN_RETENTION_DAYS`, or `expired` for a student attachment past its own expiry), or failed. |
   | `ratelimit.proxy_untrusted` | warn | Startup on a deployed server (`NODE_ENV=production` or `RENDER_GIT_COMMIT` set) without `TRUST_PROXY=1`: every client shares the proxy's IP and so one rate-limit bucket. |
   | `server.started`, `db.ready`, `ai.not_configured` | info, info, warn | Startup: port, branch, commit, and whether an AI key is set. |
   | `logger.invalid_level` | warn | `LOG_LEVEL` held an unknown value; info is used instead. Logged once. |
@@ -175,6 +178,7 @@ Runtime logs are one JSON object per line (`src/utils/logger.ts`), so Render's l
   | `grading.retry_queued` | info | A teacher re-queued failed grading (assignment id, the submissions queued). |
   | `grading.submit_failed`, `grading.batch_item_failed` | warn | Grading a text submission on submit, or in the teacher's "grade with AI" batch, failed. `errorClass: GradeParseError` means the model's reply was unreadable; AI outages show as `ai.failed`. |
   | `grading.mass.identity` | info | How a scanned paper's student was identified (confidence, whether a name and a roster match were found; never the name). |
+  | `grading.mass.unmatched` | info | A teacher unmatched or reassigned a paper: its unreleased AI draft grade was deleted (`documentId`, `assignmentId`, `teacherId`); the scanned paper stays. |
   | `grading.mass.paper_failed` | info for an uncertain name or a duplicate, warn otherwise | A paper could not be matched automatically (`stage`, the saved `code`, `errorClass`). |
   | `rubric.grade_attempt_failed` | warn | One rubric grading attempt failed (stage, and `detail` for validation or `errorClass` otherwise). After two, the job's `grading.file.failed` follows. |
   | `rubric.plan_invalid`, `rubric.interpret_failed` | error, warn | A saved rubric plan could not be read / a teacher's rubric could not be interpreted (`detail`, never the rubric text). |
@@ -204,13 +208,38 @@ Every limit is keyed by the client's IP (`src/middleware/rateLimit.ts`). A whole
 | `oauth` | 300 / 15 min | `GET /api/auth/google/start` |
 | `ai` | 300 / minute | Assistants, agents, quiz/assignment/rubric/lesson generation, AI grading, mass-grading retry and regrade, pedagogy refresh |
 | `upload` | 300 / minute | Student and teacher file uploads, assignment file submissions, rubric files, mass-grading papers, class note files |
-| `write` | 30 / minute | Every `DELETE /api/*` |
+| `write` | 30 / minute | Every `POST …/hide` (the app's deletes) |
 | `feature-usage` | 600 / minute | `POST /api/usage/events` |
 
 - **Failure-only scopes** count completed 4xx responses only. Correct sign-ins never use up a school's limit, and server errors (5xx) don't count, so an outage doesn't leave a school locked out afterwards. The per-email bucket means one student's typos lock out only that email from that IP.
 - **Attempts in progress** on those scopes are capped at 30 per IP. That leaves room for a class signing in at once while bounding bursts of parallel guesses; a request over the cap gets `Retry-After: 1`.
 - **Behind Render's proxy, set `TRUST_PROXY=1`.** Without it the socket IP is the proxy's and every client shares one bucket. Startup logs `ratelimit.proxy_untrusted` when deployed (`NODE_ENV=production` or Render's `RENDER_GIT_COMMIT` is set) without it.
 - Per-account daily quotas (student prompts and uploads, teacher assistant messages) are separate usage caps and still apply.
+
+## Hiding instead of deleting
+
+Nothing a user deletes is removed straight away. Every "delete" is a `POST …/:id/hide` route that calls `hideRecord` (`src/services/hiddenRecords.ts`) and answers `{ id, hidden: true }`. In one transaction it copies the item and every row that belongs to it into `hidden_records`, one archive row per live row (`row_json`), then removes them from the live tables. Reads never see hidden items, so no query has to filter them.
+
+| Kind (`entity`) | Route | Saved with it |
+|---|---|---|
+| `assignment` | `POST /api/teacher/assignments/:id/hide` | Submissions, their files, mass-grading sessions and papers |
+| `quiz` | `POST /api/teacher/quizzes/:id/hide` | Student attempts |
+| `mass_grading_paper` | `POST /api/teacher/mass-grading/papers/:id/hide` | Nothing (unmatched papers only) |
+| `draft` | `POST /api/teacher/drafts/:id/hide` | Nothing (unpublished drafts only) |
+| `lesson_plan` | `POST /api/teacher/lessons/:id/hide` | Nothing |
+| `user_file` | `POST /api/teacher/files/:id/hide`, `POST /api/student/files/:id/hide` | Nothing |
+| `class_note_file` | `POST /api/teacher/class-note-files/:id/hide` | Nothing |
+| `study_item` | `POST /api/student/study/:id/hide` | Nothing |
+
+- **One row per live row.** All archive rows of one hide share a `hide_id`; `row_order` 0 is the item, then its children in restore order (each row's parent before it). The database builds each row's JSON itself (`INSERT … SELECT`), so file contents never pass through the server and no single value grows with class size.
+- **Only known tables.** `hideRecord` accepts an item only from its kind's table and children only from the five child tables (submissions, their files, mass-grading sessions and papers, quiz attempts), and a condition can't hold a second statement; restore re-inserts only into those tables.
+- **Nothing slips past a hide.** On PostgreSQL every row is locked (`SELECT … FOR UPDATE`) before it is copied: a submission or quiz attempt arriving at that moment waits, then fails cleanly once the assignment or quiz is gone, so nothing is removed without being archived. SQLite has one writer, so it needs no lock.
+- **Retention:** archive rows are purged `HIDDEN_RETENTION_DAYS` (default 30) after hiding, by a job that runs at startup and every 5 minutes. A hidden student chat attachment goes earlier, as soon as its own `expires_at` (upload + `STUDENT_FILE_DAYS`) passes, so its text is never kept longer than the 30 days the privacy notice promises.
+- **Restore:** `bun run restore list [school-id]` lists recently hidden items, and `bun run restore <kind> <record-id> [--by <name>]` puts one back (`--by` defaults to the machine's user name and is logged). It re-inserts the item, then its children, one row at a time, and deletes the archive rows, in one transaction. It refuses, changing nothing, when something took the item's place while it was hidden (the same file uploaded again) or its class, user or assignment is gone. Restored assignments and quizzes are renumbered with their class. A restored file can put its owner over the file limit; the script warns rather than refuses. Columns added since the hide take their defaults; fields of removed columns are dropped. Restore works only until the purge.
+- **What users are told:** the delete confirmations say support can recover the item for 30 days, and the student privacy notice (`privacyNotice.point5`) and privacy page say deleted items are kept up to 30 days, then erased.
+- **Still real deletes:** sessions on logout, expired Google sign-in records, prompt-quota refunds, the 30-day feature-usage purge, expired student chat attachments (`STUDENT_FILE_DAYS`), curriculum reloads, and unmatching a mass-grading paper (only the unreleased AI draft grade goes; the scanned paper stays).
+- There is no route to erase a single quiz attempt or delete a class.
+- **Known, from before hiding existed:** a published draft keeps pointing at its assignment after the assignment is hidden, and old assistant chat turns keep the ids of hidden files (opening one gives a 404).
 
 ## Sign-in security
 

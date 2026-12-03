@@ -161,7 +161,11 @@ export const teacherHandlers = [
     const subs=()=>db.submissions.filter(s=>s.assignment_id===a.id);
     if(id==='papers'){
       const paper=papers.find(p=>p.id===action)!;
-      if(request.method==='DELETE' && !paper.submissionId) { a.papers=papers.filter(p=>p.id!==paper.id);return HttpResponse.json({ok:true}); }
+      // "Remove paper" hides it, like the API: only papers not yet matched to a student.
+      if(request.method==='POST' && paperId==='hide') {
+        if(paper.submissionId) return HttpResponse.json({errorCode:'mass_grading_match_failed'},{status:409});
+        a.papers=papers.filter(p=>p.id!==paper.id);return HttpResponse.json({id:paper.id,hidden:true});
+      }
       if(paperId==='file' && request.method==='GET') return HttpResponse.json(paper.file);
       if(request.method!=='POST' || !['match','unmatch'].includes(paperId ?? '')) return notFound();
       const {studentId}=await request.json() as {studentId:string};
@@ -423,14 +427,14 @@ export const teacherHandlers = [
     return HttpResponse.json(rows);
   }),
 
-  http.delete(api('/teacher/assignments/:id'), ({ request, params }) => {
+  http.post(api('/teacher/assignments/:id/hide'), ({ request, params }) => {
     const u = requireRole(request, 'docente');
     if (isResponse(u)) return u;
     const a = ownAssignment(u.id, String(params.id));
     if (isResponse(a)) return a;
     db.assignments = db.assignments.filter((x) => x.id !== a.id);
     db.submissions = db.submissions.filter((s) => s.assignment_id !== a.id);
-    return HttpResponse.json({ ok: true });
+    return HttpResponse.json({ id: a.id, hidden: true });
   }),
 
   http.get(api('/teacher/assignments/:id/submissions'), ({ request, params }) => {

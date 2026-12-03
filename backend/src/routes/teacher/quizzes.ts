@@ -2,7 +2,8 @@ import { atomicRoute } from '../../db/atomicRoute'
 import { Hono } from 'hono'
 import { db, lockPublication } from '../../db/runtime'
 import type { AppEnv } from '../../middleware/auth'
-import { aiRateLimit } from '../../middleware/rateLimit'
+import { aiRateLimit, writeRateLimit } from '../../middleware/rateLimit'
+import { hideRecord } from '../../services/hiddenRecords'
 import { newId } from '../../utils/id'
 import { log } from '../../utils/logger'
 import { renumberPublishedQuizzes } from '../../services/publishedQuizzes'
@@ -141,30 +142,20 @@ quizzesRoutes.get('/quiz-history', async (c) => {
   return c.json({ quizzes, attempts })
 })
 
-quizzesRoutes.delete('/quizzes/:id', atomicRoute(async (c) => {
+// "Delete" hides: the quiz and its attempts are kept 30 days in hidden_records.
+// There is no route to remove a single attempt; a student's score is never erased by hand.
+quizzesRoutes.post('/quizzes/:id/hide', writeRateLimit(), atomicRoute(async (c) => {
   const user = c.get('user')
   await lockPublication(`publications:${user.sub}`)
-  const quizId = c.req.param('id')
-  const row = (await db.query(`
-    SELECT id, grade, group_name, subject FROM published_quizzes
-    WHERE id = ? AND teacher_id = ?
-  `).get(quizId, user.sub)) as { id: string; grade: number; group_name: string; subject: string } | null
+  const quizId = c.req.param('id') ?? ''
+  const row = (await db.query('SELECT id, school_id, grade, group_name, subject FROM published_quizzes WHERE id = ? AND teacher_id = ?')
+    .get(quizId, user.sub)) as { id: string; school_id: string; grade: number; group_name: string; subject: string } | null
   if (!row) return c.json({ error: 'Quiz no encontrado' }, 404)
-  await db.run('DELETE FROM quiz_attempts WHERE quiz_id = ?', [quizId])
-  await db.run('DELETE FROM published_quizzes WHERE id = ?', [quizId])
+  await hideRecord({
+    entity: 'quiz', recordId: quizId, schoolId: row.school_id, hiddenBy: user.sub,
+    item: { table: 'published_quizzes', where: 'id = ?', params: [quizId] },
+    children: [{ table: 'quiz_attempts', where: 'quiz_id = ?', params: [quizId] }],
+  })
   await renumberPublishedQuizzes(user.sub, row.grade, row.group_name, row.subject)
-  return c.json({ ok: true })
+  return c.json({ id: quizId, hidden: true })
 }))
-
-quizzesRoutes.delete('/quiz-attempts/:id', async (c) => {
-  const user = c.get('user')
-  const attemptId = c.req.param('id')
-  const row = (await db.query(`
-    SELECT qa.id FROM quiz_attempts qa
-    JOIN published_quizzes pq ON pq.id = qa.quiz_id
-    WHERE qa.id = ? AND pq.teacher_id = ?
-  `).get(attemptId, user.sub))
-  if (!row) return c.json({ error: 'Intento no encontrado' }, 404)
-  await db.run('DELETE FROM quiz_attempts WHERE id = ?', [attemptId])
-  return c.json({ ok: true })
-})

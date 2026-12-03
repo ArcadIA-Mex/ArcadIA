@@ -1,5 +1,6 @@
 import { featureUsageRoutes } from './routes/featureUsage'
 import { startFeatureUsageCleanup } from './services/featureUsage'
+import { startHiddenRecordsCleanup } from './services/hiddenRecords'
 import { chatRoutes } from './routes/chats'
 import { startSubmissionGradingWorker } from './services/submissionGradingQueue'
 import { Hono } from 'hono'
@@ -11,7 +12,7 @@ import { authRoutes } from './routes/auth'
 import { adminRoutes } from './routes/admin'
 import { teacherRoutes } from './routes/teacher'
 import { studentRoutes } from './routes/student'
-import { globalRateLimit, warnIfProxyUntrusted, writeRateLimit } from './middleware/rateLimit'
+import { globalRateLimit, warnIfProxyUntrusted } from './middleware/rateLimit'
 import { logPath, requestLog } from './middleware/requestLog'
 import type { AppEnv } from './middleware/auth'
 import { env, envList, envNumber } from './utils/env'
@@ -76,8 +77,6 @@ app.use('*', secureHeaders())
 
 // A high per-IP backstop: a school shares one IP, so the per-scope limits do the real work.
 app.use('*', globalRateLimit())
-// Deletes get their own tighter bucket, which slows a scripted wipe from a stolen session.
-app.on('DELETE', '/api/*', writeRateLimit())
 
 app.get('/health', (c) => c.json({
   status: 'ok',
@@ -198,6 +197,7 @@ if (import.meta.main) {
   await bootstrap()
   startSubmissionGradingWorker()
   startFeatureUsageCleanup()
+  startHiddenRecordsCleanup()
   const aiKey = env('OPENROUTER_API_KEY') ?? env('OPENAI_API_KEY')
   log.info('server.started', {
     port: envNumber('PORT', 3001),

@@ -132,12 +132,12 @@ export const lessonHandlers = [
     return HttpResponse.json(publicLesson(lesson));
   }),
 
-  http.delete(api('/teacher/lessons/:id'), async ({ request, params }) => {
+  http.post(api('/teacher/lessons/:id/hide'), async ({ request, params }) => {
     const u = requireRole(request, 'docente');
     if (isResponse(u)) return u;
     const index = db.lessons.findIndex(l => l.id === String(params.id) && l.teacherId === u.id);
     if (index < 0) return fail(404, 'lesson_not_found', 'Plan de clase no encontrado');
     db.lessons.splice(index, 1);
-    return HttpResponse.json({ id: String(params.id), deleted: true });
+    return HttpResponse.json({ id: String(params.id), hidden: true });
   }),
 ];

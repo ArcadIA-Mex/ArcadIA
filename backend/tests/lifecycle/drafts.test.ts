@@ -41,7 +41,7 @@ describe('draft ownership', () => {
     const teacher2 = await asTeacher2()
     expect((await request(teacher2, `/api/teacher/drafts/${id}`)).status).toBe(404)
     expect((await request(teacher2, `/api/teacher/drafts/${id}`, 'PUT', { revision: 1, content: assignmentContent('Mío') })).status).toBe(404)
-    expect((await request(teacher2, `/api/teacher/drafts/${id}`, 'DELETE')).status).toBe(404)
+    expect((await request(teacher2, `/api/teacher/drafts/${id}/hide`, 'POST')).status).toBe(404)
     expect((await request(teacher2, '/api/teacher/drafts')).body.drafts).toEqual([])
     expect((await request(teacher2, '/api/teacher/drafts', 'POST', { classId: IDS.class1, kind: 'tarea', content: assignmentContent() })).status).toBe(404)
     expect((await request(await asStudent1(), '/api/teacher/drafts')).status).toBe(403)
@@ -94,7 +94,7 @@ describe('draft edits', () => {
   test('a discarded draft is gone for its owner', async () => {
     const token = await asTeacher1()
     const { body: draft } = await request(token, '/api/teacher/drafts', 'POST', { classId: IDS.class1, kind: 'tarea', content: assignmentContent() })
-    expect((await request(token, `/api/teacher/drafts/${draft.id}`, 'DELETE')).status).toBe(200)
+    expect((await request(token, `/api/teacher/drafts/${draft.id}/hide`, 'POST')).status).toBe(200)
     expect((await request(token, `/api/teacher/drafts/${draft.id}`)).status).toBe(404)
     expect((await request(token, '/api/teacher/drafts')).body.drafts).toEqual([])
   })

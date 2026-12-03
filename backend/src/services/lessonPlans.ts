@@ -1,5 +1,6 @@
 import { db } from '../db/runtime'
 import { newId } from '../utils/id'
+import { hideRecord } from './hiddenRecords'
 import type { JWTPayload } from '../utils/jwt'
 import {
   LESSON_LIMITS, isLessonDate, isLessonMinutes, parseLessonPlanContent,
@@ -174,8 +175,11 @@ export async function updateLessonPlan(owner: Owner, id: string, input: {
   throw new LessonPlanError(409, 'lesson_changed', 'El plan cambió en otra pestaña', toLesson(current))
 }
 
-export async function deleteLessonPlan(owner: Owner, id: string) {
-  const deleted = await db.query('DELETE FROM lesson_plans WHERE id = ? AND teacher_id = ? AND school_id = ? RETURNING id')
-    .get(id, owner.sub, owner.schoolId)
-  if (!deleted) throw notFound()
+/** "Delete": kept 30 days in hidden_records, then purged. */
+export async function hideLessonPlan(owner: Owner, id: string) {
+  const hidden = await hideRecord({
+    entity: 'lesson_plan', recordId: id, schoolId: owner.schoolId, hiddenBy: owner.sub,
+    item: { table: 'lesson_plans', where: 'id = ? AND teacher_id = ? AND school_id = ?', params: [id, owner.sub, owner.schoolId] },
+  })
+  if (!hidden) throw notFound()
 }

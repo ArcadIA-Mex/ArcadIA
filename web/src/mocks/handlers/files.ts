@@ -167,13 +167,13 @@ const fileRoutes = (role: 'docente' | 'estudiante') => {
     return HttpResponse.json(detail);
   }),
 
-  http.delete(api(`${base}/:id`), async ({ request, params }) => {
+  http.post(api(`${base}/:id/hide`), async ({ request, params }) => {
     const user = requireRole(request, role);
     if (isResponse(user)) return user;
     await latency();
     const before = files.length;
     files = files.filter((f) => !(f.id === params.id && f.owner === user.id));
-    return files.length < before ? HttpResponse.json({ ok: true }) : notFound();
+    return files.length < before ? HttpResponse.json({ id: String(params.id), hidden: true }) : notFound();
   }),
   ];
 };

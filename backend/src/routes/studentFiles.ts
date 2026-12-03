@@ -4,10 +4,10 @@ import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { db } from '../db/runtime'
 import type { AppEnv } from '../middleware/auth'
-import { uploadRateLimit } from '../middleware/rateLimit'
+import { uploadRateLimit, writeRateLimit } from '../middleware/rateLimit'
 import { mexicoDayStart } from '../utils/calendar'
 import { getStudentLimits, refundPrompt, reservePrompt } from '../services/studentQuota'
-import { deleteUserFile, getUserFile, isKnownUpload, listUserFiles, uploadUserFile, type FileOwner } from '../services/userFiles'
+import { getUserFile, hideUserFile, isKnownUpload, listUserFiles, uploadUserFile, type FileOwner } from '../services/userFiles'
 
 /**
  * A student's chat attachments: photos (JPG, PNG) and PDFs up to 10 MB. Only the extracted
@@ -81,7 +81,7 @@ studentFilesRoutes.get('/files/:id', async c => {
   return c.json<UserFileDetail>(file)
 })
 
-studentFilesRoutes.delete('/files/:id', async c => {
-  if (!await deleteUserFile(ownerOf(c), c.req.param('id'))) return c.json(notFound, 404)
-  return c.json({ ok: true })
+studentFilesRoutes.post('/files/:id/hide', writeRateLimit(), async c => {
+  if (!await hideUserFile(ownerOf(c), c.req.param('id'))) return c.json(notFound, 404)
+  return c.json({ id: c.req.param('id'), hidden: true })
 })

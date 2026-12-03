@@ -79,6 +79,8 @@ export async function undoPaperMatch(documentId: string, teacherId: string) {
     if (!file) throw new Error('Invalid stored paper')
     await removeAttachedDraft(doc.assignment_id, doc.student_name, documentId, file.file_data)
     await db.run("UPDATE bulk_grading_documents SET status = 'error', student_name = NULL, graded_at = NULL WHERE id = ?", [documentId])
+    // A real delete, on purpose: only the unreleased AI draft grade goes; the scanned paper stays.
+    log.info('grading.mass.unmatched', { documentId, assignmentId: doc.assignment_id, teacherId })
   })
 }
 

@@ -5,7 +5,8 @@ import { regradableSql, retryableSql } from '../../services/gradingEligibility'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { AppEnv } from '../../middleware/auth'
-import { aiRateLimit, uploadRateLimit } from '../../middleware/rateLimit'
+import { aiRateLimit, uploadRateLimit, writeRateLimit } from '../../middleware/rateLimit'
+import { hideRecord } from '../../services/hiddenRecords'
 import { db, lockPublication } from '../../db/runtime'
 import { atomicRoute } from '../../db/atomicRoute'
 import { newId } from '../../utils/id'
@@ -131,12 +132,16 @@ massGradingRoutes.get('/mass-grading/:assignmentId/grade-status', async c => {
   return c.json<GradeStatusResponse>({submissions:submissions.map(s => ({id:s.id,status:s.status,released:s.released,graded_at:s.graded_at,active:s.active,...gradingState(a,s)})),matchingActive:!!matching})
 })
 
-// Unmatched papers can be discarded without touching student-owned submissions.
-massGradingRoutes.delete('/mass-grading/papers/:id', atomicRoute(async c => {
-  const removed = await db.query(`DELETE FROM bulk_grading_documents
-    WHERE id = ? AND status IN ('pending','error')
+// Unmatched papers can be removed ("Remove paper") without touching student-owned submissions.
+// They are hidden: kept 30 days in hidden_records, and gone from the batch and its upload cap.
+massGradingRoutes.post('/mass-grading/papers/:id/hide', writeRateLimit(), atomicRoute(async c => {
+  const user = c.get('user')
+  const paperId = c.req.param('id') ?? ''
+  const hidden = await hideRecord({
+    entity: 'mass_grading_paper', recordId: paperId, schoolId: user.schoolId, hiddenBy: user.sub,
+    item: { table: 'bulk_grading_documents', where: `id = ? AND status IN ('pending','error')
       AND session_id IN (SELECT id FROM bulk_grading_sessions WHERE teacher_id = ?)
-      AND NOT EXISTS (SELECT 1 FROM assignment_files WHERE bulk_document_id = bulk_grading_documents.id)
-    RETURNING id`).get(c.req.param('id'),c.get('user').sub)
-  return removed ? c.json({ok:true}) : c.json({errorCode:'mass_grading_match_failed'},409)
+      AND NOT EXISTS (SELECT 1 FROM assignment_files WHERE bulk_document_id = bulk_grading_documents.id)`, params: [paperId, user.sub] },
+  })
+  return hidden ? c.json({id:paperId,hidden:true}) : c.json({errorCode:'mass_grading_match_failed'},409)
 }))

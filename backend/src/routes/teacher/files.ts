@@ -2,8 +2,8 @@ import type { UserFile, UserFileDetail, UserFileList } from '@shared/files/contr
 import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { AppEnv } from '../../middleware/auth'
-import { uploadRateLimit } from '../../middleware/rateLimit'
-import { deleteUserFile, getUserFile, listUserFiles, uploadUserFile, type FileOwner } from '../../services/userFiles'
+import { uploadRateLimit, writeRateLimit } from '../../middleware/rateLimit'
+import { getUserFile, hideUserFile, listUserFiles, uploadUserFile, type FileOwner } from '../../services/userFiles'
 
 /** Private files a teacher attaches in chat. No response carries the extracted text. */
 export const filesRoutes = new Hono<AppEnv>()
@@ -43,7 +43,7 @@ filesRoutes.get('/files/:id', async c => {
   return c.json<UserFileDetail>(file)
 })
 
-filesRoutes.delete('/files/:id', async c => {
-  if (!await deleteUserFile(ownerOf(c), c.req.param('id'))) return c.json(notFound, 404)
-  return c.json({ ok: true })
+filesRoutes.post('/files/:id/hide', writeRateLimit(), async c => {
+  if (!await hideUserFile(ownerOf(c), c.req.param('id'))) return c.json(notFound, 404)
+  return c.json({ id: c.req.param('id'), hidden: true })
 })

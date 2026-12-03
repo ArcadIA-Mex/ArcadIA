@@ -26,6 +26,7 @@ async function main() {
   initDB()
 
   // Wipe all existing data (order matters due to foreign keys)
+  db.run('DELETE FROM hidden_records')
   db.run('DELETE FROM bulk_grading_documents')
   db.run('DELETE FROM bulk_grading_sessions')
   db.run('DELETE FROM assignment_submissions')

@@ -107,7 +107,7 @@ try {
         note_date: '2099-12-31', filename: 'test.txt', mime_type: 'text/plain', file_data: 'VGVzdA==',
       }, 201)
       assert.equal((await request(teacher, `/api/teacher/class-note-files/${attachment.id}`)).file_data, 'VGVzdA==')
-      await request(teacher, `/api/teacher/class-note-files/${attachment.id}`, 'DELETE')
+      await request(teacher, `/api/teacher/class-note-files/${attachment.id}/hide`, 'POST')
       const invitation = await request(admin, '/api/admin/invite-codes', 'POST', {
         role: 'estudiante', grade: match.grade, group_name: match.group_name,
       }, 201)
@@ -121,8 +121,8 @@ try {
       const placeholder = await db.query("SELECT email FROM users WHERE password_hash='!disabled-migration-placeholder' AND is_active=0").get()
       assert.ok(placeholder, 'Approved disabled placeholder is present')
       await request(student, '/api/auth/login', 'POST', { email: placeholder.email, password: 'not-a-password' }, 401)
-      await request(teacher, `/api/teacher/assignments/${assignment.id}`, 'DELETE')
-      await request(teacher, `/api/teacher/quizzes/${quiz.id}`, 'DELETE')
+      await request(teacher, `/api/teacher/assignments/${assignment.id}/hide`, 'POST')
+      await request(teacher, `/api/teacher/quizzes/${quiz.id}/hide`, 'POST')
       throw rollback
     })
   } catch (error) {

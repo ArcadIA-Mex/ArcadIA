@@ -8,7 +8,8 @@ import { Hono } from 'hono'
 import { csvCell } from '../../utils/csv'
 import { db, lockPublication } from '../../db/runtime'
 import type { AppEnv } from '../../middleware/auth'
-import { aiRateLimit, uploadRateLimit } from '../../middleware/rateLimit'
+import { aiRateLimit, uploadRateLimit, writeRateLimit } from '../../middleware/rateLimit'
+import { hideRecord } from '../../services/hiddenRecords'
 import { newId } from '../../utils/id'
 import { errorName, log } from '../../utils/logger'
 import { parseStoredJson } from '../../utils/storedJson'
@@ -288,22 +289,28 @@ assignmentsRoutes.post('/assignments', bodyLimit({maxSize:MAX_PLAN_BYTES + 128_0
   })(c)
 })
 
-assignmentsRoutes.delete('/assignments/:id', atomicRoute(async (c) => {
+// "Delete" hides: the assignment and its submissions, files and mass-grading papers are kept
+// 30 days in hidden_records and leave the live tables, so no read sees them.
+assignmentsRoutes.post('/assignments/:id/hide', writeRateLimit(), atomicRoute(async (c) => {
   const user = c.get('user')
   await lockPublication(`publications:${user.sub}`)
-  const assignmentId = c.req.param('id')
-  const row = (await db.query(`
-    SELECT id, grade, group_name, subject FROM published_assignments
-    WHERE id = ? AND teacher_id = ?
-  `).get(assignmentId, user.sub)) as { id: string; grade: number; group_name: string; subject: string } | null
+  const assignmentId = c.req.param('id') ?? ''
+  const row = (await db.query('SELECT id, school_id, grade, group_name, subject FROM published_assignments WHERE id = ? AND teacher_id = ?')
+    .get(assignmentId, user.sub)) as { id: string; school_id: string; grade: number; group_name: string; subject: string } | null
   if (!row) return c.json({ error: 'Tarea no encontrada' }, 404)
-
-  // Bulk documents belong to the assignment and must be removed before its FK target.
-  await db.run('DELETE FROM bulk_grading_sessions WHERE assignment_id = ?', [assignmentId])
-  await db.run('DELETE FROM assignment_submissions WHERE assignment_id = ?', [assignmentId])
-  await db.run('DELETE FROM published_assignments WHERE id = ?', [assignmentId])
+  await hideRecord({
+    entity: 'assignment', recordId: assignmentId, schoolId: row.school_id, hiddenBy: user.sub,
+    item: { table: 'published_assignments', where: 'id = ?', params: [assignmentId] },
+    // Restore order: each row's parent first.
+    children: [
+      { table: 'assignment_submissions', where: 'assignment_id = ?', params: [assignmentId] },
+      { table: 'assignment_files', where: 'submission_id IN (SELECT id FROM assignment_submissions WHERE assignment_id = ?)', params: [assignmentId] },
+      { table: 'bulk_grading_sessions', where: 'assignment_id = ?', params: [assignmentId] },
+      { table: 'bulk_grading_documents', where: 'session_id IN (SELECT id FROM bulk_grading_sessions WHERE assignment_id = ?)', params: [assignmentId] },
+    ],
+  })
   await renumberPublishedAssignments(user.sub, row.grade, row.group_name, row.subject)
-  return c.json({ ok: true })
+  return c.json({ id: assignmentId, hidden: true })
 }))
 
 assignmentsRoutes.get('/assignments', async (c) => {

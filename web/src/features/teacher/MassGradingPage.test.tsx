@@ -140,7 +140,7 @@ it('shows matching progress, matches an uncertain paper and retries failed match
   await waitFor(() => expect(calls('POST', '/mass-grading/papers/p1/match')).toEqual([{ studentId: 's1' }]));
 
   await userEvent.click(screen.getByRole('button', { name: 'Remove paper' }));
-  await waitFor(() => expect(calls('DELETE', '/mass-grading/papers/p1')).toHaveLength(1));
+  await waitFor(() => expect(calls('POST', '/mass-grading/papers/p1/hide')).toHaveLength(1));
 });
 
 it('sends the teacher to set up a rubric when the assignment cannot take uploads', async () => {
