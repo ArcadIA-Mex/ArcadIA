@@ -48,6 +48,7 @@ On first start with an empty SQLite database, the server imports the curriculum 
 | `bun run db:check` / `db:status` / `db:migrate` | PostgreSQL connection check, migration status, apply migrations |
 | `bun run db:preflight-sqlite` / `db:import-sqlite` / `db:verify-sqlite` | Copy a SQLite database into PostgreSQL (see [docs/POSTGRES_OPERATIONS.md](../docs/POSTGRES_OPERATIONS.md)) |
 | `bun run setup:staging` | One-time staging initialization (see [docs/STAGING_SETUP.md](docs/STAGING_SETUP.md)) |
+| `bun run seed:open` | Adds the shared open@ test accounts to the staging demo school (see [docs/STAGING_SETUP.md](docs/STAGING_SETUP.md)) |
 
 ## Layout
 
